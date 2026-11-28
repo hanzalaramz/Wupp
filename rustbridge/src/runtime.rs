@@ -1,3 +1,4 @@
+use std::borrow::Cow;
 use std::collections::{HashMap, HashSet};
 use std::sync::atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, OnceLock, RwLock};
@@ -19,7 +20,7 @@ pub struct BridgeRuntime {
     pub rt: Runtime,
     jvm: JavaVM,
     callback: RwLock<Option<GlobalRef>>,
-    event_tx: mpsc::Sender<(String, String)>,
+    event_tx: mpsc::Sender<(Cow<'static, str>, String)>,
 
     pub files_dir: RwLock<String>,
     pub client: RwLock<Option<Arc<Client>>>,
@@ -70,7 +71,7 @@ impl BridgeRuntime {
             .build()
             .map_err(|e| format!("failed to build tokio runtime: {e}"))?;
 
-        let (event_tx, event_rx) = mpsc::channel::<(String, String)>(2048);
+        let (event_tx, event_rx) = mpsc::channel::<(Cow<'static, str>, String)>(2048);
 
         let runtime = Arc::new(Self {
             rt,
@@ -145,12 +146,19 @@ impl BridgeRuntime {
     }
 
     pub fn is_auto_download_enabled_for_chat(&self, msg_type: &str, chat_jid: &str) -> bool {
-        let bit = match msg_type.to_ascii_lowercase().as_str() {
-            "image" | "sticker" => 1u32,
-            "audio" | "ptt" => 2u32,
-            "video" | "gif" | "ptv" => 4u32,
-            "document" => 8u32,
-            _ => return false,
+        let bit = if msg_type.eq_ignore_ascii_case("image") || msg_type.eq_ignore_ascii_case("sticker") {
+            1u32
+        } else if msg_type.eq_ignore_ascii_case("audio") || msg_type.eq_ignore_ascii_case("ptt") {
+            2u32
+        } else if msg_type.eq_ignore_ascii_case("video")
+            || msg_type.eq_ignore_ascii_case("gif")
+            || msg_type.eq_ignore_ascii_case("ptv")
+        {
+            4u32
+        } else if msg_type.eq_ignore_ascii_case("document") {
+            8u32
+        } else {
+            return false;
         };
 
         if !chat_jid.is_empty() {
@@ -211,9 +219,9 @@ impl BridgeRuntime {
     }
 
     /// Enqueues a JSON event onto the JVM callback thread without blocking async tasks.
-    pub fn emit_json(&self, event_type: &str, payload: serde_json::Value) {
+    pub fn emit_json(&self, event_type: &'static str, payload: serde_json::Value) {
         if let Ok(json_str) = serde_json::to_string(&payload) {
-            if let Err(err) = self.event_tx.try_send((event_type.to_string(), json_str)) {
+            if let Err(err) = self.event_tx.try_send((Cow::Borrowed(event_type), json_str)) {
                 log::warn!("Dropping event {event_type} (queue full/closed): {err}");
             }
         }
@@ -221,8 +229,8 @@ impl BridgeRuntime {
 
     /// Sends a pre-serialized JSON string to the Kotlin service callback.
     #[allow(dead_code)]
-    pub fn emit_raw_json(&self, event_type: &str, json_str: String) {
-        if let Err(err) = self.event_tx.try_send((event_type.to_string(), json_str)) {
+    pub fn emit_raw_json(&self, event_type: &'static str, json_str: String) {
+        if let Err(err) = self.event_tx.try_send((Cow::Borrowed(event_type), json_str)) {
             log::warn!("Dropping event {event_type} (queue full/closed): {err}");
         }
     }
@@ -299,7 +307,10 @@ impl BridgeRuntime {
             }
         }
         if guard.len() > 1024 {
-            guard.clear();
+            guard.retain(|_, ts| now_ms.saturating_sub(*ts) < cooldown_ms);
+            if guard.len() > 1024 {
+                guard.clear();
+            }
         }
         guard.insert(key.to_string(), now_ms);
         false
@@ -363,7 +374,7 @@ pub fn now_millis() -> i64 {
         .unwrap_or(0)
 }
 
-fn pump_events(runtime: Arc<BridgeRuntime>, mut rx: mpsc::Receiver<(String, String)>) {
+fn pump_events(runtime: Arc<BridgeRuntime>, mut rx: mpsc::Receiver<(Cow<'static, str>, String)>) {
     let mut env = match runtime.jvm.attach_current_thread_permanently() {
         Ok(env) => env,
         Err(e) => {
@@ -383,7 +394,7 @@ fn pump_events(runtime: Arc<BridgeRuntime>, mut rx: mpsc::Receiver<(String, Stri
         };
 
         let res: jni::errors::Result<()> = env.with_local_frame(16, |env| {
-            let j_type = env.new_string(&event_type)?;
+            let j_type = env.new_string(event_type.as_ref())?;
             let j_payload = env.new_string(&json_payload)?;
             let obj: &JObject = cb_ref.as_obj();
             env.call_method(

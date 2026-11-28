@@ -184,6 +184,14 @@ class WaRealtimeService : Service() {
     private val pushnameCache = ConcurrentHashMap<String, String>()
     private val requestedAvatarJids = ConcurrentHashMap.newKeySet<String>()
     private val pendingAvatarBatch = ConcurrentHashMap.newKeySet<String>()
+
+    private fun rememberPushname(jid: String, name: String) {
+        if (jid.isBlank() || name.isBlank()) return
+        if (pushnameCache.size >= 4096 && !pushnameCache.containsKey(jid)) {
+            pushnameCache.clear()
+        }
+        pushnameCache.putIfAbsent(jid, name)
+    }
     private var avatarBatchFlushJob: Job? = null
     private val avatarBatchLock = Any()
     @Volatile
@@ -229,14 +237,14 @@ class WaRealtimeService : Service() {
             jid.endsWith("@lid") && alt.endsWith("@s.whatsapp.net") -> {
                 rememberAndPersistAlias(applicationContext, lidJid = jid, pnJid = alt)
                 dao.mergeDuplicateChatAlias(canonicalJid = alt, duplicateJid = jid)
-                pushnameCache[jid]?.let { n -> pushnameCache.putIfAbsent(alt, n) }
+                pushnameCache[jid]?.let { n -> rememberPushname(alt, n) }
                 if (activeChatJid.value == jid) activeChatJid.value = alt
                 alt
             }
             jid.endsWith("@s.whatsapp.net") && alt.endsWith("@lid") -> {
                 rememberAndPersistAlias(applicationContext, lidJid = alt, pnJid = jid)
                 dao.mergeDuplicateChatAlias(canonicalJid = jid, duplicateJid = alt)
-                pushnameCache[alt]?.let { n -> pushnameCache.putIfAbsent(jid, n) }
+                pushnameCache[alt]?.let { n -> rememberPushname(jid, n) }
                 if (activeChatJid.value == alt) activeChatJid.value = jid
                 jid
             }
@@ -1227,8 +1235,8 @@ class WaRealtimeService : Service() {
                     } else if (!entity.isFromMe && entity.senderJid.isNotBlank() &&
                         DeviceContactFallbackResolver.isUsableDisplayName(entity.senderName, entity.senderJid, altS)
                     ) {
-                        pushnameCache.putIfAbsent(entity.senderJid, entity.senderName.trim())
-                        if (altS.isNotBlank()) pushnameCache.putIfAbsent(altS, entity.senderName.trim())
+                        rememberPushname(entity.senderJid, entity.senderName.trim())
+                        if (altS.isNotBlank()) rememberPushname(altS, entity.senderName.trim())
                     }
                     if (!entity.isFromMe && (unreadByChat[entity.chatJid] ?: 0) == 0 && entity.deliveryStatus != "PLAYED") {
                         entity = entity.copy(deliveryStatus = "READ")
@@ -1366,7 +1374,13 @@ class WaRealtimeService : Service() {
 
     private fun requestSingleAvatarIfNeeded(jid: String) {
         val clean = jid.trim()
-        if (clean.isBlank() || clean == "status@broadcast" || clean.endsWith("@broadcast") || !requestedAvatarJids.add(clean)) {
+        if (clean.isBlank() || clean == "status@broadcast" || clean.endsWith("@broadcast")) {
+            return
+        }
+        if (requestedAvatarJids.size >= 4096 && !requestedAvatarJids.contains(clean)) {
+            requestedAvatarJids.clear()
+        }
+        if (!requestedAvatarJids.add(clean)) {
             return
         }
         pendingAvatarBatch.add(clean)
@@ -1631,8 +1645,8 @@ class WaRealtimeService : Service() {
             DeviceContactFallbackResolver.isUsableDisplayName(msg.senderName, msg.senderJid, altSender)
         ) {
             val trimmedSenderName = msg.senderName.trim()
-            pushnameCache.putIfAbsent(msg.senderJid, trimmedSenderName)
-            if (altSender.isNotBlank()) pushnameCache.putIfAbsent(altSender, trimmedSenderName)
+            rememberPushname(msg.senderJid, trimmedSenderName)
+            if (altSender.isNotBlank()) rememberPushname(altSender, trimmedSenderName)
         }
         val isActiveChat = isChatActivelyVisible(msg.chatJid)
         val shouldAutoRead = !isSync && isActiveChat && !msg.isFromMe &&
@@ -1846,7 +1860,7 @@ class WaRealtimeService : Service() {
             rawName != senderJid &&
             rawName != senderJid.substringBefore("@")
         if (rawIsUseful && senderJid.isNotBlank()) {
-            pushnameCache.putIfAbsent(senderJid, rawName)
+            rememberPushname(senderJid, rawName)
         }
 
         val chatBetterName = candidateJids.firstNotNullOfOrNull { j ->
@@ -3931,6 +3945,9 @@ class WaRealtimeService : Service() {
 
         private suspend fun triggerMediaDownloadWithAnchor(dao: WaDao, msg: MessageEntity) {
             val now = System.currentTimeMillis()
+            if (lastChatHistoryAnchorMs.size > 256) {
+                lastChatHistoryAnchorMs.entries.removeIf { now - it.value >= 300_000L }
+            }
             val prevAnchor = lastChatHistoryAnchorMs[msg.chatJid] ?: 0L
             if (now - prevAnchor >= 28_000L) {
                 val newer = dao.getNextNewerMessage(msg.chatJid, msg.timestamp)

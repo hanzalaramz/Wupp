@@ -13,6 +13,7 @@ use whatsapp_rust::wacore::download::MediaType;
 use whatsapp_rust::wacore::proto_helpers::build_reaction_message;
 use whatsapp_rust::wacore::types::message_ref::{MessageId, MessageRef};
 use whatsapp_rust::wacore_binary::JidExt;
+use whatsapp_rust::waproto::protobuf::MessageField;
 use whatsapp_rust::waproto::whatsapp as wa;
 
 use crate::contacts_groups::{download_cdn_bytes, resolve_dm_chat_pair_local};
@@ -1580,12 +1581,12 @@ pub async fn send_contact_message(
         } else {
             quoted_body.to_string()
         });
-        ctx.quoted_message = buffa::MessageField::from_box(Box::new(qm));
-        contact.context_info = buffa::MessageField::some(ctx);
+        ctx.quoted_message = MessageField::from_box(Box::new(qm));
+        contact.context_info = MessageField::some(ctx);
     }
 
     let mut message = wa::Message::default();
-    message.contact_message = buffa::MessageField::some(contact);
+    message.contact_message = MessageField::some(contact);
 
     let canonical_to = canonical_jid_str(&to.to_string());
     let eph_secs = runtime.chat_ephemeral_secs(&canonical_to);
@@ -1650,12 +1651,12 @@ pub async fn send_location_message(
         } else {
             quoted_body.to_string()
         });
-        ctx.quoted_message = buffa::MessageField::from_box(Box::new(qm));
-        loc.context_info = buffa::MessageField::some(ctx);
+        ctx.quoted_message = MessageField::from_box(Box::new(qm));
+        loc.context_info = MessageField::some(ctx);
     }
 
     let mut message = wa::Message::default();
-    message.location_message = buffa::MessageField::some(loc);
+    message.location_message = MessageField::some(loc);
 
     let canonical_to = canonical_jid_str(&to.to_string());
     let eph_secs = runtime.chat_ephemeral_secs(&canonical_to);
@@ -1699,15 +1700,15 @@ fn build_text_or_extended_message(
         } else {
             quoted_body.to_string()
         });
-        ctx.quoted_message = buffa::MessageField::from_box(Box::new(qm));
+        ctx.quoted_message = MessageField::from_box(Box::new(qm));
     }
 
     let mut ext = wa::message::ExtendedTextMessage::default();
     ext.text = Some(text.to_string());
-    ext.context_info = buffa::MessageField::some(ctx);
+    ext.context_info = MessageField::some(ctx);
 
     let mut msg = wa::Message::default();
-    msg.extended_text_message = buffa::MessageField::some(ext);
+    msg.extended_text_message = MessageField::some(ext);
     msg
 }
 
@@ -1769,7 +1770,7 @@ pub async fn send_media_message(
             if is_view_once_out {
                 img.view_once = Some(true);
             }
-            message.image_message = buffa::MessageField::some(img);
+            message.image_message = MessageField::some(img);
         }
         MediaType::Sticker => {
             let mut stk = wa::message::StickerMessage::default();
@@ -1781,7 +1782,7 @@ pub async fn send_media_message(
             stk.file_length = Some(upload.file_length);
             stk.media_key_timestamp = Some(upload.media_key_timestamp);
             stk.mimetype = Some("image/webp".into());
-            message.sticker_message = buffa::MessageField::some(stk);
+            message.sticker_message = MessageField::some(stk);
         }
         MediaType::Video | MediaType::Gif => {
             let mut vid = wa::message::VideoMessage::default();
@@ -1810,7 +1811,7 @@ pub async fn send_media_message(
                 vid.caption = Some(caption.into());
             }
             vid.streaming_sidecar = upload.streaming_sidecar;
-            message.video_message = buffa::MessageField::some(vid);
+            message.video_message = MessageField::some(vid);
         }
         MediaType::Audio | MediaType::Ptt => {
             let mut aud = wa::message::AudioMessage::default();
@@ -1841,7 +1842,7 @@ pub async fn send_media_message(
                 aud.waveform = Some(wf);
             }
             aud.streaming_sidecar = upload.streaming_sidecar;
-            message.audio_message = buffa::MessageField::some(aud);
+            message.audio_message = MessageField::some(aud);
         }
         _ => {
             let mut doc = wa::message::DocumentMessage::default();
@@ -1862,21 +1863,21 @@ pub async fn send_media_message(
             if !caption.is_empty() {
                 doc.caption = Some(caption.into());
             }
-            message.document_message = buffa::MessageField::some(doc);
+            message.document_message = MessageField::some(doc);
         }
     }
 
     let final_message = if is_view_once_out && matches!(media_type, MediaType::Audio | MediaType::Ptt) {
         let mut fpm = wa::message::FutureProofMessage::default();
-        fpm.message = buffa::MessageField::from_box(Box::new(message));
+        fpm.message = MessageField::from_box(Box::new(message));
         let mut wrapper = wa::Message::default();
-        wrapper.view_once_message_v2_extension = buffa::MessageField::some(fpm);
+        wrapper.view_once_message_v2_extension = MessageField::some(fpm);
         wrapper
     } else if is_view_once_out && matches!(media_type, MediaType::Image | MediaType::Video) {
         let mut fpm = wa::message::FutureProofMessage::default();
-        fpm.message = buffa::MessageField::from_box(Box::new(message));
+        fpm.message = MessageField::from_box(Box::new(message));
         let mut wrapper = wa::Message::default();
-        wrapper.view_once_message_v2 = buffa::MessageField::some(fpm);
+        wrapper.view_once_message_v2 = MessageField::some(fpm);
         wrapper
     } else {
         message
@@ -2180,15 +2181,15 @@ pub async fn send_status_reply(
     if !orig_body.trim().is_empty() {
         let mut qm = wa::Message::default();
         qm.conversation = Some(orig_body.to_string());
-        ctx.quoted_message = buffa::MessageField::from_box(Box::new(qm));
+        ctx.quoted_message = MessageField::from_box(Box::new(qm));
     }
 
     let mut ext = wa::message::ExtendedTextMessage::default();
     ext.text = Some(reply_text.to_string());
-    ext.context_info = buffa::MessageField::some(ctx);
+    ext.context_info = MessageField::some(ctx);
 
     let mut msg = wa::Message::default();
-    msg.extended_text_message = buffa::MessageField::some(ext);
+    msg.extended_text_message = MessageField::some(ext);
     client
         .send_message(author, msg)
         .await

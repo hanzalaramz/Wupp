@@ -126,6 +126,7 @@ struct PendingIncomingOffer {
     peer_jid: String,
     is_video: bool,
     is_group: bool,
+    received_at: Instant,
 }
 
 struct ActiveCall {
@@ -193,6 +194,10 @@ impl VoipRegistry {
 
                 {
                     let mut guard = self.pending_offers.lock().unwrap_or_else(|e| e.into_inner());
+                    let now = Instant::now();
+                    if guard.len() >= 16 {
+                        guard.retain(|_, v| now.duration_since(v.received_at) < Duration::from_secs(300));
+                    }
                     guard.insert(
                         call_id.clone(),
                         PendingIncomingOffer {
@@ -200,6 +205,7 @@ impl VoipRegistry {
                             peer_jid: target_chat.clone(),
                             is_video: *is_video,
                             is_group,
+                            received_at: now,
                         },
                     );
                 }

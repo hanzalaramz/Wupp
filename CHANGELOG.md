@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### ⚡ Improvements
+- Upgraded the Rust WhatsApp engine to latest upstream (`bfed6098`) with the group participant anti-ban fix, WhatsApp Business Coexistence DM delivery, smoother MLow voice call decoding, cached device queries, and removal of the old `buffa` protobuf layer.
+- Reduced background heap allocations and bounded long-running 24/7 caches across the Rust bridge and realtime service.
+
 ## [0.4.0] - 2026-11-28
 
 ### ✨ Features
