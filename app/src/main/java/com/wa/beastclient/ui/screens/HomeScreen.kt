@@ -5625,7 +5625,7 @@ private fun ToolsVaultTab(
             matchesSearch("notifications", "dm", "group", "preview", "vibrate", "conversation sounds", "chat sounds", "sound", "sync banner", "battery", "unrestricted", "24/7")
             )
         val showUpdatesSection = showCategory(SettingsCategory.UPDATES) && (
-            matchesSearch("update", "pre-release", "bug", "feature", "feedback", "github", "version", "about", "log", "logs", "crash", "diagnostic", "share", "save")
+            matchesSearch("update", "pre-release", "bug", "feature", "feedback", "github", "telegram", "community", "group", "version", "about", "log", "logs", "crash", "diagnostic", "share", "save")
             )
         val hasAnyVisibleSection = showAccountSection || showPrivacySection || showCallingSection ||
             showVaultsSection || showMediaSection || showAppearanceSection ||
@@ -6762,6 +6762,13 @@ private fun ToolsVaultTab(
                             badgeText = if (hasPendingCrash) "Crash Log" else null,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { showDiagnosticsLogsDialog = true }
+                        )
+                        ExpressiveSegmentedActionRow(
+                            icon = Icons.Rounded.Groups,
+                            title = "Join Telegram Community",
+                            subtitle = "Chat with users, share ideas, and get release news",
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onClick = { com.wa.beastclient.ui.components.openTelegramCommunity(context) }
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Code,

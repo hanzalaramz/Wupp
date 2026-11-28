@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+## [0.4.1-pre.1] - 2026-11-28
+
+### ✨ Features
+- Added a one-time **Join Telegram Community** prompt on home and a permanent link under **Settings → Updates & GitHub Support**.
+
 ### ⚡ Improvements
 - Upgraded the Rust WhatsApp engine to latest upstream (`bfed6098`) with the group participant anti-ban fix, WhatsApp Business Coexistence DM delivery, smoother MLow voice call decoding, cached device queries, and removal of the old `buffa` protobuf layer.
 - Reduced background heap allocations and bounded long-running 24/7 caches across the Rust bridge and realtime service.

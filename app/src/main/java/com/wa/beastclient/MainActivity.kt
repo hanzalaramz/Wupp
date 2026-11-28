@@ -63,6 +63,9 @@ import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.calling.OfficialWhatsAppCoexistenceDialog
 import com.wa.beastclient.ui.components.AppLockOverlay
 import com.wa.beastclient.ui.components.AppUpdateDialog
+import com.wa.beastclient.ui.components.TelegramCommunityDialog
+import com.wa.beastclient.ui.components.openTelegramCommunity
+import com.wa.beastclient.ui.components.shouldPromptTelegramCommunity
 import com.wa.beastclient.ui.screens.ChatScreen
 import com.wa.beastclient.ui.screens.ContactInfoScreen
 import com.wa.beastclient.ui.screens.FirstInstallSetupScreen
@@ -214,6 +217,27 @@ class MainActivity : FragmentActivity() {
                 officialMuteConfirmed = stealth.officialCallMuteConfirmed,
                 suppressWhenOfficialInstalled = stealth.suppressIncomingRingWhenOfficialInstalled
             )
+            var telegramCommunityDismissed by remember {
+                mutableStateOf(setupPrefs.getBoolean("telegram_community_prompted_v1", false))
+            }
+            val canShowTelegramCommunity = shouldPromptTelegramCommunity(
+                setupDone = setupDone,
+                isLoggedIn = bridgeStatus.isLoggedIn,
+                isAppLocked = isAppLocked,
+                alreadyPrompted = telegramCommunityDismissed,
+                hasActiveChatOpen = selectedChatJid != null,
+                isCallActive = callUiState.phase != CallPhase.IDLE,
+                hasHigherPriorityDialog = showOfficialCoexistenceDialog || showUpdatePrompt
+            )
+            var telegramPromptReady by remember { mutableStateOf(false) }
+            LaunchedEffect(canShowTelegramCommunity) {
+                if (canShowTelegramCommunity) {
+                    kotlinx.coroutines.delay(1200L)
+                    telegramPromptReady = true
+                } else {
+                    telegramPromptReady = false
+                }
+            }
 
             LaunchedEffect(accountGeneration) {
                 selectedChatJid = null
@@ -474,6 +498,20 @@ class MainActivity : FragmentActivity() {
                         onInstallExternal = { apkFile -> vm.installExternalApkFallback(apkFile) },
                         onSkipVersion = { vm.dismissUpdatePrompt(skipVersion = false) },
                         onDismiss = { vm.dismissUpdatePrompt(skipVersion = false) }
+                    )
+                }
+
+                if (canShowTelegramCommunity && telegramPromptReady) {
+                    TelegramCommunityDialog(
+                        onJoin = {
+                            setupPrefs.edit().putBoolean("telegram_community_prompted_v1", true).apply()
+                            telegramCommunityDismissed = true
+                            openTelegramCommunity(this@MainActivity)
+                        },
+                        onDismiss = {
+                            setupPrefs.edit().putBoolean("telegram_community_prompted_v1", true).apply()
+                            telegramCommunityDismissed = true
+                        }
                     )
                 }
 

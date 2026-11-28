@@ -1,0 +1,147 @@
+package com.wa.beastclient.ui.components
+
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Groups
+import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Icon
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
+
+const val TELEGRAM_COMMUNITY_URL = "https://t.me/+Y_63UGK8tgxjMjE0"
+
+internal fun shouldPromptTelegramCommunity(
+    setupDone: Boolean,
+    isLoggedIn: Boolean,
+    isAppLocked: Boolean,
+    alreadyPrompted: Boolean,
+    hasActiveChatOpen: Boolean,
+    isCallActive: Boolean,
+    hasHigherPriorityDialog: Boolean
+): Boolean = setupDone &&
+    isLoggedIn &&
+    !isAppLocked &&
+    !alreadyPrompted &&
+    !hasActiveChatOpen &&
+    !isCallActive &&
+    !hasHigherPriorityDialog
+
+fun openTelegramCommunity(context: Context) {
+    runCatching {
+        context.startActivity(
+            Intent(Intent.ACTION_VIEW, Uri.parse(TELEGRAM_COMMUNITY_URL)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+        )
+    }.onFailure {
+        Toast.makeText(
+            context,
+            "Unable to open link — visit $TELEGRAM_COMMUNITY_URL",
+            Toast.LENGTH_LONG
+        ).show()
+    }
+}
+
+@Composable
+fun TelegramCommunityDialog(
+    onJoin: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalWaColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevatedBar,
+        titleContentColor = colors.textPrimary,
+        textContentColor = colors.textSecondary,
+        shape = RoundedCornerShape(24.dp),
+        title = {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Box(
+                    modifier = Modifier
+                        .size(40.dp)
+                        .clip(CircleShape)
+                        .background(colors.brightGreen.copy(alpha = 0.16f)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Groups,
+                        contentDescription = null,
+                        tint = colors.brightGreen,
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Join Wupp Community",
+                    fontSize = 18.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        },
+        text = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(
+                    text = "Get release updates, share feedback, and chat with other Wupp users in our Telegram group.",
+                    fontSize = 14.sp,
+                    lineHeight = 20.sp,
+                    color = colors.textSecondary
+                )
+                Text(
+                    text = "You can also find this anytime under Settings → Support.",
+                    fontSize = 12.5.sp,
+                    color = colors.textSecondary.copy(alpha = 0.8f)
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = onJoin,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = colors.brightGreen,
+                    contentColor = colors.brightGreen.contrastingContentColor()
+                ),
+                shape = RoundedCornerShape(14.dp)
+            ) {
+                Text(
+                    text = "Join Telegram",
+                    fontWeight = FontWeight.SemiBold,
+                    modifier = Modifier.padding(horizontal = 4.dp)
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(
+                    text = "Not now",
+                    color = colors.textSecondary
+                )
+            }
+        }
+    )
+}
