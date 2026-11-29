@@ -35,6 +35,8 @@ import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.contrastingContentColor
 
 const val TELEGRAM_COMMUNITY_URL = "https://t.me/+Y_63UGK8tgxjMjE0"
+const val PREF_TELEGRAM_COMMUNITY_PROMPTED = "telegram_community_prompted_v1"
+const val PREF_TELEGRAM_SETTINGS_HIGHLIGHT_DONE = "telegram_settings_highlight_done_v1"
 
 internal fun shouldPromptTelegramCommunity(
     setupDone: Boolean,
@@ -51,6 +53,12 @@ internal fun shouldPromptTelegramCommunity(
     !hasActiveChatOpen &&
     !isCallActive &&
     !hasHigherPriorityDialog
+
+internal fun shouldHighlightTelegramInSettings(
+    setupDone: Boolean,
+    isLoggedIn: Boolean,
+    alreadyHighlighted: Boolean
+): Boolean = setupDone && isLoggedIn && !alreadyHighlighted
 
 fun openTelegramCommunity(context: Context) {
     runCatching {

@@ -18,6 +18,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -399,7 +400,9 @@ fun HomeScreen(
     channelsListState: LazyListState = rememberLazyListState(),
     communitiesListState: LazyListState = rememberLazyListState(),
     callsListState: LazyListState = rememberLazyListState(),
-    toolsListState: LazyListState = rememberLazyListState()
+    toolsListState: LazyListState = rememberLazyListState(),
+    highlightTelegramInSettings: Boolean = false,
+    onTelegramSettingsHighlightConsumed: () -> Unit = {}
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -1591,6 +1594,9 @@ fun HomeScreen(
                                 savedHistoryCount = (deletedHistory.asSequence().map { it.id } + editedHistory.asSequence().map { it.id }).toSet().size,
                                 customStickerCount = customStickers.size,
                                 editProfileRequestNonce = editProfileRequestNonce,
+                                isTabActive = pagerState.settledPage == pageIndex,
+                                highlightTelegramInSettings = highlightTelegramInSettings,
+                                onTelegramHighlightConsumed = onTelegramSettingsHighlightConsumed,
                                 onOpenStarredChats = {
                                     viewModel.selectFilter(HomeFilterChip.FAVORITES)
                                     onSelectTab(0)
@@ -5410,6 +5416,9 @@ private fun ToolsVaultTab(
     savedHistoryCount: Int = 0,
     customStickerCount: Int = 0,
     editProfileRequestNonce: Int = 0,
+    isTabActive: Boolean = false,
+    highlightTelegramInSettings: Boolean = false,
+    onTelegramHighlightConsumed: () -> Unit = {},
     onOpenStarredChats: () -> Unit = {},
     onOpenMessageHistory: () -> Unit = {},
     onOpenMediaVault: () -> Unit = {},
@@ -5432,6 +5441,31 @@ private fun ToolsVaultTab(
     var ownProfile by remember { mutableStateOf(OwnProfileUi()) }
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.ALL) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
+    val telegramFlashAlpha = remember { Animatable(0f) }
+    var pendingTelegramFlash by remember { mutableStateOf(false) }
+    LaunchedEffect(isTabActive, highlightTelegramInSettings) {
+        if (isTabActive && highlightTelegramInSettings && !pendingTelegramFlash) {
+            pendingTelegramFlash = true
+            onTelegramHighlightConsumed()
+        }
+    }
+    LaunchedEffect(pendingTelegramFlash) {
+        if (pendingTelegramFlash) {
+            selectedCategory = SettingsCategory.ALL
+            settingsSearchQuery = ""
+            kotlinx.coroutines.delay(180L)
+            val targetIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
+            if (targetIdx > 0) {
+                listState.animateScrollToItem(targetIdx)
+            }
+            kotlinx.coroutines.delay(100L)
+            repeat(3) {
+                telegramFlashAlpha.animateTo(1f, animationSpec = tween(durationMillis = 220))
+                telegramFlashAlpha.animateTo(0f, animationSpec = tween(durationMillis = 260))
+            }
+            pendingTelegramFlash = false
+        }
+    }
     var infoDialogContent by remember { mutableStateOf<Pair<String, String>?>(null) }
     var showAccountSwitcherSheet by remember { mutableStateOf(false) }
     var showProfileEditorDialog by remember { mutableStateOf(false) }
@@ -6848,6 +6882,7 @@ private fun ToolsVaultTab(
                             title = "Join Telegram Community",
                             subtitle = "Chat with users, share ideas, and get release news",
                             position = ExpressiveSegmentPosition.MIDDLE,
+                            flashHighlightAlpha = telegramFlashAlpha.value,
                             onClick = { com.wa.beastclient.ui.components.openTelegramCommunity(context) }
                         )
                         ExpressiveSegmentedActionRow(

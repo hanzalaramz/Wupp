@@ -386,6 +386,7 @@ fun ExpressiveSegmentedActionRow(
     badgeText: String? = null,
     position: ExpressiveSegmentPosition = ExpressiveSegmentPosition.MIDDLE,
     enabled: Boolean = true,
+    flashHighlightAlpha: Float = 0f,
     onInfoClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
@@ -393,6 +394,7 @@ fun ExpressiveSegmentedActionRow(
     val highlighted = !badgeText.isNullOrBlank() && enabled
     val interactionSource = remember { MutableInteractionSource() }
     val shape = expressiveSegmentShape(position)
+    val clampedFlash = flashHighlightAlpha.coerceIn(0f, 1f)
 
     ExpressiveSegmentedContainer(
         position = position,
@@ -405,6 +407,19 @@ fun ExpressiveSegmentedActionRow(
             modifier = Modifier
                 .fillMaxWidth()
                 .clip(shape)
+                .then(
+                    if (clampedFlash > 0.005f) {
+                        Modifier
+                            .background(colors.accentGreen.copy(alpha = 0.24f * clampedFlash))
+                            .border(
+                                width = 1.5.dp,
+                                color = colors.accentGreen.copy(alpha = 0.9f * clampedFlash),
+                                shape = shape
+                            )
+                    } else {
+                        Modifier
+                    }
+                )
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,

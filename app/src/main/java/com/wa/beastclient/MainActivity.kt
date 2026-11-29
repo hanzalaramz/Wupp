@@ -63,8 +63,11 @@ import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.calling.OfficialWhatsAppCoexistenceDialog
 import com.wa.beastclient.ui.components.AppLockOverlay
 import com.wa.beastclient.ui.components.AppUpdateDialog
+import com.wa.beastclient.ui.components.PREF_TELEGRAM_COMMUNITY_PROMPTED
+import com.wa.beastclient.ui.components.PREF_TELEGRAM_SETTINGS_HIGHLIGHT_DONE
 import com.wa.beastclient.ui.components.TelegramCommunityDialog
 import com.wa.beastclient.ui.components.openTelegramCommunity
+import com.wa.beastclient.ui.components.shouldHighlightTelegramInSettings
 import com.wa.beastclient.ui.components.shouldPromptTelegramCommunity
 import com.wa.beastclient.ui.screens.ChatScreen
 import com.wa.beastclient.ui.screens.ContactInfoScreen
@@ -218,8 +221,16 @@ class MainActivity : FragmentActivity() {
                 suppressWhenOfficialInstalled = stealth.suppressIncomingRingWhenOfficialInstalled
             )
             var telegramCommunityDismissed by remember {
-                mutableStateOf(setupPrefs.getBoolean("telegram_community_prompted_v1", false))
+                mutableStateOf(setupPrefs.getBoolean(PREF_TELEGRAM_COMMUNITY_PROMPTED, false))
             }
+            var telegramSettingsHighlightDone by remember {
+                mutableStateOf(setupPrefs.getBoolean(PREF_TELEGRAM_SETTINGS_HIGHLIGHT_DONE, false))
+            }
+            val highlightTelegramInSettings = shouldHighlightTelegramInSettings(
+                setupDone = setupDone,
+                isLoggedIn = bridgeStatus.isLoggedIn,
+                alreadyHighlighted = telegramSettingsHighlightDone
+            )
             val canShowTelegramCommunity = shouldPromptTelegramCommunity(
                 setupDone = setupDone,
                 isLoggedIn = bridgeStatus.isLoggedIn,
@@ -232,7 +243,7 @@ class MainActivity : FragmentActivity() {
             var telegramPromptReady by remember { mutableStateOf(false) }
             LaunchedEffect(canShowTelegramCommunity) {
                 if (canShowTelegramCommunity) {
-                    kotlinx.coroutines.delay(1200L)
+                    kotlinx.coroutines.delay(350L)
                     telegramPromptReady = true
                 } else {
                     telegramPromptReady = false
@@ -461,7 +472,14 @@ class MainActivity : FragmentActivity() {
                                             updatesListState = updatesListState,
                                             communitiesListState = communitiesListState,
                                             callsListState = callsListState,
-                                            toolsListState = toolsListState
+                                            toolsListState = toolsListState,
+                                            highlightTelegramInSettings = highlightTelegramInSettings,
+                                            onTelegramSettingsHighlightConsumed = {
+                                                setupPrefs.edit()
+                                                    .putBoolean(PREF_TELEGRAM_SETTINGS_HIGHLIGHT_DONE, true)
+                                                    .apply()
+                                                telegramSettingsHighlightDone = true
+                                            }
                                         )
                                     } else {
                                         ChatScreen(
@@ -504,12 +522,12 @@ class MainActivity : FragmentActivity() {
                 if (canShowTelegramCommunity && telegramPromptReady) {
                     TelegramCommunityDialog(
                         onJoin = {
-                            setupPrefs.edit().putBoolean("telegram_community_prompted_v1", true).apply()
+                            setupPrefs.edit().putBoolean(PREF_TELEGRAM_COMMUNITY_PROMPTED, true).apply()
                             telegramCommunityDismissed = true
                             openTelegramCommunity(this@MainActivity)
                         },
                         onDismiss = {
-                            setupPrefs.edit().putBoolean("telegram_community_prompted_v1", true).apply()
+                            setupPrefs.edit().putBoolean(PREF_TELEGRAM_COMMUNITY_PROMPTED, true).apply()
                             telegramCommunityDismissed = true
                         }
                     )

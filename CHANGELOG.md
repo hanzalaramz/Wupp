@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-11-29
+
+### ✨ Features
+- Added a **Join Telegram Community** prompt on first launch, a one-time Settings scroll-and-flash highlight to the Telegram button, and a permanent Telegram community link.
+- Added active-call **Audio Emojis** heard by both people once a call connects.
+- Restored **Chat Preview on Long Press** as an optional toggle in **Settings → Looks & Layout** (#238).
+
+### ⚡ Improvements
+- Upgraded the Rust WhatsApp engine (`f047b487`) with WhatsApp Business Coexistence DM delivery, smoother MLow voice decoding, better group anti-ban handling, cached device queries, and media reupload recovery.
+- Sped up live voice note downloads and tightened background memory and cache bounds for 24/7 operation.
+
+### 🛠️ Fixes
+- Fixed outgoing calls staying stuck on `Calling…` instead of showing `Ringing…`, moving to the active call timer, and unlocking Audio Emojis when answered.
+
 ## [0.4.1-pre.6] - 2026-11-29
 
 ### 🛠️ Fixes
