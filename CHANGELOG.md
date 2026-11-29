@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.1-pre.6] - 2026-11-29
+
 ### 🛠️ Fixes
 - Fixed outgoing calls staying stuck on `Calling…` instead of moving to `Ringing…`, the active call timer, and showing Audio Emojis once connected.
 
