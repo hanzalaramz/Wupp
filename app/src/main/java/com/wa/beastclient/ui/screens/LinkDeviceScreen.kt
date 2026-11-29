@@ -296,7 +296,13 @@ fun LinkDeviceScreen(
                         )
                     }
                     Text(
-                        text = "Try the next fallback profile or return to Standard Mode for maximum stability.",
+                        text = buildString {
+                            if (!bridgeStatus.lastError.isNullOrBlank()) {
+                                append(bridgeStatus.lastError)
+                                append(". ")
+                            }
+                            append("Try the next fallback profile (or WA Business if your main phone runs WhatsApp Business), or return to Standard Mode.")
+                        },
                         color = colors.textSecondary,
                         fontSize = 12.sp,
                         lineHeight = 16.5.sp

@@ -5,6 +5,7 @@ use std::time::Duration;
 
 use whatsapp_rust::bot::Bot;
 use whatsapp_rust::features::{PresencePolicy, PresenceStatus};
+use whatsapp_rust::pair::NATIVE_CAMERA_DEEP_LINK_PREFIX;
 use whatsapp_rust::pair_code::PairCodeOptions;
 use whatsapp_rust::store::{SqliteDatabase, SqliteDatabaseConfig};
 use whatsapp_rust::wacore::client_profile::ClientProfile;
@@ -84,6 +85,7 @@ impl PairingProfile {
                 .with_version(make_ver(10, 0, 0))
                 .with_platform_type(PlatformType::CHROME),
             Self::AndroidCompanion => {
+                // Matches Baileys PR #2201 (`Browsers.android('13')`) with `require_full_sync = false`.
                 let mut history = default_history_sync_config();
                 history.storage_quota_mb = Some(10240);
                 history.support_call_log_history = Some(false);
@@ -94,23 +96,32 @@ impl PairingProfile {
                     .with_os("13")
                     .with_version(make_ver(10, 15, 7))
                     .with_platform_type(PlatformType::ANDROID_PHONE)
-                    .with_require_full_sync(true)
+                    .with_require_full_sync(false)
                     .with_history_sync_config(history)
             }
-            Self::AndroidHybrid | Self::IosHybrid => {
-                let mut history = default_history_sync_config();
-                history.storage_quota_mb = Some(10240);
+            Self::AndroidHybrid => {
+                // Mirrors the verified web_info + ANDROID_PHONE companion flow for personal accounts.
+                DevicePropsOverride::new()
+                    .with_os("Android")
+                    .with_version(make_ver(10, 15, 7))
+                    .with_platform_type(PlatformType::ANDROID_PHONE)
+                    .with_require_full_sync(false)
+            }
+            Self::IosHybrid => {
                 DevicePropsOverride::new()
                     .with_os("Mac OS")
                     .with_version(make_ver(10, 15, 7))
                     .with_platform_type(PlatformType::CHROME)
-                    .with_require_full_sync(true)
-                    .with_history_sync_config(history)
+                    .with_require_full_sync(false)
             }
-            Self::BusinessAndroid => DevicePropsOverride::new()
-                .with_os("Android")
-                .with_version(make_ver(10, 0, 0))
-                .with_platform_type(PlatformType::ANDROID_PHONE),
+            Self::BusinessAndroid => {
+                // Mirrors the verified Baileys #2782 WhatsApp Business (`SMB_ANDROID`) flow.
+                DevicePropsOverride::new()
+                    .with_os("Android")
+                    .with_version(make_ver(10, 15, 7))
+                    .with_platform_type(PlatformType::ANDROID_PHONE)
+                    .with_require_full_sync(false)
+            }
         }
     }
 
@@ -128,16 +139,19 @@ impl PairingProfile {
             }
             Self::AndroidHybrid => {
                 out.user_agent_platform = UserAgentPlatform::ANDROID;
+                out.os_version = "0.1".to_string();
                 out.include_web_info = true;
-                out.passive_login = true;
+                out.passive_login = false;
             }
             Self::IosHybrid => {
                 out.user_agent_platform = UserAgentPlatform::IOS;
+                out.os_version = "0.1".to_string();
                 out.include_web_info = true;
-                out.passive_login = true;
+                out.passive_login = false;
             }
             Self::BusinessAndroid => {
                 out.user_agent_platform = UserAgentPlatform::SMB_ANDROID;
+                out.os_version = "0.1".to_string();
                 out.include_web_info = true;
                 out.passive_login = false;
             }
@@ -145,15 +159,21 @@ impl PairingProfile {
         out
     }
 
-    /// Rewrites the 5th QR companion client-type field from `,1` (`CHROME`) to `,9`
-    /// (`OTHER_WEB_CLIENT`) for `AndroidCompanion` to match Baileys `Browsers.android('13')`.
+    /// Formats the scannable QR string matching WA Web / Baileys (`https://wa.me/settings/linked_devices#...`),
+    /// rewriting the 5th companion client-type field from `,1` (`CHROME`) to `,9` (`OTHER_WEB_CLIENT`)
+    /// for `AndroidCompanion` to match Baileys `Browsers.android('13')`.
     pub fn format_qr_payload(self, raw_code: &str) -> String {
-        if self == Self::AndroidCompanion && raw_code.matches(',').count() >= 4 {
-            if let Some(prefix) = raw_code.strip_suffix(",1") {
-                return format!("{prefix},9");
+        let base = raw_code.strip_prefix(NATIVE_CAMERA_DEEP_LINK_PREFIX).unwrap_or(raw_code);
+        let rewritten = if self == Self::AndroidCompanion && base.matches(',').count() >= 4 {
+            if let Some(prefix) = base.strip_suffix(",1") {
+                format!("{prefix},9")
+            } else {
+                base.to_string()
             }
-        }
-        raw_code.to_string()
+        } else {
+            base.to_string()
+        };
+        format!("{NATIVE_CAMERA_DEEP_LINK_PREFIX}{rewritten}")
     }
 }
 
@@ -369,6 +389,12 @@ pub async fn reset_socket(runtime: &BridgeRuntime) {
 
 pub async fn set_ghost_presence(runtime: &BridgeRuntime, enabled: bool) {
     runtime.ghost_presence.store(enabled, Ordering::SeqCst);
+    if !runtime.connected.load(Ordering::Relaxed) {
+        return;
+    }
+    if current_pairing_profile().client_profile().passive_login {
+        return;
+    }
     if let Some(client) = runtime.client_arc() {
         let status = if enabled {
             PresenceStatus::Unavailable
@@ -469,28 +495,28 @@ mod tests {
         let sample = "2@ref,noisePub==,idPub==,advKey==,1";
         assert_eq!(
             PairingProfile::AndroidCompanion.format_qr_payload(sample),
-            "2@ref,noisePub==,idPub==,advKey==,9"
+            format!("{NATIVE_CAMERA_DEEP_LINK_PREFIX}2@ref,noisePub==,idPub==,advKey==,9")
         );
         assert_eq!(
             PairingProfile::Standard.format_qr_payload(sample),
-            sample
+            format!("{NATIVE_CAMERA_DEEP_LINK_PREFIX}{sample}")
         );
         assert_eq!(
             PairingProfile::AndroidHybrid.format_qr_payload(sample),
-            sample
+            format!("{NATIVE_CAMERA_DEEP_LINK_PREFIX}{sample}")
         );
         assert_eq!(
             PairingProfile::IosHybrid.format_qr_payload(sample),
-            sample
+            format!("{NATIVE_CAMERA_DEEP_LINK_PREFIX}{sample}")
         );
         assert_eq!(
             PairingProfile::BusinessAndroid.format_qr_payload(sample),
-            sample
+            format!("{NATIVE_CAMERA_DEEP_LINK_PREFIX}{sample}")
         );
         let short = "2@ref,noisePub==,1";
         assert_eq!(
             PairingProfile::AndroidCompanion.format_qr_payload(short),
-            short
+            format!("{NATIVE_CAMERA_DEEP_LINK_PREFIX}{short}")
         );
     }
 
@@ -511,12 +537,12 @@ mod tests {
         let android_h = PairingProfile::AndroidHybrid.client_profile();
         assert_eq!(android_h.user_agent_platform, UserAgentPlatform::ANDROID);
         assert!(android_h.include_web_info);
-        assert!(android_h.passive_login);
+        assert!(!android_h.passive_login);
 
         let ios_h = PairingProfile::IosHybrid.client_profile();
         assert_eq!(ios_h.user_agent_platform, UserAgentPlatform::IOS);
         assert!(ios_h.include_web_info);
-        assert!(ios_h.passive_login);
+        assert!(!ios_h.passive_login);
 
         let biz = PairingProfile::BusinessAndroid.client_profile();
         assert_eq!(biz.user_agent_platform, UserAgentPlatform::SMB_ANDROID);

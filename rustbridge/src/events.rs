@@ -29,6 +29,40 @@ async fn resolve_chat_alt_jid(client: &Client, jid: &Jid) -> String {
     }
 }
 
+/// Privacy-safe wire summary of a `LoggedOut` stanza (tag, numeric code/reason, conflict type).
+fn format_logged_out_wire_detail(out: &whatsapp_rust::types::events::LoggedOut) -> String {
+    let Some(raw) = out.raw.as_ref() else {
+        return format!("{:?}", out.reason);
+    };
+    let tag = match raw.tag.as_ref() {
+        "stream:error" => "stream:error",
+        "failure" => "failure",
+        _ => "other",
+    };
+    let code = raw
+        .attrs()
+        .optional_string("code")
+        .or_else(|| raw.attrs().optional_string("reason"))
+        .filter(|v| !v.is_empty() && v.len() <= 4 && v.bytes().all(|b| b.is_ascii_digit()))
+        .map(std::borrow::Cow::into_owned)
+        .unwrap_or_else(|| "none".to_string());
+    let conflict = match raw
+        .get_optional_child("conflict")
+        .and_then(|n| n.attrs().optional_string("type"))
+        .as_deref()
+    {
+        Some("device_removed") => "device_removed",
+        Some("replaced") => "replaced",
+        Some(other) if !other.is_empty() => "other",
+        _ => "none",
+    };
+    if conflict != "none" {
+        format!("{tag} {code} ({conflict})")
+    } else {
+        format!("{tag} {code}")
+    }
+}
+
 /// Translates `whatsapp-rust` SDK events into Wupp's JSON event stream.
 pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, client: Arc<Client>) {
     match &*event {
@@ -58,17 +92,57 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.emit_log(format!("Pairing code error: {}", err.error));
         }
         Event::PairSuccess(ok) => {
+            // Do NOT emit CONNECTED yet — WhatsApp immediately sends stream:error 515 to restart
+            // the stream with a login payload. Emit PAIRED so the UI shows "Finishing link..." and
+            // waits cleanly for Event::Connected before sending presence or post-connect IQs.
             runtime.logged_in.store(true, Ordering::SeqCst);
             let own_jid = canonical_jid_str(&ok.id.to_string());
             let profile = current_pairing_profile();
+            runtime.emit_log(format!(
+                "PairSuccess (profile={}, primary_platform={}) — awaiting 515 reconnect",
+                profile.wire_name(),
+                ok.platform
+            ));
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
-                    "state": "CONNECTED",
+                    "state": "PAIRED",
                     "ownJid": own_jid,
-                    "isLoggedIn": true,
+                    "isLoggedIn": false,
                     "pairingProfile": profile.wire_name(),
                     "primaryPlatform": ok.platform,
+                }),
+            );
+        }
+        Event::PairError(err) => {
+            let profile = current_pairing_profile();
+            runtime.emit_log(format!(
+                "PairError (profile={}, primary_platform={}): {}",
+                profile.wire_name(),
+                err.platform,
+                err.error
+            ));
+            runtime.emit_json(
+                "CONNECTION_STATE",
+                json!({
+                    "state": "PAIR_ERROR",
+                    "reason": err.error,
+                    "primaryPlatform": err.platform,
+                    "pairingProfile": profile.wire_name(),
+                    "isLoggedIn": false,
+                }),
+            );
+        }
+        Event::PairingQrCodesExhausted(ex) => {
+            runtime.emit_log(format!(
+                "QR batch exhausted (disconnected={}) — requesting fresh pairing session",
+                ex.disconnected
+            ));
+            runtime.emit_json(
+                "QR_EXHAUSTED",
+                json!({
+                    "disconnected": ex.disconnected,
+                    "pairingProfile": current_pairing_profile().wire_name(),
                 }),
             );
         }
@@ -94,6 +168,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             } else {
                 own_lid.clone()
             };
+            let profile = current_pairing_profile();
 
             runtime.emit_json(
                 "CONNECTION_STATE",
@@ -102,6 +177,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                     "ownJid": own_jid,
                     "ownLid": own_lid,
                     "isLoggedIn": logged,
+                    "pairingProfile": profile.wire_name(),
                 }),
             );
 
@@ -125,7 +201,9 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                 }
             }
 
-            if runtime.ghost_presence.load(Ordering::Relaxed) {
+            if runtime.ghost_presence.load(Ordering::Relaxed)
+                && !profile.client_profile().passive_login
+            {
                 let _ = client.presence().set(PresenceStatus::Unavailable).await;
             }
         }
@@ -144,14 +222,24 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.logged_in.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
+            let profile = current_pairing_profile();
+            let wire_detail = format_logged_out_wire_detail(out);
+            runtime.emit_log(format!(
+                "LoggedOut (profile={}, on_connect={}, reason={:?}, wire={wire_detail})",
+                profile.wire_name(),
+                out.on_connect,
+                out.reason
+            ));
             if !runtime.shutting_down.load(Ordering::Acquire) {
                 runtime.emit_json(
                     "CONNECTION_STATE",
                     json!({
                         "state": "LOGGED_OUT",
                         "reason": format!("{:?}", out.reason),
+                        "wireDetail": wire_detail,
+                        "onConnect": out.on_connect,
                         "isLoggedIn": false,
-                        "pairingProfile": current_pairing_profile().wire_name(),
+                        "pairingProfile": profile.wire_name(),
                     }),
                 );
             }
@@ -212,6 +300,13 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             } else {
                 "CONNECT_FAILURE"
             };
+            let profile = current_pairing_profile();
+            runtime.emit_log(format!(
+                "ConnectFailure (profile={}, reason={:?}, msg={})",
+                profile.wire_name(),
+                cf.reason,
+                cf.message.as_deref().unwrap_or("")
+            ));
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
@@ -219,6 +314,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                     "reason": format!("{:?}", cf.reason),
                     "message": cf.message.as_deref().unwrap_or(""),
                     "shouldReconnect": cf.reason.should_reconnect(),
+                    "pairingProfile": profile.wire_name(),
                     "isLoggedIn": runtime.logged_in.load(Ordering::Relaxed),
                 }),
             );
@@ -651,7 +747,9 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             }
         }
         Event::SelfPushNameUpdated(_) => {
-            if runtime.ghost_presence.load(Ordering::Relaxed) {
+            if runtime.ghost_presence.load(Ordering::Relaxed)
+                && !current_pairing_profile().client_profile().passive_login
+            {
                 let _ = client.presence().set(PresenceStatus::Unavailable).await;
             }
         }
