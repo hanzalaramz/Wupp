@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 🛠️ Fixes
+- Updated the Rust WhatsApp engine (`f047b487`) to fix downloading re-uploaded media after a media retry and speed up protobuf builds.
+
 ## [0.4.1-pre.1] - 2026-11-28
 
 ### ✨ Features

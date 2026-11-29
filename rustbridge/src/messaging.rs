@@ -1137,14 +1137,29 @@ async fn download_and_save_media(
                     };
                     if let Ok(MediaRetryResult::Success {
                         direct_path: new_path,
+                        ..
                     }) = client.media_reupload().request(&reupload_req).await
                     {
-                        let mut updated = meta.clone();
-                        updated.direct_path = new_path;
-                        client
-                            .download(&updated, DownloadLimits::default())
-                            .await
-                            .map_err(|e2| format!("download failed after reupload: {e2}"))?
+                        if let Ok(reupload_params) = whatsapp_rust::download::DownloadParams::reupload(
+                            new_path.clone(),
+                            &meta.media_key,
+                            &meta.file_sha256,
+                            u64::try_from(meta.file_length).unwrap_or(0),
+                            meta.media_type(),
+                        ) {
+                            client
+                                .download(&reupload_params, DownloadLimits::default())
+                                .await
+                                .map_err(|e2| format!("download failed after reupload: {e2}"))?
+                        } else {
+                            let mut updated = meta.clone();
+                            updated.direct_path = new_path;
+                            updated.file_enc_sha256.clear();
+                            client
+                                .download(&updated, DownloadLimits::default())
+                                .await
+                                .map_err(|e2| format!("download failed after reupload: {e2}"))?
+                        }
                     } else {
                         return Err("media download & reupload failed".to_string());
                     }
