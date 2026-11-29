@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.1-pre.4] - 2026-11-29
+
 ### 🛠️ Fixes
 - Fixed View Once QR pairing dropping right after scanning by waiting for WhatsApp's post-pair reconnect before syncing, aligning mobile/Business QR and handshake profiles, auto-refreshing expired QR sessions, and showing the exact disconnect code on fallback.
 
