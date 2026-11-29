@@ -330,6 +330,7 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
 /// devices never hang), followed by full Bot & SQLite handle teardown so `wa_rust.db` can be
 /// cleanly wiped with zero session residue.
 pub async fn logout_and_shutdown_client(runtime: &BridgeRuntime) {
+    runtime.shutting_down.store(true, Ordering::SeqCst);
     if let Some(client) = runtime.client_arc() {
         let snap = client.persistence_manager().get_device_snapshot();
         if snap.pn.is_some() || snap.lid.is_some() {

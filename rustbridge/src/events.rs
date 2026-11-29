@@ -144,15 +144,17 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.logged_in.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
-            runtime.emit_json(
-                "CONNECTION_STATE",
-                json!({
-                    "state": "LOGGED_OUT",
-                    "reason": format!("{:?}", out.reason),
-                    "isLoggedIn": false,
-                    "pairingProfile": current_pairing_profile().wire_name(),
-                }),
-            );
+            if !runtime.shutting_down.load(Ordering::Acquire) {
+                runtime.emit_json(
+                    "CONNECTION_STATE",
+                    json!({
+                        "state": "LOGGED_OUT",
+                        "reason": format!("{:?}", out.reason),
+                        "isLoggedIn": false,
+                        "pairingProfile": current_pairing_profile().wire_name(),
+                    }),
+                );
+            }
         }
         Event::StreamReplaced(_) => {
             runtime.connected.store(false, Ordering::SeqCst);
