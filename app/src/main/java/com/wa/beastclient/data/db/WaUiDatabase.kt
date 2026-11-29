@@ -23,7 +23,7 @@ import java.io.File
         ContactEntity::class,
         MessageReactionEntity::class
     ],
-    version = 9,
+    version = 10,
     exportSchema = true
 )
 abstract class WaUiDatabase : RoomDatabase() {
@@ -126,6 +126,16 @@ abstract class WaUiDatabase : RoomDatabase() {
             }
         }
 
+        internal val MIGRATION_9_10 = object : Migration(9, 10) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_sender_jid` ON `messages` (`sender_jid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_messages_quoted_sender` ON `messages` (`quoted_sender`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_message_reactions_actor` ON `message_reactions` (`actor`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_statuses_sender_jid` ON `statuses` (`sender_jid`)")
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_group_receipts_participant_jid` ON `group_receipts` (`participant_jid`)")
+            }
+        }
+
         fun getInstance(context: Context): WaUiDatabase {
             AccountManager.init(context)
             return INSTANCE ?: synchronized(this) {
@@ -142,7 +152,8 @@ abstract class WaUiDatabase : RoomDatabase() {
                         MIGRATION_5_6,
                         MIGRATION_6_7,
                         MIGRATION_7_8,
-                        MIGRATION_8_9
+                        MIGRATION_8_9,
+                        MIGRATION_9_10
                     )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .addCallback(object : Callback() {

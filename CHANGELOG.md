@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+## [0.4.2] - 2026-11-29
+
+### ⚡ Improvements
+- Added local database indexes and skipped unchanged contact re-writes so app restarts, contact syncs, and chat updates run smoothly.
+
+### 🛠️ Fixes
+- Fixed incoming messages stalling for 10–15 minutes after app updates or reconnecting while the app already showed `Live`.
+
 ## [0.4.1] - 2026-11-29
 
 ### ✨ Features

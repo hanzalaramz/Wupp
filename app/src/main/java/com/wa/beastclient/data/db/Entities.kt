@@ -86,7 +86,9 @@ data class ChatEntity(
     indices = [
         Index(value = ["chat_jid", "timestamp"]),
         Index(value = ["is_view_once", "timestamp"]),
-        Index(value = ["chat_jid", "is_pinned"])
+        Index(value = ["chat_jid", "is_pinned"]),
+        Index(value = ["sender_jid"]),
+        Index(value = ["quoted_sender"])
     ]
 )
 data class MessageEntity(
@@ -181,7 +183,10 @@ data class MessageFtsEntity(
 @Entity(
     tableName = "message_reactions",
     primaryKeys = ["message_id", "actor"],
-    indices = [Index(value = ["message_id"])]
+    indices = [
+        Index(value = ["message_id"]),
+        Index(value = ["actor"])
+    ]
 )
 data class MessageReactionEntity(
     @ColumnInfo(name = "message_id")
@@ -216,7 +221,10 @@ data class MessageEditEntity(
 
 @Entity(
     tableName = "statuses",
-    indices = [Index(value = ["timestamp"])]
+    indices = [
+        Index(value = ["timestamp"]),
+        Index(value = ["sender_jid"])
+    ]
 )
 data class StatusEntity(
     @PrimaryKey
@@ -295,7 +303,8 @@ data class PrivacyRuleEntity(
 
 @Entity(
     tableName = "group_receipts",
-    primaryKeys = ["message_id", "participant_jid"]
+    primaryKeys = ["message_id", "participant_jid"],
+    indices = [Index(value = ["participant_jid"])]
 )
 data class GroupReceiptEntity(
     @ColumnInfo(name = "message_id")

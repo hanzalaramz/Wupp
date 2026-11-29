@@ -166,6 +166,29 @@ internal fun resolveEngineReadyBridgeStatus(
     )
 }
 
+internal enum class RealtimeEventRoute {
+    CALL,
+    SYNC,
+    MEDIA,
+    REALTIME
+}
+
+/** Routes heavy background sync & alias maintenance off the live message channel. */
+internal fun resolveEventChannelRoute(eventType: String): RealtimeEventRoute = when (eventType) {
+    "CALL_INCOMING",
+    "CALL_STATE_UPDATE",
+    "CALL_VIDEO_STATE",
+    "CALL_KEYFRAME_NEEDED",
+    "CALL_TERMINATED",
+    "CALL_ACCEPTED_ELSEWHERE" -> RealtimeEventRoute.CALL
+    "HISTORY_SYNC_BATCH",
+    "CONTACTS_SYNC_BATCH",
+    "LID_PN_MAPPINGS" -> RealtimeEventRoute.SYNC
+    "MEDIA_DOWNLOADED",
+    "MEDIA_DOWNLOAD_STATUS" -> RealtimeEventRoute.MEDIA
+    else -> RealtimeEventRoute.REALTIME
+}
+
 /**
  * Persistent remoteMessaging foreground service hosting the Rust whatsapp-rust bridge,
  * ordered event Channel consumer, sync WakeLock, and network switch socket resetter.
@@ -227,6 +250,22 @@ class WaRealtimeService : Service() {
     private val pendingPins = ConcurrentHashMap<String, JSONObject>()
     private val pendingRevokes = ConcurrentHashMap<String, JSONObject>()
     private val chatAliasToCanonical = ConcurrentHashMap<String, String>()
+    private val verifiedCleanDuplicateLids = ConcurrentHashMap.newKeySet<String>()
+
+    private fun markDuplicateLidCleaned(lidJid: String) {
+        if (lidJid.isBlank()) return
+        if (verifiedCleanDuplicateLids.size >= 4096 && !verifiedCleanDuplicateLids.contains(lidJid)) {
+            verifiedCleanDuplicateLids.clear()
+        }
+        verifiedCleanDuplicateLids.add(lidJid)
+    }
+
+    private suspend fun mergeDuplicateAliasIfUnverified(canonicalJid: String, duplicateJid: String) {
+        if (duplicateJid.isBlank() || canonicalJid.isBlank() || canonicalJid == duplicateJid) return
+        if (verifiedCleanDuplicateLids.contains(duplicateJid)) return
+        dao.mergeDuplicateChatAlias(canonicalJid = canonicalJid, duplicateJid = duplicateJid)
+        markDuplicateLidCleaned(duplicateJid)
+    }
 
     private suspend fun canonicalizeAndMergeAlias(rawJid: String, rawAltJid: String): String {
         val jid = stripJidDevice(rawJid)
@@ -242,7 +281,7 @@ class WaRealtimeService : Service() {
                 .filter { it.isNotBlank() && it != META_AI_BOT_JID }
                 .distinct()
                 .forEach { dup ->
-                    dao.mergeDuplicateChatAlias(canonicalJid = META_AI_BOT_JID, duplicateJid = dup)
+                    mergeDuplicateAliasIfUnverified(canonicalJid = META_AI_BOT_JID, duplicateJid = dup)
                     if (activeChatJid.value == dup) activeChatJid.value = META_AI_BOT_JID
                 }
             pushnameCache[META_AI_BOT_JID] = "Meta AI"
@@ -251,14 +290,14 @@ class WaRealtimeService : Service() {
         val mapped = when {
             jid.endsWith("@lid") && alt.endsWith("@s.whatsapp.net") -> {
                 rememberAndPersistAlias(applicationContext, lidJid = jid, pnJid = alt)
-                dao.mergeDuplicateChatAlias(canonicalJid = alt, duplicateJid = jid)
+                mergeDuplicateAliasIfUnverified(canonicalJid = alt, duplicateJid = jid)
                 pushnameCache[jid]?.let { n -> rememberPushname(alt, n) }
                 if (activeChatJid.value == jid) activeChatJid.value = alt
                 alt
             }
             jid.endsWith("@s.whatsapp.net") && alt.endsWith("@lid") -> {
                 rememberAndPersistAlias(applicationContext, lidJid = alt, pnJid = jid)
-                dao.mergeDuplicateChatAlias(canonicalJid = jid, duplicateJid = alt)
+                mergeDuplicateAliasIfUnverified(canonicalJid = jid, duplicateJid = alt)
                 pushnameCache[alt]?.let { n -> rememberPushname(jid, n) }
                 if (activeChatJid.value == alt) activeChatJid.value = jid
                 jid
@@ -266,7 +305,7 @@ class WaRealtimeService : Service() {
             else -> {
                 val cached = persistedLidToPn[jid] ?: chatAliasToCanonical[jid]
                 if (cached != null && cached != jid) {
-                    dao.mergeDuplicateChatAlias(canonicalJid = cached, duplicateJid = jid)
+                    mergeDuplicateAliasIfUnverified(canonicalJid = cached, duplicateJid = jid)
                     if (activeChatJid.value == jid) activeChatJid.value = cached
                     cached
                 } else {
@@ -279,23 +318,39 @@ class WaRealtimeService : Service() {
 
     private suspend fun handleLidPnMappings(json: JSONObject) {
         val arr = json.optJSONArray("mappings") ?: return
+        val pairs = ArrayList<Pair<String, String>>(arr.length())
         for (i in 0 until arr.length()) {
             val item = arr.optJSONObject(i) ?: continue
             val pn = stripJidDevice(item.optString("pn"))
             val lid = stripJidDevice(item.optString("lid"))
             if (pn.endsWith("@s.whatsapp.net") && lid.endsWith("@lid")) {
-                rememberAndPersistAlias(applicationContext, lidJid = lid, pnJid = pn)
-                dao.mergeDuplicateChatAlias(canonicalJid = pn, duplicateJid = lid)
+                pairs.add(lid to pn)
                 if (activeChatJid.value == lid) activeChatJid.value = pn
             }
+        }
+        if (pairs.isEmpty()) return
+        rememberAndPersistAliases(applicationContext, pairs)
+
+        val unverified = pairs.filter { (lid, _) -> !verifiedCleanDuplicateLids.contains(lid) }
+        if (unverified.isEmpty()) return
+        val localLids = dao.collectLocalLidJids()
+        for ((lid, pn) in unverified) {
+            if (localLids.contains(lid)) {
+                dao.mergeDuplicateChatAlias(canonicalJid = pn, duplicateJid = lid)
+            }
+            markDuplicateLidCleaned(lid)
         }
     }
 
     private suspend fun healDuplicateLidChatsLocally(queryRustBridge: Boolean) {
         loadPersistedAliases(applicationContext)
-        for ((lid, pn) in persistedLidToPn.entries.toList()) {
-            if (lid.endsWith("@lid") && pn.endsWith("@s.whatsapp.net")) {
-                dao.mergeDuplicateChatAlias(canonicalJid = pn, duplicateJid = lid)
+        val localLids = dao.collectLocalLidJids()
+        if (localLids.isNotEmpty()) {
+            for ((lid, pn) in persistedLidToPn.entries.toList()) {
+                if (lid.endsWith("@lid") && pn.endsWith("@s.whatsapp.net") && localLids.contains(lid)) {
+                    dao.mergeDuplicateChatAlias(canonicalJid = pn, duplicateJid = lid)
+                    markDuplicateLidCleaned(lid)
+                }
             }
         }
         val allChatsSnapshot = dao.getAllChatsOnce()
@@ -308,43 +363,37 @@ class WaRealtimeService : Service() {
         if (metaDupJids.isNotEmpty()) {
             metaDupJids.forEach { dup ->
                 dao.mergeDuplicateChatAlias(canonicalJid = META_AI_BOT_JID, duplicateJid = dup)
+                markDuplicateLidCleaned(dup)
                 if (activeChatJid.value == dup) activeChatJid.value = META_AI_BOT_JID
             }
             dao.updateChatName(META_AI_BOT_JID, "Meta AI", overwrite = true)
         }
         if (!queryRustBridge) return
-        val lidJids = linkedSetOf<String>()
-        dao.getAllChatsOnce()
-            .asSequence()
-            .map { stripJidDevice(it.jid) }
-            .filter { it.endsWith("@lid") }
-            .forEach { lidJids.add(it) }
-        runCatching { dao.getDistinctLidGroupReceiptParticipants(200) }
-            .getOrDefault(emptyList())
-            .forEach { lidJids.add(stripJidDevice(it)) }
-        runCatching { dao.getDistinctLidMessageSenders(200) }
-            .getOrDefault(emptyList())
-            .forEach { lidJids.add(stripJidDevice(it)) }
-        runCatching { dao.getDistinctLidReactionActors(200) }
-            .getOrDefault(emptyList())
-            .forEach { lidJids.add(stripJidDevice(it)) }
-        runCatching { dao.getDistinctLidStatusSenders(200) }
-            .getOrDefault(emptyList())
-            .forEach { lidJids.add(stripJidDevice(it)) }
-        if (lidJids.isEmpty()) return
+        val unresolvedLids = localLids.asSequence()
+            .map { stripJidDevice(it) }
+            .filter { it.endsWith("@lid") && !persistedLidToPn.containsKey(it) }
+            .take(250)
+            .toList()
+        if (unresolvedLids.isEmpty()) return
         val rawAliases = runCatching {
-            Whatsbridge.resolveLocalDmAliasesJson(lidJids.take(250).joinToString(","))
+            Whatsbridge.resolveLocalDmAliasesJson(unresolvedLids.joinToString(","))
         }.getOrDefault("{}")
         val obj = runCatching { JSONObject(rawAliases) }.getOrNull() ?: return
+        val resolvedPairs = ArrayList<Pair<String, String>>()
         val keys = obj.keys()
         while (keys.hasNext()) {
             val lid = stripJidDevice(keys.next())
             val pn = stripJidDevice(obj.optString(lid))
             if (lid.endsWith("@lid") && pn.endsWith("@s.whatsapp.net")) {
-                rememberAndPersistAlias(applicationContext, lidJid = lid, pnJid = pn)
-                dao.mergeDuplicateChatAlias(canonicalJid = pn, duplicateJid = lid)
-                if (activeChatJid.value == lid) activeChatJid.value = pn
+                resolvedPairs.add(lid to pn)
             }
+        }
+        if (resolvedPairs.isEmpty()) return
+        rememberAndPersistAliases(applicationContext, resolvedPairs)
+        for ((lid, pn) in resolvedPairs) {
+            dao.mergeDuplicateChatAlias(canonicalJid = pn, duplicateJid = lid)
+            markDuplicateLidCleaned(lid)
+            if (activeChatJid.value == lid) activeChatJid.value = pn
         }
     }
 
@@ -586,6 +635,7 @@ class WaRealtimeService : Service() {
         pendingPins.clear()
         pendingRevokes.clear()
         chatAliasToCanonical.clear()
+        verifiedCleanDuplicateLids.clear()
         lastWatchdogReconnectMs = 0L
         watchdogConsecutiveFailures = 0
         nextEphemeralExpiryMs = null
@@ -839,16 +889,11 @@ class WaRealtimeService : Service() {
                         }
                         return@NativeBridgeCallback
                     }
-                    val target = when (eventType) {
-                        "CALL_INCOMING",
-                        "CALL_STATE_UPDATE",
-                        "CALL_VIDEO_STATE",
-                        "CALL_KEYFRAME_NEEDED",
-                        "CALL_TERMINATED",
-                        "CALL_ACCEPTED_ELSEWHERE" -> callChannel
-                        "HISTORY_SYNC_BATCH", "CONTACTS_SYNC_BATCH" -> syncChannel
-                        "MEDIA_DOWNLOADED", "MEDIA_DOWNLOAD_STATUS" -> mediaChannel
-                        else -> realtimeChannel
+                    val target = when (resolveEventChannelRoute(eventType)) {
+                        RealtimeEventRoute.CALL -> callChannel
+                        RealtimeEventRoute.SYNC -> syncChannel
+                        RealtimeEventRoute.MEDIA -> mediaChannel
+                        RealtimeEventRoute.REALTIME -> realtimeChannel
                     }
                     target.trySend(eventType to payloadJson)
                 }
@@ -1137,11 +1182,15 @@ class WaRealtimeService : Service() {
                     val name = item.optString("name").trim()
                     val canonicalJid = if (altJid.isNotBlank()) canonicalizeAndMergeAlias(jid, altJid) else (chatAliasToCanonical[jid] ?: jid)
                     if (canonicalJid.isNotBlank() && DeviceContactFallbackResolver.isUsableDisplayName(name, canonicalJid, altJid)) {
-                        pushnameCache[canonicalJid] = name
+                        val prevName = pushnameCache.put(canonicalJid, name)
                         val existingChat = dao.getChat(canonicalJid)
                         val shouldOverwrite = existingChat != null && DeviceContactFallbackResolver.isServerNameMissing(existingChat.name, canonicalJid, altJid)
-                        dao.updateChatName(canonicalJid, name, overwrite = shouldOverwrite)
-                        propagateStatusAndSenderName(canonicalJid, name, overwriteStatus = false)
+                        if (shouldOverwrite) {
+                            dao.updateChatName(canonicalJid, name, overwrite = true)
+                        }
+                        if (prevName != name) {
+                            propagateStatusAndSenderName(canonicalJid, name, overwriteStatus = false)
+                        }
                         syncedContacts.add(
                             ContactEntity(
                                 jid = canonicalJid,
@@ -1152,13 +1201,15 @@ class WaRealtimeService : Service() {
                         )
                     }
                     if (jid != canonicalJid && jid.isNotBlank() && DeviceContactFallbackResolver.isUsableDisplayName(name, jid, altJid)) {
-                        pushnameCache[jid] = name
-                        propagateStatusAndSenderName(jid, name, overwriteStatus = false)
+                        if (pushnameCache.put(jid, name) != name) {
+                            propagateStatusAndSenderName(jid, name, overwriteStatus = false)
+                        }
                     }
                     if (altJid.isNotBlank() && DeviceContactFallbackResolver.isUsableDisplayName(name, altJid, canonicalJid)) {
-                        pushnameCache[altJid] = name
-                        dao.updateChatName(altJid, name, overwrite = false)
-                        propagateStatusAndSenderName(altJid, name, overwriteStatus = false)
+                        if (pushnameCache.put(altJid, name) != name) {
+                            dao.updateChatName(altJid, name, overwrite = false)
+                            propagateStatusAndSenderName(altJid, name, overwriteStatus = false)
+                        }
                     }
                 }
             }
@@ -2519,8 +2570,11 @@ class WaRealtimeService : Service() {
     private suspend fun handleContactsSyncBatch(json: JSONObject) {
         val arr = json.optJSONArray("contacts") ?: return
         val contactEntities = ArrayList<ContactEntity>(arr.length())
+        val existingContacts = dao.getAllContactsOnce().associateBy { it.jid }
+        val existingChats = dao.getAllChatsOnce().associateBy { it.jid }
         val now = System.currentTimeMillis()
         val preferPhonebook = DeviceContactFallbackResolver.isPreferPhonebookEnabled()
+        var namesChanged = false
         for (i in 0 until arr.length()) {
             val item = arr.optJSONObject(i) ?: continue
             val rawJid = item.optString("jid")
@@ -2537,28 +2591,53 @@ class WaRealtimeService : Service() {
             if (canonicalJid.isNotBlank() && DeviceContactFallbackResolver.isUsableDisplayName(effectiveName, canonicalJid, altJid)) {
                 DeviceContactFallbackResolver.recordServerNameBackup(applicationContext, canonicalJid, serverName)
                 pushnameCache[canonicalJid] = effectiveName
-                val existingChat = dao.getChat(canonicalJid)
+                val existingChat = existingChats[canonicalJid]
+                val existingContact = existingContacts[canonicalJid]
                 val overwrite = effectiveIsSaved || (existingChat != null && DeviceContactFallbackResolver.isServerNameMissing(existingChat.name, canonicalJid, altJid))
-                dao.updateChatName(canonicalJid, effectiveName, overwrite = overwrite)
-                propagateStatusAndSenderName(canonicalJid, effectiveName, overwriteStatus = effectiveIsSaved)
-                contactEntities.add(
-                    ContactEntity(
-                        jid = canonicalJid,
-                        name = effectiveName,
-                        isSaved = effectiveIsSaved,
-                        updatedAt = now
+                val nameChanged = existingContact?.name != effectiveName
+                if (existingChat != null && overwrite && existingChat.name != effectiveName) {
+                    dao.updateChatName(canonicalJid, effectiveName, overwrite = true)
+                    namesChanged = true
+                }
+                if (nameChanged) {
+                    propagateStatusAndSenderName(canonicalJid, effectiveName, overwriteStatus = effectiveIsSaved)
+                    namesChanged = true
+                }
+                if (existingContact == null ||
+                    existingContact.name != effectiveName ||
+                    (effectiveIsSaved && !existingContact.isSaved)
+                ) {
+                    contactEntities.add(
+                        ContactEntity(
+                            jid = canonicalJid,
+                            name = effectiveName,
+                            isSaved = effectiveIsSaved || (existingContact?.isSaved == true),
+                            updatedAt = now
+                        )
                     )
-                )
+                }
             }
             if (altJid.isNotBlank() && DeviceContactFallbackResolver.isUsableDisplayName(effectiveName, altJid, canonicalJid)) {
                 DeviceContactFallbackResolver.recordServerNameBackup(applicationContext, altJid, serverName)
                 pushnameCache[altJid] = effectiveName
-                dao.updateChatName(altJid, effectiveName, overwrite = effectiveIsSaved)
-                propagateStatusAndSenderName(altJid, effectiveName, overwriteStatus = effectiveIsSaved)
+                val existingAltChat = existingChats[altJid]
+                val existingAltContact = existingContacts[altJid]
+                if (existingAltChat != null && existingAltChat.name != effectiveName &&
+                    (effectiveIsSaved || DeviceContactFallbackResolver.isServerNameMissing(existingAltChat.name, altJid, canonicalJid))
+                ) {
+                    dao.updateChatName(altJid, effectiveName, overwrite = effectiveIsSaved)
+                    namesChanged = true
+                }
+                if (existingAltContact?.name != effectiveName) {
+                    propagateStatusAndSenderName(altJid, effectiveName, overwriteStatus = effectiveIsSaved)
+                    namesChanged = true
+                }
             }
         }
         if (contactEntities.isNotEmpty()) {
             dao.upsertContacts(contactEntities)
+        }
+        if (contactEntities.isNotEmpty() || namesChanged) {
             runCatching { healGroupLastSenderNames() }
         }
     }
@@ -3093,18 +3172,27 @@ class WaRealtimeService : Service() {
             }
         }
 
-        internal fun rememberAndPersistAlias(context: Context, lidJid: String, pnJid: String) {
-            val cleanLid = lidJid.trim()
-            val cleanPn = pnJid.trim()
-            if (!cleanLid.endsWith("@lid") || !cleanPn.endsWith("@s.whatsapp.net")) return
-            val existing = persistedLidToPn.put(cleanLid, cleanPn)
-            instance?.chatAliasToCanonical?.set(cleanLid, cleanPn)
-            if (existing != cleanPn) {
-                AccountManager.getScopedPreferences(context, ALIAS_PREFS_NAME)
-                    .edit()
-                    .putString(cleanLid, cleanPn)
-                    .apply()
+        internal fun rememberAndPersistAliases(context: Context, pairs: List<Pair<String, String>>) {
+            if (pairs.isEmpty()) return
+            var editor: android.content.SharedPreferences.Editor? = null
+            for ((lidJid, pnJid) in pairs) {
+                val cleanLid = lidJid.trim()
+                val cleanPn = pnJid.trim()
+                if (!cleanLid.endsWith("@lid") || !cleanPn.endsWith("@s.whatsapp.net")) continue
+                val existing = persistedLidToPn.put(cleanLid, cleanPn)
+                instance?.chatAliasToCanonical?.set(cleanLid, cleanPn)
+                if (existing != cleanPn) {
+                    val activeEditor = editor ?: AccountManager.getScopedPreferences(context, ALIAS_PREFS_NAME).edit().also {
+                        editor = it
+                    }
+                    activeEditor.putString(cleanLid, cleanPn)
+                }
             }
+            editor?.apply()
+        }
+
+        internal fun rememberAndPersistAlias(context: Context, lidJid: String, pnJid: String) {
+            rememberAndPersistAliases(context, listOf(lidJid to pnJid))
         }
 
         internal fun resetAliasesForAccountSwitch(context: Context) {

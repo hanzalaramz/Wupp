@@ -1180,11 +1180,64 @@ interface WaDao {
     @Query("SELECT DISTINCT sender_jid FROM messages WHERE sender_jid LIKE '%@lid' LIMIT :limit")
     suspend fun getDistinctLidMessageSenders(limit: Int = 200): List<String>
 
+    @Query("SELECT DISTINCT quoted_sender FROM messages WHERE quoted_sender LIKE '%@lid' LIMIT :limit")
+    suspend fun getDistinctLidQuotedSenders(limit: Int = 5000): List<String>
+
+    @Query("SELECT jid FROM chats WHERE jid LIKE '%@lid'")
+    suspend fun getAllLidChatJids(): List<String>
+
+    @Query("SELECT jid FROM contacts WHERE jid LIKE '%@lid'")
+    suspend fun getAllLidContactJids(): List<String>
+
+    @Query("SELECT DISTINCT jid FROM presence_logs WHERE jid LIKE '%@lid'")
+    suspend fun getAllLidPresenceJids(): List<String>
+
+    @Query("SELECT DISTINCT jid FROM profile_history WHERE jid LIKE '%@lid'")
+    suspend fun getAllLidProfileJids(): List<String>
+
+    @Query("SELECT DISTINCT jid FROM privacy_rules WHERE jid LIKE '%@lid'")
+    suspend fun getAllLidPrivacyJids(): List<String>
+
     @Query("SELECT DISTINCT actor FROM message_reactions WHERE actor LIKE '%@lid' LIMIT :limit")
     suspend fun getDistinctLidReactionActors(limit: Int = 200): List<String>
 
     @Query("SELECT DISTINCT sender_jid FROM statuses WHERE sender_jid LIKE '%@lid' LIMIT :limit")
     suspend fun getDistinctLidStatusSenders(limit: Int = 200): List<String>
+
+    /** Collects every `@lid` JID currently referenced in Room so bulk alias healing skips absent pairs. */
+    suspend fun collectLocalLidJids(): HashSet<String> {
+        val result = HashSet<String>()
+        result.addAll(getAllLidChatJids())
+        result.addAll(getAllLidContactJids())
+        result.addAll(getDistinctLidMessageSenders(100_000))
+        result.addAll(getDistinctLidQuotedSenders(100_000))
+        result.addAll(getDistinctLidGroupReceiptParticipants(100_000))
+        result.addAll(getDistinctLidReactionActors(100_000))
+        result.addAll(getDistinctLidStatusSenders(100_000))
+        result.addAll(getAllLidPresenceJids())
+        result.addAll(getAllLidProfileJids())
+        result.addAll(getAllLidPrivacyJids())
+        return result
+    }
+
+    @Query(
+        """
+        SELECT (
+            EXISTS(SELECT 1 FROM chats WHERE jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM contacts WHERE jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM messages WHERE chat_jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM messages WHERE sender_jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM messages WHERE quoted_sender = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM statuses WHERE sender_jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM presence_logs WHERE jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM profile_history WHERE jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM group_receipts WHERE participant_jid = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM message_reactions WHERE actor = :duplicateJid)
+            OR EXISTS(SELECT 1 FROM privacy_rules WHERE jid = :duplicateJid)
+        )
+        """
+    )
+    suspend fun hasAnyDuplicateAliasData(duplicateJid: String): Boolean
 
     @Query("SELECT * FROM message_reactions WHERE actor = :actor")
     suspend fun getReactionsForActor(actor: String): List<MessageReactionEntity>
@@ -1228,11 +1281,16 @@ interface WaDao {
     )
     suspend fun updateProfileHistoryContactName(jid: String, jidUser: String, name: String)
 
-    @Transaction
     suspend fun mergeDuplicateChatAlias(canonicalJid: String, duplicateJid: String) {
         if (canonicalJid.isBlank() || duplicateJid.isBlank() || canonicalJid == duplicateJid) return
         if (canonicalJid.endsWith("@g.us") || canonicalJid.endsWith("@newsletter") || canonicalJid == "status@broadcast") return
         if (duplicateJid.endsWith("@g.us") || duplicateJid.endsWith("@newsletter") || duplicateJid == "status@broadcast") return
+        if (!hasAnyDuplicateAliasData(duplicateJid)) return
+        mergeDuplicateChatAliasInternal(canonicalJid, duplicateJid)
+    }
+
+    @Transaction
+    suspend fun mergeDuplicateChatAliasInternal(canonicalJid: String, duplicateJid: String) {
 
         val duplicate = getChat(duplicateJid)
         val canonical = getChat(canonicalJid)
