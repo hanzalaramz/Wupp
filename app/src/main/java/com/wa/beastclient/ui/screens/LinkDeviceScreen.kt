@@ -1,8 +1,5 @@
 package com.wa.beastclient.ui.screens
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.widget.Toast
@@ -14,8 +11,6 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -32,34 +27,28 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.BrightnessHigh
 import androidx.compose.material.icons.rounded.ContentCopy
+import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material.icons.rounded.Share
-import androidx.compose.material.icons.rounded.Visibility
-import androidx.compose.material.icons.rounded.WarningAmber
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.ButtonGroupDefaults
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
-import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.LoadingIndicator
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.ToggleButton
+import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -70,6 +59,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.platform.LocalContext
@@ -88,16 +78,11 @@ import com.wa.beastclient.R
 import com.wa.beastclient.core.service.BridgeStatus
 import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.accounts.WuppAccount
-import com.wa.beastclient.domain.stealth.ViewOncePairingProfile
 import com.wa.beastclient.ui.components.AccountSwitcherSheet
-import com.wa.beastclient.ui.components.isQrOnlyPairingRequired
-import com.wa.beastclient.ui.components.resolveQrRemainingSeconds
-import com.wa.beastclient.ui.components.sharePairingQrImage
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
-import kotlinx.coroutines.delay
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun LinkDeviceScreen(
     bridgeStatus: BridgeStatus,
@@ -109,11 +94,7 @@ fun LinkDeviceScreen(
     onSwitchAccount: (String) -> Unit = {},
     onAddAccount: (String) -> Unit = {},
     onRenameAccount: (String, String) -> Unit = { _, _ -> },
-    onRemoveAccount: (String) -> Unit = {},
-    viewOncePairingProfile: ViewOncePairingProfile = ViewOncePairingProfile.STANDARD,
-    isSwitchingPairingProfile: Boolean = false,
-    onSelectViewOncePairingProfile: (ViewOncePairingProfile) -> Unit = {},
-    onDismissViewOnceWarnings: () -> Unit = {}
+    onRemoveAccount: (String) -> Unit = {}
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -121,77 +102,17 @@ fun LinkDeviceScreen(
     val clipboard = LocalClipboardManager.current
     var showAccountSwitcherSheet by remember { mutableStateOf(false) }
 
-    val isQrOnly = isQrOnlyPairingRequired(viewOncePairingProfile)
-
-    // 0 = QR code, 1 = Phone number (locked to 0 when View Once mode is active)
+    // 0 = QR code, 1 = Phone number
     var selectedMode by rememberSaveable { mutableIntStateOf(0) }
     var phoneInput by rememberSaveable { mutableStateOf("") }
     var requestedCode by rememberSaveable { mutableStateOf<String?>(null) }
     var awaitingCode by remember { mutableStateOf(false) }
-    var boostBrightness by remember { mutableStateOf(false) }
 
-    LaunchedEffect(isQrOnly) {
-        if (isQrOnly) {
-            selectedMode = 0
-            requestedCode = null
-            awaitingCode = false
-        }
-    }
+    val activePairCode = requestedCode?.takeIf { it.isNotBlank() }
+        ?: bridgeStatus.latestPairCode?.takeIf { it.isNotBlank() }
 
-    // Temporarily boost screen brightness for easier QR scanning, always restoring on exit.
-    DisposableEffect(boostBrightness) {
-        val activity = context.findActivity()
-        val window = activity?.window
-        val prevBrightness = window?.attributes?.screenBrightness
-        if (boostBrightness && window != null) {
-            val lp = window.attributes
-            lp.screenBrightness = 1.0f
-            window.attributes = lp
-        }
-        onDispose {
-            if (boostBrightness && window != null && prevBrightness != null) {
-                val lp = window.attributes
-                lp.screenBrightness = prevBrightness
-                window.attributes = lp
-            }
-        }
-    }
-
-    val activePairCode = if (isQrOnly) null else {
-        requestedCode?.takeIf { it.isNotBlank() }
-            ?: bridgeStatus.latestPairCode?.takeIf { it.isNotBlank() }
-    }
-
-    val qrAndroidBitmap = remember(bridgeStatus.latestQrCode) {
-        bridgeStatus.latestQrCode?.takeIf { it.isNotBlank() }?.let { generateQrBitmap(it, 640) }
-    }
-    val qrBitmap = remember(qrAndroidBitmap) { qrAndroidBitmap?.asImageBitmap() }
-
-    // Live 1-second countdown for the current QR rotation window.
-    var qrRemainingSecs by remember(bridgeStatus.latestQrReceivedAtMs, bridgeStatus.latestQrTimeoutSecs) {
-        mutableIntStateOf(
-            resolveQrRemainingSeconds(
-                receivedAtMs = bridgeStatus.latestQrReceivedAtMs,
-                timeoutSecs = bridgeStatus.latestQrTimeoutSecs,
-                nowMs = System.currentTimeMillis()
-            )
-        )
-    }
-    LaunchedEffect(bridgeStatus.latestQrCode, bridgeStatus.latestQrReceivedAtMs, bridgeStatus.latestQrTimeoutSecs) {
-        if (bridgeStatus.latestQrCode.isNullOrBlank() || bridgeStatus.latestQrReceivedAtMs <= 0L) {
-            qrRemainingSecs = 0
-            return@LaunchedEffect
-        }
-        while (true) {
-            val rem = resolveQrRemainingSeconds(
-                receivedAtMs = bridgeStatus.latestQrReceivedAtMs,
-                timeoutSecs = bridgeStatus.latestQrTimeoutSecs,
-                nowMs = System.currentTimeMillis()
-            )
-            qrRemainingSecs = rem
-            if (rem <= 0) break
-            delay(1_000L)
-        }
+    val qrBitmap = remember(bridgeStatus.latestQrCode) {
+        bridgeStatus.latestQrCode?.takeIf { it.isNotBlank() }?.let { generateQrImage(it, 520) }
     }
 
     Surface(
@@ -236,7 +157,7 @@ fun LinkDeviceScreen(
                 }
                 Spacer(modifier = Modifier.height(6.dp))
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Image(
                 painter = painterResource(R.drawable.wupp_logo),
@@ -246,7 +167,7 @@ fun LinkDeviceScreen(
                     .clip(RoundedCornerShape(16.dp))
             )
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(14.dp))
 
             Text(
                 text = stringResource(R.string.link_title),
@@ -268,270 +189,84 @@ fun LinkDeviceScreen(
 
             Spacer(modifier = Modifier.height(12.dp))
 
-            // Recovery card if WhatsApp logged out a View Once mobile pairing session
-            if (bridgeStatus.earlyKickAfterViewOncePair && viewOncePairingProfile.isViewOnceCompatible) {
-                val fallback = viewOncePairingProfile.nextFallback()
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFFFFB300).copy(alpha = if (colors.isDark) 0.14f else 0.12f))
-                        .border(1.dp, Color(0xFFFFB300).copy(alpha = 0.45f), RoundedCornerShape(16.dp))
-                        .padding(14.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(
-                            imageVector = Icons.Rounded.WarningAmber,
-                            contentDescription = null,
-                            tint = Color(0xFFFFB300),
-                            modifier = Modifier.size(18.dp)
-                        )
-                        Spacer(modifier = Modifier.width(8.dp))
-                        Text(
-                            text = "WhatsApp disconnected ${viewOncePairingProfile.shortTitle}",
-                            color = colors.textPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    }
-                    Text(
-                        text = buildString {
-                            if (!bridgeStatus.lastError.isNullOrBlank()) {
-                                append(bridgeStatus.lastError)
-                                append(". ")
-                            }
-                            append("Try the next fallback profile (or WA Business if your main phone runs WhatsApp Business), or return to Standard Mode.")
-                        },
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.5.sp
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        Button(
-                            onClick = { onSelectViewOncePairingProfile(fallback) },
-                            enabled = !isSwitchingPairingProfile,
-                            shape = RoundedCornerShape(100),
-                            colors = ButtonDefaults.buttonColors(
-                                containerColor = colors.accentGreen,
-                                contentColor = Color.White
-                            ),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = "Try ${fallback.shortTitle}",
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.SemiBold,
-                                maxLines = 1
-                            )
-                        }
-                        OutlinedButton(
-                            onClick = {
-                                onDismissViewOnceWarnings()
-                                onSelectViewOncePairingProfile(ViewOncePairingProfile.STANDARD)
-                            },
-                            enabled = !isSwitchingPairingProfile,
-                            shape = RoundedCornerShape(100),
-                            modifier = Modifier.weight(1f)
-                        ) {
-                            Text(
-                                text = "Standard Mode",
-                                color = colors.textPrimary,
-                                fontSize = 12.sp,
-                                fontWeight = FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
-                    }
-                }
-                Spacer(modifier = Modifier.height(12.dp))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(colors.brightGreen.copy(alpha = 0.12f))
+                    .border(1.dp, colors.brightGreen.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .padding(horizontal = 12.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.Info,
+                    contentDescription = null,
+                    tint = colors.brightGreen,
+                    modifier = Modifier.size(17.dp)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.link_companion_notice),
+                    color = colors.textSecondary,
+                    fontSize = 12.sp,
+                    lineHeight = 16.sp
+                )
             }
 
-            // View Once Compatible Mode (QR-Only) card right on the link screen
+            Spacer(modifier = Modifier.height(16.dp))
+
+            // Clean segmented pill control (QR code vs Phone number)
             val segBorder = if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.divider
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(16.dp))
                     .background(colors.elevatedBar)
-                    .border(0.8.dp, if (isQrOnly) colors.accentGreen.copy(alpha = 0.45f) else segBorder, RoundedCornerShape(16.dp))
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp)
+                    .border(0.65.dp, segBorder, RoundedCornerShape(16.dp))
+                    .padding(4.dp),
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable(enabled = !isSwitchingPairingProfile) {
-                            val next = if (isQrOnly) ViewOncePairingProfile.STANDARD else ViewOncePairingProfile.ANDROID_COMPANION
-                            onSelectViewOncePairingProfile(next)
-                        },
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.Visibility,
-                        contentDescription = null,
-                        tint = if (isQrOnly) colors.accentGreen else colors.textSecondary,
-                        modifier = Modifier.size(19.dp)
-                    )
-                    Spacer(modifier = Modifier.width(10.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = "View Once Mode (QR Only)",
-                            color = colors.textPrimary,
-                            fontSize = 13.5.sp,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                        Text(
-                            text = if (isQrOnly) {
-                                "${viewOncePairingProfile.title} · Phone code disabled"
-                            } else {
-                                "Turn on to receive live View Once photos & videos via QR"
-                            },
-                            color = colors.textSecondary,
-                            fontSize = 11.5.sp,
-                            lineHeight = 15.5.sp
-                        )
-                    }
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Switch(
-                        checked = isQrOnly,
-                        enabled = !isSwitchingPairingProfile,
-                        onCheckedChange = { checked ->
-                            val next = if (checked) ViewOncePairingProfile.ANDROID_COMPANION else ViewOncePairingProfile.STANDARD
-                            onSelectViewOncePairingProfile(next)
-                        },
-                        colors = SwitchDefaults.colors(
-                            checkedThumbColor = Color.White,
-                            checkedTrackColor = colors.accentGreen
-                        )
-                    )
-                }
-
-                if (isQrOnly) {
-                    FlowRow(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                val modes = listOf(
+                    Triple(0, Icons.Rounded.QrCode2, stringResource(R.string.link_mode_qr)),
+                    Triple(1, Icons.Rounded.PhoneAndroid, stringResource(R.string.link_mode_phone))
+                )
+                modes.forEach { (idx, icon, label) ->
+                    val active = selectedMode == idx
+                    Row(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clip(RoundedCornerShape(12.dp))
+                            .background(
+                                if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
+                                else Color.Transparent
+                            )
+                            .clickable { selectedMode = idx }
+                            .padding(vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
                     ) {
-                        ViewOncePairingProfile.VIEW_ONCE_PROFILES.forEach { profile ->
-                            val active = viewOncePairingProfile == profile
-                            Box(
-                                modifier = Modifier
-                                    .clip(RoundedCornerShape(100))
-                                    .background(
-                                        if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.24f else 0.16f)
-                                        else colors.appSurface
-                                    )
-                                    .border(
-                                        width = if (active) 1.dp else 0.7.dp,
-                                        color = if (active) colors.accentGreen else colors.divider,
-                                        shape = RoundedCornerShape(100)
-                                    )
-                                    .clickable(enabled = !isSwitchingPairingProfile && !active) {
-                                        onSelectViewOncePairingProfile(profile)
-                                    }
-                                    .padding(horizontal = 11.dp, vertical = 6.dp)
-                            ) {
-                                Text(
-                                    text = profile.shortTitle,
-                                    color = if (active) colors.accentGreen else colors.textSecondary,
-                                    fontSize = 12.sp,
-                                    fontWeight = if (active) FontWeight.Bold else FontWeight.Medium
-                                )
-                            }
-                        }
-                    }
-                    Text(
-                        text = viewOncePairingProfile.subtitle,
-                        color = colors.textSecondary,
-                        fontSize = 11.5.sp,
-                        lineHeight = 15.5.sp
-                    )
-                }
-            }
-
-            Spacer(modifier = Modifier.height(14.dp))
-
-            // Clean segmented pill control (QR code vs Phone number) — locked to QR when View Once mode is ON
-            if (isQrOnly) {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
-                        .background(colors.brightGreen.copy(alpha = 0.12f))
-                        .border(1.dp, colors.brightGreen.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
-                        .padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.QrCode2,
-                        contentDescription = null,
-                        tint = colors.brightGreen,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Text(
-                        text = "QR scan required for View Once mode. On a single phone? Tap Share QR below to display it on another screen.",
-                        color = colors.textSecondary,
-                        fontSize = 12.sp,
-                        lineHeight = 16.sp
-                    )
-                }
-            } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(colors.elevatedBar)
-                        .border(0.65.dp, segBorder, RoundedCornerShape(16.dp))
-                        .padding(4.dp),
-                    horizontalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    val modes = listOf(
-                        Triple(0, Icons.Rounded.QrCode2, stringResource(R.string.link_mode_qr)),
-                        Triple(1, Icons.Rounded.PhoneAndroid, stringResource(R.string.link_mode_phone))
-                    )
-                    modes.forEach { (idx, icon, label) ->
-                        val active = selectedMode == idx
-                        Row(
-                            modifier = Modifier
-                                .weight(1f)
-                                .clip(RoundedCornerShape(12.dp))
-                                .background(
-                                    if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
-                                    else Color.Transparent
-                                )
-                                .clickable { selectedMode = idx }
-                                .padding(vertical = 10.dp),
-                            horizontalArrangement = Arrangement.Center,
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Icon(
-                                imageVector = icon,
-                                contentDescription = null,
-                                tint = if (active) colors.accentGreen else colors.textSecondary,
-                                modifier = Modifier.size(17.dp)
-                            )
-                            Spacer(modifier = Modifier.width(6.dp))
-                            Text(
-                                text = label,
-                                color = if (active) colors.accentGreen else colors.textSecondary,
-                                fontSize = 13.5.sp,
-                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1
-                            )
-                        }
+                        Icon(
+                            imageVector = icon,
+                            contentDescription = null,
+                            tint = if (active) colors.accentGreen else colors.textSecondary,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = label,
+                            color = if (active) colors.accentGreen else colors.textSecondary,
+                            fontSize = 13.5.sp,
+                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                            maxLines = 1
+                        )
                     }
                 }
             }
 
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(22.dp))
 
             AnimatedContent(
-                targetState = if (isQrOnly) 0 else selectedMode,
+                targetState = selectedMode,
                 label = "link_mode"
             ) { mode ->
                 if (mode == 0) {
@@ -541,18 +276,14 @@ fun LinkDeviceScreen(
                     ) {
                         Box(
                             modifier = Modifier
-                                .size(258.dp)
-                                .clip(RoundedCornerShape(24.dp))
+                                .size(246.dp)
+                                .clip(RoundedCornerShape(22.dp))
                                 .background(Color.White)
-                                .border(
-                                    width = if (isQrOnly) 1.5.dp else 1.dp,
-                                    color = if (isQrOnly) colors.accentGreen.copy(alpha = 0.55f) else colors.divider,
-                                    shape = RoundedCornerShape(24.dp)
-                                )
+                                .border(1.dp, colors.divider, RoundedCornerShape(22.dp))
                                 .padding(14.dp),
                             contentAlignment = Alignment.Center
                         ) {
-                            if (qrBitmap != null && !isSwitchingPairingProfile && bridgeStatus.connectionState != "SWITCHING_PROFILE") {
+                            if (qrBitmap != null) {
                                 Image(
                                     bitmap = qrBitmap,
                                     contentDescription = "WhatsApp Link QR Code",
@@ -569,124 +300,57 @@ fun LinkDeviceScreen(
                                         modifier = Modifier.size(48.dp)
                                     )
                                     Text(
-                                        text = when {
-                                            isSwitchingPairingProfile || bridgeStatus.connectionState == "SWITCHING_PROFILE" ->
-                                                "Switching to ${viewOncePairingProfile.shortTitle}…"
-                                            !bridgeStatus.lastError.isNullOrBlank() ->
-                                                bridgeStatus.lastError
-                                            bridgeStatus.connectionState == "CONNECTED" || bridgeStatus.connectionState == "PAIRED" ->
-                                                "Finishing link..."
-                                            else ->
-                                                "Generating QR code..."
-                                        },
-                                        color = if (!bridgeStatus.lastError.isNullOrBlank() && !isSwitchingPairingProfile && bridgeStatus.connectionState != "SWITCHING_PROFILE") {
-                                            Color(0xFFB71C1C)
+                                        text = if (bridgeStatus.connectionState == "CONNECTED" || bridgeStatus.connectionState == "PAIRED") {
+                                            "Finishing link..."
                                         } else {
-                                            Color(0xFF3B4A54)
+                                            "Generating QR code..."
                                         },
-                                        fontSize = 12.5.sp,
-                                        fontWeight = FontWeight.Medium,
-                                        textAlign = TextAlign.Center
+                                        color = Color(0xFF3B4A54),
+                                        fontSize = 13.sp,
+                                        fontWeight = FontWeight.Medium
                                     )
                                 }
                             }
                         }
 
-                        // Live QR countdown bar
-                        if (qrBitmap != null && !isSwitchingPairingProfile && bridgeStatus.latestQrTimeoutSecs > 0) {
-                            val fraction = (qrRemainingSecs.toFloat() / bridgeStatus.latestQrTimeoutSecs.coerceAtLeast(1).toFloat())
-                                .coerceIn(0f, 1f)
-                            Spacer(modifier = Modifier.height(10.dp))
-                            Column(
-                                modifier = Modifier.width(236.dp),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                LinearProgressIndicator(
-                                    progress = { fraction },
-                                    color = if (qrRemainingSecs <= 4) Color(0xFFFFB300) else colors.accentGreen,
-                                    trackColor = colors.divider.copy(alpha = 0.4f),
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(4.dp)
-                                        .clip(RoundedCornerShape(100))
-                                )
-                                Text(
-                                    text = if (qrRemainingSecs > 0) {
-                                        "${viewOncePairingProfile.shortTitle} · Refreshes in ${qrRemainingSecs}s"
-                                    } else {
-                                        "Refreshing fresh QR code…"
-                                    },
-                                    color = colors.textSecondary,
-                                    fontSize = 11.5.sp,
-                                    fontWeight = FontWeight.Medium
-                                )
-                            }
-                        }
-
                         Spacer(modifier = Modifier.height(10.dp))
 
-                        // QR helper action bar: Reload, Brighten, Share QR
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            QrActionPill(
-                                icon = Icons.Rounded.Refresh,
-                                label = "Reload",
-                                active = false,
-                                enabled = !isSwitchingPairingProfile,
-                                onClick = onRefreshConnection
+                        TextButton(onClick = onRefreshConnection) {
+                            Icon(
+                                imageVector = Icons.Rounded.Refresh,
+                                contentDescription = null,
+                                tint = colors.accentGreen,
+                                modifier = Modifier.size(16.dp)
                             )
-                            QrActionPill(
-                                icon = Icons.Rounded.BrightnessHigh,
-                                label = if (boostBrightness) "Bright On" else "Brighten",
-                                active = boostBrightness,
-                                enabled = true,
-                                onClick = { boostBrightness = !boostBrightness }
-                            )
-                            QrActionPill(
-                                icon = Icons.Rounded.Share,
-                                label = "Share QR",
-                                active = false,
-                                enabled = qrAndroidBitmap != null && !isSwitchingPairingProfile,
-                                onClick = {
-                                    qrAndroidBitmap?.let { bmp ->
-                                        sharePairingQrImage(context, bmp, viewOncePairingProfile.shortTitle)
-                                    }
-                                }
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = "Reload QR",
+                                color = colors.accentGreen,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.SemiBold
                             )
                         }
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        Spacer(modifier = Modifier.height(8.dp))
 
                         StepInstructionsCard(
-                            steps = if (isQrOnly) {
-                                listOf(
-                                    "1. Open WhatsApp on your primary phone.",
-                                    "2. Tap Menu (or Settings) > Linked devices > Link a device.",
-                                    "3. Scan this QR code (use Share QR if you need to open it on another screen)."
-                                )
-                            } else {
-                                listOf(
-                                    "1. Open WhatsApp on your primary phone.",
-                                    "2. Tap Menu (or Settings) > Linked devices > Link a device.",
-                                    "3. Point your phone camera at this QR code."
-                                )
-                            }
+                            steps = listOf(
+                                "1. Open WhatsApp on your primary phone.",
+                                "2. Tap Menu (or Settings) > Linked devices > Link a device.",
+                                "3. Point your phone camera at this QR code."
+                            )
                         )
 
-                        if (!isQrOnly) {
-                            Spacer(modifier = Modifier.height(10.dp))
-                            TextButton(onClick = { selectedMode = 1 }) {
-                                Text(
-                                    text = "On this same phone? Link with phone number instead",
-                                    color = colors.brightGreen,
-                                    fontSize = 13.sp,
-                                    fontWeight = FontWeight.Medium,
-                                    textAlign = TextAlign.Center
-                                )
-                            }
+                        Spacer(modifier = Modifier.height(10.dp))
+
+                        TextButton(onClick = { selectedMode = 1 }) {
+                            Text(
+                                text = "On this same phone? Link with phone number instead",
+                                color = colors.brightGreen,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Medium,
+                                textAlign = TextAlign.Center
+                            )
                         }
                     }
                 } else {
@@ -901,58 +565,14 @@ private fun StepInstructionsCard(steps: List<String>) {
     }
 }
 
-@Composable
-private fun QrActionPill(
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
-    label: String,
-    active: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit
-) {
-    val colors = LocalWaColors.current
-    Row(
-        modifier = Modifier
-            .clip(RoundedCornerShape(100))
-            .background(
-                if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.24f else 0.16f)
-                else colors.elevatedBar
-            )
-            .border(
-                width = 0.8.dp,
-                color = if (active) colors.accentGreen else colors.divider,
-                shape = RoundedCornerShape(100)
-            )
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = label,
-            tint = if (!enabled) colors.textSecondary.copy(alpha = 0.45f)
-            else if (active) colors.accentGreen else colors.accentGreen,
-            modifier = Modifier.size(15.dp)
-        )
-        Text(
-            text = label,
-            color = if (!enabled) colors.textSecondary.copy(alpha = 0.45f)
-            else if (active) colors.accentGreen else colors.textPrimary,
-            fontSize = 12.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
-    }
-}
-
-private fun generateQrBitmap(content: String, sizePx: Int): Bitmap? {
+private fun generateQrImage(content: String, sizePx: Int): ImageBitmap? {
     return runCatching {
         val hints = mapOf(
-            EncodeHintType.MARGIN to 2
+            EncodeHintType.MARGIN to 1
         )
         val matrix = QRCodeWriter().encode(content, BarcodeFormat.QR_CODE, sizePx, sizePx, hints)
         val pixels = IntArray(matrix.width * matrix.height)
-        val fg = AndroidColor.BLACK
+        val fg = AndroidColor.rgb(17, 27, 33)
         val bg = AndroidColor.WHITE
         for (y in 0 until matrix.height) {
             val offset = y * matrix.width
@@ -962,13 +582,6 @@ private fun generateQrBitmap(content: String, sizePx: Int): Bitmap? {
         }
         Bitmap.createBitmap(matrix.width, matrix.height, Bitmap.Config.ARGB_8888).apply {
             setPixels(pixels, 0, matrix.width, 0, 0, matrix.width, matrix.height)
-        }
+        }.asImageBitmap()
     }.getOrNull()
 }
-
-private tailrec fun Context.findActivity(): Activity? = when (this) {
-    is Activity -> this
-    is ContextWrapper -> baseContext.findActivity()
-    else -> null
-}
-

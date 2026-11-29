@@ -195,7 +195,6 @@ class MainActivity : FragmentActivity() {
             val activeAccountId by vm.activeAccountId.collectAsState()
             val accountGeneration by vm.accountGeneration.collectAsState()
             val isSwitchingAccount by vm.isSwitchingAccount.collectAsState()
-            val isSwitchingPairingProfile by vm.isSwitchingPairingProfile.collectAsState()
             val callUiState by CallStateManager.uiState.collectAsState()
             val updateState by vm.updateState.collectAsState()
             val showUpdatePrompt by vm.showUpdatePrompt.collectAsState()
@@ -321,7 +320,7 @@ class MainActivity : FragmentActivity() {
                             WaRealtimeService.ensureStarted(this@MainActivity)
                         }
                     )
-                } else if (!bridgeStatus.engineReady && bridgeStatus.connectionState != "SWITCHING_PROFILE") {
+                } else if (!bridgeStatus.engineReady) {
                     val colors = LocalWaColors.current
                     Box(
                         modifier = Modifier
@@ -360,11 +359,7 @@ class MainActivity : FragmentActivity() {
                         onSwitchAccount = { vm.switchAccount(it) },
                         onAddAccount = { vm.addAndSwitchAccount(it) },
                         onRenameAccount = { id, label -> vm.renameAccount(id, label) },
-                        onRemoveAccount = { vm.removeInactiveAccount(it) },
-                        viewOncePairingProfile = stealth.viewOncePairingProfile,
-                        isSwitchingPairingProfile = isSwitchingPairingProfile,
-                        onSelectViewOncePairingProfile = { vm.applyViewOncePairingProfile(it) },
-                        onDismissViewOnceWarnings = { vm.dismissViewOnceWarnings() }
+                        onRemoveAccount = { vm.removeInactiveAccount(it) }
                     )
                 } else {
                     key(activeAccountId, accountGeneration) {

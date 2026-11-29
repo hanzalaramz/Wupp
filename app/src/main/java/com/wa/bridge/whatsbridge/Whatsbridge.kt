@@ -40,13 +40,7 @@ object Whatsbridge {
     fun disconnectClient() = nativeDisconnectClient()
 
     @JvmStatic
-    fun setPairingProfile(profile: String) = nativeSetPairingProfile(profile)
-
-    @JvmStatic
     fun shutdownClient() = nativeShutdownClient()
-
-    @JvmStatic
-    fun logoutAndShutdownClient() = nativeLogoutAndShutdownClient()
 
     @JvmStatic
     fun resetSocket() = nativeResetSocket()
@@ -384,9 +378,7 @@ object Whatsbridge {
     private external fun nativeSetGhostPresence(enabled: Boolean)
     private external fun nativeConnectClient()
     private external fun nativeDisconnectClient()
-    private external fun nativeSetPairingProfile(profile: String)
     private external fun nativeShutdownClient()
-    private external fun nativeLogoutAndShutdownClient()
     private external fun nativeResetSocket()
     private external fun nativeIsLoggedIn(): Boolean
     private external fun nativeIsConnected(): Boolean

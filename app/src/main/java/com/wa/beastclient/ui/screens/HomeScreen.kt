@@ -5390,8 +5390,6 @@ private fun ToolsVaultTab(
     var showHideNotifGuide by remember { mutableStateOf(false) }
     var showCallingSetupDialog by remember { mutableStateOf(false) }
     var showAntiCallDialog by remember { mutableStateOf(false) }
-    var showViewOncePairingDialog by remember { mutableStateOf(false) }
-    val isSwitchingPairingProfile by viewModel.isSwitchingPairingProfile.collectAsState()
     var isSyncNotifHidden by remember {
         mutableStateOf(WaRealtimeService.isRealtimeStatusNotificationHidden(context))
     }
@@ -5606,8 +5604,7 @@ private fun ToolsVaultTab(
                 matchesSearch("disappearing", "ephemeral", "immunity") ||
                 matchesSearch(stringResource(R.string.settings_applock_row_title), "app lock", "pin", "biometric") ||
                 matchesSearch(stringResource(R.string.settings_allow_screenshots_title), "screenshots", "screen") ||
-                matchesSearch("privacy mode", "hide contact names", "hide profile pictures", "dp", "avatar", "names") ||
-                matchesSearch("view once", "viewonce", "qr", "pairing", "profile", "gallery")
+                matchesSearch("privacy mode", "hide contact names", "hide profile pictures", "dp", "avatar", "names")
             )
         val showCallingSection = showCategory(SettingsCategory.CALLS) && (
             matchesSearch("calling", "voip", "voice", "video", "always ready", "smart warm", "official", "ring", "silence", "unknown", "unsaved", "callers", "anti-call", "record", "pip", "swap", "flip", "preview", "layout")
@@ -5917,42 +5914,6 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(disappearingImmunity = it) }
-                            }
-                        )
-                        val voProfile = stealth.viewOncePairingProfile
-                        val showVoFallbackBanner = com.wa.beastclient.ui.components.shouldShowViewOnceFallbackBanner(
-                            profile = voProfile,
-                            strippedWarning = bridgeStatus.viewOnceStrippedWarning
-                        )
-                        ExpressiveSegmentedActionRow(
-                            icon = Icons.Rounded.QrCode2,
-                            title = "View Once Mode (QR Pairing)",
-                            subtitle = if (showVoFallbackBanner) {
-                                "WhatsApp blocked View Once on ${voProfile.shortTitle} — tap to switch to ${voProfile.nextFallback().shortTitle}"
-                            } else if (voProfile.isViewOnceCompatible) {
-                                "Active: ${voProfile.title} · QR-only linking"
-                            } else {
-                                "Off (Standard Mode) · Turn on to receive live View Once via QR"
-                            },
-                            badgeText = when {
-                                showVoFallbackBanner -> "Fallback"
-                                voProfile.isViewOnceCompatible -> voProfile.shortTitle
-                                else -> "Off"
-                            },
-                            position = ExpressiveSegmentPosition.MIDDLE,
-                            onClick = { showViewOncePairingDialog = true }
-                        )
-                        ExpressiveSegmentedSwitchRow(
-                            icon = Icons.Rounded.Image,
-                            title = "Auto-Save View Once to Gallery",
-                            checked = stealth.viewOnceAutoSaveToGallery,
-                            position = ExpressiveSegmentPosition.MIDDLE,
-                            onInfoClick = {
-                                infoDialogContent = "Auto-Save View Once to Gallery" to
-                                    "Off by default so View Once photos and videos stay private inside Wupp behind App Lock. You can still tap Save manually in the viewer."
-                            },
-                            onCheckedChange = {
-                                viewModel.updateGlobalStealth { c -> c.copy(viewOnceAutoSaveToGallery = it) }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
@@ -7325,16 +7286,6 @@ private fun ToolsVaultTab(
             ownJid = bridgeStatus.ownJid,
             stealth = stealth,
             onDismiss = { showCallingSetupDialog = false }
-        )
-    }
-
-    if (showViewOncePairingDialog) {
-        com.wa.beastclient.ui.components.ViewOncePairingDialog(
-            currentProfile = stealth.viewOncePairingProfile,
-            isLoggedIn = bridgeStatus.isLoggedIn,
-            isSwitching = isSwitchingPairingProfile,
-            onApplyProfile = { target -> viewModel.applyViewOncePairingProfile(target) },
-            onDismiss = { showViewOncePairingDialog = false }
         )
     }
 }

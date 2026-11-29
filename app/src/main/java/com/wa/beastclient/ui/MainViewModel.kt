@@ -58,7 +58,6 @@ import com.wa.beastclient.domain.stealth.AutoDownloadNetwork
 import com.wa.beastclient.domain.stealth.EffectiveChatPrivacy
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.PrimaryHeartbeatStatus
-import com.wa.beastclient.domain.stealth.ViewOncePairingProfile
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.components.StagedOutboundMedia
 import com.wa.beastclient.ui.components.probeVideoMetadata
@@ -1357,39 +1356,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private val _isSwitchingPairingProfile = MutableStateFlow(false)
-    val isSwitchingPairingProfile: StateFlow<Boolean> = _isSwitchingPairingProfile.asStateFlow()
-
-    fun applyViewOncePairingProfile(profile: ViewOncePairingProfile) {
-        if (_isSwitchingPairingProfile.value || _isSwitchingAccount.value) return
-        if (_isRecordingVoice.value) {
-            cancelVoiceRecording()
-        }
-        viewModelScope.launch {
-            _isSwitchingPairingProfile.value = true
-            try {
-                WaRealtimeService.applyViewOncePairingProfileAndRelink(appContext, profile)
-                    .onSuccess {
-                        val msg = if (profile.isViewOnceCompatible) {
-                            "Switched to ${profile.shortTitle} — scan the QR code to link"
-                        } else {
-                            "Switched back to Standard Mode — scan QR or enter phone number"
-                        }
-                        showToast(msg)
-                    }
-                    .onFailure { err ->
-                        showToast(err.message ?: "Unable to switch pairing mode")
-                    }
-            } finally {
-                _isSwitchingPairingProfile.value = false
-            }
-        }
-    }
-
-    fun dismissViewOnceWarnings() {
-        WaRealtimeService.dismissViewOnceWarnings()
-    }
-
     fun pairWithPhoneNumber(phone: String, onResult: (String) -> Unit) {
         viewModelScope.launch {
             val digits = phone.filter { it.isDigit() }
@@ -1432,19 +1398,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun reconnectSocket() {
-        val isLoggedIn = bridgeStatus.value.isLoggedIn
-        if (isLoggedIn && StealthMatrixManager.config.value.offlineMode) {
+        if (StealthMatrixManager.config.value.offlineMode) {
             setOfflineMode(false)
             return
         }
         val intent = Intent(appContext, WaRealtimeService::class.java).apply {
             action = WaRealtimeService.ACTION_RECONNECT
         }
-        runCatching {
-            androidx.core.content.ContextCompat.startForegroundService(appContext, intent)
-        }.onFailure {
-            runCatching { appContext.startService(intent) }
-        }
+        appContext.startService(intent)
     }
 
     fun sendText(
