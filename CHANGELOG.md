@@ -2,8 +2,12 @@
 
 ## [Unreleased]
 
+## [0.4.1-pre.3] - 2026-11-28
+
 ### 🛠️ Fixes
-- Fixed QR code staying stuck on "Switching..." after changing pairing modes by properly shutting down `BotHandle` before wiping `wa_rust.db`, avoiding immediate handshake teardown after `initClient`, and enabling the Reload button while unlinked.
+- Fixed QR code getting stuck on "Switching..." after changing View Once or Standard pairing modes.
+- Fixed QR scanning errors caused by tearing down the fresh connection right after startup and made the **Reload** button work properly while unlinked.
+- Added opt-in **View Once Mode (QR Pairing)** with mobile companion profiles, zero-residue session reset, fallback recovery, and upgraded QR tools (live countdown, brightness boost, Share QR).
 
 ## [0.4.1-pre.2] - 2026-11-28
 
