@@ -2,8 +2,16 @@
 
 ## [Unreleased]
 
+## [0.4.1-pre.5] - 2026-11-29
+
+### ✨ Features
+- Added a **Chat Preview on Long Press** toggle in **Settings → Looks & Layout**.
+- Added active-call **Audio Emojis** heard by both people once a call is answered.
+
 ### 🛠️ Fixes
-- Updated the Rust WhatsApp engine (`f047b487`) to fix downloading re-uploaded media after a media retry and speed up protobuf builds.
+- Removed the View Once QR pairing modes added after `v0.4.1-pre.1`.
+- Sped up live voice message downloads so incoming voice notes stop spinning.
+- Updated the Rust WhatsApp engine (`f047b487`) to fix downloading re-uploaded media after a media retry.
 
 ## [0.4.1-pre.1] - 2026-11-28
 

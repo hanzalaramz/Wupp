@@ -287,10 +287,8 @@ pub async fn normalize_message(
     if let Some(meta) = meta_opt {
         let has_meta = !meta.media_key.is_empty() || !meta.direct_path.is_empty();
         if has_meta {
-            if let Some(shared) = runtime.shared_db_arc() {
-                let _ = upsert_media_meta(&shared, meta.clone()).await;
-            }
             let files_dir = runtime.files_dir_string();
+            let mut found_existing = false;
             if let Some(existing) = find_existing_media_file(
                 &files_dir,
                 &msg_id,
@@ -298,6 +296,7 @@ pub async fn normalize_message(
                 &meta.mime_type,
                 &meta.file_name,
             ) {
+                found_existing = true;
                 local_media_path = existing.clone();
                 if was_wanted {
                     let fsize = std::fs::metadata(&existing).map(|m| m.len() as usize).unwrap_or(0);
@@ -328,7 +327,9 @@ pub async fn normalize_message(
                         }),
                     );
                 }
-            } else if !files_dir.is_empty()
+            }
+            if !found_existing
+                && !files_dir.is_empty()
                 && (was_wanted
                     || (is_view_once
                         && !from_history
@@ -343,14 +344,23 @@ pub async fn normalize_message(
                                 && meta.msg_type == "IMAGE"
                                 && runtime.is_auto_download_enabled_for_chat("IMAGE", &chat_jid)))))
             {
+                let express = crate::runtime::is_express_media_download(
+                    &meta.msg_type,
+                    from_history,
+                    was_wanted,
+                );
                 spawn_auto_download(
                     Arc::clone(runtime),
-                    meta,
+                    meta.clone(),
                     is_view_once,
                     is_status,
                     from_history,
                     None,
+                    express,
                 );
+            }
+            if let Some(shared) = runtime.shared_db_arc() {
+                let _ = upsert_media_meta(&shared, meta).await;
             }
         }
     }
@@ -969,6 +979,7 @@ fn spawn_auto_download(
     is_status: bool,
     is_historical: bool,
     recovery_ts_ms: Option<i64>,
+    express: bool,
 ) {
     let msg_id = meta.message_id.clone();
     if !runtime.try_begin_download(&msg_id) {
@@ -985,7 +996,16 @@ fn spawn_auto_download(
     );
     let rt_dl = Arc::clone(&runtime);
     runtime.rt.spawn(async move {
-        let _permit = rt_dl.auto_dl_sem.acquire().await;
+        let sem = if express {
+            Arc::clone(&rt_dl.express_dl_sem)
+        } else {
+            Arc::clone(&rt_dl.auto_dl_sem)
+        };
+        let _permit = sem.acquire().await;
+        if rt_dl.shutting_down.load(Ordering::Acquire) {
+            rt_dl.finish_download(&meta.message_id);
+            return;
+        }
         let res = download_and_save_media(&rt_dl, &meta).await;
         rt_dl.finish_download(&meta.message_id);
         match res {
@@ -1411,6 +1431,7 @@ pub async fn request_media_download(
             is_status,
             false,
             Some(ts_ms),
+            true,
         );
         return Ok(());
     }

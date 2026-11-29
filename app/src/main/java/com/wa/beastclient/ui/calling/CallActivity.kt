@@ -33,7 +33,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -60,8 +62,11 @@ import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.CallEnd
 import androidx.compose.material.icons.rounded.Cameraswitch
 import androidx.compose.material.icons.rounded.CloseFullscreen
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.FiberManualRecord
 import androidx.compose.material.icons.rounded.FitScreen
+import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.HeadsetMic
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Mic
@@ -102,11 +107,14 @@ import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -116,10 +124,14 @@ import androidx.compose.ui.zIndex
 import androidx.core.content.ContextCompat
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
+import com.wa.beastclient.core.calling.CALL_AUDIO_EMOJIS
+import com.wa.beastclient.core.calling.CallAudioEmoji
 import com.wa.beastclient.core.calling.CallAudioRoute
 import com.wa.beastclient.core.calling.CallPhase
 import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.calling.CallUiState
+import com.wa.beastclient.core.calling.findCallAudioEmoji
+import com.wa.beastclient.core.calling.shouldShowCallAudioEmojiControls
 import com.wa.beastclient.core.calling.computeSmartVideoDisplayScale
 import com.wa.beastclient.core.calling.formatCallTimer
 import com.wa.beastclient.core.calling.resolveEffectiveRemoteDisplayRotation
@@ -314,6 +326,8 @@ class CallActivity : ComponentActivity() {
                     },
                     onFlipCamera = { CallStateManager.flipCamera() },
                     onSelectAudioRoute = { route -> CallStateManager.setAudioRoute(route) },
+                    onPlayAudioEmoji = { emojiId -> CallStateManager.playAudioEmoji(emojiId) },
+                    onStopAudioEmoji = { CallStateManager.stopAudioEmoji() },
                     onOpenOfficialWa = { CallStateManager.openOfficialWhatsAppFallback() },
                     onDismissFailed = { CallStateManager.dismissFailedScreen() },
                     onAcceptVideoUpgrade = { requestCameraThenUpgrade() },
@@ -359,6 +373,8 @@ private fun CallScreenContent(
     onToggleCamera: () -> Unit,
     onFlipCamera: () -> Unit,
     onSelectAudioRoute: (CallAudioRoute) -> Unit,
+    onPlayAudioEmoji: (String) -> Unit,
+    onStopAudioEmoji: () -> Unit,
     onOpenOfficialWa: () -> Unit,
     onDismissFailed: () -> Unit,
     onAcceptVideoUpgrade: () -> Unit,
@@ -375,6 +391,13 @@ private fun CallScreenContent(
     var showChrome by remember { mutableStateOf(true) }
     var showRouteMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
+    var showAudioEmojiTray by rememberSaveable(state.callId) { mutableStateOf(false) }
+    val showAudioEmojiControls = shouldShowCallAudioEmojiControls(state.phase, state.peerAccepted)
+    LaunchedEffect(showAudioEmojiControls) {
+        if (!showAudioEmojiControls) {
+            showAudioEmojiTray = false
+        }
+    }
     var isLayoutSwapped by rememberSaveable(state.callId) { mutableStateOf(false) }
     var manualRemoteRotationOffset by rememberSaveable(state.callId) { mutableIntStateOf(0) }
     var isRemoteVideoFitMode by rememberSaveable(state.callId) { mutableStateOf(false) }
@@ -1083,14 +1106,69 @@ private fun CallScreenContent(
                             }
 
                             else -> {
+                                val haptics = LocalHapticFeedback.current
+                                val activePlayingEmoji = remember(state.activeAudioEmojiId) {
+                                    state.activeAudioEmojiId?.let { findCallAudioEmoji(it) }
+                                }
+                                AnimatedVisibility(
+                                    visible = showAudioEmojiControls && activePlayingEmoji != null && !showAudioEmojiTray,
+                                    enter = fadeIn(tween(160)),
+                                    exit = fadeOut(tween(140))
+                                ) {
+                                    activePlayingEmoji?.let { playing ->
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(100))
+                                                .background(Color(0xE816232A))
+                                                .border(1.dp, accentGreen.copy(alpha = 0.55f), RoundedCornerShape(100))
+                                                .clickable { onStopAudioEmoji() }
+                                                .padding(horizontal = 14.dp, vertical = 7.dp)
+                                        ) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.GraphicEq,
+                                                contentDescription = null,
+                                                tint = accentGreen,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Text(
+                                                text = "${playing.emoji} · Tap to stop",
+                                                color = Color.White,
+                                                fontSize = 12.sp,
+                                                fontWeight = FontWeight.Medium
+                                            )
+                                        }
+                                    }
+                                }
+
+                                AnimatedVisibility(
+                                    visible = showAudioEmojiControls && showAudioEmojiTray,
+                                    enter = fadeIn(tween(180)),
+                                    exit = fadeOut(tween(140))
+                                ) {
+                                    CallAudioEmojiTray(
+                                        emojis = CALL_AUDIO_EMOJIS,
+                                        activeEmojiId = state.activeAudioEmojiId,
+                                        accentGreen = accentGreen,
+                                        onTapEmoji = { emoji ->
+                                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                            onPlayAudioEmoji(emoji.id)
+                                        },
+                                        onClose = { showAudioEmojiTray = false }
+                                    )
+                                }
+
+                                val controlSize = if (showAudioEmojiControls) 46.dp else 50.dp
+                                val controlSpacing = if (showAudioEmojiControls) 8.dp else 12.dp
                                 Row(
-                                    horizontalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally),
+                                    horizontalArrangement = Arrangement.spacedBy(controlSpacing, Alignment.CenterHorizontally),
                                     verticalAlignment = Alignment.CenterVertically,
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(36.dp))
                                         .background(Color(0xE0141F25))
                                         .border(1.dp, Color(0x2EFFFFFF), RoundedCornerShape(36.dp))
-                                        .padding(horizontal = 14.dp, vertical = 10.dp)
+                                        .padding(horizontal = if (showAudioEmojiControls) 12.dp else 14.dp, vertical = 10.dp)
                                 ) {
                                     // More options (Call Recording & Audio Devices)
                                     Box {
@@ -1100,6 +1178,7 @@ private fun CallScreenContent(
                                             active = state.isRecording,
                                             activeContainer = Color(0xFFE53935),
                                             activeContent = Color.White,
+                                            size = controlSize,
                                             onClick = { showMoreMenu = true }
                                         )
                                         DropdownMenu(
@@ -1218,6 +1297,7 @@ private fun CallScreenContent(
                                             icon = routeIcon(state.audioRoute),
                                             contentDescription = state.audioRoute.label,
                                             active = state.audioRoute != CallAudioRoute.EARPIECE,
+                                            size = controlSize,
                                             onClick = {
                                                 if (state.availableRoutes.size <= 2) {
                                                     state.availableRoutes.firstOrNull { it != state.audioRoute }
@@ -1247,11 +1327,25 @@ private fun CallScreenContent(
                                         }
                                     }
 
+                                    // Audio Emoji Soundboard (only shown after both sides answer)
+                                    if (showAudioEmojiControls) {
+                                        CallCircleControl(
+                                            icon = if (state.activeAudioEmojiId != null) Icons.Rounded.GraphicEq else Icons.Rounded.EmojiEmotions,
+                                            contentDescription = "Audio emojis",
+                                            active = showAudioEmojiTray || state.activeAudioEmojiId != null,
+                                            activeContainer = if (state.activeAudioEmojiId != null) accentGreen else Color.White,
+                                            activeContent = Color(0xFF0A1418),
+                                            size = controlSize,
+                                            onClick = { showAudioEmojiTray = !showAudioEmojiTray }
+                                        )
+                                    }
+
                                     // Camera Toggle
                                     CallCircleControl(
                                         icon = if (state.isVideo && !state.isCameraOff) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
                                         contentDescription = if (!state.isVideo || state.isCameraOff) "Turn camera on" else "Turn camera off",
                                         active = state.isVideo && !state.isCameraOff,
+                                        size = controlSize,
                                         onClick = onToggleCamera
                                     )
 
@@ -1261,6 +1355,7 @@ private fun CallScreenContent(
                                         contentDescription = if (state.isMuted) "Unmute" else "Mute",
                                         active = state.isMuted,
                                         activeContent = Color(0xFFD32F2F),
+                                        size = controlSize,
                                         onClick = onToggleMute
                                     )
 
@@ -1271,6 +1366,7 @@ private fun CallScreenContent(
                                         active = true,
                                         activeContainer = Color(0xFFE53935),
                                         activeContent = Color.White,
+                                        size = controlSize,
                                         onClick = onDeclineOrEnd
                                     )
                                 }
@@ -1402,18 +1498,87 @@ private fun CallRoundAction(
 }
 
 @Composable
+private fun CallAudioEmojiTray(
+    emojis: List<CallAudioEmoji>,
+    activeEmojiId: String?,
+    accentGreen: Color,
+    onTapEmoji: (CallAudioEmoji) -> Unit,
+    onClose: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(32.dp))
+            .background(Color(0xEB142026))
+            .border(1.dp, Color(0x30FFFFFF), RoundedCornerShape(32.dp))
+            .horizontalScroll(rememberScrollState())
+            .padding(horizontal = 8.dp, vertical = 7.dp),
+        horizontalArrangement = Arrangement.spacedBy(5.dp, Alignment.CenterHorizontally),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        emojis.forEach { item ->
+            val isPlaying = item.id == activeEmojiId
+            val tileScale by animateFloatAsState(
+                targetValue = if (isPlaying) 1.08f else 1f,
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioMediumBouncy,
+                    stiffness = Spring.StiffnessMedium
+                ),
+                label = "emoji_tile_scale_${item.id}"
+            )
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .size(40.dp)
+                    .scale(tileScale)
+                    .clip(CircleShape)
+                    .background(
+                        if (isPlaying) accentGreen.copy(alpha = 0.28f)
+                        else Color(0x1CFFFFFF)
+                    )
+                    .border(
+                        width = if (isPlaying) 1.5.dp else 1.dp,
+                        color = if (isPlaying) accentGreen else Color(0x20FFFFFF),
+                        shape = CircleShape
+                    )
+                    .clickable { onTapEmoji(item) }
+            ) {
+                Text(
+                    text = item.emoji,
+                    fontSize = 21.sp
+                )
+            }
+        }
+        IconButton(
+            onClick = onClose,
+            modifier = Modifier
+                .size(30.dp)
+                .clip(CircleShape)
+                .background(Color(0x14FFFFFF))
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Close,
+                contentDescription = "Close audio emojis",
+                tint = Color(0xCCFFFFFF),
+                modifier = Modifier.size(15.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun CallCircleControl(
     icon: ImageVector,
     contentDescription: String,
     active: Boolean,
     activeContainer: Color = Color.White,
     activeContent: Color = Color(0xFF0A1418),
+    size: Dp = 50.dp,
     onClick: () -> Unit
 ) {
     IconButton(
         onClick = onClick,
         modifier = Modifier
-            .size(50.dp)
+            .size(size)
             .clip(CircleShape)
             .background(if (active) activeContainer else Color(0x2BFFFFFF))
     ) {
@@ -1421,7 +1586,7 @@ private fun CallCircleControl(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = if (active) activeContent else Color.White,
-            modifier = Modifier.size(23.dp)
+            modifier = Modifier.size(if (size < 48.dp) 21.dp else 23.dp)
         )
     }
 }

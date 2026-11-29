@@ -184,7 +184,8 @@ data class GlobalStealthConfig(
     val localContactFallbackEnabled: Boolean = true,
     val preferPhonebookContactNames: Boolean = false,
     val hideChatContactNames: Boolean = false,
-    val hideChatProfilePictures: Boolean = false
+    val hideChatProfilePictures: Boolean = false,
+    val chatPreviewOnLongPress: Boolean = false
 )
 
 data class EffectiveChatPrivacy(
@@ -285,6 +286,7 @@ object StealthMatrixManager {
     private const val KEY_PREFER_PHONEBOOK_NAMES = "prefer_phonebook_contact_names"
     private const val KEY_HIDE_CHAT_CONTACT_NAMES = "hide_chat_contact_names"
     private const val KEY_HIDE_CHAT_PROFILE_PICTURES = "hide_chat_profile_pictures"
+    private const val KEY_CHAT_PREVIEW_ON_LONG_PRESS = "chat_preview_on_long_press"
 
     private const val FOURTEEN_DAYS_MS = 14L * 24L * 60L * 60L * 1000L
     private const val WARNING_THRESHOLD_DAYS = 10
@@ -415,7 +417,8 @@ object StealthMatrixManager {
             localContactFallbackEnabled = prefs.getBoolean(KEY_LOCAL_CONTACT_FALLBACK, true),
             preferPhonebookContactNames = prefs.getBoolean(KEY_PREFER_PHONEBOOK_NAMES, false),
             hideChatContactNames = prefs.getBoolean(KEY_HIDE_CHAT_CONTACT_NAMES, false),
-            hideChatProfilePictures = prefs.getBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, false)
+            hideChatProfilePictures = prefs.getBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, false),
+            chatPreviewOnLongPress = prefs.getBoolean(KEY_CHAT_PREVIEW_ON_LONG_PRESS, false)
         )
 
     fun updateConfig(transform: (GlobalStealthConfig) -> GlobalStealthConfig) {
@@ -493,6 +496,7 @@ object StealthMatrixManager {
                 .putBoolean(KEY_PREFER_PHONEBOOK_NAMES, updated.preferPhonebookContactNames)
                 .putBoolean(KEY_HIDE_CHAT_CONTACT_NAMES, updated.hideChatContactNames)
                 .putBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, updated.hideChatProfilePictures)
+                .putBoolean(KEY_CHAT_PREVIEW_ON_LONG_PRESS, updated.chatPreviewOnLongPress)
                 .apply()
         }
     }

@@ -717,6 +717,52 @@ object CallStateManager {
         audioController?.setAudioRoute(route)
     }
 
+    fun playAudioEmoji(emojiId: String) {
+        val cur = _uiState.value
+        val ctx = appContext ?: return
+        val pipeline = audioPipeline ?: return
+        if (!shouldShowCallAudioEmojiControls(cur.phase, cur.peerAccepted)) return
+
+        if (cur.activeAudioEmojiId == emojiId) {
+            pipeline.stopAudioEmoji()
+            _uiState.update { it.copy(activeAudioEmojiId = null) }
+            return
+        }
+
+        val emoji = findCallAudioEmoji(emojiId) ?: return
+        _uiState.update { it.copy(activeAudioEmojiId = emoji.id) }
+        ioScope.launch {
+            val samples = CallAudioEmojiStore.loadPcmSamples(ctx, emoji)
+            val snap = _uiState.value
+            if (!shouldShowCallAudioEmojiControls(snap.phase, snap.peerAccepted) ||
+                snap.activeAudioEmojiId != emoji.id
+            ) {
+                return@launch
+            }
+            if (samples.isEmpty()) {
+                mainScope.launch {
+                    _uiState.update {
+                        if (it.activeAudioEmojiId == emoji.id) it.copy(activeAudioEmojiId = null) else it
+                    }
+                }
+                return@launch
+            }
+            pipeline.playAudioEmoji(emoji.id, samples) { finishedId ->
+                mainScope.launch {
+                    _uiState.update { state ->
+                        if (state.activeAudioEmojiId == finishedId) state.copy(activeAudioEmojiId = null)
+                        else state
+                    }
+                }
+            }
+        }
+    }
+
+    fun stopAudioEmoji() {
+        audioPipeline?.stopAudioEmoji()
+        _uiState.update { it.copy(activeAudioEmojiId = null) }
+    }
+
     fun attachLocalVideoSurface(surface: Surface?, onPreviousDetached: (() -> Unit)? = null) {
         localPreviewSurface = surface
         val pipeline = videoPipeline
@@ -811,6 +857,7 @@ object CallStateManager {
         }
 
         audioController?.startInCallAudio(isVideo = videoMode)
+        appContext?.let { CallAudioEmojiStore.preloadAsync(it) }
         if (effectiveId.isNotBlank()) {
             ensureMediaPipelinesStarted(effectiveId, startVideo = videoMode)
             if (videoMode && !_uiState.value.isCameraOff) {

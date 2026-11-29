@@ -174,6 +174,7 @@ class NativeVoipAudioPipeline(
 
     private val running = AtomicBoolean(false)
     private val muted = AtomicBoolean(false)
+    private val soundboard = CallSoundboardInjector()
     private var captureThread: Thread? = null
     private var playoutThread: Thread? = null
     @Volatile
@@ -181,6 +182,18 @@ class NativeVoipAudioPipeline(
 
     fun setMuted(isMuted: Boolean) {
         muted.set(isMuted)
+    }
+
+    fun playAudioEmoji(clipId: String, samples: ShortArray, onFinished: (String) -> Unit) {
+        if (!running.get()) {
+            onFinished(clipId)
+            return
+        }
+        soundboard.playClip(clipId, samples, onFinished)
+    }
+
+    fun stopAudioEmoji() {
+        soundboard.stop()
     }
 
     fun isRecording(): Boolean = recordingWriter != null
@@ -214,6 +227,7 @@ class NativeVoipAudioPipeline(
 
     fun stop() {
         if (!running.compareAndSet(true, false)) return
+        soundboard.stop()
         stopRecording()
         captureThread = null
         playoutThread = null
@@ -328,6 +342,7 @@ class NativeVoipAudioPipeline(
                     if (muted.get()) {
                         frame.fill(0)
                     }
+                    soundboard.mixIntoRemoteUplink(frame, offset)
                     recordingWriter?.appendLocalFrame(frame, offset)
                     val res = Whatsbridge.pushVoipAudioCapture(callId, frame)
                     if (res < 0) break
@@ -367,7 +382,13 @@ class NativeVoipAudioPipeline(
                 if (n < 0) break
                 if (n > 0) {
                     recordingWriter?.appendRemoteFrame(frame, n)
+                    soundboard.mixIntoLocalPlayout(frame, n)
                     track.write(frame, 0, n, AudioTrack.WRITE_BLOCKING)
+                } else if (soundboard.hasPendingLocalMonitor()) {
+                    val monitorSamples = 400.coerceAtMost(frame.size)
+                    frame.fill(0, 0, monitorSamples)
+                    soundboard.mixIntoLocalPlayout(frame, monitorSamples)
+                    track.write(frame, 0, monitorSamples, AudioTrack.WRITE_BLOCKING)
                 }
             }
         } catch (t: Throwable) {

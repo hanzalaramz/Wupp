@@ -1,6 +1,7 @@
 use std::path::Path;
 use std::sync::atomic::Ordering;
 use std::sync::Arc;
+use std::time::Duration;
 
 use whatsapp_rust::bot::Bot;
 use whatsapp_rust::features::{PresencePolicy, PresenceStatus};
@@ -74,6 +75,7 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
         .or_else(|| snap.lid.as_ref().map(|j| canonical_jid_str(&j.to_string())))
         .unwrap_or_default();
 
+    runtime.shutting_down.store(false, Ordering::SeqCst);
     *runtime.client.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&client));
 
     let handle = bot.spawn();
@@ -141,7 +143,7 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
         .unwrap_or_else(|e| e.into_inner())
         .take()
     {
-        client.pause().await;
+        let _ = tokio::time::timeout(Duration::from_secs(2), client.shutdown()).await;
     }
     let _ = runtime
         .shared_db
@@ -177,6 +179,11 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
         .write()
         .unwrap_or_else(|e| e.into_inner())
         .clear();
+    runtime
+        .chat_auto_dl
+        .write()
+        .unwrap_or_else(|e| e.into_inner())
+        .clear();
 }
 
 pub async fn reset_socket(runtime: &BridgeRuntime) {
@@ -198,6 +205,9 @@ pub async fn reset_socket(runtime: &BridgeRuntime) {
 
 pub async fn set_ghost_presence(runtime: &BridgeRuntime, enabled: bool) {
     runtime.ghost_presence.store(enabled, Ordering::SeqCst);
+    if !runtime.connected.load(Ordering::Relaxed) {
+        return;
+    }
     if let Some(client) = runtime.client_arc() {
         let status = if enabled {
             PresenceStatus::Unavailable

@@ -730,3 +730,18 @@ private fun ChatPeekActionMenu(
         }
     }
 }
+
+internal enum class ChatLongPressBehavior {
+    PREVIEW,
+    SELECT
+}
+
+internal fun resolveChatLongPressBehavior(
+    chatPreviewOnLongPress: Boolean,
+    hasAnySelection: Boolean
+): ChatLongPressBehavior =
+    if (chatPreviewOnLongPress && !hasAnySelection) {
+        ChatLongPressBehavior.PREVIEW
+    } else {
+        ChatLongPressBehavior.SELECT
+    }

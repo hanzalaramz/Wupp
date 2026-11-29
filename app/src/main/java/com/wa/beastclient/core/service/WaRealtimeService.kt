@@ -172,9 +172,23 @@ internal fun resolveEngineReadyBridgeStatus(
  */
 class WaRealtimeService : Service() {
 
+    private data class PendingDownloadedMedia(
+        val localPath: String,
+        val sha256: String,
+        val fileSize: Long,
+        val waveformCsv: String,
+        val isStatus: Boolean,
+        val isHistorical: Boolean,
+        val isFromMe: Boolean,
+        val mediaType: String,
+        val mimeType: String
+    )
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val realtimeChannel = Channel<Pair<String, String>>(capacity = Channel.UNLIMITED)
+    private val mediaChannel = Channel<Pair<String, String>>(capacity = Channel.UNLIMITED)
     private val syncChannel = Channel<Pair<String, String>>(capacity = Channel.UNLIMITED)
+    private val pendingDownloadedMedia = ConcurrentHashMap<String, PendingDownloadedMedia>()
     private lateinit var dao: WaDao
     private var wakeLock: PowerManager.WakeLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
@@ -561,7 +575,9 @@ class WaRealtimeService : Service() {
         typingExpiryJobs.values.forEach { it.cancel() }
         typingExpiryJobs.clear()
         while (realtimeChannel.tryReceive().isSuccess) {}
+        while (mediaChannel.tryReceive().isSuccess) {}
         while (syncChannel.tryReceive().isSuccess) {}
+        pendingDownloadedMedia.clear()
         pushnameCache.clear()
         requestedAvatarJids.clear()
         pendingReactions.clear()
@@ -625,6 +641,7 @@ class WaRealtimeService : Service() {
         releaseSyncWakeLock()
         runCatching { Whatsbridge.disconnectClient() }
         realtimeChannel.close()
+        mediaChannel.close()
         syncChannel.close()
         serviceScope.cancel()
         if (instance === this) instance = null
@@ -819,10 +836,10 @@ class WaRealtimeService : Service() {
                         }
                         return@NativeBridgeCallback
                     }
-                    val target = if (eventType == "HISTORY_SYNC_BATCH" || eventType == "CONTACTS_SYNC_BATCH") {
-                        syncChannel
-                    } else {
-                        realtimeChannel
+                    val target = when (eventType) {
+                        "HISTORY_SYNC_BATCH", "CONTACTS_SYNC_BATCH" -> syncChannel
+                        "MEDIA_DOWNLOADED", "MEDIA_DOWNLOAD_STATUS" -> mediaChannel
+                        else -> realtimeChannel
                     }
                     target.trySend(eventType to payloadJson)
                 }
@@ -860,6 +877,15 @@ class WaRealtimeService : Service() {
     private fun startEventConsumer() {
         serviceScope.launch {
             for ((eventType, payloadJson) in realtimeChannel) {
+                runCatching {
+                    dispatchEvent(eventType, JSONObject(payloadJson))
+                }.onFailure { err ->
+                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
+                }
+            }
+        }
+        serviceScope.launch {
+            for ((eventType, payloadJson) in mediaChannel) {
                 runCatching {
                     dispatchEvent(eventType, JSONObject(payloadJson))
                 }.onFailure { err ->
@@ -1674,12 +1700,45 @@ class WaRealtimeService : Service() {
                 return
             }
         }
+        pendingDownloadedMedia.remove(msg.id)?.let { early ->
+            msg = msg.copy(
+                localMediaPath = early.localPath,
+                mediaSha256 = early.sha256.ifBlank { msg.mediaSha256 },
+                fileSize = if (early.fileSize > 0L) early.fileSize else msg.fileSize,
+                waveformCsv = early.waveformCsv.ifBlank { msg.waveformCsv }
+            )
+        }
         val insertedNew = dao.upsertIncomingMessageAndRefreshChat(
             message = msg,
             chatNameHint = nameHint,
             isGroup = isGrp,
             incrementUnread = !isSync && !isActiveChat
         )
+        pendingDownloadedMedia.remove(msg.id)?.let { raceDl ->
+            dao.updateMessageMedia(
+                msg.id,
+                raceDl.localPath,
+                raceDl.sha256,
+                raceDl.fileSize,
+                raceDl.waveformCsv
+            )
+            msg = msg.copy(
+                localMediaPath = raceDl.localPath,
+                mediaSha256 = raceDl.sha256.ifBlank { msg.mediaSha256 },
+                fileSize = if (raceDl.fileSize > 0L) raceDl.fileSize else msg.fileSize,
+                waveformCsv = raceDl.waveformCsv.ifBlank { msg.waveformCsv }
+            )
+            if (msg.msgType == "PTT" || msg.msgType == "AUDIO") {
+                EagerMediaVault.transcribeAndExtractWaveformAsync(
+                    context = applicationContext,
+                    dao = dao,
+                    messageId = msg.id,
+                    localPath = raceDl.localPath,
+                    durationSec = msg.durationSec,
+                    existingWaveformCsv = msg.waveformCsv
+                )
+            }
+        }
         if (msg.isEphemeral && msg.ephemeralDuration > 0) {
             nextEphemeralExpiryMs = null
         }
@@ -2187,6 +2246,7 @@ class WaRealtimeService : Service() {
         if (messageId.isBlank()) return
         when (status) {
             "DOWNLOADING" -> {
+                downloadingStartedAtMs.putIfAbsent(messageId, System.currentTimeMillis())
                 _downloadingMediaIds.value = _downloadingMediaIds.value + messageId
                 _failedMediaIds.value = _failedMediaIds.value - messageId
             }
@@ -2222,6 +2282,23 @@ class WaRealtimeService : Service() {
         }
         dao.updateMessageMedia(messageId, localPath, sha256, fileSize, waveformCsv)
         val msg = dao.getMessage(messageId)
+        if (msg == null && messageId.isNotBlank()) {
+            if (pendingDownloadedMedia.size > 256) {
+                pendingDownloadedMedia.clear()
+            }
+            pendingDownloadedMedia[messageId] = PendingDownloadedMedia(
+                localPath = localPath,
+                sha256 = sha256,
+                fileSize = fileSize,
+                waveformCsv = waveformCsv,
+                isStatus = false,
+                isHistorical = isHistorical,
+                isFromMe = isFromMe,
+                mediaType = mediaType,
+                mimeType = mimeType
+            )
+            return
+        }
         if (msg != null && (msg.msgType == "PTT" || msg.msgType == "AUDIO")) {
             EagerMediaVault.transcribeAndExtractWaveformAsync(
                 context = applicationContext,
@@ -3641,6 +3718,7 @@ class WaRealtimeService : Service() {
                         }
                     }
                     val missingMedia = dao.getUndownloadedMediaMessages(chatJid, limit = 25)
+                        .sortedBy { if (it.msgType == "PTT" || it.msgType == "AUDIO") 0 else 1 }
                     for (msg in missingMedia) {
                         if (StealthMatrixManager.isAutoDownloadAllowed(appCtx, msg.msgType, msg.mimeType, chatJid = chatJid)) {
                             requestMediaDownload(appCtx, msg, userInitiated = false)

@@ -70,4 +70,20 @@ class ChatPeekUtilsTest {
         assertEquals("🚫 Secret", resolvePeekMessageText(msg(id = "2", body = "Secret", isDeletedBySender = true)))
         assertEquals("🎤 Voice message (1:05)", resolvePeekMessageText(msg(id = "3", msgType = "PTT", body = "", durationSec = 65)))
     }
+
+    @Test
+    fun resolveChatLongPressBehavior_respectsToggleAndActiveSelection() {
+        assertEquals(
+            ChatLongPressBehavior.SELECT,
+            resolveChatLongPressBehavior(chatPreviewOnLongPress = false, hasAnySelection = false)
+        )
+        assertEquals(
+            ChatLongPressBehavior.PREVIEW,
+            resolveChatLongPressBehavior(chatPreviewOnLongPress = true, hasAnySelection = false)
+        )
+        assertEquals(
+            ChatLongPressBehavior.SELECT,
+            resolveChatLongPressBehavior(chatPreviewOnLongPress = true, hasAnySelection = true)
+        )
+    }
 }

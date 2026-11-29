@@ -551,4 +551,58 @@ class CallingEnginePolicyTest {
             com.wa.beastclient.ui.calling.resolveNearestPipCorner(680f, 1400f, w, h, cw, ch, side, side, top, bottom)
         )
     }
+
+    @Test
+    fun audioEmojiControlsAppearOnlyAfterBothPeersAreActiveInCall() {
+        assertFalse(shouldShowCallAudioEmojiControls(CallPhase.IDLE, peerAccepted = false))
+        assertFalse(shouldShowCallAudioEmojiControls(CallPhase.DIALING, peerAccepted = false))
+        assertFalse(shouldShowCallAudioEmojiControls(CallPhase.INCOMING_RINGING, peerAccepted = false))
+        assertFalse(shouldShowCallAudioEmojiControls(CallPhase.CONNECTING, peerAccepted = true))
+        assertFalse(shouldShowCallAudioEmojiControls(CallPhase.ACTIVE, peerAccepted = false))
+        assertFalse(shouldShowCallAudioEmojiControls(CallPhase.ENDING, peerAccepted = true))
+        assertTrue(shouldShowCallAudioEmojiControls(CallPhase.ACTIVE, peerAccepted = true))
+    }
+
+    @Test
+    fun soundboardInjectorFeedsIndependentRemoteAndLocalStreamsUntilBothFinish() {
+        val injector = CallSoundboardInjector()
+        var completedId: String? = null
+        val clip = shortArrayOf(1000, -1000, 500, -500)
+
+        injector.playClip("fbi", clip) { completedId = it }
+        assertTrue(injector.hasPendingLocalMonitor())
+
+        val uplink = ShortArray(4) { 0 }
+        injector.mixIntoRemoteUplink(uplink, uplink.size)
+        assertTrue(uplink[0] > 800)
+        assertEquals(null, completedId)
+        assertTrue(injector.hasPendingLocalMonitor())
+
+        val playout = ShortArray(4) { 0 }
+        injector.mixIntoLocalPlayout(playout, playout.size)
+        assertTrue(playout[0] in 600..750)
+        assertEquals("fbi", completedId)
+        assertFalse(injector.hasPendingLocalMonitor())
+    }
+
+    @Test
+    fun parsePcm16MonoWavDecodesValidRiffDataChunk() {
+        val pcmBytes = byteArrayOf(
+            'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),
+            40, 0, 0, 0,
+            'W'.code.toByte(), 'A'.code.toByte(), 'V'.code.toByte(), 'E'.code.toByte(),
+            'f'.code.toByte(), 'm'.code.toByte(), 't'.code.toByte(), ' '.code.toByte(),
+            16, 0, 0, 0,
+            1, 0, 1, 0,
+            0x80.toByte(), 0x3E, 0, 0,
+            0, 0x7D, 0, 0,
+            2, 0, 16, 0,
+            'd'.code.toByte(), 'a'.code.toByte(), 't'.code.toByte(), 'a'.code.toByte(),
+            4, 0, 0, 0,
+            0xE8.toByte(), 0x03, // 1000
+            0x18, 0xFC.toByte()  // -1000
+        )
+        val decoded = parsePcm16MonoWav(pcmBytes)
+        assertEquals(listOf<Short>(1000, -1000), decoded.toList())
+    }
 }

@@ -59,7 +59,8 @@ data class CallUiState(
     val isRecording: Boolean = false,
     val recordingStartedEpochMs: Long = 0L,
     val recordingDurationSec: Int = 0,
-    val lastRecordingPath: String? = null
+    val lastRecordingPath: String? = null,
+    val activeAudioEmojiId: String? = null
 ) {
     val isInProgress: Boolean
         get() = phase != CallPhase.IDLE
@@ -272,3 +273,8 @@ internal fun resolveNativeCallStateUpdate(
         else -> CallStateUpdateDecision.Ignore
     }
 }
+
+internal fun shouldShowCallAudioEmojiControls(
+    phase: CallPhase,
+    peerAccepted: Boolean
+): Boolean = phase == CallPhase.ACTIVE && peerAccepted
