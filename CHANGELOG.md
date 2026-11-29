@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Added opt-in **View Once Mode (QR Pairing)** with selectable mobile companion profiles, zero-residue session reset (preserving local chats and media), automatic fallback recovery, and private in-app View Once storage.
+- Upgraded the QR linking screen with a live refresh countdown bar, 1-tap full-brightness boost, and **Share QR** for single-phone scanning.
+
 ### 🛠️ Fixes
 - Updated the Rust WhatsApp engine (`f047b487`) to fix downloading re-uploaded media after a media retry and speed up protobuf builds.
 

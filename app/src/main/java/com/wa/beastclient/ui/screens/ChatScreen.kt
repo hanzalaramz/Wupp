@@ -5271,6 +5271,7 @@ fun ChatScreen(
 
     pendingViewOnceSheetTarget?.let { target ->
         val isStub = com.wa.beastclient.core.service.WaRealtimeService.isViewOnceStubWithoutKeys(target)
+        val activeVoProfile = stealthConfig.viewOncePairingProfile
         val kindLabel = when (target.msgType.uppercase()) {
             "VIDEO" -> "View-Once Video"
             "PTT", "AUDIO" -> "View-Once Voice Message"
@@ -5288,10 +5289,13 @@ fun ChatScreen(
             },
             text = {
                 Text(
-                    text = if (isStub) {
-                        "WhatsApp did not include decryption keys for this linked Web session. Try requesting a recovery download from your primary phone, or open it on your original WhatsApp app."
-                    } else {
-                        "Download this View-Once media to your Gallery and mark it as opened on WhatsApp."
+                    text = when {
+                        isStub && activeVoProfile.isViewOnceCompatible ->
+                            "WhatsApp did not include keys on ${activeVoProfile.shortTitle}. Try switching to ${activeVoProfile.nextFallback().shortTitle} under Settings > Privacy & Stealth > View Once Mode (QR Pairing), or try recovery below."
+                        isStub ->
+                            "WhatsApp does not send View Once media to Standard Web sessions. Turn on View Once Mode (QR Pairing) in Settings > Privacy & Stealth to receive future View Once media, or open this on your primary phone."
+                        else ->
+                            "Download this View-Once media privately inside Wupp and mark it as opened on WhatsApp."
                     },
                     color = colors.textSecondary,
                     fontSize = 13.5.sp
@@ -5305,7 +5309,7 @@ fun ChatScreen(
                     }
                 ) {
                     Text(
-                        text = if (isStub) "Try Download & Mark Opened" else "Download & Mark Opened",
+                        text = if (isStub) "Try Recovery Download" else "Download & Mark Opened",
                         color = colors.brightGreen,
                         fontWeight = FontWeight.SemiBold
                     )

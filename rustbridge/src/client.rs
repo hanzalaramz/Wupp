@@ -1,13 +1,16 @@
 use std::path::Path;
-use std::sync::atomic::Ordering;
+use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use whatsapp_rust::bot::Bot;
 use whatsapp_rust::features::{PresencePolicy, PresenceStatus};
 use whatsapp_rust::pair_code::PairCodeOptions;
 use whatsapp_rust::store::{SqliteDatabase, SqliteDatabaseConfig};
 use whatsapp_rust::wacore::client_profile::ClientProfile;
+use whatsapp_rust::wacore::store::device::default_history_sync_config;
 use whatsapp_rust::wacore::store::DevicePropsOverride;
+use whatsapp_rust::waproto::whatsapp::client_payload::user_agent::Platform as UserAgentPlatform;
 use whatsapp_rust::waproto::whatsapp::device_props::{AppVersion, PlatformType};
 
 use crate::events::handle_sdk_event;
@@ -15,8 +18,157 @@ use crate::jid_helpers::canonical_jid_str;
 use crate::meta_db::init_storage;
 use crate::runtime::{now_secs, BridgeRuntime};
 
-/// Opens `filesDir/wa_rust.db`, initializes bridge metadata tables, builds the WhatsApp Web
-/// `Bot`, and spawns the background event/socket loop.
+/// Companion pairing identity applied during registration and Noise handshakes.
+///
+/// WhatsApp gates live View-Once `<enc>` key delivery on `ClientPayload.user_agent.platform`
+/// recorded when the companion first registers. Non-standard mobile profiles require QR pairing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+#[repr(u8)]
+pub enum PairingProfile {
+    Standard = 0,
+    AndroidCompanion = 1,
+    AndroidHybrid = 2,
+    IosHybrid = 3,
+    BusinessAndroid = 4,
+}
+
+static ACTIVE_PAIRING_PROFILE: AtomicU8 = AtomicU8::new(PairingProfile::Standard as u8);
+
+impl PairingProfile {
+    pub fn from_u8(val: u8) -> Self {
+        match val {
+            1 => Self::AndroidCompanion,
+            2 => Self::AndroidHybrid,
+            3 => Self::IosHybrid,
+            4 => Self::BusinessAndroid,
+            _ => Self::Standard,
+        }
+    }
+
+    pub fn from_wire(raw: &str) -> Self {
+        match raw.trim().to_ascii_uppercase().as_str() {
+            "ANDROID_COMPANION" | "ANDROID_BAILEYS" | "ANDROID" => Self::AndroidCompanion,
+            "ANDROID_HYBRID" | "ANDROID_WEB" => Self::AndroidHybrid,
+            "IOS_HYBRID" | "IOS" => Self::IosHybrid,
+            "BUSINESS_ANDROID" | "BUSINESS" | "SMB_ANDROID" => Self::BusinessAndroid,
+            _ => Self::Standard,
+        }
+    }
+
+    pub const fn wire_name(self) -> &'static str {
+        match self {
+            Self::Standard => "STANDARD",
+            Self::AndroidCompanion => "ANDROID_COMPANION",
+            Self::AndroidHybrid => "ANDROID_HYBRID",
+            Self::IosHybrid => "IOS_HYBRID",
+            Self::BusinessAndroid => "BUSINESS_ANDROID",
+        }
+    }
+
+    pub const fn is_view_once_compatible(self) -> bool {
+        !matches!(self, Self::Standard)
+    }
+
+    pub fn device_props(self) -> DevicePropsOverride {
+        let make_ver = |primary: u32, secondary: u32, tertiary: u32| {
+            let mut v = AppVersion::default();
+            v.primary = Some(primary);
+            v.secondary = Some(secondary);
+            v.tertiary = Some(tertiary);
+            v
+        };
+
+        match self {
+            Self::Standard => DevicePropsOverride::new()
+                .with_os("Windows")
+                .with_version(make_ver(10, 0, 0))
+                .with_platform_type(PlatformType::CHROME),
+            Self::AndroidCompanion => {
+                let mut history = default_history_sync_config();
+                history.storage_quota_mb = Some(10240);
+                history.support_call_log_history = Some(false);
+                history.support_group_history = Some(false);
+                history.support_manus_history = None;
+                history.support_hatch_history = None;
+                DevicePropsOverride::new()
+                    .with_os("13")
+                    .with_version(make_ver(10, 15, 7))
+                    .with_platform_type(PlatformType::ANDROID_PHONE)
+                    .with_require_full_sync(true)
+                    .with_history_sync_config(history)
+            }
+            Self::AndroidHybrid | Self::IosHybrid => {
+                let mut history = default_history_sync_config();
+                history.storage_quota_mb = Some(10240);
+                DevicePropsOverride::new()
+                    .with_os("Mac OS")
+                    .with_version(make_ver(10, 15, 7))
+                    .with_platform_type(PlatformType::CHROME)
+                    .with_require_full_sync(true)
+                    .with_history_sync_config(history)
+            }
+            Self::BusinessAndroid => DevicePropsOverride::new()
+                .with_os("Android")
+                .with_version(make_ver(10, 0, 0))
+                .with_platform_type(PlatformType::ANDROID_PHONE),
+        }
+    }
+
+    pub fn client_profile(self) -> ClientProfile {
+        let mut out = ClientProfile::web();
+        match self {
+            Self::Standard => {
+                out.os_version = "10.0.0".to_string();
+            }
+            Self::AndroidCompanion => {
+                out.user_agent_platform = UserAgentPlatform::ANDROID;
+                out.os_version = "0.1".to_string();
+                out.include_web_info = false;
+                out.passive_login = true;
+            }
+            Self::AndroidHybrid => {
+                out.user_agent_platform = UserAgentPlatform::ANDROID;
+                out.include_web_info = true;
+                out.passive_login = true;
+            }
+            Self::IosHybrid => {
+                out.user_agent_platform = UserAgentPlatform::IOS;
+                out.include_web_info = true;
+                out.passive_login = true;
+            }
+            Self::BusinessAndroid => {
+                out.user_agent_platform = UserAgentPlatform::SMB_ANDROID;
+                out.include_web_info = true;
+                out.passive_login = false;
+            }
+        }
+        out
+    }
+
+    /// Rewrites the 5th QR companion client-type field from `,1` (`CHROME`) to `,9`
+    /// (`OTHER_WEB_CLIENT`) for `AndroidCompanion` to match Baileys `Browsers.android('13')`.
+    pub fn format_qr_payload(self, raw_code: &str) -> String {
+        if self == Self::AndroidCompanion && raw_code.matches(',').count() >= 4 {
+            if let Some(prefix) = raw_code.strip_suffix(",1") {
+                return format!("{prefix},9");
+            }
+        }
+        raw_code.to_string()
+    }
+}
+
+pub fn set_active_pairing_profile(raw: &str) -> PairingProfile {
+    let profile = PairingProfile::from_wire(raw);
+    ACTIVE_PAIRING_PROFILE.store(profile as u8, Ordering::SeqCst);
+    profile
+}
+
+pub fn current_pairing_profile() -> PairingProfile {
+    PairingProfile::from_u8(ACTIVE_PAIRING_PROFILE.load(Ordering::Acquire))
+}
+
+/// Opens `filesDir/wa_rust.db`, initializes bridge metadata tables, builds the WhatsApp
+/// `Bot` with the active pairing profile, and spawns the background event/socket loop.
 pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Result<(), String> {
     if runtime.client_arc().is_some() {
         return Ok(());
@@ -36,20 +188,12 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
     init_storage(&files_dir, &shared).await?;
     *runtime.shared_db.write().unwrap_or_else(|e| e.into_inner()) = Some(shared);
 
+    let pairing_profile = current_pairing_profile();
     let rt_events = Arc::clone(&runtime);
-    let mut device_os_ver = AppVersion::default();
-    device_os_ver.primary = Some(10);
-    device_os_ver.secondary = Some(0);
-    device_os_ver.tertiary = Some(0);
     let bot = Bot::builder()
         .with_backend(backend)
         .with_presence_policy(PresencePolicy::Manual)
-        .with_device_props(
-            DevicePropsOverride::new()
-                .with_os("Windows")
-                .with_version(device_os_ver)
-                .with_platform_type(PlatformType::CHROME),
-        )
+        .with_device_props(pairing_profile.device_props())
         .on_event(move |event, client| {
             let rt_clone = Arc::clone(&rt_events);
             async move {
@@ -61,9 +205,8 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
         .map_err(|e| format!("failed to build whatsapp bot: {e}"))?;
 
     let client = bot.client();
-    let mut profile = ClientProfile::web();
-    profile.os_version = "10.0.0".to_string();
-    client.set_client_profile(profile).await;
+    let client_profile = pairing_profile.client_profile();
+    client.set_client_profile(client_profile).await;
     let snap = client.persistence_manager().get_device_snapshot();
     let is_logged_in = snap.pn.is_some() || snap.lid.is_some();
     runtime.logged_in.store(is_logged_in, Ordering::SeqCst);
@@ -92,9 +235,13 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
             "ready": true,
             "isLoggedIn": is_logged_in,
             "ownJid": own_jid,
+            "pairingProfile": pairing_profile.wire_name(),
         }),
     );
-    runtime.emit_log("Rust whatsapp-rust client initialized");
+    runtime.emit_log(format!(
+        "Rust whatsapp-rust client initialized (profile={})",
+        pairing_profile.wire_name()
+    ));
     Ok(())
 }
 
@@ -179,6 +326,22 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
         .clear();
 }
 
+/// Best-effort deregistration from WhatsApp's Linked Devices list (capped at 4s so offline
+/// devices never hang), followed by full Bot & SQLite handle teardown so `wa_rust.db` can be
+/// cleanly wiped with zero session residue.
+pub async fn logout_and_shutdown_client(runtime: &BridgeRuntime) {
+    if let Some(client) = runtime.client_arc() {
+        let snap = client.persistence_manager().get_device_snapshot();
+        if snap.pn.is_some() || snap.lid.is_some() {
+            let _ = tokio::time::timeout(Duration::from_secs(4), client.logout()).await;
+        }
+    }
+    shutdown_client(runtime).await;
+    // Allow aborted tasks a brief tick to drop any remaining Arc<Client> / SQLite pool clones
+    // before the caller deletes `wa_rust.db` and its WAL/SHM sidecars.
+    tokio::time::sleep(Duration::from_millis(80)).await;
+}
+
 pub async fn reset_socket(runtime: &BridgeRuntime) {
     if runtime.terminal_stop.load(Ordering::Acquire) {
         return;
@@ -236,6 +399,12 @@ pub fn get_own_jid(runtime: &BridgeRuntime) -> String {
 }
 
 pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Result<String, String> {
+    if current_pairing_profile().is_view_once_compatible() {
+        return Err(
+            "View Once mode requires QR code linking (phone number pairing is disabled for mobile profiles)"
+                .to_string(),
+        );
+    }
     runtime.terminal_stop.store(false, Ordering::SeqCst);
     runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
     let client = runtime
@@ -256,3 +425,95 @@ pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Res
         .await
         .map_err(|e| format!("pair_with_code failed: {e}"))
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn pairing_profile_wire_roundtrip_and_aliases() {
+        assert_eq!(PairingProfile::from_wire("STANDARD"), PairingProfile::Standard);
+        assert_eq!(PairingProfile::from_wire("unknown"), PairingProfile::Standard);
+        assert_eq!(
+            PairingProfile::from_wire("ANDROID_COMPANION"),
+            PairingProfile::AndroidCompanion
+        );
+        assert_eq!(
+            PairingProfile::from_wire("android_baileys"),
+            PairingProfile::AndroidCompanion
+        );
+        assert_eq!(
+            PairingProfile::from_wire("ANDROID_HYBRID"),
+            PairingProfile::AndroidHybrid
+        );
+        assert_eq!(
+            PairingProfile::from_wire("IOS_HYBRID"),
+            PairingProfile::IosHybrid
+        );
+        assert_eq!(
+            PairingProfile::from_wire("BUSINESS_ANDROID"),
+            PairingProfile::BusinessAndroid
+        );
+    }
+
+    #[test]
+    fn android_companion_rewrites_qr_client_type_to_nine_only_for_five_field_codes() {
+        let sample = "2@ref,noisePub==,idPub==,advKey==,1";
+        assert_eq!(
+            PairingProfile::AndroidCompanion.format_qr_payload(sample),
+            "2@ref,noisePub==,idPub==,advKey==,9"
+        );
+        assert_eq!(
+            PairingProfile::Standard.format_qr_payload(sample),
+            sample
+        );
+        assert_eq!(
+            PairingProfile::AndroidHybrid.format_qr_payload(sample),
+            sample
+        );
+        assert_eq!(
+            PairingProfile::IosHybrid.format_qr_payload(sample),
+            sample
+        );
+        assert_eq!(
+            PairingProfile::BusinessAndroid.format_qr_payload(sample),
+            sample
+        );
+        let short = "2@ref,noisePub==,1";
+        assert_eq!(
+            PairingProfile::AndroidCompanion.format_qr_payload(short),
+            short
+        );
+    }
+
+    #[test]
+    fn client_profiles_match_expected_view_once_handshake_flags() {
+        let std_p = PairingProfile::Standard.client_profile();
+        assert_eq!(std_p.user_agent_platform, UserAgentPlatform::WEB);
+        assert!(std_p.include_web_info);
+        assert!(!PairingProfile::Standard.is_view_once_compatible());
+
+        let android_c = PairingProfile::AndroidCompanion.client_profile();
+        assert_eq!(android_c.user_agent_platform, UserAgentPlatform::ANDROID);
+        assert!(!android_c.include_web_info);
+        assert!(android_c.passive_login);
+        assert_eq!(android_c.os_version, "0.1");
+        assert!(PairingProfile::AndroidCompanion.is_view_once_compatible());
+
+        let android_h = PairingProfile::AndroidHybrid.client_profile();
+        assert_eq!(android_h.user_agent_platform, UserAgentPlatform::ANDROID);
+        assert!(android_h.include_web_info);
+        assert!(android_h.passive_login);
+
+        let ios_h = PairingProfile::IosHybrid.client_profile();
+        assert_eq!(ios_h.user_agent_platform, UserAgentPlatform::IOS);
+        assert!(ios_h.include_web_info);
+        assert!(ios_h.passive_login);
+
+        let biz = PairingProfile::BusinessAndroid.client_profile();
+        assert_eq!(biz.user_agent_platform, UserAgentPlatform::SMB_ANDROID);
+        assert!(biz.include_web_info);
+        assert!(!biz.passive_login);
+    }
+}
+

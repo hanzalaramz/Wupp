@@ -332,7 +332,6 @@ pub async fn normalize_message(
                 && (was_wanted
                     || (is_view_once
                         && !from_history
-                        && !info.source.is_from_me
                         && meta.media_key.len() == 32
                         && !meta.direct_path.is_empty())
                     || (!is_view_once

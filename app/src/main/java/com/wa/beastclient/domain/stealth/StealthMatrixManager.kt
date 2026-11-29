@@ -109,6 +109,70 @@ enum class CallPipTapAction(
     }
 }
 
+enum class ViewOncePairingProfile(
+    val wireKey: String,
+    val title: String,
+    val shortTitle: String,
+    val subtitle: String,
+    val isViewOnceCompatible: Boolean
+) {
+    STANDARD(
+        wireKey = "STANDARD",
+        title = "Standard Mode",
+        shortTitle = "Standard",
+        subtitle = "Default companion mode (supports both QR and phone number linking)",
+        isViewOnceCompatible = false
+    ),
+    ANDROID_COMPANION(
+        wireKey = "ANDROID_COMPANION",
+        title = "Personal Android (Recommended)",
+        shortTitle = "Personal Android",
+        subtitle = "Best for personal WhatsApp — QR code scan required",
+        isViewOnceCompatible = true
+    ),
+    ANDROID_HYBRID(
+        wireKey = "ANDROID_HYBRID",
+        title = "Android Hybrid (Fallback)",
+        shortTitle = "Android Hybrid",
+        subtitle = "Fallback for personal accounts if View Once still shows as stub — QR only",
+        isViewOnceCompatible = true
+    ),
+    IOS_HYBRID(
+        wireKey = "IOS_HYBRID",
+        title = "iPhone Hybrid (Fallback)",
+        shortTitle = "iPhone Hybrid",
+        subtitle = "Use when your primary phone is an iPhone — QR only",
+        isViewOnceCompatible = true
+    ),
+    BUSINESS_ANDROID(
+        wireKey = "BUSINESS_ANDROID",
+        title = "WhatsApp Business",
+        shortTitle = "WA Business",
+        subtitle = "Use when your primary phone runs WhatsApp Business — QR only",
+        isViewOnceCompatible = true
+    );
+
+    fun nextFallback(): ViewOncePairingProfile = when (this) {
+        STANDARD -> ANDROID_COMPANION
+        ANDROID_COMPANION -> ANDROID_HYBRID
+        ANDROID_HYBRID -> IOS_HYBRID
+        IOS_HYBRID -> BUSINESS_ANDROID
+        BUSINESS_ANDROID -> ANDROID_COMPANION
+    }
+
+    companion object {
+        val VIEW_ONCE_PROFILES: List<ViewOncePairingProfile> = listOf(
+            ANDROID_COMPANION,
+            ANDROID_HYBRID,
+            IOS_HYBRID,
+            BUSINESS_ANDROID
+        )
+
+        fun fromWireKey(raw: String?): ViewOncePairingProfile =
+            entries.firstOrNull { it.wireKey.equals(raw?.trim(), ignoreCase = true) } ?: STANDARD
+    }
+}
+
 data class ChatWallpaperOverride(
     val uri: String = "",
     val dim: Float = 0.28f,
@@ -184,7 +248,9 @@ data class GlobalStealthConfig(
     val localContactFallbackEnabled: Boolean = true,
     val preferPhonebookContactNames: Boolean = false,
     val hideChatContactNames: Boolean = false,
-    val hideChatProfilePictures: Boolean = false
+    val hideChatProfilePictures: Boolean = false,
+    val viewOncePairingProfile: ViewOncePairingProfile = ViewOncePairingProfile.STANDARD,
+    val viewOnceAutoSaveToGallery: Boolean = false
 )
 
 data class EffectiveChatPrivacy(
@@ -285,6 +351,8 @@ object StealthMatrixManager {
     private const val KEY_PREFER_PHONEBOOK_NAMES = "prefer_phonebook_contact_names"
     private const val KEY_HIDE_CHAT_CONTACT_NAMES = "hide_chat_contact_names"
     private const val KEY_HIDE_CHAT_PROFILE_PICTURES = "hide_chat_profile_pictures"
+    private const val KEY_VIEW_ONCE_PAIRING_PROFILE = "view_once_pairing_profile"
+    private const val KEY_VIEW_ONCE_AUTO_SAVE_GALLERY = "view_once_auto_save_gallery"
 
     private const val FOURTEEN_DAYS_MS = 14L * 24L * 60L * 60L * 1000L
     private const val WARNING_THRESHOLD_DAYS = 10
@@ -415,7 +483,11 @@ object StealthMatrixManager {
             localContactFallbackEnabled = prefs.getBoolean(KEY_LOCAL_CONTACT_FALLBACK, true),
             preferPhonebookContactNames = prefs.getBoolean(KEY_PREFER_PHONEBOOK_NAMES, false),
             hideChatContactNames = prefs.getBoolean(KEY_HIDE_CHAT_CONTACT_NAMES, false),
-            hideChatProfilePictures = prefs.getBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, false)
+            hideChatProfilePictures = prefs.getBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, false),
+            viewOncePairingProfile = ViewOncePairingProfile.fromWireKey(
+                prefs.getString(KEY_VIEW_ONCE_PAIRING_PROFILE, ViewOncePairingProfile.STANDARD.wireKey)
+            ),
+            viewOnceAutoSaveToGallery = prefs.getBoolean(KEY_VIEW_ONCE_AUTO_SAVE_GALLERY, false)
         )
 
     fun updateConfig(transform: (GlobalStealthConfig) -> GlobalStealthConfig) {
@@ -493,6 +565,8 @@ object StealthMatrixManager {
                 .putBoolean(KEY_PREFER_PHONEBOOK_NAMES, updated.preferPhonebookContactNames)
                 .putBoolean(KEY_HIDE_CHAT_CONTACT_NAMES, updated.hideChatContactNames)
                 .putBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, updated.hideChatProfilePictures)
+                .putString(KEY_VIEW_ONCE_PAIRING_PROFILE, updated.viewOncePairingProfile.wireKey)
+                .putBoolean(KEY_VIEW_ONCE_AUTO_SAVE_GALLERY, updated.viewOnceAutoSaveToGallery)
                 .apply()
         }
     }

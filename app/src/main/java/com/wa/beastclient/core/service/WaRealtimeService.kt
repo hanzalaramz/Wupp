@@ -52,6 +52,7 @@ import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
 import com.wa.beastclient.domain.mentions.UnreadMentionManager
 import com.wa.beastclient.domain.security.AppLockManager
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
+import com.wa.beastclient.domain.stealth.ViewOncePairingProfile
 import com.wa.beastclient.ui.components.isOwnStatusSender
 import com.wa.bridge.whatsbridge.NativeBridgeCallback
 import com.wa.bridge.whatsbridge.Whatsbridge
@@ -80,7 +81,12 @@ data class BridgeStatus(
     val ownJid: String = "",
     val ownLid: String = "",
     val latestQrCode: String? = null,
+    val latestQrReceivedAtMs: Long = 0L,
+    val latestQrTimeoutSecs: Int = 20,
     val latestPairCode: String? = null,
+    val activePairingProfile: String = ViewOncePairingProfile.STANDARD.wireKey,
+    val viewOnceStrippedWarning: Boolean = false,
+    val earlyKickAfterViewOncePair: Boolean = false,
     val syncProgressPct: Int = 0,
     val isSyncing: Boolean = false,
     val lastError: String? = null
@@ -827,6 +833,9 @@ class WaRealtimeService : Service() {
                     target.trySend(eventType to payloadJson)
                 }
                 val dataRoot = AccountManager.dataDir(applicationContext)
+                StealthMatrixManager.init(applicationContext)
+                val activeProfile = StealthMatrixManager.config.value.viewOncePairingProfile
+                runCatching { Whatsbridge.setPairingProfile(activeProfile.wireKey) }
                 Whatsbridge.initClient(dataRoot.absolutePath, callback)
                 Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
                 syncAutoDownloadPolicy(applicationContext)
@@ -834,7 +843,7 @@ class WaRealtimeService : Service() {
                 val own = if (loggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
                 if (loggedIn && StealthMatrixManager.config.value.offlineMode) {
                     _bridgeStatus.value = resolveEngineReadyBridgeStatus(
-                        current = _bridgeStatus.value,
+                        current = _bridgeStatus.value.copy(activePairingProfile = activeProfile.wireKey),
                         eventLoggedIn = true,
                         eventOwnJid = own,
                         nativeLoggedIn = true,
@@ -843,6 +852,7 @@ class WaRealtimeService : Service() {
                     )
                     promoteForeground("Offline mode (sync paused)")
                 } else {
+                    _bridgeStatus.value = _bridgeStatus.value.copy(activePairingProfile = activeProfile.wireKey)
                     // Always connect cleanly so paired sessions sync immediately and fresh installs stream QR right away.
                     Whatsbridge.connectClient()
                 }
@@ -883,8 +893,10 @@ class WaRealtimeService : Service() {
             "ENGINE_READY" -> {
                 val nativeLoggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
                 val nativeOwn = if (nativeLoggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
+                val profileWire = json.optString("pairingProfile")
+                    .ifBlank { StealthMatrixManager.config.value.viewOncePairingProfile.wireKey }
                 val resolved = resolveEngineReadyBridgeStatus(
-                    current = _bridgeStatus.value,
+                    current = _bridgeStatus.value.copy(activePairingProfile = profileWire),
                     eventLoggedIn = json.optBoolean("isLoggedIn", false),
                     eventOwnJid = json.optString("ownJid", ""),
                     nativeLoggedIn = nativeLoggedIn,
@@ -899,8 +911,15 @@ class WaRealtimeService : Service() {
             "QR" -> {
                 terminalSyncHalted = false
                 rateLimitedUntilElapsedMs = 0L
+                val profileWire = json.optString("pairingProfile")
+                    .ifBlank { StealthMatrixManager.config.value.viewOncePairingProfile.wireKey }
+                val isViewOnceMode = ViewOncePairingProfile.fromWireKey(profileWire).isViewOnceCompatible
                 _bridgeStatus.value = _bridgeStatus.value.copy(
                     latestQrCode = json.optString("code"),
+                    latestQrReceivedAtMs = System.currentTimeMillis(),
+                    latestQrTimeoutSecs = json.optInt("timeoutSecs", 20).coerceIn(10, 120),
+                    latestPairCode = if (isViewOnceMode) null else _bridgeStatus.value.latestPairCode,
+                    activePairingProfile = profileWire,
                     isLoggedIn = false,
                     connectionState = "QR_READY"
                 )
@@ -918,6 +937,9 @@ class WaRealtimeService : Service() {
                 val reason = json.optString("reason", "")
                 val own = json.optString("ownJid", _bridgeStatus.value.ownJid)
                 val ownLid = json.optString("ownLid", _bridgeStatus.value.ownLid)
+                val profileWire = json.optString("pairingProfile")
+                    .ifBlank { StealthMatrixManager.config.value.viewOncePairingProfile.wireKey }
+                val activeProfile = ViewOncePairingProfile.fromWireKey(profileWire)
                 if (own.endsWith("@s.whatsapp.net") && ownLid.endsWith("@lid")) {
                     rememberAndPersistAlias(applicationContext, lidJid = ownLid, pnJid = own)
                 }
@@ -958,14 +980,23 @@ class WaRealtimeService : Service() {
                     "STREAM_REPLACED" -> "Replaced by another active session"
                     else -> null
                 }
+                val kickedInViewOnce = st == "LOGGED_OUT" && activeProfile.isViewOnceCompatible
                 _bridgeStatus.value = _bridgeStatus.value.copy(
                     engineReady = true,
                     isLoggedIn = nextLoggedIn,
                     connectionState = effectiveState,
+                    activePairingProfile = profileWire,
                     ownJid = if (st == "LOGGED_OUT") "" else own,
                     ownLid = if (st == "LOGGED_OUT") "" else ownLid,
                     latestQrCode = if (nextLoggedIn) null else _bridgeStatus.value.latestQrCode,
-                    latestPairCode = if (nextLoggedIn) null else _bridgeStatus.value.latestPairCode,
+                    latestQrReceivedAtMs = if (nextLoggedIn) 0L else _bridgeStatus.value.latestQrReceivedAtMs,
+                    latestPairCode = if (nextLoggedIn || activeProfile.isViewOnceCompatible) null else _bridgeStatus.value.latestPairCode,
+                    viewOnceStrippedWarning = if (st == "LOGGED_OUT") false else _bridgeStatus.value.viewOnceStrippedWarning,
+                    earlyKickAfterViewOncePair = when {
+                        kickedInViewOnce -> true
+                        st == "CONNECTED" || st == "PAIRED" -> false
+                        else -> _bridgeStatus.value.earlyKickAfterViewOncePair
+                    },
                     lastError = errSummary ?: if (st == "CONNECTED") null else _bridgeStatus.value.lastError
                 )
                 if (st == "LOGGED_OUT") {
@@ -2066,6 +2097,12 @@ class WaRealtimeService : Service() {
     private suspend fun handleViewOnceStripped(json: JSONObject) {
         val id = json.optString("id")
         if (id.isBlank()) return
+        val activeProfile = ViewOncePairingProfile.fromWireKey(
+            json.optString("pairingProfile").ifBlank { StealthMatrixManager.config.value.viewOncePairingProfile.wireKey }
+        )
+        if (activeProfile.isViewOnceCompatible) {
+            _bridgeStatus.value = _bridgeStatus.value.copy(viewOnceStrippedWarning = true)
+        }
         _downloadingMediaIds.value = _downloadingMediaIds.value - id
         _failedMediaIds.value = _failedMediaIds.value - id
         val existing = dao.getMessage(id)
@@ -2205,10 +2242,15 @@ class WaRealtimeService : Service() {
         val fileSize = json.optLong("fileSize", 0L)
         val waveformCsv = json.optString("waveformCsv")
         val isStatus = json.optBoolean("isStatus", false)
+        val isViewOnce = json.optBoolean("isViewOnce", false)
         val isHistorical = json.optBoolean("isHistorical", false)
         val isFromMe = json.optBoolean("isFromMe", false)
         val mediaType = json.optString("mediaType")
         val mimeType = json.optString("mimeType")
+
+        if (isViewOnce && _bridgeStatus.value.viewOnceStrippedWarning) {
+            _bridgeStatus.value = _bridgeStatus.value.copy(viewOnceStrippedWarning = false)
+        }
 
         if (messageId.isNotBlank()) {
             downloadingStartedAtMs.remove(messageId)
@@ -3788,7 +3830,9 @@ class WaRealtimeService : Service() {
                 mimeType.startsWith("video/", ignoreCase = true)
             if (!isImageOrVideo) return
 
-            if (!msg.isViewOnce) {
+            if (msg.isViewOnce) {
+                if (!StealthMatrixManager.config.value.viewOnceAutoSaveToGallery) return
+            } else {
                 if (isHistorical) return
                 if (!StealthMatrixManager.shouldShowChatMediaInGallery(msg.chatJid, msg.senderJid)) return
             }
@@ -3970,6 +4014,11 @@ class WaRealtimeService : Service() {
         }
 
         suspend fun pairWithPhoneNumber(phoneDigits: String): Result<String> = withContext(Dispatchers.IO) {
+            if (StealthMatrixManager.config.value.viewOncePairingProfile.isViewOnceCompatible) {
+                return@withContext Result.failure(
+                    IllegalStateException("View Once mode requires QR code linking. Switch to Standard Mode to link with a phone number.")
+                )
+            }
             runCatching {
                 val code = Whatsbridge.pairWithPhoneNumber(phoneDigits)
                 _bridgeStatus.value = _bridgeStatus.value.copy(latestPairCode = code, connectionState = "PAIR_CODE_READY")
@@ -5607,7 +5656,8 @@ class WaRealtimeService : Service() {
                 reloadGroupLocks(appCtx)
                 _bridgeStatus.value = BridgeStatus(
                     engineReady = false,
-                    connectionState = "SWITCHING_ACCOUNT"
+                    connectionState = "SWITCHING_ACCOUNT",
+                    activePairingProfile = StealthMatrixManager.config.value.viewOncePairingProfile.wireKey
                 )
 
                 val svc = instance
@@ -5619,6 +5669,102 @@ class WaRealtimeService : Service() {
                 Result.success(Unit)
             } catch (t: Throwable) {
                 Log.e(TAG, "switchActiveAccount failed", t)
+                Result.failure(t)
+            } finally {
+                accountSwitchInFlight.set(false)
+            }
+        }
+
+        fun dismissViewOnceWarnings() {
+            val cur = _bridgeStatus.value
+            if (cur.viewOnceStrippedWarning || cur.earlyKickAfterViewOncePair) {
+                _bridgeStatus.value = cur.copy(
+                    viewOnceStrippedWarning = false,
+                    earlyKickAfterViewOncePair = false
+                )
+            }
+        }
+
+        /**
+         * Cleanly deregisters the current linked session (best-effort), shuts down the Rust engine,
+         * removes ONLY `wa_rust.db` + WAL/SHM session residue (preserving all local chats, Room DB,
+         * saved media, stickers, and settings), applies [targetProfile], and restarts for fresh QR pairing.
+         */
+        suspend fun applyViewOncePairingProfileAndRelink(
+            context: Context,
+            targetProfile: ViewOncePairingProfile
+        ): Result<Unit> = withContext(Dispatchers.IO) {
+            val appCtx = context.applicationContext
+            AccountManager.init(appCtx)
+            StealthMatrixManager.init(appCtx)
+            if (CallStateManager.uiState.value.phase != CallPhase.IDLE) {
+                return@withContext Result.failure(IllegalStateException("End active call before changing pairing mode"))
+            }
+            if (!accountSwitchInFlight.compareAndSet(false, true)) {
+                return@withContext Result.failure(IllegalStateException("Session switch already in progress"))
+            }
+            try {
+                try {
+                    Whatsbridge.logoutAndShutdownClient()
+                } catch (_: UnsatisfiedLinkError) {
+                    runCatching { Whatsbridge.shutdownClient() }
+                        .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+                } catch (err: Throwable) {
+                    Log.w(TAG, "logoutAndShutdownClient warning during profile switch: ${err.message}")
+                    runCatching { Whatsbridge.shutdownClient() }
+                }
+
+                // Wipe ONLY the Rust WhatsApp auth & Signal key database so zero pairing residue remains.
+                // Local Room chat DB (`wa_ui.db`), saved media files, and settings stay completely intact.
+                val dataRoot = AccountManager.dataDir(appCtx)
+                listOf("wa_rust.db", "wa_rust.db-wal", "wa_rust.db-shm").forEach { name ->
+                    val f = File(dataRoot, name)
+                    if (f.exists() && !f.delete()) {
+                        Log.w(TAG, "Unable to delete session file ${f.absolutePath}")
+                    }
+                }
+
+                AccountManager.clearActiveIdentity(appCtx)
+
+                val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+                notificationThreads.keys.toList().forEach { jid ->
+                    runCatching { mgr?.cancel(notificationIdForChat(jid)) }
+                }
+                notificationThreads.clear()
+                lastChatHistoryAnchorMs.clear()
+                sentStatusReceiptIds.clear()
+                _announceLockedGroups.value = emptySet()
+                activeChatJid.value = null
+                _activeUnreadDivider.value = null
+                terminalSyncHalted = false
+                rateLimitedUntilElapsedMs = 0L
+                _downloadingMediaIds.value = emptySet()
+                _failedMediaIds.value = emptyMap()
+                instance?.clearSessionCachesBeforeSwitch()
+
+                StealthMatrixManager.updateConfig { cfg ->
+                    cfg.copy(viewOncePairingProfile = targetProfile)
+                }
+                runCatching { Whatsbridge.setPairingProfile(targetProfile.wireKey) }
+
+                _bridgeStatus.value = BridgeStatus(
+                    engineReady = false,
+                    isLoggedIn = false,
+                    connectionState = "SWITCHING_PROFILE",
+                    activePairingProfile = targetProfile.wireKey,
+                    viewOnceStrippedWarning = false,
+                    earlyKickAfterViewOncePair = false
+                )
+
+                val svc = instance
+                if (svc != null) {
+                    svc.rebindAfterAccountSwitch()
+                } else {
+                    ensureStarted(appCtx)
+                }
+                Result.success(Unit)
+            } catch (t: Throwable) {
+                Log.e(TAG, "applyViewOncePairingProfileAndRelink failed", t)
                 Result.failure(t)
             } finally {
                 accountSwitchInFlight.set(false)
