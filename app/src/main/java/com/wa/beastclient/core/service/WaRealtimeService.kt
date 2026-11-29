@@ -66,6 +66,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
@@ -582,17 +583,37 @@ class WaRealtimeService : Service() {
         lastStatusSweepElapsedMs = 0L
     }
 
-    internal fun rebindAfterAccountSwitch() {
+    internal fun rebindAfterAccountSwitch(): Boolean {
+        if (!serviceScope.isActive) {
+            return false
+        }
         dao = WaUiDatabase.getInstance(applicationContext).waDao()
         launchStartupMaintenance()
         promoteForeground("Real-time sync starting…")
         initializeGoBridge()
+        return true
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RECONNECT -> serviceScope.launch {
                 StealthMatrixManager.init(applicationContext)
+                val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                if (!loggedIn) {
+                    terminalSyncHalted = false
+                    rateLimitedUntilElapsedMs = 0L
+                    _bridgeStatus.value = _bridgeStatus.value.copy(
+                        latestQrCode = null,
+                        latestQrReceivedAtMs = 0L,
+                        connectionState = "AWAITING_PAIR",
+                        lastError = null
+                    )
+                    val connectedOk = runCatching { Whatsbridge.connectClient() }.isSuccess
+                    if (!connectedOk) {
+                        initializeGoBridge()
+                    }
+                    return@launch
+                }
                 val curState = _bridgeStatus.value.connectionState
                 if (terminalSyncHalted && curState != "STREAM_REPLACED") {
                     return@launch
@@ -601,8 +622,7 @@ class WaRealtimeService : Service() {
                     return@launch
                 }
                 if (!StealthMatrixManager.config.value.offlineMode &&
-                    hasValidatedInternet() &&
-                    runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                    hasValidatedInternet()
                 ) {
                     terminalSyncHalted = false
                     runCatching { Whatsbridge.connectClient() }
@@ -842,8 +862,12 @@ class WaRealtimeService : Service() {
                 val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
                 val own = if (loggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
                 if (loggedIn && StealthMatrixManager.config.value.offlineMode) {
+                    runCatching { Whatsbridge.disconnectClient() }
                     _bridgeStatus.value = resolveEngineReadyBridgeStatus(
-                        current = _bridgeStatus.value.copy(activePairingProfile = activeProfile.wireKey),
+                        current = _bridgeStatus.value.copy(
+                            activePairingProfile = activeProfile.wireKey,
+                            lastError = null
+                        ),
                         eventLoggedIn = true,
                         eventOwnJid = own,
                         nativeLoggedIn = true,
@@ -852,9 +876,21 @@ class WaRealtimeService : Service() {
                     )
                     promoteForeground("Offline mode (sync paused)")
                 } else {
-                    _bridgeStatus.value = _bridgeStatus.value.copy(activePairingProfile = activeProfile.wireKey)
-                    // Always connect cleanly so paired sessions sync immediately and fresh installs stream QR right away.
-                    Whatsbridge.connectClient()
+                    // bot.spawn() inside Whatsbridge.initClient() already initiates the connection
+                    // and QR stream; calling connectClient() immediately would invoke reconnect_immediately()
+                    // and tear down the in-flight initial handshake.
+                    _bridgeStatus.value = resolveEngineReadyBridgeStatus(
+                        current = _bridgeStatus.value.copy(
+                            activePairingProfile = activeProfile.wireKey,
+                            lastError = null
+                        ),
+                        eventLoggedIn = loggedIn,
+                        eventOwnJid = own,
+                        nativeLoggedIn = loggedIn,
+                        nativeOwnJid = own,
+                        offlineMode = false
+                    )
+                    promoteForeground(if (loggedIn) "Real-time sync active" else "Waiting to link WhatsApp")
                 }
             }.onFailure { err ->
                 Log.e(TAG, "Rust bridge init failed", err)
@@ -5757,9 +5793,7 @@ class WaRealtimeService : Service() {
                 )
 
                 val svc = instance
-                if (svc != null) {
-                    svc.rebindAfterAccountSwitch()
-                } else {
+                if (svc == null || !svc.rebindAfterAccountSwitch()) {
                     ensureStarted(appCtx)
                 }
                 Result.success(Unit)

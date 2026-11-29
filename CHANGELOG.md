@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 🛠️ Fixes
+- Fixed QR code staying stuck on "Switching..." after changing pairing modes by properly shutting down `BotHandle` before wiping `wa_rust.db`, avoiding immediate handshake teardown after `initClient`, and enabling the Reload button while unlinked.
+
 ## [0.4.1-pre.2] - 2026-11-28
 
 ### ✨ Features

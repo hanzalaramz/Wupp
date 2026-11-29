@@ -8,6 +8,7 @@ use jni::objects::{GlobalRef, JObject, JValue};
 use jni::JavaVM;
 use tokio::runtime::Runtime;
 use tokio::sync::{mpsc, Semaphore};
+use whatsapp_rust::bot::BotHandle;
 use whatsapp_rust::client::Client;
 use whatsapp_rust_sqlite_storage::SharedSqlite;
 
@@ -25,6 +26,7 @@ pub struct BridgeRuntime {
     pub files_dir: RwLock<String>,
     pub client: RwLock<Option<Arc<Client>>>,
     pub shared_db: RwLock<Option<SharedSqlite>>,
+    pub bot_handle: Mutex<Option<BotHandle>>,
     pub bot_abort: RwLock<Option<tokio::task::AbortHandle>>,
 
     pub shutting_down: AtomicBool,
@@ -81,6 +83,7 @@ impl BridgeRuntime {
             files_dir: RwLock::new(String::new()),
             client: RwLock::new(None),
             shared_db: RwLock::new(None),
+            bot_handle: Mutex::new(None),
             bot_abort: RwLock::new(None),
             shutting_down: AtomicBool::new(false),
             connected: AtomicBool::new(false),

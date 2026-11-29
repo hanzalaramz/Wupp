@@ -1432,14 +1432,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun reconnectSocket() {
-        if (StealthMatrixManager.config.value.offlineMode) {
+        val isLoggedIn = bridgeStatus.value.isLoggedIn
+        if (isLoggedIn && StealthMatrixManager.config.value.offlineMode) {
             setOfflineMode(false)
             return
         }
         val intent = Intent(appContext, WaRealtimeService::class.java).apply {
             action = WaRealtimeService.ACTION_RECONNECT
         }
-        appContext.startService(intent)
+        runCatching {
+            androidx.core.content.ContextCompat.startForegroundService(appContext, intent)
+        }.onFailure {
+            runCatching { appContext.startService(intent) }
+        }
     }
 
     fun sendText(

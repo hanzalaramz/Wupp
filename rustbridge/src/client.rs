@@ -217,18 +217,17 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
         .or_else(|| snap.lid.as_ref().map(|j| canonical_jid_str(&j.to_string())))
         .unwrap_or_default();
 
+    runtime.shutting_down.store(false, Ordering::SeqCst);
+    runtime.terminal_stop.store(false, Ordering::SeqCst);
+    runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
+
     *runtime.client.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&client));
 
     let handle = bot.spawn();
-
-    let rt_watch = Arc::clone(&runtime);
-    let join_handle = runtime.rt.spawn(async move {
-        let reason = handle.await;
-        rt_watch.connected.store(false, Ordering::SeqCst);
-        rt_watch.emit_log(&format!("Bot runner exited: {reason:?}"));
-    });
-
-    *runtime.bot_abort.write().unwrap_or_else(|e| e.into_inner()) = Some(join_handle.abort_handle());
+    *runtime
+        .bot_handle
+        .lock()
+        .unwrap_or_else(|e| e.into_inner()) = Some(handle);
     runtime.emit_json(
         "ENGINE_READY",
         serde_json::json!({
@@ -271,7 +270,7 @@ pub async fn disconnect_client(runtime: &BridgeRuntime) {
 }
 
 /// Cleanly halts the active account's Bot loop and releases SQLite handles so another account
-/// directory can be opened inside the same process without restarting the app.
+/// or pairing profile can be opened inside the same process without restarting the app.
 pub async fn shutdown_client(runtime: &BridgeRuntime) {
     runtime.shutting_down.store(true, Ordering::SeqCst);
     if let Some(abort) = runtime
@@ -282,13 +281,21 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
     {
         abort.abort();
     }
-    if let Some(client) = runtime
+    let handle_opt = runtime
+        .bot_handle
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .take();
+    let client_opt = runtime
         .client
         .write()
         .unwrap_or_else(|e| e.into_inner())
-        .take()
-    {
-        client.pause().await;
+        .take();
+
+    if let Some(handle) = handle_opt {
+        let _ = tokio::time::timeout(Duration::from_secs(3), handle.shutdown()).await;
+    } else if let Some(client) = client_opt {
+        let _ = tokio::time::timeout(Duration::from_secs(3), client.shutdown()).await;
     }
     let _ = runtime
         .shared_db

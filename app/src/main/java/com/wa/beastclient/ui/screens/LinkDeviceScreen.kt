@@ -566,13 +566,19 @@ fun LinkDeviceScreen(
                                         text = when {
                                             isSwitchingPairingProfile || bridgeStatus.connectionState == "SWITCHING_PROFILE" ->
                                                 "Switching to ${viewOncePairingProfile.shortTitle}…"
+                                            !bridgeStatus.lastError.isNullOrBlank() ->
+                                                bridgeStatus.lastError
                                             bridgeStatus.connectionState == "CONNECTED" || bridgeStatus.connectionState == "PAIRED" ->
                                                 "Finishing link..."
                                             else ->
                                                 "Generating QR code..."
                                         },
-                                        color = Color(0xFF3B4A54),
-                                        fontSize = 13.sp,
+                                        color = if (!bridgeStatus.lastError.isNullOrBlank() && !isSwitchingPairingProfile && bridgeStatus.connectionState != "SWITCHING_PROFILE") {
+                                            Color(0xFFB71C1C)
+                                        } else {
+                                            Color(0xFF3B4A54)
+                                        },
+                                        fontSize = 12.5.sp,
                                         fontWeight = FontWeight.Medium,
                                         textAlign = TextAlign.Center
                                     )
