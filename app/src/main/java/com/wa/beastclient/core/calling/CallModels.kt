@@ -278,3 +278,33 @@ internal fun shouldShowCallAudioEmojiControls(
     phase: CallPhase,
     peerAccepted: Boolean
 ): Boolean = phase == CallPhase.ACTIVE && peerAccepted
+
+internal fun normalizeCallPeerJid(rawJid: String): String {
+    val clean = rawJid.trim().lowercase(Locale.US)
+    if (clean.isEmpty()) return ""
+    val atIdx = clean.indexOf('@')
+    if (atIdx <= 0) return clean
+    val userPart = clean.substring(0, atIdx).substringBefore(':')
+    val serverPart = clean.substring(atIdx + 1)
+    return "$userPart@$serverPart"
+}
+
+/**
+ * Transitions an outgoing call from `Calling…` to `Ringing…` when the peer device acknowledges
+ * the `<offer>` stanza via a delivery receipt (`<receipt><offer/></receipt>`) that doesn't match
+ * a chat message, matching official WhatsApp behavior even when no `<preaccept>` stanza arrives.
+ */
+internal fun resolveOutgoingOfferReceiptToRinging(
+    current: CallUiState,
+    receiptPeerCandidates: Collection<String>
+): CallUiState? {
+    if (current.direction != CallDirection.OUTGOING) return null
+    if (current.phase != CallPhase.DIALING || current.peerAccepted) return null
+    if (current.statusText == "Ringing…") return null
+    val target = normalizeCallPeerJid(current.peerJid)
+    if (target.isEmpty()) return null
+    val matchesPeer = receiptPeerCandidates.any { candidate ->
+        normalizeCallPeerJid(candidate) == target
+    }
+    return if (matchesPeer) current.copy(statusText = "Ringing…") else null
+}

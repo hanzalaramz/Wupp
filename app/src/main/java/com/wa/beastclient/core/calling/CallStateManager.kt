@@ -485,6 +485,16 @@ object CallStateManager {
         }
     }
 
+    fun onOutgoingOfferDeliveryReceipt(peerCandidates: Collection<String>) {
+        if (peerCandidates.isEmpty()) return
+        mainScope.launch {
+            val cur = _uiState.value
+            val updated = resolveOutgoingOfferReceiptToRinging(cur, peerCandidates) ?: return@launch
+            _uiState.value = updated
+            appContext?.let { CallForegroundService.sync(it, updated) }
+        }
+    }
+
     fun onNativeVideoStateUpdate(
         callId: String,
         videoState: String,

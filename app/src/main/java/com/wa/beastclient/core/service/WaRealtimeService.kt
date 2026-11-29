@@ -185,6 +185,7 @@ class WaRealtimeService : Service() {
     )
 
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+    private val callChannel = Channel<Pair<String, String>>(capacity = Channel.UNLIMITED)
     private val realtimeChannel = Channel<Pair<String, String>>(capacity = Channel.UNLIMITED)
     private val mediaChannel = Channel<Pair<String, String>>(capacity = Channel.UNLIMITED)
     private val syncChannel = Channel<Pair<String, String>>(capacity = Channel.UNLIMITED)
@@ -574,6 +575,7 @@ class WaRealtimeService : Service() {
         }
         typingExpiryJobs.values.forEach { it.cancel() }
         typingExpiryJobs.clear()
+        while (callChannel.tryReceive().isSuccess) {}
         while (realtimeChannel.tryReceive().isSuccess) {}
         while (mediaChannel.tryReceive().isSuccess) {}
         while (syncChannel.tryReceive().isSuccess) {}
@@ -640,6 +642,7 @@ class WaRealtimeService : Service() {
         unregisterNetworkWatcher()
         releaseSyncWakeLock()
         runCatching { Whatsbridge.disconnectClient() }
+        callChannel.close()
         realtimeChannel.close()
         mediaChannel.close()
         syncChannel.close()
@@ -837,6 +840,12 @@ class WaRealtimeService : Service() {
                         return@NativeBridgeCallback
                     }
                     val target = when (eventType) {
+                        "CALL_INCOMING",
+                        "CALL_STATE_UPDATE",
+                        "CALL_VIDEO_STATE",
+                        "CALL_KEYFRAME_NEEDED",
+                        "CALL_TERMINATED",
+                        "CALL_ACCEPTED_ELSEWHERE" -> callChannel
                         "HISTORY_SYNC_BATCH", "CONTACTS_SYNC_BATCH" -> syncChannel
                         "MEDIA_DOWNLOADED", "MEDIA_DOWNLOAD_STATUS" -> mediaChannel
                         else -> realtimeChannel
@@ -875,6 +884,15 @@ class WaRealtimeService : Service() {
     }
 
     private fun startEventConsumer() {
+        serviceScope.launch {
+            for ((eventType, payloadJson) in callChannel) {
+                runCatching {
+                    dispatchEvent(eventType, JSONObject(payloadJson))
+                }.onFailure { err ->
+                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
+                }
+            }
+        }
         serviceScope.launch {
             for ((eventType, payloadJson) in realtimeChannel) {
                 runCatching {
@@ -2348,6 +2366,7 @@ class WaRealtimeService : Service() {
         }
         val ids = json.optJSONArray("messageIds")
         var maxMatchedTs = 0L
+        var hasUnknownReceiptId = false
         val isStatusReadReceipt = chatJid == "status@broadcast" &&
             (receiptType == "READ_SELF" || receiptType == "PLAYED_SELF" || receiptType == "READ")
         val resolvedReceiptName = if (chatJid.endsWith("@g.us") && senderJid.isNotBlank()) {
@@ -2364,6 +2383,9 @@ class WaRealtimeService : Service() {
                 }
                 dao.updateDeliveryStatus(id, receiptType, timestamp)
                 val msgRow = dao.getMessage(id)
+                if (msgRow == null) {
+                    hasUnknownReceiptId = true
+                }
                 if (msgRow?.isViewOnce == true && (receiptType == "PLAYED" || receiptType == "PLAYED_SELF")) {
                     dao.markViewOnceOpened(id)
                 }
@@ -2381,6 +2403,28 @@ class WaRealtimeService : Service() {
                         )
                     )
                 }
+            }
+        }
+        if (receiptType == "DELIVERED" &&
+            hasUnknownReceiptId &&
+            !isStatusReadReceipt &&
+            chatJid.isNotBlank() &&
+            !chatJid.endsWith("@g.us") &&
+            !chatJid.endsWith("@newsletter")
+        ) {
+            val curCall = CallStateManager.uiState.value
+            if (curCall.direction == com.wa.beastclient.core.calling.CallDirection.OUTGOING &&
+                curCall.phase == com.wa.beastclient.core.calling.CallPhase.DIALING &&
+                !curCall.peerAccepted
+            ) {
+                val peerCandidates = buildSet {
+                    add(chatJid)
+                    if (altChatJid.isNotBlank()) add(altChatJid)
+                    if (senderJid.isNotBlank()) add(senderJid)
+                    if (altSenderJid.isNotBlank()) add(altSenderJid)
+                    addAll(findKnownAliasesFor(applicationContext, chatJid))
+                }
+                CallStateManager.onOutgoingOfferDeliveryReceipt(peerCandidates)
             }
         }
         if ((receiptType == "READ_SELF" || receiptType == "PLAYED_SELF") &&

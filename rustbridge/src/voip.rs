@@ -9,6 +9,7 @@ use whatsapp_rust::voip::{
     VideoSink, VideoSource, VideoState, VideoUpgradeToken,
 };
 use whatsapp_rust::wacore::types::call::{CallAction, ElsewhereOutcome, IncomingCall, MissedCall, CallEndedElsewhere};
+use whatsapp_rust::wacore::voip_control::signaling::CallPhase as SdkCallPhase;
 use whatsapp_rust::wacore_binary::JidExt;
 
 use crate::jid_helpers::{canonical_jid_str, parse_jid_flexible};
@@ -132,9 +133,13 @@ struct PendingIncomingOffer {
 struct ActiveCall {
     call_id: String,
     peer_jid: String,
+    is_outgoing: bool,
     is_video: AtomicBool,
     is_group: AtomicBool,
     ended: AtomicBool,
+    ringing_emitted: AtomicBool,
+    accepted_emitted: AtomicBool,
+    connected_emitted: AtomicBool,
     handle: Arc<CallHandle>,
     audio_capture_tx: Sender<Vec<i16>>,
     audio_playout_rx: Receiver<Vec<i16>>,
@@ -144,6 +149,91 @@ struct ActiveCall {
     video_clock_start: Instant,
     last_video_ts_90k: Mutex<Option<u32>>,
     upgrade_token: Mutex<Option<VideoUpgradeToken>>,
+}
+
+impl ActiveCall {
+    fn emit_ringing_once(&self, runtime: &BridgeRuntime) {
+        if !self.is_outgoing
+            || self.ended.load(Ordering::Relaxed)
+            || self.accepted_emitted.load(Ordering::Relaxed)
+            || self.connected_emitted.load(Ordering::Relaxed)
+        {
+            return;
+        }
+        if self
+            .ringing_emitted
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::Relaxed)
+            .is_ok()
+        {
+            runtime.emit_json(
+                "CALL_STATE_UPDATE",
+                serde_json::json!({
+                    "callId": self.call_id,
+                    "peerJid": self.peer_jid,
+                    "state": "ringing",
+                }),
+            );
+        }
+    }
+
+    fn emit_accepted_once(&self, runtime: &BridgeRuntime) {
+        if self.ended.load(Ordering::Relaxed) || self.connected_emitted.load(Ordering::Relaxed) {
+            return;
+        }
+        if self
+            .accepted_emitted
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::Relaxed)
+            .is_ok()
+        {
+            runtime.emit_json(
+                "CALL_STATE_UPDATE",
+                serde_json::json!({
+                    "callId": self.call_id,
+                    "peerJid": self.peer_jid,
+                    "state": "accepted",
+                }),
+            );
+        }
+    }
+
+    fn emit_connected_once(&self, runtime: &BridgeRuntime) {
+        if self.ended.load(Ordering::Relaxed) {
+            return;
+        }
+        if self
+            .connected_emitted
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::Relaxed)
+            .is_ok()
+        {
+            runtime.emit_json(
+                "CALL_STATE_UPDATE",
+                serde_json::json!({
+                    "callId": self.call_id,
+                    "peerJid": self.peer_jid,
+                    "state": "connected",
+                    "isVideo": self.is_video.load(Ordering::Relaxed),
+                    "isGroup": self.is_group.load(Ordering::Relaxed),
+                }),
+            );
+        }
+    }
+}
+
+fn resolve_call_handle_snapshot_signals(
+    is_outgoing: bool,
+    phase: Option<SdkCallPhase>,
+    media_connected: bool,
+    audio_frames_decoded: u32,
+    foreign_frames_decoded: u32,
+) -> (bool, bool, bool) {
+    let has_decoded_peer_audio = audio_frames_decoded > 0 || foreign_frames_decoded > 0;
+    let emit_connected = media_connected
+        || phase == Some(SdkCallPhase::Active)
+        || has_decoded_peer_audio;
+    let emit_accepted = !emit_connected && is_outgoing && phase == Some(SdkCallPhase::Connecting);
+    let emit_ringing =
+        !emit_connected && !emit_accepted && is_outgoing && phase == Some(SdkCallPhase::Ringing);
+    (emit_ringing, emit_accepted, emit_connected)
 }
 
 pub struct VoipRegistry {
@@ -294,24 +384,32 @@ impl VoipRegistry {
                 );
             }
             CallAction::Accept { call_id, .. } => {
-                runtime.emit_json(
-                    "CALL_STATE_UPDATE",
-                    serde_json::json!({
-                        "callId": call_id,
-                        "peerJid": from_jid,
-                        "state": "accepted",
-                    }),
-                );
+                if let Some(call) = self.get_active_call(call_id) {
+                    call.emit_accepted_once(runtime);
+                } else {
+                    runtime.emit_json(
+                        "CALL_STATE_UPDATE",
+                        serde_json::json!({
+                            "callId": call_id,
+                            "peerJid": from_jid,
+                            "state": "accepted",
+                        }),
+                    );
+                }
             }
             CallAction::PreAccept { call_id, .. } => {
-                runtime.emit_json(
-                    "CALL_STATE_UPDATE",
-                    serde_json::json!({
-                        "callId": call_id,
-                        "peerJid": from_jid,
-                        "state": "ringing",
-                    }),
-                );
+                if let Some(call) = self.get_active_call(call_id) {
+                    call.emit_ringing_once(runtime);
+                } else {
+                    runtime.emit_json(
+                        "CALL_STATE_UPDATE",
+                        serde_json::json!({
+                            "callId": call_id,
+                            "peerJid": from_jid,
+                            "state": "ringing",
+                        }),
+                    );
+                }
             }
             _ => {}
         }
@@ -423,9 +521,13 @@ impl VoipRegistry {
         let entry = Arc::new(ActiveCall {
             call_id: call_id.clone(),
             peer_jid: canonical_jid_str(&target.to_string()),
+            is_outgoing: true,
             is_video: AtomicBool::new(is_video),
             is_group: AtomicBool::new(is_group || target.is_group()),
             ended: AtomicBool::new(false),
+            ringing_emitted: AtomicBool::new(false),
+            accepted_emitted: AtomicBool::new(false),
+            connected_emitted: AtomicBool::new(false),
             handle: Arc::new(handle),
             audio_capture_tx: cap_tx,
             audio_playout_rx: play_rx,
@@ -491,9 +593,13 @@ impl VoipRegistry {
         let entry = Arc::new(ActiveCall {
             call_id: call_id_owned.clone(),
             peer_jid: pending.peer_jid,
+            is_outgoing: false,
             is_video: AtomicBool::new(pending.is_video),
             is_group: AtomicBool::new(pending.is_group),
             ended: AtomicBool::new(false),
+            ringing_emitted: AtomicBool::new(false),
+            accepted_emitted: AtomicBool::new(true),
+            connected_emitted: AtomicBool::new(false),
             handle: Arc::new(handle),
             audio_capture_tx: cap_tx,
             audio_playout_rx: play_rx,
@@ -886,77 +992,122 @@ fn new_video_channels() -> (
     )
 }
 
+fn sync_call_handle_state(runtime: &BridgeRuntime, call: &ActiveCall) {
+    let phase = call.handle.phase();
+    let media_connected = call.handle.media_connected();
+    let stats = call.handle.media_stats();
+    let (emit_ringing, emit_accepted, emit_connected) = resolve_call_handle_snapshot_signals(
+        call.is_outgoing,
+        phase,
+        media_connected,
+        stats.audio_frames_decoded,
+        stats.foreign_frames_decoded,
+    );
+    if emit_connected {
+        call.emit_connected_once(runtime);
+    } else if emit_accepted {
+        call.emit_accepted_once(runtime);
+    } else if emit_ringing {
+        call.emit_ringing_once(runtime);
+    }
+}
+
 fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
     let mut events_opt = call.handle.take_events();
     let rt_clone = Arc::clone(&runtime);
     let call_clone = Arc::clone(&call);
 
     runtime.rt.spawn(async move {
-        if let Some(ref mut events) = events_opt {
-            while let Ok(ev) = events.recv().await {
-                match ev {
-                    CallEvent::MediaConnected => {
-                        rt_clone.emit_json(
-                            "CALL_STATE_UPDATE",
-                            serde_json::json!({
-                                "callId": call_clone.call_id,
-                                "peerJid": call_clone.peer_jid,
-                                "state": "connected",
-                                "isVideo": call_clone.is_video.load(Ordering::Relaxed),
-                                "isGroup": call_clone.is_group.load(Ordering::Relaxed),
-                            }),
-                        );
-                    }
-                    CallEvent::PeerVideoStateChanged {
-                        state,
-                        orientation,
-                        upgrade_token,
-                        ..
-                    } => {
-                        let has_token = upgrade_token.is_some();
-                        if let Some(tok) = upgrade_token {
-                            *call_clone
-                                .upgrade_token
-                                .lock()
-                                .unwrap_or_else(|e| e.into_inner()) = Some(tok);
+        let ended_fut = call_clone.handle.wait_ended();
+        tokio::pin!(ended_fut);
+        let mut ended_already = false;
+        let mut tick = tokio::time::interval_at(
+            tokio::time::Instant::now() + Duration::from_millis(200),
+            Duration::from_millis(200),
+        );
+        tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
+
+        sync_call_handle_state(&rt_clone, &call_clone);
+
+        loop {
+            let recv_fut = async {
+                if let Some(ref mut events) = events_opt {
+                    events.recv().await.ok()
+                } else {
+                    std::future::pending::<Option<CallEvent>>().await
+                }
+            };
+            tokio::select! {
+                _ = &mut ended_fut => {
+                    ended_already = true;
+                    break;
+                }
+                _ = tick.tick() => {
+                    sync_call_handle_state(&rt_clone, &call_clone);
+                }
+                maybe_ev = recv_fut => {
+                    let Some(ev) = maybe_ev else {
+                        events_opt = None;
+                        continue;
+                    };
+                    match ev {
+                        CallEvent::MediaConnected => {
+                            call_clone.emit_connected_once(&rt_clone);
                         }
-                        let either_video = call_clone
-                            .handle
-                            .video_states()
-                            .map(|(s, p)| !s.is_inactive_for_call_mode() || !p.is_inactive_for_call_mode())
-                            .unwrap_or_else(|| {
-                                matches!(state, VideoState::Enabled | VideoState::UpgradeAccept)
-                            });
-                        call_clone.is_video.store(either_video, Ordering::SeqCst);
-                        rt_clone.emit_json(
-                            "CALL_VIDEO_STATE",
-                            serde_json::json!({
-                                "callId": call_clone.call_id,
-                                "state": format!("{state:?}"),
-                                "orientation": orientation,
-                                "hasToken": has_token,
-                                "isVideo": either_video,
-                            }),
-                        );
+                        CallEvent::PeerVideoStateChanged {
+                            state,
+                            orientation,
+                            upgrade_token,
+                            ..
+                        } => {
+                            let has_token = upgrade_token.is_some();
+                            if let Some(tok) = upgrade_token {
+                                *call_clone
+                                    .upgrade_token
+                                    .lock()
+                                    .unwrap_or_else(|e| e.into_inner()) = Some(tok);
+                            }
+                            let either_video = call_clone
+                                .handle
+                                .video_states()
+                                .map(|(s, p)| !s.is_inactive_for_call_mode() || !p.is_inactive_for_call_mode())
+                                .unwrap_or_else(|| {
+                                    matches!(state, VideoState::Enabled | VideoState::UpgradeAccept)
+                                });
+                            call_clone.is_video.store(either_video, Ordering::SeqCst);
+                            rt_clone.emit_json(
+                                "CALL_VIDEO_STATE",
+                                serde_json::json!({
+                                    "callId": call_clone.call_id,
+                                    "state": format!("{state:?}"),
+                                    "orientation": orientation,
+                                    "hasToken": has_token,
+                                    "isVideo": either_video,
+                                }),
+                            );
+                        }
+                        CallEvent::VideoKeyframeNeeded => {
+                            rt_clone.emit_json(
+                                "CALL_KEYFRAME_NEEDED",
+                                serde_json::json!({
+                                    "callId": call_clone.call_id,
+                                }),
+                            );
+                        }
+                        CallEvent::MediaSetupFailed(reason) => {
+                            rt_clone.emit_log(format!("Call setup failed ({}): {reason}", call_clone.call_id));
+                        }
+                        CallEvent::Closed(_) => break,
+                        _ => {}
                     }
-                    CallEvent::VideoKeyframeNeeded => {
-                        rt_clone.emit_json(
-                            "CALL_KEYFRAME_NEEDED",
-                            serde_json::json!({
-                                "callId": call_clone.call_id,
-                            }),
-                        );
-                    }
-                    CallEvent::MediaSetupFailed(reason) => {
-                        rt_clone.emit_log(format!("Call setup failed ({}): {reason}", call_clone.call_id));
-                    }
-                    CallEvent::Closed(_) => break,
-                    _ => {}
+                    sync_call_handle_state(&rt_clone, &call_clone);
                 }
             }
         }
 
-        call_clone.handle.wait_ended().await;
+        if !ended_already {
+            ended_fut.await;
+        }
         call_clone.ended.store(true, Ordering::SeqCst);
         rt_clone
             .voip
@@ -1032,5 +1183,41 @@ mod tests {
         // Normal forward jump after pause preserves wall-clock progression
         let resumed = next_monotonic_video_ts_90k(Some(900_000), 3_600_000);
         assert_eq!(resumed, 3_600_000);
+    }
+
+    #[test]
+    fn call_handle_snapshot_signals_advance_outgoing_calls_cleanly() {
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(true, Some(SdkCallPhase::Calling), false, 0, 0),
+            (false, false, false)
+        );
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(true, Some(SdkCallPhase::Ringing), false, 0, 0),
+            (true, false, false)
+        );
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(true, Some(SdkCallPhase::Connecting), false, 0, 0),
+            (false, true, false)
+        );
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(true, Some(SdkCallPhase::Active), false, 0, 0),
+            (false, false, true)
+        );
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(true, Some(SdkCallPhase::Calling), true, 0, 0),
+            (false, false, true)
+        );
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(true, Some(SdkCallPhase::Calling), false, 1, 0),
+            (false, false, true)
+        );
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(false, Some(SdkCallPhase::Connecting), false, 0, 0),
+            (false, false, false)
+        );
+        assert_eq!(
+            resolve_call_handle_snapshot_signals(false, Some(SdkCallPhase::Connecting), false, 0, 2),
+            (false, false, true)
+        );
     }
 }

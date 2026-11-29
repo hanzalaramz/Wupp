@@ -605,4 +605,35 @@ class CallingEnginePolicyTest {
         val decoded = parsePcm16MonoWav(pcmBytes)
         assertEquals(listOf<Short>(1000, -1000), decoded.toList())
     }
+
+    @Test
+    fun outgoingOfferDeliveryReceiptTransitionsCallingToRingingCleanly() {
+        val dialing = CallUiState(
+            phase = CallPhase.DIALING,
+            callId = "call-out-2",
+            peerJid = "923356389511@s.whatsapp.net",
+            direction = CallDirection.OUTGOING,
+            statusText = "Calling…"
+        )
+        // Other contact's receipt must not affect the current call.
+        assertEquals(
+            null,
+            resolveOutgoingOfferReceiptToRinging(dialing, listOf("123456@s.whatsapp.net"))
+        )
+        // Device-qualified or LID alias matching the active peer advances Calling… -> Ringing….
+        val ringing = resolveOutgoingOfferReceiptToRinging(
+            dialing,
+            listOf("923356389511:0@s.whatsapp.net")
+        )
+        assertEquals("Ringing…", ringing?.statusText)
+        assertEquals(CallPhase.DIALING, ringing?.phase)
+        // Already accepted/connected call must never revert back to Ringing….
+        assertEquals(
+            null,
+            resolveOutgoingOfferReceiptToRinging(
+                dialing.copy(phase = CallPhase.ACTIVE, peerAccepted = true, statusText = "00:02"),
+                listOf("923356389511@s.whatsapp.net")
+            )
+        )
+    }
 }
