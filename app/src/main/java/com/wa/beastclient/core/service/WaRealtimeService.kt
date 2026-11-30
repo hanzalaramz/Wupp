@@ -1885,9 +1885,6 @@ class WaRealtimeService : Service() {
         }
         if (insertedNew && !isSync && !msg.isFromMe && !isActiveChat && !msg.chatJid.endsWith("@newsletter")) {
             if (!suppressHiddenAlerts) {
-                if (isUiForeground) {
-                    SoundPoolManager.playIncoming()
-                }
                 postIncomingMessageNotification(msg, isGrp)
             }
         }
@@ -1895,17 +1892,27 @@ class WaRealtimeService : Service() {
 
     private suspend fun postIncomingMessageNotification(msg: MessageEntity, isGroup: Boolean) {
         if (msg.chatJid == "status@broadcast" || msg.chatJid.endsWith("@newsletter")) return
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
-            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-        ) {
-            return
-        }
         val chat = dao.getChat(msg.chatJid)
         if (chat?.isMuted == true || chat?.isArchived == true) return
         if (AppLockManager.shouldSuppressAlertsForChat(chat?.isLocked == true)) return
         val stealthCfg = StealthMatrixManager.config.value
         if (isGroup && !stealthCfg.notifyGroupEnabled) return
         if (!isGroup && !stealthCfg.notifyDmEnabled) return
+
+        val alertMode = resolveIncomingAlertMode(
+            isUiForeground = isUiForeground,
+            activeChatJid = activeChatJid.value,
+            messageChatJid = msg.chatJid
+        )
+        if (alertMode == IncomingAlertMode.IN_APP_TONE) {
+            // On the chat list: the list updates in front of you, so just a soft tone (no banner).
+            SoundPoolManager.playIncoming()
+        }
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU &&
+            ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+        ) {
+            return
+        }
 
         val chatTitle = chat?.name?.takeIf {
             DeviceContactFallbackResolver.isUsableDisplayName(it, msg.chatJid)
@@ -1966,7 +1973,13 @@ class WaRealtimeService : Service() {
             )
         } ?: return
 
-        dispatchChatNotification(applicationContext, msg.chatJid, state, alertOnce = false)
+        dispatchChatNotification(
+            applicationContext,
+            msg.chatJid,
+            state,
+            alertOnce = false,
+            alertWhileOpen = alertMode == IncomingAlertMode.FULL_ALERT
+        )
     }
 
     private suspend fun buildMergedStatusEntity(
@@ -3121,6 +3134,29 @@ class WaRealtimeService : Service() {
             }
         }
 
+        /** How to alert for a new message from a chat you are not currently reading. */
+        internal enum class IncomingAlertMode {
+            /** Normal notification with sound, vibration and banner. */
+            FULL_ALERT,
+            /** Silent notification plus the soft in-app tone (you're looking at the chat list). */
+            IN_APP_TONE
+        }
+
+        /**
+         * App in background → full alert.
+         * App open inside a different chat → full alert, like the official app (#303).
+         * App open on the chat list → soft in-app tone only.
+         */
+        internal fun resolveIncomingAlertMode(
+            isUiForeground: Boolean,
+            activeChatJid: String?,
+            messageChatJid: String
+        ): IncomingAlertMode = when {
+            !isUiForeground -> IncomingAlertMode.FULL_ALERT
+            !activeChatJid.isNullOrBlank() && activeChatJid != messageChatJid -> IncomingAlertMode.FULL_ALERT
+            else -> IncomingAlertMode.IN_APP_TONE
+        }
+
         internal fun shouldAutoMarkChatRead(
             activeChatJid: String?,
             targetChatJid: String,
@@ -3555,7 +3591,9 @@ class WaRealtimeService : Service() {
             appCtx: Context,
             chatJid: String,
             state: NotificationChatState,
-            alertOnce: Boolean
+            alertOnce: Boolean,
+            /** Play sound / vibrate / show the banner even though Wupp is on screen (another chat is open). */
+            alertWhileOpen: Boolean = false
         ) {
             val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val dao = WaUiDatabase.getInstance(appCtx).waDao()
@@ -3607,7 +3645,7 @@ class WaRealtimeService : Service() {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(alertOnce)
-                .setSilent(isUiForeground || alertOnce)
+                .setSilent(alertOnce || (isUiForeground && !alertWhileOpen))
                 .setWhen(latest?.timestamp ?: System.currentTimeMillis())
                 .setShowWhen(true)
                 .setGroup("wupp_messages")

@@ -8,6 +8,9 @@
 ### ⚡ Improvements
 - Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
 
+### 🛠️ Fixes
+- Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
+
 ## [0.4.2] - 2026-11-29
 
 ### ⚡ Improvements
