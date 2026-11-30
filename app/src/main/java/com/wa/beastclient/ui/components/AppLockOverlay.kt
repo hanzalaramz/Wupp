@@ -78,6 +78,8 @@ import com.wa.beastclient.domain.security.AppLockMode
 import com.wa.beastclient.domain.security.AppLockTimeout
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.contrastingContentColor
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 internal tailrec fun Context.findFragmentActivity(): FragmentActivity? = when (this) {
     is FragmentActivity -> this
@@ -257,7 +259,7 @@ fun AppLockOverlay(
             Text(
                 text = stringResource(R.string.applock_overlay_title),
                 color = colors.textPrimary,
-                fontSize = 22.sp,
+                fontSize = WuppTextSize.HeadlineLarge,
                 fontWeight = FontWeight.Bold
             )
 
@@ -270,7 +272,7 @@ fun AppLockOverlay(
                     stringResource(R.string.applock_overlay_pin_hint)
                 },
                 color = colors.textSecondary,
-                fontSize = 13.5.sp,
+                fontSize = WuppTextSize.Body,
                 textAlign = TextAlign.Center
             )
 
@@ -279,7 +281,7 @@ fun AppLockOverlay(
                 Text(
                     text = errorText.orEmpty(),
                     color = colors.antiDeleteRed,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.Medium,
                     textAlign = TextAlign.Center
                 )
@@ -291,7 +293,7 @@ fun AppLockOverlay(
                 Button(
                     onClick = { triggerDeviceUnlock() },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     modifier = Modifier
                         .fillMaxWidth(0.75f)
                         .height(50.dp)
@@ -307,7 +309,7 @@ fun AppLockOverlay(
                         text = stringResource(R.string.applock_unlock_button),
                         color = Color.White,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
+                        fontSize = WuppTextSize.BodyLarge
                     )
                 }
             } else {
@@ -421,7 +423,7 @@ fun AppLockOverlay(
                                         else -> Text(
                                             text = key,
                                             color = colors.textPrimary,
-                                            fontSize = 22.sp,
+                                            fontSize = WuppTextSize.HeadlineLarge,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -468,7 +470,7 @@ fun AppLockConfigDialog(
             Text(
                 text = stringResource(R.string.applock_config_title),
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
@@ -481,13 +483,13 @@ fun AppLockConfigDialog(
                 Text(
                     text = stringResource(R.string.applock_config_subtitle),
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp
+                    fontSize = WuppTextSize.BodySmall
                 )
 
                 Text(
                     text = stringResource(R.string.applock_mode_label),
                     color = colors.accentGreen,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -512,7 +514,7 @@ fun AppLockConfigDialog(
                 if (config.mode == AppLockMode.CUSTOM_PIN) {
                     OutlinedButton(
                         onClick = { showPinSetup = true },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
@@ -527,7 +529,7 @@ fun AppLockConfigDialog(
                     Text(
                         text = stringResource(R.string.applock_timeout_label),
                         color = colors.accentGreen,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold
                     )
 
@@ -545,7 +547,7 @@ fun AppLockConfigDialog(
                             FilterChip(
                                 selected = config.timeout == timeout,
                                 onClick = { AppLockManager.setTimeout(timeout) },
-                                label = { Text(label, fontSize = 12.sp) },
+                                label = { Text(label, fontSize = WuppTextSize.Label) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.accentGreen.copy(alpha = 0.22f),
                                     selectedLabelColor = colors.accentGreen
@@ -563,13 +565,13 @@ fun AppLockConfigDialog(
                             Text(
                                 text = stringResource(R.string.settings_allow_screenshots_title),
                                 color = colors.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
                                 text = stringResource(R.string.settings_allow_screenshots_subtitle),
                                 color = colors.textSecondary,
-                                fontSize = 11.5.sp
+                                fontSize = WuppTextSize.Label
                             )
                         }
                         Switch(
@@ -591,13 +593,13 @@ fun AppLockConfigDialog(
                             Text(
                                 text = stringResource(R.string.applock_hide_recents_title),
                                 color = colors.textPrimary,
-                                fontSize = 13.5.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
                                 text = stringResource(R.string.applock_hide_recents_subtitle),
                                 color = colors.textSecondary,
-                                fontSize = 11.5.sp
+                                fontSize = WuppTextSize.Label
                             )
                         }
                         Switch(
@@ -620,13 +622,13 @@ fun AppLockConfigDialog(
                         Text(
                             text = stringResource(R.string.applock_hide_locked_chats_title),
                             color = colors.textPrimary,
-                            fontSize = 13.5.sp,
+                            fontSize = WuppTextSize.Body,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
                             text = stringResource(R.string.applock_hide_locked_chats_subtitle),
                             color = colors.textSecondary,
-                            fontSize = 11.5.sp
+                            fontSize = WuppTextSize.Label
                         )
                     }
                     Switch(
@@ -644,7 +646,7 @@ fun AppLockConfigDialog(
                 Text(
                     text = stringResource(R.string.secret_code_title),
                     color = colors.accentGreen,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
@@ -653,7 +655,7 @@ fun AppLockConfigDialog(
                         else R.string.secret_code_subtitle_off
                     ),
                     color = colors.textSecondary,
-                    fontSize = 11.5.sp
+                    fontSize = WuppTextSize.Label
                 )
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -661,7 +663,7 @@ fun AppLockConfigDialog(
                 ) {
                     OutlinedButton(
                         onClick = { showSecretCodeSetup = true },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.weight(1f)
                     ) {
                         Text(
@@ -671,7 +673,7 @@ fun AppLockConfigDialog(
                             ),
                             color = colors.accentGreen,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 12.5.sp
+                            fontSize = WuppTextSize.BodySmall
                         )
                     }
                     if (config.hasSecretCode) {
@@ -682,7 +684,7 @@ fun AppLockConfigDialog(
                                 text = stringResource(R.string.secret_code_remove_button),
                                 color = colors.antiDeleteRed,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 12.5.sp
+                                fontSize = WuppTextSize.BodySmall
                             )
                         }
                     }
@@ -711,12 +713,12 @@ private fun AppLockModeOptionRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(WuppRadius.Medium))
             .background(if (selected) colors.accentGreen.copy(alpha = 0.16f) else colors.pillInactiveBg)
             .border(
                 width = 1.dp,
                 color = if (selected) colors.accentGreen else colors.divider,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(WuppRadius.Medium)
             )
             .clickable(onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -726,7 +728,7 @@ private fun AppLockModeOptionRow(
         Text(
             text = label,
             color = if (selected) colors.accentGreen else colors.textPrimary,
-            fontSize = 13.5.sp,
+            fontSize = WuppTextSize.Body,
             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
         )
         if (selected) {
@@ -761,7 +763,7 @@ fun CustomPinSetupDialog(
             Text(
                 text = stringResource(R.string.applock_set_pin_title),
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
@@ -806,7 +808,7 @@ fun CustomPinSetupDialog(
                     Text(
                         text = errorMsg.orEmpty(),
                         color = colors.antiDeleteRed,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
             }
@@ -863,7 +865,7 @@ private fun SecretCodeSetupDialog(
             Text(
                 text = stringResource(R.string.secret_code_dialog_title),
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
@@ -871,7 +873,7 @@ private fun SecretCodeSetupDialog(
                 Text(
                     text = stringResource(R.string.secret_code_hint),
                     color = colors.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = WuppTextSize.Label
                 )
                 OutlinedTextField(
                     value = code,
@@ -911,7 +913,7 @@ private fun SecretCodeSetupDialog(
                     Text(
                         text = errorMsg.orEmpty(),
                         color = colors.antiDeleteRed,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
             }

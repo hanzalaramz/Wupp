@@ -5298,17 +5298,17 @@ class WaRealtimeService : Service() {
                 val voImageFile = EagerMediaVault.generateVaultImageAsset(
                     File(EagerMediaVault.viewOnceVaultDir(context), "vo_elena_blueprint.png"),
                     "Elena · Decrypted Prior to Expiry",
-                    0xFF005C4B.toInt()
+                    0xFF0E5A4A.toInt()
                 )
                 val statusImageFile = EagerMediaVault.generateVaultImageAsset(
                     File(EagerMediaVault.statusVaultDir(context), "status_marcus_revoked.png"),
                     "Marcus Status · Preserved After Delete",
-                    0xFF1F2C34.toInt()
+                    0xFF202B32.toInt()
                 )
                 val elenaAvatarFile = EagerMediaVault.generateVaultImageAsset(
                     File(EagerMediaVault.avatarVaultDir(context), "elena_avatar_v2.png"),
                     "Elena Profile Snapshot",
-                    0xFF00A884.toInt()
+                    0xFF0FA58A.toInt()
                 )
                 val pttFile = File(EagerMediaVault.mediaDir(context), "ptt_elena_demo.wav")
                 val pttWaveform = EagerMediaVault.generateSpeechCadenceWav(pttFile, durationSec = 5).joinToString(",")

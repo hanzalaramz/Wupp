@@ -76,6 +76,8 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 enum class StatusComposerMode {
     TEXT,
@@ -152,7 +154,7 @@ fun StatusComposerSheet(
         ) {
             Text(
                 text = stringResource(R.string.status_composer_title),
-                fontSize = 18.sp,
+                fontSize = WuppTextSize.TitleLarge,
                 fontWeight = FontWeight.Bold,
                 color = Color.White
             )
@@ -170,12 +172,12 @@ fun StatusComposerSheet(
                     },
                     label = { Text(stringResource(R.string.status_composer_text_tab)) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF005C4B),
+                        selectedContainerColor = Color(0xFF0E5A4A),
                         selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color(0xFF25D366),
-                        containerColor = Color(0xFF202C33),
-                        labelColor = Color(0xFFD1D7DB),
-                        iconColor = Color(0xFF8696A0)
+                        selectedLeadingIconColor = Color(0xFF2BC46D),
+                        containerColor = Color(0xFF212A30),
+                        labelColor = Color(0xFFD0D6DA),
+                        iconColor = Color(0xFF8A979F)
                     )
                 )
                 FilterChip(
@@ -190,12 +192,12 @@ fun StatusComposerSheet(
                     },
                     label = { Text(stringResource(R.string.status_composer_media_tab)) },
                     colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF005C4B),
+                        selectedContainerColor = Color(0xFF0E5A4A),
                         selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color(0xFF25D366),
-                        containerColor = Color(0xFF202C33),
-                        labelColor = Color(0xFFD1D7DB),
-                        iconColor = Color(0xFF8696A0)
+                        selectedLeadingIconColor = Color(0xFF2BC46D),
+                        containerColor = Color(0xFF212A30),
+                        labelColor = Color(0xFFD0D6DA),
+                        iconColor = Color(0xFF8A979F)
                     )
                 )
             }
@@ -205,7 +207,7 @@ fun StatusComposerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(172.dp)
-                        .clip(RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Large))
                         .background(STATUS_BG_PALETTE[selectedPaletteIndex])
                         .padding(18.dp),
                     contentAlignment = Alignment.Center
@@ -213,7 +215,7 @@ fun StatusComposerSheet(
                     Text(
                         text = textBody.ifBlank { stringResource(R.string.status_composer_placeholder) },
                         color = if (textBody.isBlank()) Color.White.copy(alpha = 0.55f) else Color.White,
-                        fontSize = 20.sp,
+                        fontSize = WuppTextSize.Headline,
                         lineHeight = 26.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
@@ -234,7 +236,7 @@ fun StatusComposerSheet(
                                 .background(color)
                                 .then(
                                     if (selected) {
-                                        Modifier.border(2.dp, Color(0xFF25D366), CircleShape)
+                                        Modifier.border(2.dp, Color(0xFF2BC46D), CircleShape)
                                     } else {
                                         Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
                                     }
@@ -249,19 +251,19 @@ fun StatusComposerSheet(
                     placeholder = {
                         Text(
                             text = stringResource(R.string.status_composer_placeholder),
-                            color = Color(0xFF8696A0)
+                            color = Color(0xFF8A979F)
                         )
                     },
                     minLines = 2,
                     maxLines = 4,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF25D366),
-                        unfocusedBorderColor = Color(0xFF2A3942),
+                        focusedBorderColor = Color(0xFF2BC46D),
+                        unfocusedBorderColor = Color(0xFF2B3840),
                         focusedTextColor = Color.White,
                         unfocusedTextColor = Color.White,
-                        focusedContainerColor = Color(0xFF202C33),
-                        unfocusedContainerColor = Color(0xFF202C33)
+                        focusedContainerColor = Color(0xFF212A30),
+                        unfocusedContainerColor = Color(0xFF212A30)
                     ),
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -270,9 +272,9 @@ fun StatusComposerSheet(
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(190.dp)
-                        .clip(RoundedCornerShape(16.dp))
-                        .background(Color(0xFF0B141A))
-                        .border(1.dp, Color(0xFF2A3942), RoundedCornerShape(16.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Large))
+                        .background(Color(0xFF0C1317))
+                        .border(1.dp, Color(0xFF2B3840), RoundedCornerShape(WuppRadius.Large))
                         .clickable {
                             mediaPickerLauncher.launch(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
@@ -312,13 +314,13 @@ fun StatusComposerSheet(
                             Icon(
                                 imageVector = Icons.Rounded.PhotoLibrary,
                                 contentDescription = null,
-                                tint = Color(0xFF25D366),
+                                tint = Color(0xFF2BC46D),
                                 modifier = Modifier.size(34.dp)
                             )
                             Text(
                                 text = stringResource(R.string.status_composer_pick_media),
-                                color = Color(0xFFD1D7DB),
-                                fontSize = 14.sp,
+                                color = Color(0xFFD0D6DA),
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -331,19 +333,19 @@ fun StatusComposerSheet(
                         onValueChange = { if (it.length <= 500) mediaCaption = it },
                         placeholder = {
                             Text(
-                                text = "Add a caption…",
-                                color = Color(0xFF8696A0)
+                                text = stringResource(R.string.chat_media_add_caption),
+                                color = Color(0xFF8A979F)
                             )
                         },
                         maxLines = 3,
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(WuppRadius.Large),
                         colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF25D366),
-                            unfocusedBorderColor = Color(0xFF2A3942),
+                            focusedBorderColor = Color(0xFF2BC46D),
+                            unfocusedBorderColor = Color(0xFF2B3840),
                             focusedTextColor = Color.White,
                             unfocusedTextColor = Color.White,
-                            focusedContainerColor = Color(0xFF202C33),
-                            unfocusedContainerColor = Color(0xFF202C33)
+                            focusedContainerColor = Color(0xFF212A30),
+                            unfocusedContainerColor = Color(0xFF212A30)
                         ),
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -355,20 +357,20 @@ fun StatusComposerSheet(
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Medium))
                     .background(Color(0xFF1E2A30))
                     .padding(horizontal = 12.dp, vertical = 9.dp)
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Security,
                     contentDescription = null,
-                    tint = Color(0xFF25D366),
+                    tint = Color(0xFF2BC46D),
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
                     text = stringResource(R.string.status_composer_zero_risk_note),
                     color = Color(0xFFAEB8BF),
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     lineHeight = 16.sp
                 )
             }
@@ -407,9 +409,9 @@ fun StatusComposerSheet(
                     }
                 },
                 enabled = canShare,
-                shape = RoundedCornerShape(24.dp),
+                shape = RoundedCornerShape(WuppRadius.XXLarge),
                 colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF25D366),
+                    containerColor = Color(0xFF2BC46D),
                     contentColor = Color(0xFF072B17),
                     disabledContainerColor = Color(0xFF20382D),
                     disabledContentColor = Color(0xFF6B8576)
@@ -426,7 +428,7 @@ fun StatusComposerSheet(
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = stringResource(R.string.status_composer_share_wa),
-                    fontSize = 15.sp,
+                    fontSize = WuppTextSize.BodyLarge,
                     fontWeight = FontWeight.Bold
                 )
             }

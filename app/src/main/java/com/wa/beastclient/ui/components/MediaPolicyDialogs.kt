@@ -40,8 +40,12 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.domain.stealth.AutoDownloadNetwork
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @Composable
 fun AutoDownloadNetworkDialog(
@@ -68,7 +72,7 @@ fun AutoDownloadNetworkDialog(
             Text(
                 text = network.label,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
@@ -78,7 +82,7 @@ fun AutoDownloadNetworkDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Small))
                             .clickable {
                                 mask = if (checked) mask and bit.inv() else mask or bit
                             }
@@ -100,7 +104,7 @@ fun AutoDownloadNetworkDialog(
                         Text(
                             text = label,
                             color = colors.textPrimary,
-                            fontSize = 15.sp
+                            fontSize = WuppTextSize.BodyLarge
                         )
                     }
                 }
@@ -116,7 +120,7 @@ fun AutoDownloadNetworkDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
             }
         }
     )
@@ -148,15 +152,15 @@ fun GalleryVisibilityContactsDialog(
         title = {
             Column {
                 Text(
-                    text = "Hide media from gallery",
+                    text = stringResource(R.string.ui_media_policy_hide_media_from_gallery),
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
                 Spacer(modifier = Modifier.height(2.dp))
                 Text(
-                    text = "Turn on for contacts or groups whose new photos and videos stay inside Wupp only.",
+                    text = stringResource(R.string.ui_media_policy_turn_on_for_contacts_or),
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     lineHeight = 16.sp
                 )
             }
@@ -166,9 +170,9 @@ fun GalleryVisibilityContactsDialog(
                 OutlinedTextField(
                     value = query,
                     onValueChange = { query = it },
-                    placeholder = { Text("Search contacts or groups") },
+                    placeholder = { Text(stringResource(R.string.ui_media_policy_search_contacts_or_groups)) },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     modifier = Modifier.fillMaxWidth()
                 )
                 LazyColumn(
@@ -183,12 +187,12 @@ fun GalleryVisibilityContactsDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .clickable { onToggleHideContact(chat.jid, !isHidden) }
                                 .padding(horizontal = 4.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            WhatsAppAvatar(
+                            ContactAvatar(
                                 jid = chat.jid,
                                 avatarPath = chat.avatarPath,
                                 isGroup = chat.isGroup,
@@ -199,7 +203,7 @@ fun GalleryVisibilityContactsDialog(
                                 Text(
                                     text = displayName,
                                     color = colors.textPrimary,
-                                    fontSize = 14.5.sp,
+                                    fontSize = WuppTextSize.BodyLarge,
                                     fontWeight = FontWeight.Medium,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -207,7 +211,7 @@ fun GalleryVisibilityContactsDialog(
                                 Text(
                                     text = if (isHidden) "Hidden from device gallery" else "Follows global visibility",
                                     color = if (isHidden) colors.warningAmber else colors.textSecondary,
-                                    fontSize = 11.5.sp
+                                    fontSize = WuppTextSize.Label
                                 )
                             }
                             Switch(
@@ -221,7 +225,7 @@ fun GalleryVisibilityContactsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = colors.brightGreen)
+                Text(stringResource(R.string.common_done), color = colors.brightGreen)
             }
         }
     )
@@ -242,15 +246,15 @@ fun ChatMediaVisibilitySelector(
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(
-            text = "Media visibility (Gallery)",
+            text = stringResource(R.string.ui_media_policy_media_visibility_gallery),
             color = colors.textPrimary,
             fontWeight = FontWeight.SemiBold,
-            fontSize = 14.sp
+            fontSize = WuppTextSize.Body
         )
         Text(
-            text = "Show newly downloaded media from this chat in your device's gallery",
+            text = stringResource(R.string.ui_media_policy_show_newly_downloaded_media_from),
             color = colors.textSecondary,
-            fontSize = 12.sp
+            fontSize = WuppTextSize.Label
         )
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -261,12 +265,12 @@ fun ChatMediaVisibilitySelector(
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                         .background(if (active) colors.pillActiveBg else colors.appSurface.copy(alpha = 0.55f))
                         .border(
                             width = if (active) 1.5.dp else 1.dp,
                             color = if (active) colors.brightGreen else colors.divider,
-                            shape = RoundedCornerShape(10.dp)
+                            shape = RoundedCornerShape(WuppRadius.Medium)
                         )
                         .clickable { onSelectOverride(value) }
                         .padding(vertical = 9.dp, horizontal = 6.dp),
@@ -275,7 +279,7 @@ fun ChatMediaVisibilitySelector(
                     Text(
                         text = label,
                         color = if (active) colors.pillActiveText else colors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis

@@ -99,7 +99,7 @@ enum class WuppAccentColor(
     val brightArgb: Long
 ) {
     DEFAULT("default", "Theme Default", 0L, 0L),
-    EMERALD("emerald", "Emerald", 0xFF00A884L, 0xFF25D366L),
+    EMERALD("emerald", "Emerald", 0xFF0FA58AL, 0xFF2BC46DL),
     OCEAN("ocean", "Ocean Blue", 0xFF2563EBL, 0xFF3B82F6L),
     VIOLET("violet", "Royal Violet", 0xFF7C3AEDL, 0xFFA855F7L),
     ROSE("rose", "Crimson Rose", 0xFFE11D48L, 0xFFF43F5EL),
@@ -126,14 +126,14 @@ internal fun blendRgb(base: Color, tint: Color, ratio: Float): Color {
 
 internal fun shouldPreferDarkContentOnLuminance(luminance: Float): Boolean {
     val l = luminance.coerceIn(0f, 1f)
-    val darkContrast = (l + 0.05f) / 0.0566f // #0B141A relative luminance ~ 0.0066
+    val darkContrast = (l + 0.05f) / 0.0566f // #0C1317 relative luminance ~ 0.0066
     val lightContrast = 1.05f / (l + 0.05f)  // #FFFFFF relative luminance = 1.0
     return darkContrast >= lightContrast
 }
 
 /** Picks dark or light ink automatically so FAB/badge icons always achieve the highest contrast. */
 fun Color.contrastingContentColor(): Color =
-    if (shouldPreferDarkContentOnLuminance(luminance())) Color(0xFF0B141A) else Color.White
+    if (shouldPreferDarkContentOnLuminance(luminance())) Color(0xFF0C1317) else Color.White
 
 /** Returns Android 12+ wallpaper-derived Material You palette when supported by this OS version. */
 fun resolvePlatformDynamicColorScheme(context: Context, isDark: Boolean): ColorScheme? {
@@ -212,15 +212,15 @@ val WaDarkColors = WaColors(
     chatCanvas = Color(0xFF0B0E11),
     appSurface = Color(0xFF0B0E11),
     elevatedBar = Color(0xFF171C20),
-    outgoingBubble = Color(0xFF144D37),
+    outgoingBubble = Color(0xFF1A4A38),
     incomingBubble = Color(0xFF1F2428),
-    accentGreen = Color(0xFF00A884),
-    brightGreen = Color(0xFF25D366),
-    blueTick = Color(0xFF53BDEB),
+    accentGreen = Color(0xFF0FA58A),
+    brightGreen = Color(0xFF2BC46D),
+    blueTick = Color(0xFF4FB3E8),
     textPrimary = Color(0xFFF3F6F8),
     textSecondary = Color(0xFF97A1A8),
     pillActiveBg = Color(0xFF0A332C),
-    pillActiveText = Color(0xFF25D366),
+    pillActiveText = Color(0xFF2BC46D),
     pillInactiveBg = Color(0xFF1C2328),
     antiDeleteRed = Color(0xFFF15C6D),
     warningAmber = Color(0xFFFFB74D),
@@ -236,21 +236,21 @@ val WaLightColors = WaColors(
     isDark = false,
     chatCanvas = Color(0xFFEFEAE2),
     appSurface = Color(0xFFFFFFFF),
-    elevatedBar = Color(0xFFF0F2F5),
-    outgoingBubble = Color(0xFFD9FDD3),
+    elevatedBar = Color(0xFFF1F3F5),
+    outgoingBubble = Color(0xFFDCF5D4),
     incomingBubble = Color(0xFFFFFFFF),
-    accentGreen = Color(0xFF008069),
-    brightGreen = Color(0xFF1DAA61),
-    blueTick = Color(0xFF53BDEB),
-    textPrimary = Color(0xFF111B21),
-    textSecondary = Color(0xFF667781),
+    accentGreen = Color(0xFF0A7D68),
+    brightGreen = Color(0xFF22A464),
+    blueTick = Color(0xFF4FB3E8),
+    textPrimary = Color(0xFF121A1F),
+    textSecondary = Color(0xFF6A7880),
     pillActiveBg = Color(0xFFD8FDD2),
     pillActiveText = Color(0xFF15603E),
-    pillInactiveBg = Color(0xFFF0F2F5),
+    pillInactiveBg = Color(0xFFF1F3F5),
     antiDeleteRed = Color(0xFFD32F2F),
     warningAmber = Color(0xFFE65100),
     quotedBg = Color(0x14000000),
-    divider = Color(0xFFE9EDEF),
+    divider = Color(0xFFE8ECEE),
     mediaScrim = Color(0x66000000),
     doodleColor = Color(0xFF8C8275),
     doodleTintAlpha = 0.18f
@@ -262,11 +262,11 @@ val WaAmoledColors = WaColors(
     chatCanvas = Color(0xFF000000),
     appSurface = Color(0xFF000000),
     elevatedBar = Color(0xFF14181B),
-    outgoingBubble = Color(0xFF134D37),
+    outgoingBubble = Color(0xFF194A36),
     incomingBubble = Color(0xFF1E2226),
     accentGreen = Color(0xFF00C49A),
-    brightGreen = Color(0xFF25D366),
-    blueTick = Color(0xFF53BDEB),
+    brightGreen = Color(0xFF2BC46D),
+    blueTick = Color(0xFF4FB3E8),
     textPrimary = Color(0xFFF5F7FA),
     textSecondary = Color(0xFF9AA3AB),
     pillActiveBg = Color(0xFF0A332B),
@@ -567,7 +567,7 @@ val LocalWuppBubbleRadiusDp = staticCompositionLocalOf { 15 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-fun WhatsAppTheme(
+fun WuppTheme(
     themeMode: WuppThemeMode = WuppThemeMode.AMOLED,
     accentColor: WuppAccentColor = WuppAccentColor.DEFAULT,
     pureBlackOled: Boolean = false,
@@ -637,52 +637,52 @@ fun WhatsAppTheme(
             displaySmall = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 32.sp,
+                fontSize = WuppTextSize.DisplayLarge,
                 lineHeight = 38.sp,
                 letterSpacing = (-0.4).sp
             ),
             headlineMedium = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.Bold,
-                fontSize = 26.sp,
+                fontSize = WuppTextSize.Display,
                 lineHeight = 32.sp,
                 letterSpacing = (-0.3).sp
             ),
             titleLarge = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 22.sp,
+                fontSize = WuppTextSize.HeadlineLarge,
                 lineHeight = 27.sp,
                 letterSpacing = (-0.2).sp
             ),
             titleMedium = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 16.5.sp,
+                fontSize = WuppTextSize.Title,
                 lineHeight = 22.sp
             ),
             labelLarge = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 14.sp,
+                fontSize = WuppTextSize.Body,
                 lineHeight = 18.sp
             ),
             bodyLarge = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.Normal,
-                fontSize = 15.5.sp,
+                fontSize = WuppTextSize.Title,
                 lineHeight = 20.5.sp
             ),
             bodyMedium = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.Normal,
-                fontSize = 14.sp,
+                fontSize = WuppTextSize.Body,
                 lineHeight = 19.sp
             ),
             labelSmall = TextStyle(
                 fontFamily = sansFamily,
                 fontWeight = FontWeight.Medium,
-                fontSize = 11.sp,
+                fontSize = WuppTextSize.Caption,
                 lineHeight = 14.sp,
                 fontFeatureSettings = "tnum"
             )
@@ -691,11 +691,11 @@ fun WhatsAppTheme(
 
     val expressiveShapes = remember {
         Shapes(
-            extraSmall = RoundedCornerShape(8.dp),
-            small = RoundedCornerShape(14.dp),
-            medium = RoundedCornerShape(20.dp),
-            large = RoundedCornerShape(28.dp),
-            extraLarge = RoundedCornerShape(32.dp)
+            extraSmall = RoundedCornerShape(WuppRadius.Small),
+            small = RoundedCornerShape(WuppRadius.Medium),
+            medium = RoundedCornerShape(WuppRadius.Large),
+            large = RoundedCornerShape(WuppRadius.XXLarge),
+            extraLarge = RoundedCornerShape(WuppRadius.Sheet)
         )
     }
 

@@ -43,8 +43,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.data.db.ChatEntity
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.WaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 internal fun filterForwardTargetChats(
     allChats: List<ChatEntity>,
@@ -98,15 +102,15 @@ fun ForwardMessageDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = "Forward to…",
+                    text = stringResource(R.string.ui_forward_message_forward_to),
                     color = colors.textPrimary,
-                    fontSize = 18.sp,
+                    fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = "${selectedJids.size}/${WaRealtimeService.MAX_FORWARD_RECIPIENTS}",
                     color = if (selectedJids.isNotEmpty()) colors.accentGreen else colors.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -116,7 +120,7 @@ fun ForwardMessageDialog(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search chats or groups", fontSize = 13.5.sp) },
+                    placeholder = { Text(stringResource(R.string.ui_forward_message_search_chats_or_groups), fontSize = WuppTextSize.Body) },
                     leadingIcon = {
                         Icon(
                             imageVector = Icons.Rounded.Search,
@@ -126,7 +130,7 @@ fun ForwardMessageDialog(
                         )
                     },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     modifier = Modifier.fillMaxWidth()
                 )
                 Spacer(modifier = Modifier.height(10.dp))
@@ -138,9 +142,9 @@ fun ForwardMessageDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "No matching chats",
+                            text = stringResource(R.string.ui_forward_message_no_matching_chats),
                             color = colors.textSecondary,
-                            fontSize = 13.5.sp
+                            fontSize = WuppTextSize.Body
                         )
                     }
                 } else {
@@ -156,7 +160,7 @@ fun ForwardMessageDialog(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Medium))
                                     .background(
                                         if (isSelected) colors.accentGreen.copy(alpha = 0.12f)
                                         else Color.Transparent
@@ -171,7 +175,7 @@ fun ForwardMessageDialog(
                                     .padding(horizontal = 8.dp, vertical = 8.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                WhatsAppAvatar(
+                                ContactAvatar(
                                     jid = chat.jid,
                                     avatarPath = chat.avatarPath,
                                     isGroup = chat.isGroup,
@@ -182,7 +186,7 @@ fun ForwardMessageDialog(
                                     Text(
                                         text = displayTitle,
                                         color = colors.textPrimary,
-                                        fontSize = 14.5.sp,
+                                        fontSize = WuppTextSize.BodyLarge,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -195,7 +199,7 @@ fun ForwardMessageDialog(
                                     Text(
                                         text = sub,
                                         color = colors.textSecondary,
-                                        fontSize = 11.5.sp,
+                                        fontSize = WuppTextSize.Label,
                                         maxLines = 1
                                     )
                                 }
@@ -236,7 +240,7 @@ fun ForwardMessageDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
             }
         }
     )

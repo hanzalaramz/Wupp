@@ -70,6 +70,8 @@ import com.wa.beastclient.R
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWuppClassicUi
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 internal data class ChatSelectionState(
     val singleTarget: ChatEntity? = null,
@@ -272,7 +274,7 @@ internal fun FloatingChatSelectionMenuOverlay(
                 }
                 val menuTextColor = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary
                 val menuDeleteRed = if (colors.isDark) Color(0xFFD92626) else Color(0xFFD32F2F)
-                val menuShape = RoundedCornerShape(28.dp)
+                val menuShape = RoundedCornerShape(WuppRadius.Sheet)
                 val layout = remember(target.jid, target.isPinned, target.isMuted, target.isArchived, target.isFavorite, target.unreadCount) {
                     resolveChatContextMenuLayout(target)
                 }
@@ -358,7 +360,7 @@ internal fun FloatingChatSelectionMenuOverlay(
                                     Text(
                                         text = itemLabel,
                                         color = itemTint,
-                                        fontSize = 16.sp,
+                                        fontSize = WuppTextSize.Title,
                                         fontWeight = FontWeight.Normal,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -383,7 +385,7 @@ internal fun FloatingChatSelectionMenuOverlay(
                                 Text(
                                     text = if (showOverflow) "Less" else "More",
                                     color = menuTextColor,
-                                    fontSize = 16.sp,
+                                    fontSize = WuppTextSize.Title,
                                     fontWeight = FontWeight.Normal
                                 )
                             }
@@ -432,7 +434,7 @@ internal fun FloatingChatSelectionMenuOverlay(
                                             Text(
                                                 text = chatActionLabel(target, action),
                                                 color = itemTint,
-                                                fontSize = 15.5.sp,
+                                                fontSize = WuppTextSize.Title,
                                                 fontWeight = FontWeight.Normal,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis

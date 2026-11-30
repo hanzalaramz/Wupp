@@ -11,12 +11,13 @@ import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.wa.beastclient.ui.theme.WuppRadius
 
 /**
  * Custom WhatsApp bubble shape supporting a compact 6.dp curved tail on the leading cluster item
  * and rounder 16.dp corners matching Official WhatsApp proportions.
  */
-class WhatsAppBubbleShape(
+class TailBubbleShape(
     private val isFromMe: Boolean,
     private val showTail: Boolean,
     private val cornerRadiusDp: Int = 15
@@ -75,7 +76,7 @@ class WhatsAppBubbleShape(
     }
 }
 
-val WhatsAppClusterInnerShape = RoundedCornerShape(15.dp)
+val ClusterInnerShape = RoundedCornerShape(WuppRadius.Large)
 
 fun whatsAppClusterInnerShape(cornerRadiusDp: Int): RoundedCornerShape =
     RoundedCornerShape(cornerRadiusDp.coerceIn(4, 24).dp)

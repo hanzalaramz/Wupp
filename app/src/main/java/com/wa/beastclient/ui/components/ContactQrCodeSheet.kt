@@ -99,12 +99,16 @@ import com.google.zxing.RGBLuminanceSource
 import com.google.zxing.common.HybridBinarizer
 import com.google.zxing.qrcode.QRCodeWriter
 import com.wa.beastclient.core.calling.extractDialablePhoneDigits
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.WaColors
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 data class ParsedContactQr(
     val phoneDigits: String,
@@ -240,7 +244,7 @@ fun generateContactQrBitmap(content: String, sizePx: Int = 560): ImageBitmap? {
         val w = matrix.width
         val h = matrix.height
         val pixels = IntArray(w * h)
-        val darkColor = 0xFF111B21.toInt()
+        val darkColor = 0xFF121A1F.toInt()
         val whiteColor = 0xFFFFFFFF.toInt()
         for (y in 0 until h) {
             val offset = y * w
@@ -372,9 +376,9 @@ fun ContactQrCodeSheet(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Text(
-                text = "QR Code",
+                text = stringResource(R.string.ui_contact_qr_code_qr_code),
                 color = colors.textPrimary,
-                fontSize = 19.sp,
+                fontSize = WuppTextSize.Headline,
                 fontWeight = FontWeight.SemiBold
             )
 
@@ -382,7 +386,7 @@ fun ContactQrCodeSheet(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(if (colors.isDark) Color(0xFF20262B) else colors.appSurface)
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -392,7 +396,7 @@ fun ContactQrCodeSheet(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
                             .background(if (active) colors.brightGreen else Color.Transparent)
                             .clickable {
                                 selectedTab = idx
@@ -405,7 +409,7 @@ fun ContactQrCodeSheet(
                         val fg = if (active) colors.brightGreen.contrastingContentColor() else colors.textSecondary
                         Icon(imageVector = icon, contentDescription = null, tint = fg, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text(text = label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = 14.sp)
+                        Text(text = label, color = fg, fontWeight = FontWeight.SemiBold, fontSize = WuppTextSize.Body)
                     }
                 }
             }
@@ -413,18 +417,18 @@ fun ContactQrCodeSheet(
             if (selectedTab == 0) {
                 // MY QR CODE CARD
                 Surface(
-                    shape = RoundedCornerShape(22.dp),
+                    shape = RoundedCornerShape(WuppRadius.XXLarge),
                     color = if (colors.isDark) Color(0xFF1D2429) else Color.White,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(0.7.dp, colors.divider.copy(alpha = 0.55f), RoundedCornerShape(22.dp))
+                        .border(0.7.dp, colors.divider.copy(alpha = 0.55f), RoundedCornerShape(WuppRadius.XXLarge))
                 ) {
                     Column(
                         modifier = Modifier.padding(horizontal = 20.dp, vertical = 18.dp),
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(10.dp)
                     ) {
-                        WhatsAppAvatar(
+                        ContactAvatar(
                             jid = ownJid,
                             avatarPath = ownAvatarPath,
                             isGroup = false,
@@ -434,7 +438,7 @@ fun ContactQrCodeSheet(
                         Text(
                             text = displayTitle,
                             color = colors.textPrimary,
-                            fontSize = 17.5.sp,
+                            fontSize = WuppTextSize.TitleLarge,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -443,14 +447,14 @@ fun ContactQrCodeSheet(
                             Text(
                                 text = "+$displayDigits",
                                 color = colors.textSecondary,
-                                fontSize = 13.sp
+                                fontSize = WuppTextSize.BodySmall
                             )
                         }
                         if (myQrBitmap != null) {
                             Box(
                                 modifier = Modifier
                                     .size(216.dp)
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.XLarge))
                                     .background(Color.White)
                                     .padding(12.dp),
                                 contentAlignment = Alignment.Center
@@ -464,9 +468,9 @@ fun ContactQrCodeSheet(
                             }
                         } else {
                             Text(
-                                text = "Link an account first so your phone number QR code can be created.",
+                                text = stringResource(R.string.ui_contact_qr_code_link_an_account_first_so),
                                 color = colors.textSecondary,
-                                fontSize = 13.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -484,12 +488,12 @@ fun ContactQrCodeSheet(
                                 cm?.setPrimaryClip(ClipData.newPlainText("Wupp QR Link", myQrLink))
                                 Toast.makeText(context, "Copied contact link", Toast.LENGTH_SHORT).show()
                             },
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(WuppRadius.Large),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Copy link")
+                            Text(stringResource(R.string.ui_contact_qr_code_copy_link))
                         }
                         Button(
                             onClick = {
@@ -507,12 +511,12 @@ fun ContactQrCodeSheet(
                                 containerColor = colors.brightGreen,
                                 contentColor = colors.brightGreen.contrastingContentColor()
                             ),
-                            shape = RoundedCornerShape(14.dp),
+                            shape = RoundedCornerShape(WuppRadius.Large),
                             modifier = Modifier.weight(1f)
                         ) {
                             Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(17.dp))
                             Spacer(modifier = Modifier.width(6.dp))
-                            Text("Share", fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_contact_qr_code_share), fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -521,18 +525,18 @@ fun ContactQrCodeSheet(
                 val found = scannedContact
                 if (found != null) {
                     Surface(
-                        shape = RoundedCornerShape(20.dp),
+                        shape = RoundedCornerShape(WuppRadius.XLarge),
                         color = if (colors.isDark) Color(0xFF1D2429) else Color.White,
                         modifier = Modifier
                             .fillMaxWidth()
-                            .border(0.8.dp, colors.brightGreen.copy(alpha = 0.55f), RoundedCornerShape(20.dp))
+                            .border(0.8.dp, colors.brightGreen.copy(alpha = 0.55f), RoundedCornerShape(WuppRadius.XLarge))
                     ) {
                         Column(
                             modifier = Modifier.padding(18.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            WhatsAppAvatar(
+                            ContactAvatar(
                                 jid = found.jid,
                                 avatarPath = null,
                                 isGroup = false,
@@ -542,11 +546,11 @@ fun ContactQrCodeSheet(
                             Text(
                                 text = found.name.ifBlank { found.displayPhone },
                                 color = colors.textPrimary,
-                                fontSize = 18.sp,
+                                fontSize = WuppTextSize.TitleLarge,
                                 fontWeight = FontWeight.Bold
                             )
                             if (found.name.isNotBlank()) {
-                                Text(text = found.displayPhone, color = colors.textSecondary, fontSize = 13.5.sp)
+                                Text(text = found.displayPhone, color = colors.textSecondary, fontSize = WuppTextSize.Body)
                             }
                             Spacer(modifier = Modifier.height(6.dp))
                             Row(
@@ -566,12 +570,12 @@ fun ContactQrCodeSheet(
                                             Toast.makeText(context, "No Contacts app found", Toast.LENGTH_SHORT).show()
                                         }
                                     },
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(WuppRadius.Large),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(Icons.Rounded.PersonAdd, contentDescription = null, modifier = Modifier.size(17.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Save")
+                                    Text(stringResource(R.string.common_save))
                                 }
                                 Button(
                                     onClick = { onStartChat(found.jid) },
@@ -579,19 +583,19 @@ fun ContactQrCodeSheet(
                                         containerColor = colors.brightGreen,
                                         contentColor = colors.brightGreen.contrastingContentColor()
                                     ),
-                                    shape = RoundedCornerShape(14.dp),
+                                    shape = RoundedCornerShape(WuppRadius.Large),
                                     modifier = Modifier.weight(1f)
                                 ) {
                                     Icon(Icons.AutoMirrored.Rounded.Chat, contentDescription = null, modifier = Modifier.size(17.dp))
                                     Spacer(modifier = Modifier.width(6.dp))
-                                    Text("Chat", fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.ui_contact_qr_code_chat), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                             TextButton(onClick = {
                                 scannedContact = null
                                 scanErrorText = null
                             }) {
-                                Text("Scan another code", color = colors.brightGreen)
+                                Text(stringResource(R.string.ui_contact_qr_code_scan_another_code), color = colors.brightGreen)
                             }
                         }
                     }
@@ -601,7 +605,7 @@ fun ContactQrCodeSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .aspectRatio(1.1f)
-                                .clip(RoundedCornerShape(20.dp))
+                                .clip(RoundedCornerShape(WuppRadius.XLarge))
                                 .background(Color.Black)
                         ) {
                             QrCamera2Preview(
@@ -613,12 +617,12 @@ fun ContactQrCodeSheet(
                                 modifier = Modifier
                                     .align(Alignment.Center)
                                     .size(190.dp)
-                                    .border(2.5.dp, colors.brightGreen, RoundedCornerShape(18.dp))
+                                    .border(2.5.dp, colors.brightGreen, RoundedCornerShape(WuppRadius.XLarge))
                             )
                         }
                     } else {
                         Surface(
-                            shape = RoundedCornerShape(18.dp),
+                            shape = RoundedCornerShape(WuppRadius.XLarge),
                             color = if (colors.isDark) Color(0xFF1D2429) else colors.appSurface,
                             modifier = Modifier.fillMaxWidth()
                         ) {
@@ -634,9 +638,9 @@ fun ContactQrCodeSheet(
                                     modifier = Modifier.size(34.dp)
                                 )
                                 Text(
-                                    text = "Allow camera access to scan a contact QR code, or pick one from your gallery.",
+                                    text = stringResource(R.string.ui_contact_qr_code_allow_camera_access_to_scan),
                                     color = colors.textSecondary,
-                                    fontSize = 13.5.sp,
+                                    fontSize = WuppTextSize.Body,
                                     textAlign = TextAlign.Center
                                 )
                                 Button(
@@ -645,9 +649,9 @@ fun ContactQrCodeSheet(
                                         containerColor = colors.brightGreen,
                                         contentColor = colors.brightGreen.contrastingContentColor()
                                     ),
-                                    shape = RoundedCornerShape(12.dp)
+                                    shape = RoundedCornerShape(WuppRadius.Medium)
                                 ) {
-                                    Text("Allow Camera", fontWeight = FontWeight.SemiBold)
+                                    Text(stringResource(R.string.ui_contact_qr_code_allow_camera), fontWeight = FontWeight.SemiBold)
                                 }
                             }
                         }
@@ -657,7 +661,7 @@ fun ContactQrCodeSheet(
                         Text(
                             text = err,
                             color = colors.antiDeleteRed,
-                            fontSize = 12.5.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             textAlign = TextAlign.Center
                         )
                     }
@@ -668,12 +672,12 @@ fun ContactQrCodeSheet(
                                 PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)
                             )
                         },
-                        shape = RoundedCornerShape(14.dp),
+                        shape = RoundedCornerShape(WuppRadius.Large),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Icon(Icons.Rounded.PhotoLibrary, contentDescription = null, modifier = Modifier.size(18.dp))
                         Spacer(modifier = Modifier.width(8.dp))
-                        Text("Scan QR from Photos")
+                        Text(stringResource(R.string.ui_contact_qr_code_scan_qr_from_photos))
                     }
                 }
             }

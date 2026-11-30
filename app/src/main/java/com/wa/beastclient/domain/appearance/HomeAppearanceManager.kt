@@ -20,7 +20,7 @@ enum class HomeLayoutPreset(val key: String, val label: String, val subtitle: St
 }
 
 enum class HomeAccentStyle(val key: String, val label: String, val darkColor: Color, val lightColor: Color) {
-    EMERALD("emerald", "Wupp Mint", Color(0xFF25D366), Color(0xFF128C4A)),
+    EMERALD("emerald", "Wupp Mint", Color(0xFF2BC46D), Color(0xFF128C4A)),
     OCEAN("ocean", "Ocean", Color(0xFF38BDF8), Color(0xFF0284C7)),
     VIOLET("violet", "Iris", Color(0xFFA78BFA), Color(0xFF7C3AED)),
     AMBER("amber", "Amber", Color(0xFFFBBF24), Color(0xFFD97706)),

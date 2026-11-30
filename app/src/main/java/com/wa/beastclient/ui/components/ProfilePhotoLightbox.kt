@@ -60,6 +60,9 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import java.io.File
 import java.util.Locale
+import com.wa.beastclient.ui.theme.WuppTextSize
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @Composable
 fun ProfilePhotoLightbox(
@@ -172,9 +175,9 @@ fun ProfilePhotoLightbox(
                         }
                         Spacer(modifier = Modifier.height(14.dp))
                         Text(
-                            text = "No profile photo",
+                            text = stringResource(R.string.ui_profile_photo_lightbox_no_profile_photo),
                             color = Color(0xFF8C969E),
-                            fontSize = 14.sp
+                            fontSize = WuppTextSize.Body
                         )
                     }
                 }
@@ -221,7 +224,7 @@ fun ProfilePhotoLightbox(
                     Text(
                         text = headerTitle,
                         color = Color.White,
-                        fontSize = 18.sp,
+                        fontSize = WuppTextSize.TitleLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -230,7 +233,7 @@ fun ProfilePhotoLightbox(
                         Text(
                             text = title,
                             color = Color(0xFFB1B8BE),
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -287,7 +290,7 @@ fun ProfilePhotoLightbox(
                     Text(
                         text = "${String.format(Locale.US, "%.1f", scale)}× · Tap to reset",
                         color = Color.White,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -309,13 +312,13 @@ fun ProfilePhotoLightbox(
                     @OptIn(ExperimentalMaterial3ExpressiveApi::class)
                     LoadingIndicator(
                         modifier = Modifier.size(16.dp),
-                        color = Color(0xFF25D366)
+                        color = Color(0xFF2BC46D)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = "Loading HD photo...",
+                        text = stringResource(R.string.ui_profile_photo_lightbox_loading_hd_photo),
                         color = Color.White,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 }

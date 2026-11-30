@@ -75,6 +75,9 @@ import com.wa.beastclient.core.update.WuppUpdater
 import com.wa.beastclient.ui.theme.LocalWaColors
 import java.io.File
 import java.net.URLEncoder
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
 
 enum class GitHubFeedbackType(
     val label: String,
@@ -153,10 +156,10 @@ fun GitHubFeedbackDialog(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Send to GitHub",
+                    text = stringResource(R.string.ui_git_hub_send_to_github),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 18.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
             }
         },
@@ -176,7 +179,7 @@ fun GitHubFeedbackDialog(
                         FilterChip(
                             selected = selected,
                             onClick = { selectedType = type },
-                            label = { Text(type.label, fontSize = 12.sp) },
+                            label = { Text(type.label, fontSize = WuppTextSize.Label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.accentGreen.copy(alpha = 0.22f),
                                 selectedLabelColor = colors.accentGreen
@@ -188,7 +191,7 @@ fun GitHubFeedbackDialog(
                 OutlinedTextField(
                     value = titleText,
                     onValueChange = { titleText = it },
-                    label = { Text("Summary") },
+                    label = { Text(stringResource(R.string.ui_git_hub_summary)) },
                     placeholder = { Text("Short title for ${selectedType.label.lowercase()}") },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
@@ -197,8 +200,8 @@ fun GitHubFeedbackDialog(
                 OutlinedTextField(
                     value = detailsText,
                     onValueChange = { detailsText = it },
-                    label = { Text("Details") },
-                    placeholder = { Text(selectedType.placeholder, fontSize = 12.sp) },
+                    label = { Text(stringResource(R.string.ui_git_hub_details)) },
+                    placeholder = { Text(selectedType.placeholder, fontSize = WuppTextSize.Label) },
                     minLines = 4,
                     maxLines = 7,
                     modifier = Modifier.fillMaxWidth()
@@ -207,7 +210,7 @@ fun GitHubFeedbackDialog(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                         .clickable { includeDiagnostics = !includeDiagnostics }
                         .padding(vertical = 2.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -219,15 +222,15 @@ fun GitHubFeedbackDialog(
                     )
                     Column {
                         Text(
-                            text = "Attach Wupp & device info",
+                            text = stringResource(R.string.ui_git_hub_attach_wupp_device_info),
                             color = colors.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Medium
                         )
                         Text(
-                            text = "v${BuildConfig.VERSION_NAME} • Android ${Build.VERSION.RELEASE} • ${Build.MODEL}",
+                            text = "v${BuildConfig.VERSION_NAME} · Android ${Build.VERSION.RELEASE} · ${Build.MODEL}",
                             color = colors.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = WuppTextSize.Caption
                         )
                     }
                 }
@@ -261,12 +264,12 @@ fun GitHubFeedbackDialog(
                 },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accentGreen,
-                    contentColor = Color(0xFF0B141A)
+                    contentColor = Color(0xFF0C1317)
                 )
             ) {
                 Icon(Icons.AutoMirrored.Rounded.OpenInNew, contentDescription = null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Open GitHub", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_git_hub_open_github), fontWeight = FontWeight.SemiBold)
             }
         },
         dismissButton = {
@@ -284,10 +287,10 @@ fun GitHubFeedbackDialog(
                 ) {
                     Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
                     Spacer(modifier = Modifier.width(4.dp))
-                    Text("Copy")
+                    Text(stringResource(R.string.ui_git_hub_copy))
                 }
                 TextButton(onClick = onDismiss) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         }
@@ -370,7 +373,7 @@ fun AppUpdateDialog(
                     contentDescription = "Wupp",
                     modifier = Modifier
                         .size(34.dp)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                 )
             }
 
@@ -379,7 +382,7 @@ fun AppUpdateDialog(
             Text(
                 text = if (isReady) "Update ready to install!" else "Update available!",
                 color = colors.textPrimary,
-                fontSize = 21.sp,
+                fontSize = WuppTextSize.Headline,
                 fontWeight = FontWeight.Bold
             )
 
@@ -389,15 +392,15 @@ fun AppUpdateDialog(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(20.dp))
+                    .clip(RoundedCornerShape(WuppRadius.XLarge))
                     .background(colors.elevatedBar)
-                    .border(0.6.dp, colors.textSecondary.copy(alpha = 0.14f), RoundedCornerShape(20.dp))
+                    .border(0.6.dp, colors.textSecondary.copy(alpha = 0.14f), RoundedCornerShape(WuppRadius.XLarge))
                     .padding(18.dp)
             ) {
                 Text(
                     text = "What changed on ${release.versionName}",
                     color = colors.textPrimary,
-                    fontSize = 19.sp,
+                    fontSize = WuppTextSize.Headline,
                     fontWeight = FontWeight.Bold
                 )
                 if (showReleaseTitle) {
@@ -405,7 +408,7 @@ fun AppUpdateDialog(
                     Text(
                         text = release.title,
                         color = colors.textPrimary.copy(alpha = 0.9f),
-                        fontSize = 14.5.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -415,9 +418,9 @@ fun AppUpdateDialog(
                 Spacer(modifier = Modifier.height(12.dp))
 
                 Text(
-                    text = "What's new",
+                    text = stringResource(R.string.ui_git_hub_what_s_new),
                     color = colors.textPrimary,
-                    fontSize = 15.5.sp,
+                    fontSize = WuppTextSize.Title,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -437,7 +440,7 @@ fun AppUpdateDialog(
                                 Text(
                                     text = line.text,
                                     color = colors.textPrimary,
-                                    fontSize = 13.5.sp,
+                                    fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -449,13 +452,13 @@ fun AppUpdateDialog(
                                     Text(
                                         text = "•",
                                         color = colors.textSecondary,
-                                        fontSize = 13.5.sp,
+                                        fontSize = WuppTextSize.Body,
                                         modifier = Modifier.padding(start = 4.dp, end = 8.dp)
                                     )
                                     Text(
                                         text = line.text,
                                         color = colors.textSecondary,
-                                        fontSize = 13.5.sp,
+                                        fontSize = WuppTextSize.Body,
                                         lineHeight = 19.sp
                                     )
                                 }
@@ -464,7 +467,7 @@ fun AppUpdateDialog(
                                 Text(
                                     text = line.text,
                                     color = colors.textSecondary,
-                                    fontSize = 13.5.sp,
+                                    fontSize = WuppTextSize.Body,
                                     lineHeight = 19.sp
                                 )
                             }
@@ -476,9 +479,9 @@ fun AppUpdateDialog(
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "To Be Installed -",
+                text = stringResource(R.string.ui_git_hub_to_be_installed),
                 color = colors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = WuppTextSize.Label,
                 fontWeight = FontWeight.Medium,
                 modifier = Modifier.padding(start = 2.dp, bottom = 8.dp)
             )
@@ -487,9 +490,9 @@ fun AppUpdateDialog(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(18.dp))
+                    .clip(RoundedCornerShape(WuppRadius.XLarge))
                     .background(colors.elevatedBar)
-                    .border(0.6.dp, colors.textSecondary.copy(alpha = 0.14f), RoundedCornerShape(18.dp))
+                    .border(0.6.dp, colors.textSecondary.copy(alpha = 0.14f), RoundedCornerShape(WuppRadius.XLarge))
                     .padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -505,7 +508,7 @@ fun AppUpdateDialog(
                         contentDescription = null,
                         modifier = Modifier
                             .size(26.dp)
-                            .clip(RoundedCornerShape(7.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Small))
                     )
                 }
                 Spacer(modifier = Modifier.width(12.dp))
@@ -513,7 +516,7 @@ fun AppUpdateDialog(
                     Text(
                         text = apkDisplayName,
                         color = colors.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -522,7 +525,7 @@ fun AppUpdateDialog(
                     Text(
                         text = apkMetaSubtitle,
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -562,7 +565,7 @@ fun AppUpdateDialog(
                     Text(
                         text = dlText,
                         color = colors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
             }
@@ -575,15 +578,15 @@ fun AppUpdateDialog(
                     Column(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Large))
                             .background(colors.antiDeleteRed.copy(alpha = 0.14f))
-                            .border(0.8.dp, colors.antiDeleteRed.copy(alpha = 0.38f), RoundedCornerShape(16.dp))
+                            .border(0.8.dp, colors.antiDeleteRed.copy(alpha = 0.38f), RoundedCornerShape(WuppRadius.Large))
                             .padding(horizontal = 14.dp, vertical = 10.dp)
                     ) {
                         Text(
                             text = state.message,
                             color = colors.antiDeleteRed,
-                            fontSize = 12.5.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             lineHeight = 17.sp,
                             fontWeight = FontWeight.Medium
                         )
@@ -593,25 +596,25 @@ fun AppUpdateDialog(
                     if (readyFile != null) {
                         Button(
                             onClick = { onInstall(readyFile) },
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(WuppRadius.Sheet),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accentGreen,
-                                contentColor = Color(0xFF0B141A)
+                                contentColor = Color(0xFF0C1317)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
                         ) {
                             Text(
-                                text = "Try system installer",
-                                fontSize = 15.sp,
+                                text = stringResource(R.string.ui_git_hub_try_system_installer),
+                                fontSize = WuppTextSize.BodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                         Spacer(modifier = Modifier.height(10.dp))
                         Button(
                             onClick = { onInstallExternal(readyFile) },
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(WuppRadius.Sheet),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.elevatedBar,
                                 contentColor = colors.textPrimary
@@ -621,26 +624,26 @@ fun AppUpdateDialog(
                                 .height(50.dp)
                         ) {
                             Text(
-                                text = "Open with external installer",
-                                fontSize = 15.sp,
+                                text = stringResource(R.string.ui_git_hub_open_with_external_installer),
+                                fontSize = WuppTextSize.BodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
                     } else if (!release.apkDownloadUrl.isNullOrBlank()) {
                         Button(
                             onClick = { onDownload(release) },
-                            shape = RoundedCornerShape(26.dp),
+                            shape = RoundedCornerShape(WuppRadius.Sheet),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = colors.accentGreen,
-                                contentColor = Color(0xFF0B141A)
+                                contentColor = Color(0xFF0C1317)
                             ),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(50.dp)
                         ) {
                             Text(
-                                text = "Retry download",
-                                fontSize = 15.sp,
+                                text = stringResource(R.string.ui_git_hub_retry_download),
+                                fontSize = WuppTextSize.BodyLarge,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -649,18 +652,18 @@ fun AppUpdateDialog(
                 is UpdateUiState.ReadyToInstall -> {
                     Button(
                         onClick = { onInstall(File(state.apkPath)) },
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(WuppRadius.Sheet),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accentGreen,
-                            contentColor = Color(0xFF0B141A)
+                            contentColor = Color(0xFF0C1317)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(50.dp)
                     ) {
                         Text(
-                            text = "Install now",
-                            fontSize = 15.sp,
+                            text = stringResource(R.string.ui_git_hub_install_now),
+                            fontSize = WuppTextSize.BodyLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -668,7 +671,7 @@ fun AppUpdateDialog(
                 is UpdateUiState.Downloading -> {
                     Button(
                         onClick = onDismiss,
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(WuppRadius.Sheet),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.elevatedBar,
                             contentColor = colors.textPrimary
@@ -678,8 +681,8 @@ fun AppUpdateDialog(
                             .height(50.dp)
                     ) {
                         Text(
-                            text = "Download in background",
-                            fontSize = 15.sp,
+                            text = stringResource(R.string.ui_git_hub_download_in_background),
+                            fontSize = WuppTextSize.BodyLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -696,10 +699,10 @@ fun AppUpdateDialog(
                                 onDismiss()
                             }
                         },
-                        shape = RoundedCornerShape(26.dp),
+                        shape = RoundedCornerShape(WuppRadius.Sheet),
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accentGreen,
-                            contentColor = Color(0xFF0B141A)
+                            contentColor = Color(0xFF0C1317)
                         ),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -707,7 +710,7 @@ fun AppUpdateDialog(
                     ) {
                         Text(
                             text = if (!release.apkDownloadUrl.isNullOrBlank()) "Install here" else "View release",
-                            fontSize = 15.sp,
+                            fontSize = WuppTextSize.BodyLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -717,9 +720,9 @@ fun AppUpdateDialog(
             if (!isDownloading && (isReady || !release.apkDownloadUrl.isNullOrBlank())) {
                 Spacer(modifier = Modifier.height(10.dp))
                 Text(
-                    text = "If Google Play Protect shows \"App scan recommended\", tap \"Scan app\" — normal for GitHub APKs outside Play Store.",
+                    text = stringResource(R.string.ui_git_hub_if_google_play_protect_shows),
                     color = colors.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = WuppTextSize.Label,
                     lineHeight = 16.sp
                 )
             }
@@ -733,15 +736,15 @@ fun AppUpdateDialog(
                 Spacer(modifier = Modifier.height(10.dp))
                 OutlinedButton(
                     onClick = { onDownloadToDevice(release, cachedPath) },
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(WuppRadius.Sheet),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
                     Text(
-                        text = "Download to Device",
+                        text = stringResource(R.string.ui_git_hub_download_to_device),
                         color = colors.textPrimary,
-                        fontSize = 15.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -756,7 +759,7 @@ fun AppUpdateDialog(
                         }
                         onDismiss()
                     },
-                    shape = RoundedCornerShape(26.dp),
+                    shape = RoundedCornerShape(WuppRadius.Sheet),
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.elevatedBar,
                         contentColor = colors.textPrimary
@@ -766,8 +769,8 @@ fun AppUpdateDialog(
                         .height(50.dp)
                 ) {
                     Text(
-                        text = "Open the web",
-                        fontSize = 15.sp,
+                        text = stringResource(R.string.ui_git_hub_open_the_web),
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

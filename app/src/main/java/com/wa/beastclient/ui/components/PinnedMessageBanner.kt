@@ -46,6 +46,8 @@ import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.WaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 /**
  * WhatsApp-matching pinned message header banner displayed directly beneath the chat top bar.
@@ -70,7 +72,7 @@ fun PinnedMessageBanner(
         modifier = modifier
             .fillMaxWidth()
             .padding(horizontal = 10.dp, vertical = 4.dp),
-        shape = RoundedCornerShape(12.dp),
+        shape = RoundedCornerShape(WuppRadius.Medium),
         color = colors.elevatedBar.copy(alpha = 0.94f),
         shadowElevation = 2.dp
     ) {
@@ -110,7 +112,7 @@ fun PinnedMessageBanner(
                     }
                     Text(
                         text = headerText,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold,
                         color = colors.accentGreen,
                         maxLines = 1,
@@ -120,7 +122,7 @@ fun PinnedMessageBanner(
                     if (pinnedMessages.size > 1) {
                         Text(
                             text = "· ${safeIndex + 1}/${pinnedMessages.size}",
-                            fontSize = 11.sp,
+                            fontSize = WuppTextSize.Caption,
                             color = colors.textSecondary
                         )
                     }
@@ -139,7 +141,7 @@ fun PinnedMessageBanner(
                     val preview = WaDao.previewTextFor(targetMsg).ifBlank { targetMsg.body }
                     Text(
                         text = preview,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         color = colors.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -188,14 +190,14 @@ fun PinDurationDialog(
             Text(
                 text = stringResource(R.string.pin_message_title),
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
             Column {
                 Text(
                     text = stringResource(R.string.pin_message_subtitle),
-                    fontSize = 14.sp,
+                    fontSize = WuppTextSize.Body,
                     color = colors.textSecondary,
                     modifier = Modifier.padding(bottom = 8.dp)
                 )
@@ -218,7 +220,7 @@ fun PinDurationDialog(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = label,
-                            fontSize = 15.sp,
+                            fontSize = WuppTextSize.BodyLarge,
                             color = colors.textPrimary
                         )
                     }
@@ -237,7 +239,7 @@ fun PinDurationDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "Cancel",
+                    text = stringResource(R.string.common_cancel),
                     color = colors.textSecondary
                 )
             }

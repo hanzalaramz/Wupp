@@ -33,6 +33,10 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.contrastingContentColor
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 const val TELEGRAM_COMMUNITY_URL = "https://t.me/+Y_63UGK8tgxjMjE0"
 const val PREF_TELEGRAM_COMMUNITY_PROMPTED = "telegram_community_prompted_v1"
@@ -87,7 +91,7 @@ fun TelegramCommunityDialog(
         containerColor = colors.elevatedBar,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
-        shape = RoundedCornerShape(24.dp),
+        shape = RoundedCornerShape(WuppRadius.XXLarge),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Box(
@@ -106,8 +110,8 @@ fun TelegramCommunityDialog(
                 }
                 Spacer(modifier = Modifier.width(12.dp))
                 Text(
-                    text = "Join Wupp Community",
-                    fontSize = 18.sp,
+                    text = stringResource(R.string.ui_telegram_community_join_wupp_community),
+                    fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -115,14 +119,14 @@ fun TelegramCommunityDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Get release updates, share feedback, and chat with other Wupp users in our Telegram group.",
-                    fontSize = 14.sp,
+                    text = stringResource(R.string.ui_telegram_community_get_release_updates_share_feedback),
+                    fontSize = WuppTextSize.Body,
                     lineHeight = 20.sp,
                     color = colors.textSecondary
                 )
                 Text(
-                    text = "You can also find this anytime under Settings → Support.",
-                    fontSize = 12.5.sp,
+                    text = stringResource(R.string.ui_telegram_community_you_can_also_find_this),
+                    fontSize = WuppTextSize.BodySmall,
                     color = colors.textSecondary.copy(alpha = 0.8f)
                 )
             }
@@ -134,10 +138,10 @@ fun TelegramCommunityDialog(
                     containerColor = colors.brightGreen,
                     contentColor = colors.brightGreen.contrastingContentColor()
                 ),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(WuppRadius.Large)
             ) {
                 Text(
-                    text = "Join Telegram",
+                    text = stringResource(R.string.ui_telegram_community_join_telegram),
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(horizontal = 4.dp)
                 )
@@ -146,7 +150,7 @@ fun TelegramCommunityDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(
-                    text = "Not now",
+                    text = stringResource(R.string.ui_telegram_community_not_now),
                     color = colors.textSecondary
                 )
             }

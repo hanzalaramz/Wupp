@@ -81,6 +81,8 @@ import com.wa.beastclient.domain.accounts.WuppAccount
 import com.wa.beastclient.ui.components.AccountSwitcherSheet
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -151,7 +153,7 @@ fun LinkDeviceScreen(
                     Text(
                         text = "${activeAcc?.displayTitle ?: "Account"} · Switch (${accounts.size})",
                         color = colors.textPrimary,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -164,7 +166,7 @@ fun LinkDeviceScreen(
                 contentDescription = "Wupp",
                 modifier = Modifier
                     .size(56.dp)
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
             )
 
             Spacer(modifier = Modifier.height(14.dp))
@@ -172,7 +174,7 @@ fun LinkDeviceScreen(
             Text(
                 text = stringResource(R.string.link_title),
                 color = colors.textPrimary,
-                fontSize = 24.sp,
+                fontSize = WuppTextSize.HeadlineLarge,
                 fontWeight = FontWeight.Bold,
                 textAlign = TextAlign.Center
             )
@@ -182,7 +184,7 @@ fun LinkDeviceScreen(
             Text(
                 text = stringResource(R.string.link_subtitle),
                 color = colors.textSecondary,
-                fontSize = 13.5.sp,
+                fontSize = WuppTextSize.Body,
                 textAlign = TextAlign.Center,
                 lineHeight = 19.sp
             )
@@ -192,9 +194,9 @@ fun LinkDeviceScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Medium))
                     .background(colors.brightGreen.copy(alpha = 0.12f))
-                    .border(1.dp, colors.brightGreen.copy(alpha = 0.35f), RoundedCornerShape(12.dp))
+                    .border(1.dp, colors.brightGreen.copy(alpha = 0.35f), RoundedCornerShape(WuppRadius.Medium))
                     .padding(horizontal = 12.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -208,7 +210,7 @@ fun LinkDeviceScreen(
                 Text(
                     text = stringResource(R.string.link_companion_notice),
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     lineHeight = 16.sp
                 )
             }
@@ -220,9 +222,9 @@ fun LinkDeviceScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(colors.elevatedBar)
-                    .border(0.65.dp, segBorder, RoundedCornerShape(16.dp))
+                    .border(0.65.dp, segBorder, RoundedCornerShape(WuppRadius.Large))
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
@@ -235,7 +237,7 @@ fun LinkDeviceScreen(
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
                             .background(
                                 if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
                                 else Color.Transparent
@@ -255,7 +257,7 @@ fun LinkDeviceScreen(
                         Text(
                             text = label,
                             color = if (active) colors.accentGreen else colors.textSecondary,
-                            fontSize = 13.5.sp,
+                            fontSize = WuppTextSize.Body,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
                         )
@@ -277,9 +279,9 @@ fun LinkDeviceScreen(
                         Box(
                             modifier = Modifier
                                 .size(246.dp)
-                                .clip(RoundedCornerShape(22.dp))
+                                .clip(RoundedCornerShape(WuppRadius.XXLarge))
                                 .background(Color.White)
-                                .border(1.dp, colors.divider, RoundedCornerShape(22.dp))
+                                .border(1.dp, colors.divider, RoundedCornerShape(WuppRadius.XXLarge))
                                 .padding(14.dp),
                             contentAlignment = Alignment.Center
                         ) {
@@ -296,7 +298,7 @@ fun LinkDeviceScreen(
                                 ) {
                                     ContainedLoadingIndicator(
                                         containerColor = Color(0xFFE7F8F2),
-                                        indicatorColor = Color(0xFF00A884),
+                                        indicatorColor = Color(0xFF0FA58A),
                                         modifier = Modifier.size(48.dp)
                                     )
                                     Text(
@@ -305,8 +307,8 @@ fun LinkDeviceScreen(
                                         } else {
                                             "Generating QR code..."
                                         },
-                                        color = Color(0xFF3B4A54),
-                                        fontSize = 13.sp,
+                                        color = Color(0xFF3D4A52),
+                                        fontSize = WuppTextSize.BodySmall,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -324,9 +326,9 @@ fun LinkDeviceScreen(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = "Reload QR",
+                                text = stringResource(R.string.ui_link_device_reload_qr),
                                 color = colors.accentGreen,
-                                fontSize = 13.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -345,9 +347,9 @@ fun LinkDeviceScreen(
 
                         TextButton(onClick = { selectedMode = 1 }) {
                             Text(
-                                text = "On this same phone? Link with phone number instead",
+                                text = stringResource(R.string.ui_link_device_on_this_same_phone_link),
                                 color = colors.brightGreen,
-                                fontSize = 13.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 fontWeight = FontWeight.Medium,
                                 textAlign = TextAlign.Center
                             )
@@ -361,28 +363,28 @@ fun LinkDeviceScreen(
                         Column(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(18.dp))
+                                .clip(RoundedCornerShape(WuppRadius.XLarge))
                                 .background(colors.elevatedBar)
                                 .padding(18.dp),
                             verticalArrangement = Arrangement.spacedBy(12.dp)
                         ) {
                             Text(
-                                text = "Enter your phone number",
+                                text = stringResource(R.string.ui_link_device_enter_your_phone_number),
                                 color = colors.textPrimary,
-                                fontSize = 16.sp,
+                                fontSize = WuppTextSize.Title,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
-                                text = "Include your full country code without leading zeros or symbols (for example 923001234567 or +15551234567).",
+                                text = stringResource(R.string.ui_link_device_include_your_full_country_code),
                                 color = colors.textSecondary,
-                                fontSize = 12.5.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 lineHeight = 18.sp
                             )
 
                             OutlinedTextField(
                                 value = phoneInput,
                                 onValueChange = { phoneInput = it },
-                                label = { Text("Phone number") },
+                                label = { Text(stringResource(R.string.link_mode_phone)) },
                                 placeholder = { Text("+92 300 1234567") },
                                 singleLine = true,
                                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -408,7 +410,7 @@ fun LinkDeviceScreen(
                                     }
                                 },
                                 enabled = phoneInput.count { it.isDigit() } >= 7 && !awaitingCode,
-                                shape = RoundedCornerShape(24.dp),
+                                shape = RoundedCornerShape(WuppRadius.XXLarge),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accentGreen,
                                     contentColor = Color.White
@@ -425,8 +427,8 @@ fun LinkDeviceScreen(
                                     Spacer(modifier = Modifier.width(8.dp))
                                 }
                                 Text(
-                                    text = "Get linking code",
-                                    fontSize = 15.sp,
+                                    text = stringResource(R.string.ui_link_device_get_linking_code),
+                                    fontSize = WuppTextSize.BodyLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
@@ -438,17 +440,17 @@ fun LinkDeviceScreen(
                             Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(18.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.XLarge))
                                     .background(colors.pillActiveBg)
-                                    .border(1.dp, colors.accentGreen.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                                    .border(1.dp, colors.accentGreen.copy(alpha = 0.35f), RoundedCornerShape(WuppRadius.XLarge))
                                     .padding(16.dp),
                                 horizontalAlignment = Alignment.CenterHorizontally,
                                 verticalArrangement = Arrangement.spacedBy(10.dp)
                             ) {
                                 Text(
-                                    text = "Enter code on WhatsApp",
+                                    text = stringResource(R.string.ui_link_device_enter_code_on_whatsapp),
                                     color = colors.pillActiveText,
-                                    fontSize = 13.sp,
+                                    fontSize = WuppTextSize.BodySmall,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
@@ -459,13 +461,13 @@ fun LinkDeviceScreen(
                                     },
                                     color = colors.textPrimary,
                                     fontFamily = mono,
-                                    fontSize = 26.sp,
+                                    fontSize = WuppTextSize.Display,
                                     fontWeight = FontWeight.Bold,
                                     letterSpacing = 2.sp
                                 )
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(16.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.Large))
                                         .background(colors.appSurface.copy(alpha = 0.6f))
                                         .clickable {
                                             clipboard.setText(AnnotatedString(activePairCode))
@@ -484,9 +486,9 @@ fun LinkDeviceScreen(
                                             modifier = Modifier.size(15.dp)
                                         )
                                         Text(
-                                            text = "Copy code",
+                                            text = stringResource(R.string.ui_link_device_copy_code),
                                             color = colors.accentGreen,
-                                            fontSize = 12.5.sp,
+                                            fontSize = WuppTextSize.BodySmall,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -521,9 +523,9 @@ fun LinkDeviceScreen(
                     modifier = Modifier.size(13.dp)
                 )
                 Text(
-                    text = "End-to-end encrypted · Stored privately on your device",
+                    text = stringResource(R.string.ui_link_device_end_to_end_encrypted_stored),
                     color = colors.textSecondary,
-                    fontSize = 11.5.sp
+                    fontSize = WuppTextSize.Label
                 )
             }
         }
@@ -549,7 +551,7 @@ private fun StepInstructionsCard(steps: List<String>) {
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(WuppRadius.Large))
             .background(colors.elevatedBar.copy(alpha = 0.7f))
             .padding(horizontal = 16.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -558,7 +560,7 @@ private fun StepInstructionsCard(steps: List<String>) {
             Text(
                 text = line,
                 color = colors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = WuppTextSize.BodySmall,
                 lineHeight = 18.sp
             )
         }

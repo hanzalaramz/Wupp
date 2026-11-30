@@ -55,8 +55,12 @@ import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.domain.stealth.EffectiveChatPrivacy
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 /**
  * Unified Watusi-style Per-Chat Quick Controls sheet organizing receipts, typing visibility,
@@ -110,7 +114,7 @@ fun PerChatQuickControlsSheet(
                 horizontalArrangement = Arrangement.spacedBy(12.dp),
                 modifier = Modifier.fillMaxWidth()
             ) {
-                WhatsAppAvatar(
+                ContactAvatar(
                     jid = chatJid,
                     avatarPath = chat?.avatarPath,
                     isGroup = chat?.isGroup == true,
@@ -121,7 +125,7 @@ fun PerChatQuickControlsSheet(
                         text = displayName,
                         fontWeight = FontWeight.Bold,
                         color = colors.textPrimary,
-                        fontSize = 16.5.sp,
+                        fontSize = WuppTextSize.Title,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -132,7 +136,7 @@ fun PerChatQuickControlsSheet(
                             "Quick Controls · Using global stealth defaults"
                         },
                         color = if (effectivePrivacy?.hasCustomOverride == true) colors.accentGreen else colors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
             }
@@ -180,14 +184,14 @@ fun PerChatQuickControlsSheet(
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                 Icon(Icons.Rounded.Shield, null, tint = colors.accentGreen, modifier = Modifier.size(16.dp))
                 Text(
-                    text = "Privacy for This Chat",
+                    text = stringResource(R.string.ui_per_chat_quick_controls_privacy_for_this_chat),
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Send Read Receipts (Blue Ticks)", color = colors.textPrimary, fontSize = 14.sp)
+                Text(stringResource(R.string.ui_per_chat_quick_controls_send_read_receipts_blue_ticks), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                 Switch(
                     checked = sendRead,
                     onCheckedChange = { sendRead = it },
@@ -195,7 +199,7 @@ fun PerChatQuickControlsSheet(
                 )
             }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Send Audio Played Receipts", color = colors.textPrimary, fontSize = 14.sp)
+                Text(stringResource(R.string.ui_per_chat_quick_controls_send_audio_played_receipts), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                 Switch(
                     checked = sendPlayed,
                     onCheckedChange = { sendPlayed = it },
@@ -203,7 +207,7 @@ fun PerChatQuickControlsSheet(
                 )
             }
             Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                Text("Send Live Typing & Recording", color = colors.textPrimary, fontSize = 14.sp)
+                Text(stringResource(R.string.ui_per_chat_quick_controls_send_live_typing_recording), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                 Switch(
                     checked = sendTyping,
                     onCheckedChange = { sendTyping = it },
@@ -214,14 +218,14 @@ fun PerChatQuickControlsSheet(
             if (onSetHideChatNamesAndDps != null || onSetHideChatNames != null || onSetHideChatDps != null) {
                 HorizontalDivider(color = colors.divider)
                 Text(
-                    text = "Chat Screen Privacy",
+                    text = stringResource(R.string.ui_per_chat_quick_controls_chat_screen_privacy),
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
                 if (onSetHideChatNamesAndDps != null) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text("Hide Names & DPs in Chats", color = colors.textPrimary, fontSize = 14.sp)
+                        Text(stringResource(R.string.ui_per_chat_quick_controls_hide_names_dps_in_chats), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                         Switch(
                             checked = stealthConfig.hideChatContactNames && stealthConfig.hideChatProfilePictures,
                             onCheckedChange = onSetHideChatNamesAndDps,
@@ -231,7 +235,7 @@ fun PerChatQuickControlsSheet(
                 }
                 if (onSetHideChatNames != null) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text("Hide Contact Names", color = colors.textPrimary, fontSize = 14.sp)
+                        Text(stringResource(R.string.ui_per_chat_quick_controls_hide_contact_names), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                         Switch(
                             checked = stealthConfig.hideChatContactNames,
                             onCheckedChange = onSetHideChatNames,
@@ -241,7 +245,7 @@ fun PerChatQuickControlsSheet(
                 }
                 if (onSetHideChatDps != null) {
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
-                        Text("Hide Profile Pictures (DPs)", color = colors.textPrimary, fontSize = 14.sp)
+                        Text(stringResource(R.string.ui_per_chat_quick_controls_hide_profile_pictures_dps), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                         Switch(
                             checked = stealthConfig.hideChatProfilePictures,
                             onCheckedChange = onSetHideChatDps,
@@ -275,7 +279,7 @@ fun PerChatQuickControlsSheet(
                         ) {
                             Icon(Icons.Rounded.Wallpaper, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Wallpaper", fontSize = 12.5.sp)
+                            Text(stringResource(R.string.ui_per_chat_quick_controls_wallpaper), fontSize = WuppTextSize.BodySmall)
                         }
                     }
                     if (onOpenChatHistory != null) {
@@ -288,7 +292,7 @@ fun PerChatQuickControlsSheet(
                         ) {
                             Icon(Icons.Rounded.History, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Saved ($savedHistoryCount)", fontSize = 12.5.sp)
+                            Text("Saved ($savedHistoryCount)", fontSize = WuppTextSize.BodySmall)
                         }
                     }
                 }
@@ -308,7 +312,7 @@ fun PerChatQuickControlsSheet(
                     },
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Use Global Default", fontSize = 13.sp)
+                    Text(stringResource(R.string.ui_per_chat_quick_controls_use_global_default), fontSize = WuppTextSize.BodySmall)
                 }
                 Button(
                     onClick = {
@@ -318,7 +322,7 @@ fun PerChatQuickControlsSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text("Save Controls", color = Color.White, fontSize = 13.sp)
+                    Text(stringResource(R.string.ui_per_chat_quick_controls_save_controls), color = Color.White, fontSize = WuppTextSize.BodySmall)
                 }
             }
         }
@@ -336,9 +340,9 @@ private fun QuickControlTile(
     val colors = LocalWaColors.current
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .clip(RoundedCornerShape(WuppRadius.Large))
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(WuppRadius.Large),
         color = if (active) colors.pillActiveBg else colors.appSurface
     ) {
         Column(
@@ -355,7 +359,7 @@ private fun QuickControlTile(
             Text(
                 text = label,
                 color = if (active) colors.pillActiveText else colors.textPrimary,
-                fontSize = 11.5.sp,
+                fontSize = WuppTextSize.Label,
                 fontWeight = if (active) FontWeight.SemiBold else FontWeight.Normal,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

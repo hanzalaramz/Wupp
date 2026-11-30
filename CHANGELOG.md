@@ -4,9 +4,15 @@
 
 ### ✨ Features
 - Added **Export / Import Settings** in Help & updates to back up your settings as JSON and restore them from a file or pasted text.
+- Added a **Bubble tails** switch under Themes to turn chat bubble tails on or off.
 
 ### ⚡ Improvements
 - Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
+- Text sizes and rounded corners now follow one consistent scale across the app.
+- New icons for ticks, voice notes, communities, camera reply, and view once, plus a new typing animation.
+- Slightly retuned the default green and blue colors.
+- Renamed the **Classic WhatsApp Theme** setting to **Classic Flat Style**.
+- Clearer wording in call setup, logs, and message info, and more of the app's text can now be translated.
 
 ### 🛠️ Fixes
 - You can now paste images copied from other apps, and send keyboard GIFs and stickers, straight into a chat (#305).

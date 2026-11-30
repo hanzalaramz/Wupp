@@ -63,10 +63,14 @@ import com.wa.beastclient.core.service.BlockedContactUi
 import com.wa.beastclient.core.service.OwnProfileUi
 import com.wa.beastclient.core.service.WuppStorageStats
 import com.wa.beastclient.data.db.ChatEntity
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
 import kotlinx.coroutines.launch
 import java.util.Locale
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 internal fun formatBytesCompact(bytes: Long): String {
     val safe = bytes.coerceAtLeast(0L)
@@ -120,7 +124,7 @@ fun SettingsProfileHeaderCard(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(WuppRadius.XXLarge))
             .clickable(onClick = onClick)
             .padding(top = 6.dp, bottom = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally
@@ -133,7 +137,7 @@ fun SettingsProfileHeaderCard(
             Text(
                 text = aboutLabel,
                 color = colors.textSecondary,
-                fontSize = 13.5.sp,
+                fontSize = WuppTextSize.Body,
                 fontWeight = FontWeight.Medium,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -156,7 +160,7 @@ fun SettingsProfileHeaderCard(
                 .padding(3.dp),
             contentAlignment = Alignment.Center
         ) {
-            WhatsAppAvatar(
+            ContactAvatar(
                 jid = ownJid.ifBlank { profile.ownJid },
                 avatarPath = avatarPath,
                 isGroup = false,
@@ -167,7 +171,7 @@ fun SettingsProfileHeaderCard(
         Text(
             text = displayName,
             color = colors.textPrimary,
-            fontSize = 24.sp,
+            fontSize = WuppTextSize.HeadlineLarge,
             fontWeight = FontWeight.ExtraBold,
             letterSpacing = (-0.4).sp,
             maxLines = 1,
@@ -178,7 +182,7 @@ fun SettingsProfileHeaderCard(
             Text(
                 text = profile.phone,
                 color = colors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = WuppTextSize.BodySmall,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -207,7 +211,7 @@ fun ProfileEditorDialog(
         containerColor = colors.elevatedBar,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
-        title = { Text("WhatsApp Profile", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.ui_whats_app_settings_whatsapp_profile), fontWeight = FontWeight.Bold) },
         text = {
             Column(
                 modifier = Modifier.verticalScroll(rememberScrollState()),
@@ -217,21 +221,21 @@ fun ProfileEditorDialog(
                     Text(
                         text = "Phone: ${initialProfile.phone}",
                         color = colors.accentGreen,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
                 if (!initialProfile.syncSupported) {
                     Text(
-                        text = "Server profile sync requires an active Rust bridge connection.",
+                        text = stringResource(R.string.ui_whats_app_settings_server_profile_sync_requires_an),
                         color = colors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
                 OutlinedTextField(
                     value = nameDraft,
                     onValueChange = { if (it.length <= 45) nameDraft = it },
-                    label = { Text("Display Name") },
+                    label = { Text(stringResource(R.string.ui_whats_app_settings_display_name)) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = colors.brightGreen,
@@ -244,7 +248,7 @@ fun ProfileEditorDialog(
                 OutlinedTextField(
                     value = aboutDraft,
                     onValueChange = { if (it.length <= 139) aboutDraft = it },
-                    label = { Text("About") },
+                    label = { Text(stringResource(R.string.ui_whats_app_settings_about)) },
                     maxLines = 3,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = colors.brightGreen,
@@ -255,9 +259,9 @@ fun ProfileEditorDialog(
                     modifier = Modifier.fillMaxWidth()
                 )
                 Text(
-                    text = "Quick About presets",
+                    text = stringResource(R.string.ui_whats_app_settings_quick_about_presets),
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.SemiBold
                 )
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -265,7 +269,7 @@ fun ProfileEditorDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable { aboutDraft = preset }
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -273,7 +277,7 @@ fun ProfileEditorDialog(
                             Text(
                                 text = preset,
                                 color = colors.textPrimary,
-                                fontSize = 13.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 modifier = Modifier.weight(1f)
                             )
                             if (aboutDraft == preset) {
@@ -318,7 +322,7 @@ fun ProfileEditorDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
             }
         }
     )
@@ -360,7 +364,7 @@ fun WhatsAppAccountPrivacyDialog(
         containerColor = colors.elevatedBar,
         titleContentColor = colors.textPrimary,
         textContentColor = colors.textSecondary,
-        title = { Text("WhatsApp Account Privacy", fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.settings_wa_privacy_title), fontWeight = FontWeight.Bold) },
         text = {
             if (loading) {
                 Box(
@@ -379,7 +383,7 @@ fun WhatsAppAccountPrivacyDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
                             .background(colors.appSurface)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         verticalAlignment = Alignment.CenterVertically,
@@ -398,14 +402,14 @@ fun WhatsAppAccountPrivacyDialog(
                                 "Server privacy controls activate once connected to WhatsApp."
                             },
                             color = colors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = WuppTextSize.Label
                         )
                     }
                     if (!loadError.isNullOrBlank()) {
                         Text(
                             text = loadError.orEmpty(),
                             color = colors.antiDeleteRed,
-                            fontSize = 12.sp
+                            fontSize = WuppTextSize.Label
                         )
                     }
 
@@ -440,8 +444,8 @@ fun WhatsAppAccountPrivacyDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Account Read Receipts", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Server-wide toggle (Wupp Ghost Mode adds stealth per chat)", color = colors.textSecondary, fontSize = 11.5.sp)
+                            Text(stringResource(R.string.ui_whats_app_settings_account_read_receipts), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.ui_whats_app_settings_server_wide_toggle_wupp_ghost), color = colors.textSecondary, fontSize = WuppTextSize.Label)
                         }
                         Switch(
                             checked = state.readReceipts == "all",
@@ -461,8 +465,8 @@ fun WhatsAppAccountPrivacyDialog(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Silence Unknown Callers", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.Medium)
-                            Text("Mute calls from unsaved numbers on your WhatsApp account", color = colors.textSecondary, fontSize = 11.5.sp)
+                            Text(stringResource(R.string.ui_whats_app_settings_silence_unknown_callers), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.Medium)
+                            Text(stringResource(R.string.ui_whats_app_settings_mute_calls_from_unsaved_numbers), color = colors.textSecondary, fontSize = WuppTextSize.Label)
                         }
                         Switch(
                             checked = state.callAdd == "known",
@@ -496,7 +500,7 @@ fun WhatsAppAccountPrivacyDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.common_done), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
             }
         }
     )
@@ -523,7 +527,7 @@ fun WhatsAppAccountPrivacyDialog(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable {
                                     editingCategory = null
                                     scope.launch {
@@ -539,14 +543,14 @@ fun WhatsAppAccountPrivacyDialog(
                                 colors = RadioButtonDefaults.colors(selectedColor = colors.brightGreen)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(valueTitle, color = colors.textPrimary, fontSize = 14.5.sp)
+                            Text(valueTitle, color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { editingCategory = null }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -557,14 +561,14 @@ fun WhatsAppAccountPrivacyDialog(
         AlertDialog(
             onDismissRequest = { editingTimer = false },
             containerColor = colors.elevatedBar,
-            title = { Text("Default message timer", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_whats_app_settings_default_message_timer), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 Column {
                     timers.forEach { sec ->
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable {
                                     editingTimer = false
                                     scope.launch {
@@ -582,14 +586,14 @@ fun WhatsAppAccountPrivacyDialog(
                                 colors = RadioButtonDefaults.colors(selectedColor = colors.brightGreen)
                             )
                             Spacer(modifier = Modifier.width(8.dp))
-                            Text(formatDisappearingTimerLabel(sec), color = colors.textPrimary, fontSize = 14.5.sp)
+                            Text(formatDisappearingTimerLabel(sec), color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
                         }
                     }
                 }
             },
             confirmButton = {
                 TextButton(onClick = { editingTimer = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -607,20 +611,20 @@ private fun PrivacyRowItem(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(WuppRadius.Medium))
             .clickable(enabled = enabled, onClick = onClick)
             .padding(vertical = 8.dp, horizontal = 4.dp)
     ) {
         Text(
             text = title,
             color = if (enabled) colors.textPrimary else colors.textSecondary,
-            fontSize = 14.sp,
+            fontSize = WuppTextSize.Body,
             fontWeight = FontWeight.Medium
         )
         Text(
             text = valueLabel,
             color = colors.accentGreen.copy(alpha = if (enabled) 1f else 0.55f),
-            fontSize = 12.5.sp
+            fontSize = WuppTextSize.BodySmall
         )
     }
 }
@@ -664,9 +668,9 @@ fun BlockedContactsDialog(
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!syncSupported) {
                     Text(
-                        text = "Blocked list sync activates once connected to WhatsApp.",
+                        text = stringResource(R.string.ui_whats_app_settings_blocked_list_sync_activates_once),
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp
+                        fontSize = WuppTextSize.BodySmall
                     )
                 } else if (loading) {
                     Box(
@@ -679,13 +683,13 @@ fun BlockedContactsDialog(
                     }
                 } else {
                     if (!errorText.isNullOrBlank()) {
-                        Text(errorText.orEmpty(), color = colors.antiDeleteRed, fontSize = 12.sp)
+                        Text(errorText.orEmpty(), color = colors.antiDeleteRed, fontSize = WuppTextSize.Label)
                     }
                     if (blockedList.isEmpty()) {
                         Text(
-                            text = "No blocked contacts on your WhatsApp account.",
+                            text = stringResource(R.string.ui_whats_app_settings_no_blocked_contacts_on_your),
                             color = colors.textSecondary,
-                            fontSize = 13.sp
+                            fontSize = WuppTextSize.BodySmall
                         )
                     } else {
                         LazyColumn(modifier = Modifier.heightIn(max = 260.dp)) {
@@ -707,12 +711,12 @@ fun BlockedContactsDialog(
                                         Text(
                                             text = item.name,
                                             color = colors.textPrimary,
-                                            fontSize = 14.sp,
+                                            fontSize = WuppTextSize.Body,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
                                         if (item.phone.isNotBlank() && item.phone != item.name) {
-                                            Text(item.phone, color = colors.textSecondary, fontSize = 12.sp)
+                                            Text(item.phone, color = colors.textSecondary, fontSize = WuppTextSize.Label)
                                         }
                                     }
                                     TextButton(
@@ -722,7 +726,7 @@ fun BlockedContactsDialog(
                                             }
                                         }
                                     ) {
-                                        Text("Unblock", color = colors.accentGreen, fontSize = 12.5.sp)
+                                        Text(stringResource(R.string.ui_whats_app_settings_unblock), color = colors.accentGreen, fontSize = WuppTextSize.BodySmall)
                                     }
                                 }
                             }
@@ -737,7 +741,7 @@ fun BlockedContactsDialog(
                             ),
                             modifier = Modifier.fillMaxWidth()
                         ) {
-                            Text("Block a contact")
+                            Text(stringResource(R.string.ui_whats_app_settings_block_a_contact))
                         }
                     }
                 }
@@ -745,7 +749,7 @@ fun BlockedContactsDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.accentGreen)
+                Text(stringResource(R.string.common_close), color = colors.accentGreen)
             }
         }
     )
@@ -758,7 +762,7 @@ fun BlockedContactsDialog(
         AlertDialog(
             onDismissRequest = { showAddPicker = false },
             containerColor = colors.elevatedBar,
-            title = { Text("Select contact to block", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_whats_app_settings_select_contact_to_block), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 LazyColumn(modifier = Modifier.heightIn(max = 280.dp)) {
                     items(candidates, key = { it.jid }) { chat ->
@@ -774,12 +778,12 @@ fun BlockedContactsDialog(
                                 .padding(vertical = 8.dp, horizontal = 4.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            WhatsAppAvatar(jid = chat.jid, avatarPath = chat.avatarPath, isGroup = false, size = 34.dp)
+                            ContactAvatar(jid = chat.jid, avatarPath = chat.avatarPath, isGroup = false, size = 34.dp)
                             Spacer(modifier = Modifier.width(10.dp))
                             Text(
                                 text = chat.name.ifBlank { chat.jid.substringBefore("@") },
                                 color = colors.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = WuppTextSize.Body,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -789,7 +793,7 @@ fun BlockedContactsDialog(
             },
             confirmButton = {
                 TextButton(onClick = { showAddPicker = false }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -816,7 +820,7 @@ fun StorageUsageDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevatedBar,
-        title = { Text("Storage & Cache", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.ui_whats_app_settings_storage_cache), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             if (loading) {
                 Box(
@@ -834,9 +838,9 @@ fun StorageUsageDialog(
                     StorageStatRow("Temporary previews & cache", formatBytesCompact(stats.tempCacheBytes))
                     HorizontalDivider(color = colors.divider.copy(alpha = 0.5f))
                     Text(
-                        text = "Clearing temp cache frees temporary PDF previews and shared media copies without touching your messages or saved vault.",
+                        text = stringResource(R.string.ui_whats_app_settings_clearing_temp_cache_frees_temporary),
                         color = colors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
             }
@@ -861,12 +865,12 @@ fun StorageUsageDialog(
             ) {
                 Icon(Icons.Rounded.CleaningServices, null, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(6.dp))
-                Text("Clear Temp Cache", fontWeight = FontWeight.Bold)
+                Text(stringResource(R.string.ui_whats_app_settings_clear_temp_cache), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.textSecondary)
+                Text(stringResource(R.string.common_close), color = colors.textSecondary)
             }
         }
     )
@@ -880,8 +884,8 @@ private fun StorageStatRow(label: String, value: String) {
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically
     ) {
-        Text(label, color = colors.textPrimary, fontSize = 14.sp)
-        Text(value, color = colors.accentGreen, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+        Text(label, color = colors.textPrimary, fontSize = WuppTextSize.Body)
+        Text(value, color = colors.accentGreen, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     }
 }
 
@@ -900,7 +904,7 @@ fun ChatFontSizeDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevatedBar,
-        title = { Text("Chat Font Size", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.settings_font_size_title), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 presets.forEach { (scale, label) ->
@@ -908,7 +912,7 @@ fun ChatFontSizeDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
                             .clickable {
                                 onSelectScale(scale)
                                 onDismiss()
@@ -931,7 +935,7 @@ fun ChatFontSizeDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
             }
         }
     )
@@ -944,38 +948,38 @@ fun CompanionScopeInfoDialog(onDismiss: () -> Unit) {
         onDismissRequest = onDismiss,
         containerColor = colors.elevatedBar,
         icon = { Icon(Icons.Rounded.Info, null, tint = colors.accentGreen) },
-        title = { Text("Linked Companion Settings Scope", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(stringResource(R.string.ui_whats_app_settings_linked_companion_settings_scope), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 Text(
-                    text = "Managed directly inside Wupp:",
+                    text = stringResource(R.string.ui_whats_app_settings_managed_directly_inside_wupp),
                     color = colors.textPrimary,
-                    fontSize = 13.5.sp,
+                    fontSize = WuppTextSize.Body,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "• Account Privacy (Last seen, Online, Photo, Groups, Silence unknown callers, Default timer)\n• Blocked contacts & Profile Push Name / About\n• Ghost Mode, Anti-Delete, View Once & Media Auto-Download\n• Enter-to-send, Chat font size, Wallpaper, App Lock, Notifications & Storage cache",
+                    text = stringResource(R.string.ui_whats_app_settings_account_privacy_last_seen_online),
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     lineHeight = 18.sp
                 )
                 Text(
-                    text = "Requires Official WhatsApp (primary device lock):",
+                    text = stringResource(R.string.ui_whats_app_settings_requires_official_whatsapp_primary_dev),
                     color = colors.textPrimary,
-                    fontSize = 13.5.sp,
+                    fontSize = WuppTextSize.Body,
                     fontWeight = FontWeight.SemiBold
                 )
                 Text(
-                    text = "• Two-step verification PIN & Passkeys\n• Change phone number / Delete account\n• Google Drive cloud backups & native voice/video calls",
+                    text = stringResource(R.string.ui_whats_app_settings_two_step_verification_pin_passkeys),
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     lineHeight = 18.sp
                 )
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Got it", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.ui_whats_app_settings_got_it), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
             }
         }
     )

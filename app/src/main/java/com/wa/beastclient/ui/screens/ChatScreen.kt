@@ -243,10 +243,6 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withTimeoutOrNull
-import com.airbnb.lottie.compose.LottieAnimation
-import com.airbnb.lottie.compose.LottieCompositionSpec
-import com.airbnb.lottie.compose.LottieConstants
-import com.airbnb.lottie.compose.rememberLottieComposition
 import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.calling.extractDialablePhoneDigits
@@ -295,7 +291,8 @@ import com.wa.beastclient.ui.components.StickerStudioDialog
 import com.wa.beastclient.ui.components.SwipeToReplyBox
 import com.wa.beastclient.ui.components.VoiceNoteBubble
 import com.wa.beastclient.ui.components.WallpaperPickerDialog
-import com.wa.beastclient.ui.components.WhatsAppBubbleShape
+import com.wa.beastclient.ui.components.TypingDots
+import com.wa.beastclient.ui.components.TailBubbleShape
 import com.wa.beastclient.ui.components.WuppGlassBottomBar
 import com.wa.beastclient.ui.components.WuppGlassCircleButton
 import com.wa.beastclient.ui.components.WuppGlassContainer
@@ -339,6 +336,8 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.sin
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 @OptIn(
     ExperimentalMaterial3Api::class,
@@ -1182,10 +1181,6 @@ fun ChatScreen(
         }
     }
 
-    val typingComposition by rememberLottieComposition(
-        LottieCompositionSpec.Asset("lottie/typing_indicator_bounce_v3.json")
-    )
-
     fun handlePickedAttachment(uri: Uri, fallbackMime: String) {
         val mime = context.contentResolver.getType(uri) ?: fallbackMime
         showAttachTray = false
@@ -1519,7 +1514,7 @@ fun ChatScreen(
                         val selCount = selectedMessages.size
                         WuppGlassTopBar(
                             backdropState = wallpaperBackdropState,
-                            classicMode = stealthConfig.classicWhatsAppLook,
+                            classicMode = stealthConfig.classicFlatLook,
                             showBottomDivider = false,
                             height = 56.dp,
                             leading = {
@@ -1537,7 +1532,7 @@ fun ChatScreen(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
                                     text = "$selCount selected",
-                                    fontSize = 18.sp,
+                                    fontSize = WuppTextSize.TitleLarge,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.textPrimary
                                 )
@@ -1552,7 +1547,7 @@ fun ChatScreen(
                                             val text = msgs.sortedBy { it.timestamp }
                                                 .joinToString("\n") { it.body }
                                             clipboard.setText(AnnotatedString(text))
-                                            Toast.makeText(context, "${msgs.size} message(s) copied", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, "${msgs.size} ${if (msgs.size == 1) "message" else "messages"} copied", Toast.LENGTH_SHORT).show()
                                             selectedMessages = emptyMap()
                                         },
                                         modifier = Modifier.size(40.dp)
@@ -1601,7 +1596,7 @@ fun ChatScreen(
                     1 -> {
                     WuppGlassTopBar(
                         backdropState = wallpaperBackdropState,
-                        classicMode = stealthConfig.classicWhatsAppLook,
+                        classicMode = stealthConfig.classicFlatLook,
                         showBottomDivider = false,
                         height = 56.dp,
                         leading = {
@@ -1622,8 +1617,8 @@ fun ChatScreen(
                             }
                             Spacer(modifier = Modifier.width(12.dp))
                             Text(
-                                text = "1 selected",
-                                fontSize = 19.sp,
+                                text = stringResource(R.string.ui_chat_1_selected),
+                                fontSize = WuppTextSize.Headline,
                                 fontWeight = FontWeight.Normal,
                                 color = colors.textPrimary,
                                 maxLines = 1
@@ -1634,7 +1629,7 @@ fun ChatScreen(
                     0 -> {
                     WuppGlassTopBar(
                         backdropState = wallpaperBackdropState,
-                        classicMode = stealthConfig.classicWhatsAppLook,
+                        classicMode = stealthConfig.classicFlatLook,
                         showBottomDivider = false,
                         height = 56.dp,
                         leading = {
@@ -1642,7 +1637,7 @@ fun ChatScreen(
                             Row(
                                 modifier = Modifier
                                     .expressivePressScale(backInteraction, pressedScale = 0.90f)
-                                    .clip(RoundedCornerShape(12.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Medium))
                                     .clickable(
                                         interactionSource = backInteraction,
                                         indication = null,
@@ -1662,7 +1657,7 @@ fun ChatScreen(
                                     Text(
                                         text = if (unreadChatsCount > 99) "99+" else unreadChatsCount.toString(),
                                         color = colors.textPrimary,
-                                        fontSize = 15.5.sp,
+                                        fontSize = WuppTextSize.Title,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1
                                     )
@@ -1688,7 +1683,7 @@ fun ChatScreen(
                                         }
                                     }
                                 ) {
-                                    WhatsAppAvatar(
+                                    ContactAvatar(
                                         jid = chatJid,
                                         avatarPath = if (stealthConfig.hideChatProfilePictures) null else chat?.avatarPath,
                                         isGroup = chat?.isGroup == true,
@@ -1730,7 +1725,7 @@ fun ChatScreen(
                                     Text(
                                         text = displayChatTitle,
                                         color = colors.textPrimary,
-                                        fontSize = 16.5.sp,
+                                        fontSize = WuppTextSize.Title,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -1778,17 +1773,14 @@ fun ChatScreen(
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         val presence = chat?.chatPresence.orEmpty()
                                         if (presence.isNotBlank()) {
-                                            if (typingComposition != null) {
-                                                LottieAnimation(
-                                                    composition = typingComposition,
-                                                    iterations = LottieConstants.IterateForever,
-                                                    modifier = Modifier.size(16.dp)
-                                                )
-                                                Spacer(modifier = Modifier.width(4.dp))
-                                            }
+                                            TypingDots(
+                                                color = colors.brightGreen,
+                                                modifier = Modifier.size(16.dp)
+                                            )
+                                            Spacer(modifier = Modifier.width(4.dp))
                                             Text(
                                                 text = presence,
-                                                fontSize = 12.5.sp,
+                                                fontSize = WuppTextSize.BodySmall,
                                                 color = colors.brightGreen
                                             )
                                         } else {
@@ -1803,7 +1795,7 @@ fun ChatScreen(
                                             if (sub.isNotBlank()) {
                                                 Text(
                                                     text = sub,
-                                                    fontSize = 12.5.sp,
+                                                    fontSize = WuppTextSize.BodySmall,
                                                     color = if (chat?.isOnline == true && !isChannel && chat?.isGroup != true) colors.brightGreen else colors.textSecondary,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
@@ -1820,7 +1812,7 @@ fun ChatScreen(
                                     ) {
                                         Text(
                                             text = effectiveAbout,
-                                            fontSize = 11.sp,
+                                            fontSize = WuppTextSize.Caption,
                                             color = colors.textSecondary.copy(alpha = 0.85f),
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
@@ -1916,7 +1908,7 @@ fun ChatScreen(
                                 }
                                 DropdownMenu(expanded = showOverflow, onDismissRequest = { showOverflow = false }) {
                                     DropdownMenuItem(
-                                        text = { Text("Quick controls & privacy") },
+                                        text = { Text(stringResource(R.string.ui_chat_quick_controls_privacy)) },
                                         leadingIcon = { Icon(Icons.Rounded.Shield, null) },
                                         onClick = {
                                             showOverflow = false
@@ -1924,7 +1916,7 @@ fun ChatScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("View contact info") },
+                                        text = { Text(stringResource(R.string.ui_chat_view_contact_info)) },
                                         leadingIcon = { Icon(Icons.Rounded.Person, null) },
                                         onClick = {
                                             showOverflow = false
@@ -1932,7 +1924,7 @@ fun ChatScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Search") },
+                                        text = { Text(stringResource(R.string.ui_home_appearance_search)) },
                                         leadingIcon = { Icon(Icons.Rounded.Search, null) },
                                         onClick = {
                                             showOverflow = false
@@ -1940,7 +1932,7 @@ fun ChatScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Mark as read") },
+                                        text = { Text(stringResource(R.string.chat_peek_mark_read)) },
                                         leadingIcon = { Icon(Icons.Rounded.Visibility, null) },
                                         onClick = {
                                             showOverflow = false
@@ -1982,7 +1974,7 @@ fun ChatScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Chat wallpaper") },
+                                        text = { Text(stringResource(R.string.ui_chat_chat_wallpaper)) },
                                         leadingIcon = { Icon(Icons.Rounded.Image, null) },
                                         onClick = {
                                             showOverflow = false
@@ -1990,7 +1982,7 @@ fun ChatScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Scheduled messages") },
+                                        text = { Text(stringResource(R.string.ui_chat_scheduled_messages)) },
                                         leadingIcon = { Icon(Icons.Rounded.Schedule, null) },
                                         onClick = {
                                             showOverflow = false
@@ -2042,7 +2034,7 @@ fun ChatScreen(
                         OutlinedTextField(
                             value = inChatQuery,
                             onValueChange = { inChatQuery = it },
-                            placeholder = { Text("Search messages or voice transcripts...") },
+                            placeholder = { Text(stringResource(R.string.ui_chat_search_messages_or_voice_transcripts)) },
                             singleLine = true,
                             trailingIcon = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2080,7 +2072,7 @@ fun ChatScreen(
                             val snippet = currentMatch.body.ifBlank { currentMatch.audioTranscript.orEmpty() }
                             Text(
                                 text = "${inChatMatchIndex + 1} / ${inChatMatches.size} · \"$snippet\"",
-                                fontSize = 11.5.sp,
+                                fontSize = WuppTextSize.Label,
                                 color = colors.brightGreen,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis,
@@ -2088,8 +2080,8 @@ fun ChatScreen(
                             )
                         } else if (inChatQuery.trim().length >= 2) {
                             Text(
-                                text = "No matches found",
-                                fontSize = 11.5.sp,
+                                text = stringResource(R.string.ui_chat_no_matches_found),
+                                fontSize = WuppTextSize.Label,
                                 color = colors.textSecondary,
                                 modifier = Modifier.padding(top = 4.dp)
                             )
@@ -2122,7 +2114,7 @@ fun ChatScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(
-                        if (!stealthConfig.classicWhatsAppLook) {
+                        if (!stealthConfig.classicFlatLook) {
                             Modifier.wuppBackdropSource(wallpaperBackdropState)
                         } else {
                             Modifier
@@ -2427,7 +2419,7 @@ fun ChatScreen(
                                         isGroup = isGroupChat,
                                         isChannel = isChannel,
                                         channelDisplayName = channelDisplayName,
-                                        showTail = if (isChannel) false else isLastInCluster,
+                                        showTail = if (isChannel) false else isLastInCluster && stealthConfig.bubbleTails,
                                         showSenderHeader = if (isChannel) false else showSenderForRow,
                                         isSenderAdmin = isGroupChat && isGroupAnnounceLocked && !msg.isFromMe,
                                         senderDisplay = senderDisplay,
@@ -2482,7 +2474,7 @@ fun ChatScreen(
                                             isGroup = chat?.isGroup == true,
                                             isChannel = false,
                                             channelDisplayName = channelDisplayName,
-                                            showTail = isLastInCluster,
+                                            showTail = isLastInCluster && stealthConfig.bubbleTails,
                                             showSenderHeader = showSenderForRow,
                                             senderDisplay = senderDisplay,
                                             senderAvatarPath = senderAvatarPath,
@@ -2559,9 +2551,9 @@ fun ChatScreen(
                             Icon(Icons.Rounded.Warning, null, tint = warnAmber, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "Unsaved number · 0 prior messages. First message carries Error 463 risk.",
+                                text = stringResource(R.string.ui_chat_unsaved_number_0_prior_messages),
                                 color = colors.textPrimary,
-                                fontSize = 12.sp,
+                                fontSize = WuppTextSize.Label,
                                 lineHeight = 16.sp,
                                 modifier = Modifier.weight(1f)
                             )
@@ -2569,9 +2561,9 @@ fun ChatScreen(
                                 onClick = { coldStartConfirmed = true }
                             ) {
                                 Text(
-                                    text = "Allow",
+                                    text = stringResource(R.string.ui_calling_setup_allow),
                                     color = warnAmber,
-                                    fontSize = 12.sp,
+                                    fontSize = WuppTextSize.Label,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -2686,7 +2678,7 @@ fun ChatScreen(
                                 bLeft.coerceIn(marginPx, maxMenuX)
                             }
 
-                            val hasLiveGlass = !stealthConfig.classicWhatsAppLook && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                            val hasLiveGlass = !stealthConfig.classicFlatLook && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
                             val popupGlassTint = if (colors.isDark) Color(0xFF2B2E33) else Color(0xFFF8FAFC)
                             val popupGlassAlpha = if (hasLiveGlass) {
                                 if (colors.isDark) 0.42f else 0.62f
@@ -2727,7 +2719,7 @@ fun ChatScreen(
                                     surfaceTintOverride = popupGlassTint,
                                     surfaceAlphaOverride = popupGlassAlpha,
                                     showHighlight = false,
-                                    classicMode = stealthConfig.classicWhatsAppLook
+                                    classicMode = stealthConfig.classicFlatLook
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -2768,7 +2760,7 @@ fun ChatScreen(
                                                     },
                                                 contentAlignment = Alignment.Center
                                             ) {
-                                                Text(text = emoji, fontSize = 27.sp)
+                                                Text(text = emoji, fontSize = WuppTextSize.Display)
                                             }
                                         }
                                         Spacer(modifier = Modifier.width(2.dp))
@@ -2810,7 +2802,7 @@ fun ChatScreen(
                                     )
                                 ) {
                                     WuppGlassContainer(
-                                        shape = RoundedCornerShape(24.dp),
+                                        shape = RoundedCornerShape(WuppRadius.XXLarge),
                                         colors = colors,
                                         elevation = 14.dp,
                                         backdropState = wallpaperBackdropState,
@@ -2824,7 +2816,7 @@ fun ChatScreen(
                                             if (colors.isDark) 0.88f else 0.95f
                                         },
                                         showHighlight = false,
-                                        classicMode = stealthConfig.classicWhatsAppLook,
+                                        classicMode = stealthConfig.classicFlatLook,
                                         modifier = Modifier.padding(top = 8.dp)
                                     ) {
                                         Column(
@@ -2832,7 +2824,7 @@ fun ChatScreen(
                                                 .border(
                                                     width = 0.55.dp,
                                                     color = if (colors.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.45f),
-                                                    shape = RoundedCornerShape(24.dp)
+                                                    shape = RoundedCornerShape(WuppRadius.XXLarge)
                                                 )
                                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                                             verticalArrangement = Arrangement.spacedBy(8.dp)
@@ -2848,7 +2840,7 @@ fun ChatScreen(
                                                         val extraInteraction = remember(emoji) { MutableInteractionSource() }
                                                         Text(
                                                             text = emoji,
-                                                            fontSize = 25.sp,
+                                                            fontSize = WuppTextSize.HeadlineLarge,
                                                             modifier = Modifier
                                                                 .expressivePressScale(extraInteraction, pressedScale = 0.80f)
                                                                 .clip(CircleShape)
@@ -2911,7 +2903,7 @@ fun ChatScreen(
                                 }
                                 val menuTextColor = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary
                                 val menuDeleteRed = if (colors.isDark) Color(0xFFD92626) else Color(0xFFD32F2F)
-                                val menuShape = RoundedCornerShape(28.dp)
+                                val menuShape = RoundedCornerShape(WuppRadius.Sheet)
 
                                 Box(
                                     modifier = Modifier
@@ -2944,7 +2936,7 @@ fun ChatScreen(
                                         surfaceTintOverride = popupGlassTint,
                                         surfaceAlphaOverride = popupGlassAlpha,
                                         showHighlight = false,
-                                        classicMode = stealthConfig.classicWhatsAppLook
+                                        classicMode = stealthConfig.classicFlatLook
                                     ) {
                                         val menuScrollState = rememberScrollState()
                                         Column(
@@ -2985,7 +2977,7 @@ fun ChatScreen(
                                                     Text(
                                                         text = itemLabel,
                                                         color = itemTint,
-                                                        fontSize = 16.sp,
+                                                        fontSize = WuppTextSize.Title,
                                                         fontWeight = FontWeight.Normal,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis
@@ -3010,7 +3002,7 @@ fun ChatScreen(
                                                 Text(
                                                     text = if (showSelectionOverflow) "Less" else "More",
                                                     color = menuTextColor,
-                                                    fontSize = 16.sp,
+                                                    fontSize = WuppTextSize.Title,
                                                     fontWeight = FontWeight.Normal
                                                 )
                                             }
@@ -3047,7 +3039,7 @@ fun ChatScreen(
                                                             Text(
                                                                 text = labelForSingleAction(target, isTargetDoc, action),
                                                                 color = itemTint,
-                                                                fontSize = 15.5.sp,
+                                                                fontSize = WuppTextSize.Title,
                                                                 fontWeight = FontWeight.Normal,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
@@ -3078,9 +3070,9 @@ fun ChatScreen(
                         val toastBorder = if (colors.isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.08f)
                         Row(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(24.dp))
+                                .clip(RoundedCornerShape(WuppRadius.XXLarge))
                                 .background(toastBg)
-                                .border(0.65.dp, toastBorder, RoundedCornerShape(24.dp))
+                                .border(0.65.dp, toastBorder, RoundedCornerShape(WuppRadius.XXLarge))
                                 .padding(start = 10.dp, end = 16.dp, top = 7.dp, bottom = 7.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(9.dp)
@@ -3097,15 +3089,15 @@ fun ChatScreen(
                                 Text(
                                     text = readReceiptBannerTitle.orEmpty(),
                                     color = colors.textPrimary,
-                                    fontSize = 12.5.sp,
+                                    fontSize = WuppTextSize.BodySmall,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = "Has read your message",
+                                    text = stringResource(R.string.ui_chat_has_read_your_message),
                                     color = colors.textSecondary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = WuppTextSize.Label,
                                     maxLines = 1
                                 )
                             }
@@ -3159,7 +3151,7 @@ fun ChatScreen(
                                     Box(
                                         modifier = Modifier
                                             .align(Alignment.TopEnd)
-                                            .clip(RoundedCornerShape(9.dp))
+                                            .clip(RoundedCornerShape(WuppRadius.Small))
                                             .background(colors.brightGreen)
                                             .padding(horizontal = 5.dp, vertical = 1.dp),
                                         contentAlignment = Alignment.Center
@@ -3167,7 +3159,7 @@ fun ChatScreen(
                                         Text(
                                             text = if (unreadMentionsForChat.size > 99) "99+" else unreadMentionsForChat.size.toString(),
                                             color = colors.brightGreen.contrastingContentColor(),
-                                            fontSize = 10.sp,
+                                            fontSize = WuppTextSize.Micro,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -3219,9 +3211,9 @@ fun ChatScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "Only admins can send messages",
+                                text = stringResource(R.string.chat_announce_only_hint),
                                 color = colors.textSecondary,
-                                fontSize = 13.5.sp
+                                fontSize = WuppTextSize.Body
                             )
                         }
                     }
@@ -3280,10 +3272,10 @@ fun ChatScreen(
                                 .fillMaxWidth()
                                 .padding(horizontal = 8.dp, vertical = 6.dp),
                             colors = colors,
-                            shape = RoundedCornerShape(24.dp),
+                            shape = RoundedCornerShape(WuppRadius.XXLarge),
                             elevation = 14.dp,
                             backdropState = wallpaperBackdropState,
-                            classicMode = stealthConfig.classicWhatsAppLook
+                            classicMode = stealthConfig.classicFlatLook
                         ) {
                             Column(
                                 modifier = Modifier
@@ -3306,7 +3298,7 @@ fun ChatScreen(
                                     Text(
                                         text = "%d:%02d".format(recordingElapsedSec / 60, recordingElapsedSec % 60),
                                         color = colors.textPrimary,
-                                        fontSize = 18.sp,
+                                        fontSize = WuppTextSize.TitleLarge,
                                         fontWeight = FontWeight.Medium,
                                         fontFamily = LocalWaMonoFamily.current
                                     )
@@ -3369,7 +3361,7 @@ fun ChatScreen(
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
-                                            painter = painterResource(R.drawable.vec_ic_view_once),
+                                            painter = painterResource(R.drawable.ic_view_once),
                                             contentDescription = if (voiceViewOnceEnabled) "View once enabled" else "Enable view once",
                                             tint = if (voiceViewOnceEnabled) colors.brightGreen.contrastingContentColor() else colors.textSecondary,
                                             modifier = Modifier.size(18.dp)
@@ -3440,7 +3432,7 @@ fun ChatScreen(
                                         Text(
                                             text = if (isVoiceRecordingPaused) "Resume" else "Pause",
                                             color = pauseTint,
-                                            fontSize = 14.5.sp,
+                                            fontSize = WuppTextSize.BodyLarge,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -3517,7 +3509,7 @@ fun ChatScreen(
                                     "all".startsWith(queryLower)
                                 if (showEveryoneRow || candidateMembers.isNotEmpty()) {
                                     Surface(
-                                        shape = RoundedCornerShape(18.dp),
+                                        shape = RoundedCornerShape(WuppRadius.XLarge),
                                         color = colors.elevatedBar.copy(alpha = 0.96f),
                                         tonalElevation = 4.dp,
                                         shadowElevation = 6.dp,
@@ -3553,11 +3545,11 @@ fun ChatScreen(
                                                                 .background(colors.brightGreen.copy(alpha = 0.18f)),
                                                             contentAlignment = Alignment.Center
                                                         ) {
-                                                            Text("@", color = colors.brightGreen, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                                                            Text("@", color = colors.brightGreen, fontWeight = FontWeight.Bold, fontSize = WuppTextSize.Title)
                                                         }
                                                         Column {
-                                                            Text("@everyone", color = colors.textPrimary, fontSize = 14.5.sp, fontWeight = FontWeight.SemiBold)
-                                                            Text("Notify all group members", color = colors.textSecondary, fontSize = 12.sp)
+                                                            Text(stringResource(R.string.ui_chat_everyone), color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge, fontWeight = FontWeight.SemiBold)
+                                                            Text(stringResource(R.string.ui_chat_notify_all_group_members), color = colors.textSecondary, fontSize = WuppTextSize.Label)
                                                         }
                                                     }
                                                 }
@@ -3580,7 +3572,7 @@ fun ChatScreen(
                                                     verticalAlignment = Alignment.CenterVertically,
                                                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                                                 ) {
-                                                    WhatsAppAvatar(
+                                                    ContactAvatar(
                                                         jid = mJid,
                                                         avatarPath = chatsByJid[mJid]?.avatarPath,
                                                         isGroup = false,
@@ -3590,7 +3582,7 @@ fun ChatScreen(
                                                         Text(
                                                             text = display,
                                                             color = colors.textPrimary,
-                                                            fontSize = 14.5.sp,
+                                                            fontSize = WuppTextSize.BodyLarge,
                                                             fontWeight = FontWeight.Medium,
                                                             maxLines = 1,
                                                             overflow = TextOverflow.Ellipsis
@@ -3599,7 +3591,7 @@ fun ChatScreen(
                                                             Text(
                                                                 text = phone,
                                                                 color = colors.textSecondary,
-                                                                fontSize = 11.5.sp,
+                                                                fontSize = WuppTextSize.Label,
                                                                 maxLines = 1
                                                             )
                                                         }
@@ -3613,7 +3605,7 @@ fun ChatScreen(
                         }
                         WuppGlassBottomBar(
                             backdropState = wallpaperBackdropState,
-                            classicMode = stealthConfig.classicWhatsAppLook,
+                            classicMode = stealthConfig.classicFlatLook,
                             fadeBottom = !showAttachTray && !showEmojiPicker
                         ) {
                             Row(
@@ -3707,7 +3699,7 @@ fun ChatScreen(
                                                         modifier = Modifier
                                                             .fillMaxWidth()
                                                             .height(IntrinsicSize.Min)
-                                                            .clip(RoundedCornerShape(12.dp))
+                                                            .clip(RoundedCornerShape(WuppRadius.Medium))
                                                             .background(colors.quotedBg),
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
@@ -3727,14 +3719,14 @@ fun ChatScreen(
                                                                 text = if (rep.isFromMe) "You" else rep.senderName.ifBlank { rep.senderJid.substringBefore("@") },
                                                                 color = colors.brightGreen,
                                                                 fontWeight = FontWeight.SemiBold,
-                                                                fontSize = 12.sp,
+                                                                fontSize = WuppTextSize.Label,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
                                                             Text(
                                                                 text = replyPreviewText,
                                                                 color = colors.textSecondary,
-                                                                fontSize = 12.5.sp,
+                                                                fontSize = WuppTextSize.BodySmall,
                                                                 maxLines = 1,
                                                                 overflow = TextOverflow.Ellipsis
                                                             )
@@ -3788,7 +3780,7 @@ fun ChatScreen(
                                                         .background(colors.pillActiveBg)
                                                         .padding(horizontal = 7.dp, vertical = 2.dp)
                                                 ) {
-                                                    Text("@all", color = colors.pillActiveText, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                                    Text(stringResource(R.string.ui_chat_all), color = colors.pillActiveText, fontSize = WuppTextSize.Caption, fontWeight = FontWeight.Bold)
                                                 }
                                                 Spacer(modifier = Modifier.width(6.dp))
                                             }
@@ -3797,7 +3789,7 @@ fun ChatScreen(
                                                     Text(
                                                         text = stringResource(R.string.chat_input_placeholder),
                                                         color = colors.textSecondary,
-                                                        fontSize = 16.sp
+                                                        fontSize = WuppTextSize.Title
                                                     )
                                                 }
                                                 val sendCurrentDraft: () -> Unit = {
@@ -3836,7 +3828,7 @@ fun ChatScreen(
                                                         interactionSource = draftInteractionSource,
                                                         textStyle = TextStyle(
                                                             color = colors.textPrimary,
-                                                            fontSize = 16.sp,
+                                                            fontSize = WuppTextSize.Title,
                                                             lineHeight = 20.5.sp,
                                                             // Pick LTR/RTL from the first strong character so
                                                             // Arabic, Hebrew, Persian, Urdu, etc. type right-to-left.
@@ -4424,9 +4416,9 @@ fun ChatScreen(
             onDismissRequest = { activeStickerActionMsg = null },
             title = {
                 Text(
-                    text = "Sticker",
+                    text = stringResource(R.string.ui_chat_sticker),
                     color = colors.textPrimary,
-                    fontSize = 17.sp,
+                    fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.Bold
                 )
             },
@@ -4471,7 +4463,7 @@ fun ChatScreen(
             },
             confirmButton = {
                 TextButton(onClick = { activeStickerActionMsg = null }) {
-                    Text("Close", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.common_close), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
                 }
             }
         )
@@ -4720,7 +4712,7 @@ fun ChatScreen(
                     text = if (totalCount == 1) "1 reaction" else "$totalCount reactions",
                     fontWeight = FontWeight.Medium,
                     color = colors.textPrimary,
-                    fontSize = 18.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
 
                 Row(
@@ -4765,7 +4757,7 @@ fun ChatScreen(
                             Text(
                                 text = "All $totalCount",
                                 color = colors.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = if (isAll) FontWeight.SemiBold else FontWeight.Normal
                             )
                         }
@@ -4785,11 +4777,11 @@ fun ChatScreen(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
-                            Text(text = emoji, fontSize = 17.sp)
+                            Text(text = emoji, fontSize = WuppTextSize.TitleLarge)
                             Text(
                                 text = count.toString(),
                                 color = colors.textSecondary,
-                                fontSize = 14.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -4803,7 +4795,7 @@ fun ChatScreen(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(WuppRadius.XLarge))
                             .background(chipBg)
                             .padding(horizontal = 10.dp, vertical = 8.dp),
                         horizontalArrangement = Arrangement.SpaceEvenly,
@@ -4812,7 +4804,7 @@ fun ChatScreen(
                         quickList.forEach { emoji ->
                             Text(
                                 text = emoji,
-                                fontSize = 24.sp,
+                                fontSize = WuppTextSize.HeadlineLarge,
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable {
@@ -4829,9 +4821,9 @@ fun ChatScreen(
 
                 if (visibleReactions.isEmpty()) {
                     Text(
-                        text = "No reactions yet",
+                        text = stringResource(R.string.ui_chat_no_reactions_yet),
                         color = colors.textSecondary,
-                        fontSize = 14.sp,
+                        fontSize = WuppTextSize.Body,
                         modifier = Modifier.padding(vertical = 8.dp)
                     )
                 } else {
@@ -4879,7 +4871,7 @@ fun ChatScreen(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Large))
                                     .then(
                                         when {
                                             isMe && !isChannel && !isGroupComposerBlocked -> Modifier.clickable {
@@ -4907,7 +4899,7 @@ fun ChatScreen(
                                     .padding(vertical = 8.dp, horizontal = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                WhatsAppAvatar(
+                                ContactAvatar(
                                     jid = if (isMe) bridgeStatus.ownJid else if (isLegacy) "" else item.actor,
                                     avatarPath = reactorAvatar,
                                     isGroup = false,
@@ -4919,16 +4911,16 @@ fun ChatScreen(
                                     Text(
                                         text = reactorName,
                                         color = colors.textPrimary,
-                                        fontSize = 16.sp,
+                                        fontSize = WuppTextSize.Title,
                                         fontWeight = FontWeight.Medium,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     if (isMe && !isChannel && !isGroupComposerBlocked) {
                                         Text(
-                                            text = "Tap to remove",
+                                            text = stringResource(R.string.ui_chat_tap_to_remove),
                                             color = colors.textSecondary,
-                                            fontSize = 12.5.sp,
+                                            fontSize = WuppTextSize.BodySmall,
                                             maxLines = 1
                                         )
                                     }
@@ -4936,7 +4928,7 @@ fun ChatScreen(
                                 Spacer(modifier = Modifier.width(12.dp))
                                 Text(
                                     text = item.emoji,
-                                    fontSize = 24.sp
+                                    fontSize = WuppTextSize.HeadlineLarge
                                 )
                             }
                         }
@@ -4960,32 +4952,32 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Unlimited Edit History",
+                    text = stringResource(R.string.ui_chat_unlimited_edit_history),
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary,
-                    fontSize = 17.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
                 Card(colors = CardDefaults.cardColors(containerColor = colors.pillActiveBg)) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Current Version · ${formatMessageClock(target.editedAt, includeSeconds = showSeconds, use24Hour = use24Hour)}", fontSize = 11.5.sp, fontWeight = FontWeight.Bold, color = colors.pillActiveText)
+                        Text("Current Version · ${formatMessageClock(target.editedAt, includeSeconds = showSeconds, use24Hour = use24Hour)}", fontSize = WuppTextSize.Label, fontWeight = FontWeight.Bold, color = colors.pillActiveText)
                         Spacer(modifier = Modifier.height(4.dp))
-                        Text(target.body, color = colors.textPrimary, fontSize = 14.sp)
+                        Text(target.body, color = colors.textPrimary, fontSize = WuppTextSize.Body)
                     }
                 }
                 if (edits.isEmpty()) {
-                    Text("No prior revisions recorded yet.", color = colors.textSecondary, fontSize = 13.sp)
+                    Text(stringResource(R.string.ui_chat_no_prior_revisions_recorded_yet), color = colors.textSecondary, fontSize = WuppTextSize.BodySmall)
                 } else {
                     edits.forEachIndexed { idx, rev ->
                         Card(colors = CardDefaults.cardColors(containerColor = colors.pillInactiveBg)) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
                                     text = "Revision #${edits.size - idx} · ${formatMessageClock(rev.editedAt, includeSeconds = showSeconds, use24Hour = use24Hour)}",
-                                    fontSize = 11.sp,
+                                    fontSize = WuppTextSize.Caption,
                                     fontFamily = mono,
                                     color = colors.textSecondary
                                 )
                                 Spacer(modifier = Modifier.height(3.dp))
-                                Text(rev.oldText, color = colors.textPrimary, fontSize = 13.5.sp)
+                                Text(rev.oldText, color = colors.textPrimary, fontSize = WuppTextSize.Body)
                             }
                         }
                     }
@@ -5039,7 +5031,7 @@ fun ChatScreen(
         AlertDialog(
             onDismissRequest = { editMessageDialogTarget = null },
             containerColor = colors.elevatedBar,
-            title = { Text("Edit Message", color = colors.textPrimary) },
+            title = { Text(stringResource(R.string.ui_chat_edit_message), color = colors.textPrimary) },
             text = {
                 OutlinedTextField(
                     value = newBody,
@@ -5055,11 +5047,11 @@ fun ChatScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
-                    Text("Save Edit", color = Color.White)
+                    Text(stringResource(R.string.ui_chat_save_edit), color = Color.White)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { editMessageDialogTarget = null }) { Text("Cancel") }
+                TextButton(onClick = { editMessageDialogTarget = null }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -5119,7 +5111,7 @@ fun ChatScreen(
                 Text(
                     text = callMsg.body.substringBefore("|").ifBlank { "Call" },
                     color = colors.textPrimary,
-                    fontSize = 18.sp,
+                    fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
@@ -5177,17 +5169,17 @@ fun ChatScreen(
                     Text(
                         text = if (callMsg.isFromMe) "Direction: Outgoing" else "Direction: Incoming",
                         color = colors.textPrimary,
-                        fontSize = 14.sp
+                        fontSize = WuppTextSize.Body
                     )
                     Text(
                         text = "Status: $subtitle",
                         color = colors.textSecondary,
-                        fontSize = 14.sp
+                        fontSize = WuppTextSize.Body
                     )
                     Text(
                         text = "Time: $formattedTime",
                         color = colors.textSecondary,
-                        fontSize = 13.5.sp
+                        fontSize = WuppTextSize.Body
                     )
                 }
             },
@@ -5203,12 +5195,12 @@ fun ChatScreen(
                         contentColor = colors.brightGreen.contrastingContentColor()
                     )
                 ) {
-                    Text("Call Back")
+                    Text(stringResource(R.string.ui_chat_call_back))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { callInfoDialogTarget = null }) {
-                    Text("Close")
+                    Text(stringResource(R.string.common_close))
                 }
             }
         )
@@ -5319,7 +5311,7 @@ fun ChatScreen(
                         "Download this View-Once media to your Gallery and mark it as opened on WhatsApp."
                     },
                     color = colors.textSecondary,
-                    fontSize = 13.5.sp
+                    fontSize = WuppTextSize.Body
                 )
             },
             confirmButton = {
@@ -5338,7 +5330,7 @@ fun ChatScreen(
             },
             dismissButton = {
                 TextButton(onClick = { pendingViewOnceSheetTarget = null }) {
-                    Text(text = "Cancel", color = colors.textSecondary)
+                    Text(text = stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -5452,11 +5444,11 @@ fun ChatScreen(
             containerColor = colors.elevatedBar,
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
-            title = { Text("Send in Ghost Mode?", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.ui_chat_send_in_ghost_mode), fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
-                    "Ghost Mode is active. Wupp will keep your online status and last seen hidden, though sending a message still creates activity in this chat. Continue?",
-                    fontSize = 14.sp
+                    stringResource(R.string.ui_chat_ghost_mode_is_active_wupp),
+                    fontSize = WuppTextSize.Body
                 )
             },
             confirmButton = {
@@ -5467,14 +5459,14 @@ fun ChatScreen(
                         act?.invoke()
                     }
                 ) {
-                    Text("Send anyway", color = colors.brightGreen, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_chat_send_anyway), color = colors.brightGreen, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingGhostGuardAction = null }
                 ) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -5486,11 +5478,11 @@ fun ChatScreen(
             containerColor = colors.elevatedBar,
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
-            title = { Text("Unsaved Number Warning", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.ui_chat_unsaved_number_warning), fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
-                    "This number isn't saved in your contacts and has no synced chat history. Starting a chat with an unsaved number from a companion device can trigger WhatsApp Error 463 anti-spam checks.\n\nSend anyway or message from your primary phone first?",
-                    fontSize = 14.sp
+                    stringResource(R.string.ui_chat_this_number_isn_t_saved),
+                    fontSize = WuppTextSize.Body
                 )
             },
             confirmButton = {
@@ -5502,14 +5494,14 @@ fun ChatScreen(
                         act?.invoke()
                     }
                 ) {
-                    Text("Send Anyway", color = colors.brightGreen, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_chat_send_anyway_2), color = colors.brightGreen, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingColdStartAction = null }
                 ) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -5521,11 +5513,11 @@ fun ChatScreen(
             containerColor = colors.elevatedBar,
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
-            title = { Text("Cold-Call Safety Warning", fontWeight = FontWeight.SemiBold) },
+            title = { Text(stringResource(R.string.ui_chat_cold_call_safety_warning), fontWeight = FontWeight.SemiBold) },
             text = {
                 Text(
-                    "This number isn't saved in your contacts and has zero prior chat history. Placing unsolicited calls to unsaved accounts increases WhatsApp spam/ban risk.",
-                    fontSize = 14.sp
+                    stringResource(R.string.ui_chat_this_number_isn_t_saved_2),
+                    fontSize = WuppTextSize.Body
                 )
             },
             confirmButton = {
@@ -5535,14 +5527,14 @@ fun ChatScreen(
                         launchOutgoingCallFlow(targetIsVideo)
                     }
                 ) {
-                    Text("Place Call Anyway", color = colors.antiDeleteRed, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_chat_place_call_anyway), color = colors.antiDeleteRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(
                     onClick = { pendingColdCallVideo = null }
                 ) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -5578,7 +5570,7 @@ fun ChatScreen(
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
             title = { Text(dialogTitle, fontWeight = FontWeight.SemiBold) },
-            text = { Text(dialogBody, fontSize = 14.sp) },
+            text = { Text(dialogBody, fontSize = WuppTextSize.Body) },
             confirmButton = {
                 if (mode == MessageDeleteDialogMode.DELETE_OUTGOING_OPTIONS) {
                     Column(
@@ -5610,7 +5602,7 @@ fun ChatScreen(
                             )
                         }
                         TextButton(onClick = { deleteConfirmTarget = null }) {
-                            Text("Cancel", color = colors.textSecondary)
+                            Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                         }
                     }
                 } else {
@@ -5637,7 +5629,7 @@ fun ChatScreen(
             } else {
                 {
                     TextButton(onClick = { deleteConfirmTarget = null }) {
-                        Text("Cancel", color = colors.textSecondary)
+                        Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                     }
                 }
             }
@@ -5694,8 +5686,8 @@ fun ChatScreen(
             containerColor = colors.elevatedBar,
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
-            title = { Text("Delete ${deleteConfirmTargets.size} message(s)?", fontWeight = FontWeight.SemiBold) },
-            text = { Text("Choose how to delete the selected messages.", fontSize = 14.sp) },
+            title = { Text("Delete ${deleteConfirmTargets.size} ${if (deleteConfirmTargets.size == 1) "message" else "messages"}?", fontWeight = FontWeight.SemiBold) },
+            text = { Text(stringResource(R.string.ui_chat_choose_how_to_delete_the), fontSize = WuppTextSize.Body) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
                     if (hasOutgoing) {
@@ -5716,7 +5708,7 @@ fun ChatScreen(
                         Text(text = stringResource(R.string.chat_delete_for_me), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
                     }
                     TextButton(onClick = { deleteConfirmTargets = emptyList() }) {
-                        Text("Cancel", color = colors.textSecondary)
+                        Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                     }
                 }
             },
@@ -5848,7 +5840,7 @@ private fun ActionSheetRow(
     ) {
         Icon(icon, null, tint = colors.accentGreen, modifier = Modifier.size(20.dp))
         Spacer(modifier = Modifier.width(14.dp))
-        Text(title, color = colors.textPrimary, fontSize = 14.5.sp)
+        Text(title, color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
     }
 }
 
@@ -5913,8 +5905,8 @@ private fun MessageBubbleRow(
     }
     val shape = when {
         isSticker -> RoundedCornerShape(0.dp)
-        isChannel -> RoundedCornerShape(12.dp)
-        showTail -> WhatsAppBubbleShape(effectiveOutgoing, true, LocalWuppBubbleRadiusDp.current)
+        isChannel -> RoundedCornerShape(WuppRadius.Medium)
+        showTail -> TailBubbleShape(effectiveOutgoing, true, LocalWuppBubbleRadiusDp.current)
         else -> whatsAppClusterInnerShape(LocalWuppBubbleRadiusDp.current)
     }
 
@@ -6045,7 +6037,7 @@ private fun MessageBubbleRow(
                             }
                         )
                 ) {
-                    WhatsAppAvatar(
+                    ContactAvatar(
                         jid = msg.senderJid,
                         avatarPath = if (hideProfilePictures) null else senderAvatarPath,
                         isGroup = false,
@@ -6124,7 +6116,7 @@ private fun MessageBubbleRow(
                     ?: cleanSenderJid.substringBefore("@").takeIf { it.isNotBlank() }
                     ?: "~ Member"
                 if (isGroup && !effectiveOutgoing && showSenderHeader && senderPrimary.isNotBlank()) {
-                    val palette = listOf(Color(0xFF53BDEB), Color(0xFFFFB74D), Color(0xFF7CE8A5), Color(0xFFF48FB1))
+                    val palette = listOf(Color(0xFF4FB3E8), Color(0xFFFFB74D), Color(0xFF7CE8A5), Color(0xFFF48FB1))
                     val colorKey = senderDisplay?.keyForColor?.takeIf {
                         it.isNotBlank() && it != "participant" && it != "group"
                     } ?: cleanSenderJid.takeIf { it.isNotBlank() } ?: msg.senderName.ifBlank { msg.id }
@@ -6158,7 +6150,7 @@ private fun MessageBubbleRow(
                             text = resolvedPrimary,
                             color = c,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f, fill = false)
@@ -6175,7 +6167,7 @@ private fun MessageBubbleRow(
                             Text(
                                 text = resolvedPhone,
                                 color = colors.textSecondary,
-                                fontSize = 11.sp,
+                                fontSize = WuppTextSize.Caption,
                                 maxLines = 1
                             )
                         }
@@ -6199,7 +6191,7 @@ private fun MessageBubbleRow(
                     val qAccent = when {
                         isChannel || qPrimary == "You" -> colors.brightGreen
                         else -> listOf(
-                            Color(0xFF53BDEB),
+                            Color(0xFF4FB3E8),
                             Color(0xFFFFB74D),
                             Color(0xFF7CE8A5),
                             Color(0xFFF48FB1)
@@ -6241,7 +6233,7 @@ private fun MessageBubbleRow(
                             )
                             .height(IntrinsicSize.Min)
                             .heightIn(min = 46.dp, max = 56.dp)
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Small))
                             .background(colors.quotedBg)
                             .combinedClickable(
                                 onClick = {
@@ -6279,7 +6271,7 @@ private fun MessageBubbleRow(
                                     text = qPrimary,
                                     color = qAccent,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 12.5.sp,
+                                    fontSize = WuppTextSize.BodySmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.weight(1f, fill = false)
@@ -6289,7 +6281,7 @@ private fun MessageBubbleRow(
                                     Text(
                                         text = qPhone,
                                         color = colors.textSecondary,
-                                        fontSize = 10.5.sp,
+                                        fontSize = WuppTextSize.Caption,
                                         maxLines = 1
                                     )
                                 }
@@ -6310,7 +6302,7 @@ private fun MessageBubbleRow(
                                 when {
                                     quotedIsViewOnce -> {
                                         Icon(
-                                            painter = painterResource(R.drawable.vec_ic_view_once),
+                                            painter = painterResource(R.drawable.ic_view_once),
                                             contentDescription = null,
                                             tint = quotedTint,
                                             modifier = Modifier.size(14.dp)
@@ -6344,7 +6336,7 @@ private fun MessageBubbleRow(
                                 Text(
                                     text = displayQuotedText,
                                     color = quotedTint,
-                                    fontSize = 13.sp,
+                                    fontSize = WuppTextSize.BodySmall,
                                     lineHeight = 16.5.sp,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
@@ -6412,7 +6404,7 @@ private fun MessageBubbleRow(
                         Row(
                             modifier = Modifier
                                 .widthIn(min = 175.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .combinedClickable(
                                     onClick = {
                                         if (isSelectionMode) onToggleSelect() else handleViewOnceTap()
@@ -6431,7 +6423,7 @@ private fun MessageBubbleRow(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
-                                    painter = painterResource(R.drawable.vec_ic_view_once),
+                                    painter = painterResource(R.drawable.ic_view_once),
                                     contentDescription = "View once opened",
                                     tint = colors.textSecondary,
                                     modifier = Modifier.size(18.dp)
@@ -6442,13 +6434,13 @@ private fun MessageBubbleRow(
                                 Text(
                                     text = "Opened$voSubType",
                                     color = colors.textSecondary,
-                                    fontSize = 14.sp,
+                                    fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Text(
                                     text = openedSubLabel,
                                     color = colors.textSecondary.copy(alpha = 0.78f),
-                                    fontSize = 11.5.sp
+                                    fontSize = WuppTextSize.Label
                                 )
                             }
                         }
@@ -6486,7 +6478,7 @@ private fun MessageBubbleRow(
                         Row(
                             modifier = Modifier
                                 .widthIn(min = 195.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .combinedClickable(
                                     onClick = {
                                         if (isSelectionMode) onToggleSelect() else handleViewOnceTap()
@@ -6512,7 +6504,7 @@ private fun MessageBubbleRow(
                                     )
                                 } else {
                                     Icon(
-                                        painter = painterResource(R.drawable.vec_ic_view_once),
+                                        painter = painterResource(R.drawable.ic_view_once),
                                         contentDescription = "View once $voLabel",
                                         tint = tintColor,
                                         modifier = Modifier.size(19.dp)
@@ -6528,12 +6520,12 @@ private fun MessageBubbleRow(
                                     text = voLabel,
                                     color = tintColor,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.5.sp
+                                    fontSize = WuppTextSize.BodyLarge
                                 )
                                 Text(
                                     text = subLabel,
                                     color = colors.textSecondary,
-                                    fontSize = 11.5.sp,
+                                    fontSize = WuppTextSize.Label,
                                     maxLines = 2,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -6621,7 +6613,7 @@ private fun MessageBubbleRow(
                         val callCardBg = if (msg.isFromMe) {
                             if (colors.isDark) Color(0xFF0A4D3E) else Color(0xFFC5F2C0)
                         } else {
-                            if (colors.isDark) Color(0xFF182229) else Color(0xFFF3F5F7)
+                            if (colors.isDark) Color(0xFF19232A) else Color(0xFFF3F5F7)
                         }
                         val badgeBg = if (msg.isFromMe) {
                             if (colors.isDark) Color(0xFF1B6151) else Color(0xFFB3E6AE)
@@ -6640,7 +6632,7 @@ private fun MessageBubbleRow(
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Medium))
                                     .background(callCardBg)
                                     .combinedClickable(
                                         onClick = {
@@ -6675,12 +6667,12 @@ private fun MessageBubbleRow(
                                         text = callTitle,
                                         color = colors.textPrimary,
                                         fontWeight = FontWeight.SemiBold,
-                                        fontSize = 14.5.sp
+                                        fontSize = WuppTextSize.BodyLarge
                                     )
                                     Text(
                                         text = callSubtitle,
                                         color = colors.textSecondary,
-                                        fontSize = 12.5.sp
+                                        fontSize = WuppTextSize.BodySmall
                                     )
                                 }
                             }
@@ -6781,7 +6773,7 @@ private fun MessageBubbleRow(
                         }
                         Box(
                             modifier = mediaBoxSizeMod
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .combinedClickable(
                                     onClick = {
                                         if (isSelectionMode) {
@@ -6867,7 +6859,7 @@ private fun MessageBubbleRow(
                                             Text(
                                                 text = formatVideoDuration(msg.durationSec),
                                                 color = Color.White,
-                                                fontSize = 12.5.sp,
+                                                fontSize = WuppTextSize.BodySmall,
                                                 fontWeight = FontWeight.Medium
                                             )
                                         }
@@ -6915,7 +6907,7 @@ private fun MessageBubbleRow(
                                         Text(
                                             text = stateLabel,
                                             color = if (mediaDownloadError != null && !isDownloadingMedia) Color(0xFFFFB74D) else colors.textSecondary,
-                                            fontSize = 12.5.sp
+                                            fontSize = WuppTextSize.BodySmall
                                         )
                                     }
                                     if (isVideo && msg.durationSec > 0) {
@@ -6927,7 +6919,7 @@ private fun MessageBubbleRow(
                                             Text(
                                                 text = formatVideoDuration(msg.durationSec),
                                                 color = Color.White,
-                                                fontSize = 12.5.sp,
+                                                fontSize = WuppTextSize.BodySmall,
                                                 fontWeight = FontWeight.Medium
                                             )
                                         }
@@ -7112,7 +7104,7 @@ private fun MessageBubbleRow(
                                 text = msg.body.ifBlank { "Waiting for this message. This may take a while." },
                                 color = colors.textSecondary,
                                 fontStyle = FontStyle.Italic,
-                                fontSize = 13.5.sp,
+                                fontSize = WuppTextSize.Body,
                                 lineHeight = 18.sp
                             )
                         }
@@ -7169,7 +7161,7 @@ private fun MessageBubbleRow(
                 Text(
                     text = resolvedReactionText,
                     color = colors.textPrimary,
-                    fontSize = 14.5.sp
+                    fontSize = WuppTextSize.BodyLarge
                 )
             }
         }
@@ -7250,7 +7242,7 @@ private fun DateHeaderPill(timestamp: Long) {
             Text(
                 text = formatChatDateHeader(timestamp),
                 color = colors.textSecondary,
-                fontSize = 11.5.sp,
+                fontSize = WuppTextSize.Label,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -7260,7 +7252,7 @@ private fun DateHeaderPill(timestamp: Long) {
 @Composable
 private fun UnreadMessagesDividerPill(unreadCount: Int) {
     val colors = LocalWaColors.current
-    val bandBg = if (colors.isDark) Color(0x4D0B141A) else Color(0x33D9E6EE)
+    val bandBg = if (colors.isDark) Color(0x4D0C1317) else Color(0x33D9E6EE)
     val pillBg = if (colors.isDark) Color(0xEB151E24) else Color(0xF5FFFFFF)
     val pillBorder = if (colors.isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.08f)
     Box(
@@ -7281,7 +7273,7 @@ private fun UnreadMessagesDividerPill(unreadCount: Int) {
             Text(
                 text = WaRealtimeService.formatUnreadDividerLabel(unreadCount),
                 color = colors.textPrimary,
-                fontSize = 12.5.sp,
+                fontSize = WuppTextSize.BodySmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 softWrap = false
@@ -7508,15 +7500,15 @@ private fun SystemNoticePill(text: String) {
     ) {
         Box(
             modifier = Modifier
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(WuppRadius.Large))
                 .background(pillBg)
-                .border(0.65.dp, pillBorder, RoundedCornerShape(14.dp))
+                .border(0.65.dp, pillBorder, RoundedCornerShape(WuppRadius.Large))
                 .padding(horizontal = 13.dp, vertical = 6.dp)
         ) {
             Text(
                 text = text,
                 color = colors.textSecondary,
-                fontSize = 12.sp
+                fontSize = WuppTextSize.Label
             )
         }
     }
@@ -7532,9 +7524,9 @@ private fun HdMediaBadge(modifier: Modifier = Modifier) {
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = "HD",
+            text = stringResource(R.string.ui_chat_hd),
             color = Color(0xFF121619),
-            fontSize = 9.5.sp,
+            fontSize = WuppTextSize.Micro,
             fontWeight = FontWeight.ExtraBold,
             lineHeight = 11.sp
         )
@@ -7583,7 +7575,7 @@ private fun ComposerQuickPill(
         Text(
             text = label,
             color = labelColor,
-            fontSize = 12.sp,
+            fontSize = WuppTextSize.Label,
             lineHeight = 15.sp,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 2
@@ -7617,9 +7609,9 @@ private fun ComposerAttachTile(
         Box(
             modifier = Modifier
                 .size(56.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(WuppRadius.Large))
                 .background(tileBg)
-                .border(0.8.dp, tileBorder, RoundedCornerShape(16.dp)),
+                .border(0.8.dp, tileBorder, RoundedCornerShape(WuppRadius.Large)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -7632,7 +7624,7 @@ private fun ComposerAttachTile(
         Text(
             text = label,
             color = labelColor,
-            fontSize = 12.5.sp,
+            fontSize = WuppTextSize.BodySmall,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -8125,7 +8117,7 @@ private fun StickerMessageBubbleItem(
                     Box(
                         modifier = Modifier
                             .size(140.dp)
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
                             .background(Color.Black.copy(alpha = 0.08f))
                     )
                 }
@@ -8148,7 +8140,7 @@ private fun StickerMessageBubbleItem(
             Box(
                 modifier = Modifier
                     .size(140.dp)
-                    .clip(RoundedCornerShape(12.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Medium))
                     .background(Color.Black.copy(alpha = 0.15f))
                     .align(Alignment.Center),
                 contentAlignment = Alignment.Center
@@ -8167,7 +8159,7 @@ private fun StickerMessageBubbleItem(
                     Text(
                         text = if (mediaDownloadError != null) "Retry" else "Tap to load",
                         color = Color.White.copy(alpha = 0.85f),
-                        fontSize = 11.sp
+                        fontSize = WuppTextSize.Caption
                     )
                 }
             }
@@ -8178,7 +8170,7 @@ private fun StickerMessageBubbleItem(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
                 .padding(end = 4.dp, bottom = 4.dp)
-                .clip(RoundedCornerShape(8.dp))
+                .clip(RoundedCornerShape(WuppRadius.Small))
                 .background(Color(0x66000000))
                 .padding(horizontal = 5.dp, vertical = 2.dp)
         ) {
@@ -8250,7 +8242,7 @@ private fun GroupParticipantActionSheet(
                     .clip(CircleShape)
                     .clickable(onClick = onViewProfilePhoto)
             ) {
-                WhatsAppAvatar(
+                ContactAvatar(
                     jid = target.jid,
                     avatarPath = target.avatarPath,
                     isGroup = false,
@@ -8266,7 +8258,7 @@ private fun GroupParticipantActionSheet(
                 Text(
                     text = target.name.ifBlank { target.jid.substringBefore("@") },
                     color = colors.textPrimary,
-                    fontSize = 20.sp,
+                    fontSize = WuppTextSize.Headline,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -8285,7 +8277,7 @@ private fun GroupParticipantActionSheet(
                 Text(
                     text = formattedPhone,
                     color = colors.textSecondary,
-                    fontSize = 13.5.sp,
+                    fontSize = WuppTextSize.Body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -8330,7 +8322,7 @@ private fun GroupParticipantActionSheet(
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(cardBg)
             ) {
                 Row(
@@ -8348,9 +8340,9 @@ private fun GroupParticipantActionSheet(
                         modifier = Modifier.size(21.dp)
                     )
                     Text(
-                        text = "Contact info",
+                        text = stringResource(R.string.ui_chat_contact_info),
                         color = colors.textPrimary,
-                        fontSize = 15.5.sp,
+                        fontSize = WuppTextSize.Title,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -8370,9 +8362,9 @@ private fun GroupParticipantActionSheet(
                         modifier = Modifier.size(21.dp)
                     )
                     Text(
-                        text = "Close",
+                        text = stringResource(R.string.common_close),
                         color = colors.textPrimary,
-                        fontSize = 15.5.sp,
+                        fontSize = WuppTextSize.Title,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -8391,7 +8383,7 @@ private fun ParticipantQuickActionButton(
     Column(
         modifier = Modifier
             .widthIn(min = 56.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(WuppRadius.Medium))
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp, horizontal = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -8414,7 +8406,7 @@ private fun ParticipantQuickActionButton(
         Text(
             text = label,
             color = colors.textPrimary,
-            fontSize = 12.sp,
+            fontSize = WuppTextSize.Label,
             fontWeight = FontWeight.Medium,
             maxLines = 1
         )

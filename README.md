@@ -10,7 +10,7 @@
 
 <br/>
 
-[![Latest Release](https://img.shields.io/github/v/release/hanzalaramz/Wupp?style=for-the-badge&labelColor=0d1117&color=25D366)](https://github.com/hanzalaramz/Wupp/releases/latest)
+[![Latest Release](https://img.shields.io/github/v/release/hanzalaramz/Wupp?style=for-the-badge&labelColor=0d1117&color=2BC46D)](https://github.com/hanzalaramz/Wupp/releases/latest)
 [![Downloads](https://img.shields.io/github/downloads/hanzalaramz/Wupp/total?style=for-the-badge&labelColor=0d1117&color=1f6feb)](https://github.com/hanzalaramz/Wupp/releases)
 [![Telegram](https://img.shields.io/badge/Telegram-Join%20Community-26A5E4?style=for-the-badge&labelColor=0d1117&logo=telegram&logoColor=white)](https://t.me/+Y_63UGK8tgxjMjE0)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&labelColor=0d1117)](https://github.com/hanzalaramz/Wupp/releases/latest)
@@ -71,7 +71,7 @@
 
 <h2><a id="download"></a>Download</h2>
 
-[![Download Latest APK](https://img.shields.io/badge/Download_APK-GitHub_Releases-25D366?style=for-the-badge&logo=github&logoColor=white)](https://github.com/hanzalaramz/Wupp/releases/latest)
+[![Download Latest APK](https://img.shields.io/badge/Download_APK-GitHub_Releases-2BC46D?style=for-the-badge&logo=github&logoColor=white)](https://github.com/hanzalaramz/Wupp/releases/latest)
 &nbsp;
 [![Track with Obtainium](https://img.shields.io/badge/Get_Updates-Obtainium-6750A4?style=for-the-badge&logo=android&logoColor=white)](https://apps.obtainium.imranr.dev/redirect?r=obtainium://add/https://github.com/hanzalaramz/Wupp)
 

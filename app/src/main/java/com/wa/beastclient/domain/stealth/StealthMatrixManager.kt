@@ -131,7 +131,7 @@ data class GlobalStealthConfig(
     val accentColor: WuppAccentColor = WuppAccentColor.DEFAULT,
     val useSystemFont: Boolean = false,
     val quickReactionEmojis: List<String> = StealthMatrixManager.DEFAULT_QUICK_REACTIONS,
-    val classicWhatsAppLook: Boolean = false,
+    val classicFlatLook: Boolean = false,
     val statusVerticalLayout: Boolean = false,
     val alwaysShowContactBio: Boolean = true,
     val compactChatRows: Boolean = false,
@@ -177,6 +177,7 @@ data class GlobalStealthConfig(
     val fontStyle: WuppFontStyle = WuppFontStyle.ROBO_CLEAN,
     val customFontPath: String = "",
     val bubbleCornerRadiusDp: Int = 15,
+    val bubbleTails: Boolean = true,
     val customOutgoingBubbleArgb: Long = 0L,
     val customIncomingBubbleArgb: Long = 0L,
     val vaultLockEnabled: Boolean = false,
@@ -278,6 +279,7 @@ object StealthMatrixManager {
     private const val KEY_FONT_STYLE = "font_style"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_BUBBLE_CORNER_RADIUS_DP = "bubble_corner_radius_dp"
+    private const val KEY_BUBBLE_TAILS = "bubble_tails"
     private const val KEY_CUSTOM_OUTGOING_BUBBLE_ARGB = "custom_outgoing_bubble_argb"
     private const val KEY_CUSTOM_INCOMING_BUBBLE_ARGB = "custom_incoming_bubble_argb"
     private const val KEY_VAULT_LOCK_ENABLED = "vault_lock_enabled"
@@ -361,7 +363,7 @@ object StealthMatrixManager {
             accentColor = WuppAccentColor.fromStorageKey(prefs.getString(KEY_ACCENT_COLOR, null)),
             useSystemFont = prefs.getBoolean(KEY_USE_SYSTEM_FONT, false),
             quickReactionEmojis = parseQuickReactions(prefs.getString(KEY_QUICK_REACTIONS, null)),
-            classicWhatsAppLook = prefs.getBoolean(KEY_CLASSIC_LOOK, false),
+            classicFlatLook = prefs.getBoolean(KEY_CLASSIC_LOOK, false),
             statusVerticalLayout = prefs.getBoolean(KEY_STATUS_VERTICAL, false),
             alwaysShowContactBio = prefs.getBoolean(KEY_ALWAYS_SHOW_BIO, true),
             compactChatRows = prefs.getBoolean(KEY_COMPACT_CHAT_ROWS, false),
@@ -410,6 +412,7 @@ object StealthMatrixManager {
             ),
             customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: "",
             bubbleCornerRadiusDp = prefs.getInt(KEY_BUBBLE_CORNER_RADIUS_DP, 15).coerceIn(4, 24),
+            bubbleTails = prefs.getBoolean(KEY_BUBBLE_TAILS, true),
             customOutgoingBubbleArgb = prefs.getLong(KEY_CUSTOM_OUTGOING_BUBBLE_ARGB, 0L),
             customIncomingBubbleArgb = prefs.getLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, 0L),
             vaultLockEnabled = prefs.getBoolean(KEY_VAULT_LOCK_ENABLED, false),
@@ -447,7 +450,7 @@ object StealthMatrixManager {
                 )
                 .putBoolean(KEY_USE_SYSTEM_FONT, updated.useSystemFont)
                 .putString(KEY_QUICK_REACTIONS, encodeQuickReactions(updated.quickReactionEmojis))
-                .putBoolean(KEY_CLASSIC_LOOK, updated.classicWhatsAppLook)
+                .putBoolean(KEY_CLASSIC_LOOK, updated.classicFlatLook)
                 .putBoolean(KEY_STATUS_VERTICAL, updated.statusVerticalLayout)
                 .putBoolean(KEY_ALWAYS_SHOW_BIO, updated.alwaysShowContactBio)
                 .putBoolean(KEY_COMPACT_CHAT_ROWS, updated.compactChatRows)
@@ -493,6 +496,7 @@ object StealthMatrixManager {
                 .putString(KEY_FONT_STYLE, updated.fontStyle.storageKey)
                 .putString(KEY_CUSTOM_FONT_PATH, updated.customFontPath)
                 .putInt(KEY_BUBBLE_CORNER_RADIUS_DP, updated.bubbleCornerRadiusDp.coerceIn(4, 24))
+                .putBoolean(KEY_BUBBLE_TAILS, updated.bubbleTails)
                 .putLong(KEY_CUSTOM_OUTGOING_BUBBLE_ARGB, updated.customOutgoingBubbleArgb)
                 .putLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, updated.customIncomingBubbleArgb)
                 .putBoolean(KEY_VAULT_LOCK_ENABLED, updated.vaultLockEnabled)

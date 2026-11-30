@@ -51,6 +51,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.contrastingContentColor
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 enum class ExpressiveSegmentPosition {
     SINGLE,
@@ -60,7 +62,7 @@ enum class ExpressiveSegmentPosition {
 }
 
 fun expressiveSegmentShape(position: ExpressiveSegmentPosition): RoundedCornerShape = when (position) {
-    ExpressiveSegmentPosition.SINGLE -> RoundedCornerShape(18.dp)
+    ExpressiveSegmentPosition.SINGLE -> RoundedCornerShape(WuppRadius.XLarge)
     ExpressiveSegmentPosition.TOP -> RoundedCornerShape(
         topStart = 18.dp,
         topEnd = 18.dp,
@@ -105,7 +107,7 @@ fun ExpressiveSegmentedGroup(
         Text(
             text = title.uppercase(),
             color = colors.textSecondary,
-            fontSize = 12.sp,
+            fontSize = WuppTextSize.Label,
             fontWeight = FontWeight.SemiBold,
             letterSpacing = 0.7.sp,
             modifier = Modifier.padding(start = 14.dp, bottom = 7.dp)
@@ -128,7 +130,7 @@ fun ExpressiveIconBadge(
     tintOverride: Color? = null
 ) {
     val colors = LocalWaColors.current
-    val badgeShape = RoundedCornerShape(9.dp)
+    val badgeShape = RoundedCornerShape(WuppRadius.Small)
 
     val bg by animateColorAsState(
         targetValue = when {
@@ -333,7 +335,7 @@ fun ExpressiveSegmentedSwitchRow(
                     Text(
                         text = title,
                         color = colors.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -361,7 +363,7 @@ fun ExpressiveSegmentedSwitchRow(
                     Text(
                         text = subtitle,
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         lineHeight = 16.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -443,7 +445,7 @@ fun ExpressiveSegmentedActionRow(
                     Text(
                         text = title,
                         color = colors.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.Medium,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -471,7 +473,7 @@ fun ExpressiveSegmentedActionRow(
                     Text(
                         text = subtitle,
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         lineHeight = 16.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
@@ -489,7 +491,7 @@ fun ExpressiveSegmentedActionRow(
                     Text(
                         text = badgeText,
                         color = colors.accentGreen,
-                        fontSize = 11.sp,
+                        fontSize = WuppTextSize.Caption,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -541,13 +543,13 @@ fun ExpressiveSegmentedSliderRow(
                     Text(
                         text = title,
                         color = colors.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = valueLabel,
                         color = colors.accentGreen,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.Medium
                     )
                 }

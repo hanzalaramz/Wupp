@@ -497,7 +497,7 @@ object EagerMediaVault {
         val height = 960
         val bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
         val canvas = android.graphics.Canvas(bmp)
-        canvas.drawColor(0xFF0B141A.toInt())
+        canvas.drawColor(0xFF0C1317.toInt())
 
         val paint = android.graphics.Paint(android.graphics.Paint.ANTI_ALIAS_FLAG)
         paint.color = accentRgb

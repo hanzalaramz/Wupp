@@ -53,6 +53,10 @@ import com.wa.beastclient.ui.theme.WaColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -124,7 +128,7 @@ fun ScheduleMessageDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevatedBar,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(WuppRadius.XLarge),
         title = {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Icon(
@@ -137,7 +141,7 @@ fun ScheduleMessageDialog(
                 Text(
                     text = if (initialMessage != null) "Edit scheduled message" else "Schedule message",
                     color = colors.textPrimary,
-                    fontSize = 18.sp,
+                    fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.Bold
                 )
             }
@@ -153,14 +157,14 @@ fun ScheduleMessageDialog(
                     Text(
                         text = "To: $chatTitle",
                         color = colors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 } else if (chatJid.isBlank()) {
                     OutlinedTextField(
                         value = targetRecipient,
                         onValueChange = { targetRecipient = it },
-                        label = { Text("Recipient (phone number or JID)") },
+                        label = { Text(stringResource(R.string.ui_schedule_message_recipient_phone_number_or_jid)) },
                         placeholder = { Text("+1234567890") },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth(),
@@ -177,8 +181,8 @@ fun ScheduleMessageDialog(
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it },
-                    label = { Text("Message text") },
-                    placeholder = { Text("Type a message to send later...") },
+                    label = { Text(stringResource(R.string.ui_schedule_message_message_text)) },
+                    placeholder = { Text(stringResource(R.string.ui_schedule_message_type_a_message_to_send)) },
                     modifier = Modifier.fillMaxWidth(),
                     minLines = 3,
                     maxLines = 6,
@@ -192,9 +196,9 @@ fun ScheduleMessageDialog(
 
                 // Date & Time Selectors
                 Text(
-                    text = "Date & Time",
+                    text = stringResource(R.string.ui_schedule_message_date_time),
                     color = colors.textPrimary,
-                    fontSize = 13.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -220,7 +224,7 @@ fun ScheduleMessageDialog(
                             }.show()
                         },
                         modifier = Modifier.weight(1.3f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(WuppRadius.Medium)
                     ) {
                         Icon(
                             Icons.Rounded.CalendarToday,
@@ -231,7 +235,7 @@ fun ScheduleMessageDialog(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = formattedDate,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             color = colors.textPrimary,
                             maxLines = 1
                         )
@@ -252,7 +256,7 @@ fun ScheduleMessageDialog(
                             ).show()
                         },
                         modifier = Modifier.weight(1f),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(WuppRadius.Medium)
                     ) {
                         Icon(
                             Icons.Rounded.AccessTime,
@@ -263,7 +267,7 @@ fun ScheduleMessageDialog(
                         Spacer(Modifier.width(6.dp))
                         Text(
                             text = formattedTime,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             color = colors.textPrimary,
                             maxLines = 1
                         )
@@ -272,9 +276,9 @@ fun ScheduleMessageDialog(
 
                 // Repeat Type
                 Text(
-                    text = "Repeat",
+                    text = stringResource(R.string.ui_schedule_message_repeat),
                     color = colors.textPrimary,
-                    fontSize = 13.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
 
@@ -289,7 +293,7 @@ fun ScheduleMessageDialog(
                         FilterChip(
                             selected = selected,
                             onClick = { repeatType = type },
-                            label = { Text(type.label, fontSize = 12.sp) },
+                            label = { Text(type.label, fontSize = WuppTextSize.Label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.accentGreen,
                                 selectedLabelColor = Color.White
@@ -301,9 +305,9 @@ fun ScheduleMessageDialog(
                 // Custom Days Selector if CUSTOM_DAYS
                 if (repeatType == ScheduledRepeatType.CUSTOM_DAYS) {
                     Text(
-                        text = "Repeat on days",
+                        text = stringResource(R.string.ui_schedule_message_repeat_on_days),
                         color = colors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                     FlowRow(
                         modifier = Modifier.fillMaxWidth(),
@@ -320,7 +324,7 @@ fun ScheduleMessageDialog(
                                         selectedDays + calDay
                                     }
                                 },
-                                label = { Text(label, fontSize = 11.sp) },
+                                label = { Text(label, fontSize = WuppTextSize.Caption) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.accentGreen,
                                     selectedLabelColor = Color.White
@@ -383,7 +387,7 @@ fun ScheduleMessageDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text("Cancel", color = colors.textSecondary)
+                Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
             }
         }
     )

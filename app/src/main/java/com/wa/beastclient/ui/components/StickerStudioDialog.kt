@@ -101,6 +101,10 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sqrt
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 enum class StickerStudioSource(val label: String) {
     PHOTO("Photo"),
@@ -435,7 +439,7 @@ fun StickerStudioDialog(
     var bgTolerance by remember { mutableFloatStateOf(42f) }
     var addOutline by remember { mutableStateOf(true) }
     var captionText by remember { mutableStateOf("") }
-    var selectedColorArgb by remember { mutableIntStateOf(android.graphics.Color.parseColor("#FF25D366")) }
+    var selectedColorArgb by remember { mutableIntStateOf(android.graphics.Color.parseColor("#FF2BC46D")) }
     var brushWidth by remember { mutableFloatStateOf(14f) }
     var drawCanvasSize by remember { mutableStateOf(IntSize(512, 512)) }
     val strokes = remember { mutableStateListOf<StudioStroke>() }
@@ -489,7 +493,7 @@ fun StickerStudioDialog(
     val palette = listOf(
         android.graphics.Color.WHITE,
         android.graphics.Color.BLACK,
-        android.graphics.Color.parseColor("#FF25D366"),
+        android.graphics.Color.parseColor("#FF2BC46D"),
         android.graphics.Color.parseColor("#FF06B6D4"),
         android.graphics.Color.parseColor("#FFF43F5E"),
         android.graphics.Color.parseColor("#FFF59E0B"),
@@ -504,7 +508,7 @@ fun StickerStudioDialog(
             modifier = Modifier
                 .fillMaxWidth(0.95f)
                 .padding(vertical = 16.dp),
-            shape = RoundedCornerShape(24.dp),
+            shape = RoundedCornerShape(WuppRadius.XXLarge),
             color = colors.elevatedBar
         ) {
             Column(
@@ -521,15 +525,15 @@ fun StickerStudioDialog(
                 ) {
                     Column {
                         Text(
-                            text = "Sticker Studio",
+                            text = stringResource(R.string.ui_sticker_studio_sticker_studio),
                             color = colors.textPrimary,
-                            fontSize = 18.sp,
+                            fontSize = WuppTextSize.TitleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "Create crisp transparent WebP stickers on-device",
+                            text = stringResource(R.string.ui_sticker_studio_make_transparent_stickers_right_on),
                             color = colors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = WuppTextSize.Label
                         )
                     }
                     IconButton(onClick = onDismiss) {
@@ -547,7 +551,7 @@ fun StickerStudioDialog(
                         FilterChip(
                             selected = selected,
                             onClick = { sourceMode = mode },
-                            label = { Text(mode.label, fontSize = 12.5.sp) },
+                            label = { Text(mode.label, fontSize = WuppTextSize.BodySmall) },
                             leadingIcon = {
                                 val ic = when (mode) {
                                     StickerStudioSource.PHOTO -> Icons.Rounded.Image
@@ -571,9 +575,9 @@ fun StickerStudioDialog(
                         .fillMaxWidth(0.76f)
                         .aspectRatio(1f)
                         .align(Alignment.CenterHorizontally)
-                        .clip(RoundedCornerShape(18.dp))
+                        .clip(RoundedCornerShape(WuppRadius.XLarge))
                         .background(if (colors.isDark) Color(0xFF141B21) else Color(0xFFE7ECF0))
-                        .border(1.dp, colors.divider, RoundedCornerShape(18.dp))
+                        .border(1.dp, colors.divider, RoundedCornerShape(WuppRadius.XLarge))
                         .onSizeChanged { drawCanvasSize = it },
                     contentAlignment = Alignment.Center
                 ) {
@@ -664,10 +668,10 @@ fun StickerStudioDialog(
                                 modifier = Modifier.size(44.dp)
                             )
                             Text(
-                                text = "Tap to choose photo",
+                                text = stringResource(R.string.ui_sticker_studio_tap_to_choose_photo),
                                 color = colors.textPrimary,
                                 fontWeight = FontWeight.SemiBold,
-                                fontSize = 14.sp
+                                fontSize = WuppTextSize.Body
                             )
                         }
                     } else {
@@ -696,7 +700,7 @@ fun StickerStudioDialog(
                         ) {
                             Icon(Icons.Rounded.Image, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (photoUri == null) "Choose Photo" else "Change Photo", fontSize = 12.5.sp)
+                            Text(if (photoUri == null) "Choose Photo" else "Change Photo", fontSize = WuppTextSize.BodySmall)
                         }
                     }
                     Row(
@@ -709,7 +713,7 @@ fun StickerStudioDialog(
                             FilterChip(
                                 selected = cutShape == shape,
                                 onClick = { cutShape = shape },
-                                label = { Text(shape.label, fontSize = 12.sp) }
+                                label = { Text(shape.label, fontSize = WuppTextSize.Label) }
                             )
                         }
                     }
@@ -724,8 +728,8 @@ fun StickerStudioDialog(
                         ) {
                             Icon(Icons.Rounded.AutoFixHigh, null, tint = colors.accentGreen, modifier = Modifier.size(18.dp))
                             Column {
-                                Text("Remove Background", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-                                Text("Edge color cutout (works best on solid BGs)", color = colors.textSecondary, fontSize = 11.sp)
+                                Text(stringResource(R.string.ui_sticker_studio_remove_background), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.Medium)
+                                Text(stringResource(R.string.ui_sticker_studio_edge_color_cutout_works_best), color = colors.textSecondary, fontSize = WuppTextSize.Caption)
                             }
                         }
                         Switch(
@@ -740,7 +744,7 @@ fun StickerStudioDialog(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
-                            Text("Sensitivity", color = colors.textSecondary, fontSize = 12.sp)
+                            Text(stringResource(R.string.ui_sticker_studio_sensitivity), color = colors.textSecondary, fontSize = WuppTextSize.Label)
                             Slider(
                                 value = bgTolerance,
                                 onValueChange = { bgTolerance = it },
@@ -748,7 +752,7 @@ fun StickerStudioDialog(
                                 colors = SliderDefaults.colors(thumbColor = colors.accentGreen, activeTrackColor = colors.accentGreen),
                                 modifier = Modifier.weight(1f)
                             )
-                            Text("${bgTolerance.toInt()}", color = colors.textPrimary, fontSize = 12.sp)
+                            Text("${bgTolerance.toInt()}", color = colors.textPrimary, fontSize = WuppTextSize.Label)
                         }
                     }
                 }
@@ -766,7 +770,7 @@ fun StickerStudioDialog(
                             ) {
                                 Icon(Icons.Rounded.Undo, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Undo", fontSize = 12.sp)
+                                Text(stringResource(R.string.ui_sticker_studio_undo), fontSize = WuppTextSize.Label)
                             }
                             OutlinedButton(
                                 onClick = { strokes.clear() },
@@ -774,10 +778,10 @@ fun StickerStudioDialog(
                             ) {
                                 Icon(Icons.Rounded.DeleteOutline, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Clear", fontSize = 12.sp)
+                                Text(stringResource(R.string.ui_diagnostics_logs_clear), fontSize = WuppTextSize.Label)
                             }
                         }
-                        Text("Brush: ${brushWidth.toInt()}px", color = colors.textSecondary, fontSize = 12.sp)
+                        Text("Brush: ${brushWidth.toInt()}px", color = colors.textSecondary, fontSize = WuppTextSize.Label)
                     }
                     Slider(
                         value = brushWidth,
@@ -814,7 +818,7 @@ fun StickerStudioDialog(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Text("Ink:", color = colors.textSecondary, fontSize = 12.sp)
+                    Text(stringResource(R.string.ui_sticker_studio_ink), color = colors.textSecondary, fontSize = WuppTextSize.Label)
                     palette.forEach { argb ->
                         val selected = selectedColorArgb == argb
                         Box(
@@ -837,7 +841,7 @@ fun StickerStudioDialog(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
-                    Text("White Sticker Die-Cut Border", color = colors.textPrimary, fontSize = 13.5.sp)
+                    Text(stringResource(R.string.ui_sticker_studio_white_sticker_die_cut_border), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                     Switch(
                         checked = addOutline,
                         onCheckedChange = { addOutline = it },
@@ -873,7 +877,7 @@ fun StickerStudioDialog(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Save to Pack")
+                        Text(stringResource(R.string.ui_sticker_studio_save_to_pack))
                     }
                     if (canSendNow && onSaveAndSend != null) {
                         Button(
@@ -902,7 +906,7 @@ fun StickerStudioDialog(
                         ) {
                             Icon(Icons.Rounded.Send, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Save & Send", color = Color.White)
+                            Text(stringResource(R.string.ui_sticker_studio_save_send), color = Color.White)
                         }
                     }
                 }

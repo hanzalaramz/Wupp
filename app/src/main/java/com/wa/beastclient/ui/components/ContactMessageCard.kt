@@ -36,6 +36,9 @@ import java.io.File
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.height
+import com.wa.beastclient.ui.theme.WuppTextSize
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 /**
  * Returns true when this message is a shared contact attachment (vCard).
@@ -183,14 +186,14 @@ internal fun ContactMessageCard(
                     text = displayName,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.SemiBold,
-                    fontSize = 14.sp,
+                    fontSize = WuppTextSize.Body,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
                     text = phoneNumber?.ifBlank { null } ?: "Contact",
                     color = if (phoneNumber.isNullOrBlank()) colors.textSecondary else colors.textPrimary.copy(alpha = 0.75f),
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -219,9 +222,9 @@ internal fun ContactMessageCard(
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(
-                        text = "Message",
+                        text = stringResource(R.string.chat_input_placeholder),
                         color = colors.accentGreen,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -238,9 +241,9 @@ internal fun ContactMessageCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Text(
-                        text = "Add to contacts",
+                        text = stringResource(R.string.ui_contact_message_card_add_to_contacts),
                         color = colors.accentGreen,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -255,9 +258,9 @@ internal fun ContactMessageCard(
                     .padding(horizontal = 4.dp)
             ) {
                 Text(
-                    text = "Add to contacts",
+                    text = stringResource(R.string.ui_contact_message_card_add_to_contacts),
                     color = colors.accentGreen,
-                    fontSize = 13.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.Medium
                 )
             }

@@ -27,6 +27,8 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.R
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocaleHelper
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 @Composable
 fun AppLanguageDialog(
@@ -50,7 +52,7 @@ fun AppLanguageDialog(
             Text(
                 text = stringResource(R.string.language_dialog_title),
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
@@ -60,7 +62,7 @@ fun AppLanguageDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(12.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
                             .background(
                                 if (selected) colors.accentGreen.copy(alpha = 0.16f)
                                 else colors.pillInactiveBg
@@ -68,7 +70,7 @@ fun AppLanguageDialog(
                             .border(
                                 width = 1.dp,
                                 color = if (selected) colors.accentGreen else colors.divider,
-                                shape = RoundedCornerShape(12.dp)
+                                shape = RoundedCornerShape(WuppRadius.Medium)
                             )
                             .clickable {
                                 onSelectLanguage(code)
@@ -81,7 +83,7 @@ fun AppLanguageDialog(
                         Text(
                             text = label,
                             color = if (selected) colors.accentGreen else colors.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = WuppTextSize.Body,
                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
                         )
                         if (selected) {

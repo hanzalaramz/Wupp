@@ -52,6 +52,10 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.accounts.WuppAccount
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -104,15 +108,15 @@ fun AccountSwitcherSheet(
                 Spacer(modifier = Modifier.width(12.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "WhatsApp Accounts",
+                        text = stringResource(R.string.ui_account_switcher_whatsapp_accounts),
                         color = colors.textPrimary,
-                        fontSize = 19.sp,
+                        fontSize = WuppTextSize.Headline,
                         fontWeight = FontWeight.Bold
                     )
                     Text(
-                        text = "One active session runs at a time. Chats, media, and settings stay separated.",
+                        text = stringResource(R.string.ui_account_switcher_one_active_session_runs_at),
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         lineHeight = 16.sp
                     )
                 }
@@ -123,7 +127,7 @@ fun AccountSwitcherSheet(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                         .background(colors.pillActiveBg)
                         .padding(horizontal = 14.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -135,9 +139,9 @@ fun AccountSwitcherSheet(
                     )
                     Spacer(modifier = Modifier.width(10.dp))
                     Text(
-                        text = "Switching WhatsApp session…",
+                        text = stringResource(R.string.ui_account_switcher_switching_whatsapp_session),
                         color = colors.pillActiveText,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
                     )
                 }
@@ -171,7 +175,7 @@ fun AccountSwitcherSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Large))
                             .background(
                                 if (isActive) colors.pillActiveBg.copy(alpha = 0.55f)
                                 else colors.appSurface.copy(alpha = 0.72f)
@@ -179,7 +183,7 @@ fun AccountSwitcherSheet(
                             .border(
                                 width = if (isActive) 1.5.dp else 1.dp,
                                 color = if (isActive) colors.brightGreen else colors.divider,
-                                shape = RoundedCornerShape(16.dp)
+                                shape = RoundedCornerShape(WuppRadius.Large)
                             )
                             .clickable(enabled = !isSwitching) {
                                 if (!isActive) {
@@ -205,7 +209,7 @@ fun AccountSwitcherSheet(
                             Text(
                                 text = account.displayTitle.take(1).uppercase(),
                                 color = if (isActive) Color.White else colors.textPrimary,
-                                fontSize = 16.sp,
+                                fontSize = WuppTextSize.Title,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -220,7 +224,7 @@ fun AccountSwitcherSheet(
                                 Text(
                                     text = account.displayTitle,
                                     color = colors.textPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = WuppTextSize.BodyLarge,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
@@ -230,7 +234,7 @@ fun AccountSwitcherSheet(
                                     Row(
                                         verticalAlignment = Alignment.CenterVertically,
                                         modifier = Modifier
-                                            .clip(RoundedCornerShape(8.dp))
+                                            .clip(RoundedCornerShape(WuppRadius.Small))
                                             .background(colors.pillActiveBg)
                                             .padding(horizontal = 6.dp, vertical = 2.dp)
                                     ) {
@@ -242,9 +246,9 @@ fun AccountSwitcherSheet(
                                         )
                                         Spacer(modifier = Modifier.width(3.dp))
                                         Text(
-                                            text = "Active",
+                                            text = stringResource(R.string.ui_account_switcher_active),
                                             color = colors.pillActiveText,
-                                            fontSize = 10.5.sp,
+                                            fontSize = WuppTextSize.Caption,
                                             fontWeight = FontWeight.SemiBold
                                         )
                                     }
@@ -254,7 +258,7 @@ fun AccountSwitcherSheet(
                             Text(
                                 text = subtitle,
                                 color = colors.textSecondary,
-                                fontSize = 12.5.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -297,7 +301,7 @@ fun AccountSwitcherSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(48.dp),
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(WuppRadius.Large),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accentGreen,
                     contentColor = Color.White
@@ -310,7 +314,7 @@ fun AccountSwitcherSheet(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "Add another WhatsApp account",
+                    text = stringResource(R.string.ui_account_switcher_add_another_whatsapp_account),
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -321,20 +325,20 @@ fun AccountSwitcherSheet(
         var labelInput by remember { mutableStateOf("") }
         AlertDialog(
             onDismissRequest = { showAddDialog = false },
-            title = { Text("Add WhatsApp account") },
+            title = { Text(stringResource(R.string.ui_account_switcher_add_whatsapp_account)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Creates an isolated session and storage folder, then opens the link screen so you can scan QR or pair by phone number.",
+                        text = stringResource(R.string.ui_account_switcher_creates_an_isolated_session_and),
                         color = colors.textSecondary,
-                        fontSize = 13.sp
+                        fontSize = WuppTextSize.BodySmall
                     )
                     OutlinedTextField(
                         value = labelInput,
                         onValueChange = { labelInput = it },
                         singleLine = true,
-                        label = { Text("Label (optional)") },
-                        placeholder = { Text("Work, Personal, Alt…") },
+                        label = { Text(stringResource(R.string.ui_account_switcher_label_optional)) },
+                        placeholder = { Text(stringResource(R.string.ui_account_switcher_work_personal_alt)) },
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -347,12 +351,12 @@ fun AccountSwitcherSheet(
                         onDismiss()
                     }
                 ) {
-                    Text("Create & Switch")
+                    Text(stringResource(R.string.ui_account_switcher_create_switch))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showAddDialog = false }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -362,13 +366,13 @@ fun AccountSwitcherSheet(
         var labelInput by remember(target.id) { mutableStateOf(target.label) }
         AlertDialog(
             onDismissRequest = { renameTarget = null },
-            title = { Text("Rename account") },
+            title = { Text(stringResource(R.string.ui_account_switcher_rename_account)) },
             text = {
                 OutlinedTextField(
                     value = labelInput,
                     onValueChange = { labelInput = it },
                     singleLine = true,
-                    label = { Text("Account label") },
+                    label = { Text(stringResource(R.string.ui_account_switcher_account_label)) },
                     modifier = Modifier.fillMaxWidth()
                 )
             },
@@ -380,12 +384,12 @@ fun AccountSwitcherSheet(
                         renameTarget = null
                     }
                 ) {
-                    Text("Save")
+                    Text(stringResource(R.string.common_save))
                 }
             },
             dismissButton = {
                 TextButton(onClick = { renameTarget = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )
@@ -396,7 +400,7 @@ fun AccountSwitcherSheet(
             onDismissRequest = { deleteTarget = null },
             title = { Text("Remove ${target.displayTitle}?") },
             text = {
-                Text("This deletes this account's local Wupp database, linked session keys, and vault media on this phone. It does not affect your main WhatsApp phone app.")
+                Text(stringResource(R.string.ui_account_switcher_this_deletes_this_account_s))
             },
             confirmButton = {
                 TextButton(
@@ -405,12 +409,12 @@ fun AccountSwitcherSheet(
                         deleteTarget = null
                     }
                 ) {
-                    Text("Remove", color = colors.antiDeleteRed)
+                    Text(stringResource(R.string.secret_code_remove_button), color = colors.antiDeleteRed)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { deleteTarget = null }) {
-                    Text("Cancel")
+                    Text(stringResource(R.string.common_cancel))
                 }
             }
         )

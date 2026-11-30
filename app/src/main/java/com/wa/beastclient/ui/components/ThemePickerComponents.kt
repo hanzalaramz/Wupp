@@ -83,6 +83,12 @@ import com.wa.beastclient.ui.theme.WuppThemeMode
 import com.wa.beastclient.ui.theme.colorsForTheme
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.resolvePlatformDynamicColorScheme
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 
 @Composable
 fun ThemeSelectorGrid(
@@ -97,6 +103,8 @@ fun ThemeSelectorGrid(
     onToggleDynamicMaterialYou: ((Boolean) -> Unit)? = null,
     bubbleCornerRadiusDp: Int = 17,
     onBubbleCornerRadiusChange: ((Int) -> Unit)? = null,
+    bubbleTails: Boolean = true,
+    onToggleBubbleTails: ((Boolean) -> Unit)? = null,
     customOutgoingBubbleArgb: Long = 0L,
     customIncomingBubbleArgb: Long = 0L,
     onCustomBubbleColorsChange: ((Long, Long) -> Unit)? = null,
@@ -117,7 +125,7 @@ fun ThemeSelectorGrid(
     val bubbleSwatches = remember {
         listOf(
             0L to "Theme",
-            0xFF005C4BL to "Emerald",
+            0xFF0E5A4AL to "Emerald",
             0xFF1E3A8AL to "Indigo",
             0xFF6B21A8L to "Plum",
             0xFF831843L to "Rose",
@@ -156,17 +164,23 @@ fun ThemeSelectorGrid(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(colors.appSurface.copy(alpha = 0.55f))
+                    .toggleable(
+                        value = dynamicMaterialYou && dynamicSupported,
+                        enabled = dynamicSupported,
+                        role = Role.Switch,
+                        onValueChange = { onToggleDynamicMaterialYou?.invoke(it) }
+                    )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                     Text(
-                        text = "Material You Dynamic Colors",
+                        text = stringResource(R.string.ui_theme_picker_material_you_dynamic_colors),
                         color = colors.textPrimary,
-                        fontSize = 13.5.sp,
+                        fontSize = WuppTextSize.Body,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
@@ -176,13 +190,13 @@ fun ThemeSelectorGrid(
                             "Requires Android 12 or newer"
                         },
                         color = colors.textSecondary,
-                        fontSize = 11.5.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
                 Switch(
                     checked = dynamicMaterialYou && dynamicSupported,
                     enabled = dynamicSupported,
-                    onCheckedChange = onToggleDynamicMaterialYou,
+                    onCheckedChange = null,
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = colors.accentGreen,
                         checkedThumbColor = colors.accentGreen.contrastingContentColor()
@@ -195,28 +209,33 @@ fun ThemeSelectorGrid(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(colors.appSurface.copy(alpha = 0.55f))
+                    .toggleable(
+                        value = pureBlackOled,
+                        role = Role.Switch,
+                        onValueChange = { onTogglePureBlackOled?.invoke(it) }
+                    )
                     .padding(horizontal = 12.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Pure Black OLED Mode",
+                        text = stringResource(R.string.ui_theme_picker_pure_black_oled_mode),
                         color = colors.textPrimary,
-                        fontSize = 13.5.sp,
+                        fontSize = WuppTextSize.Body,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "True #000000 black surfaces & chrome",
+                        text = stringResource(R.string.ui_theme_picker_true_000000_black_surfaces_chrome),
                         color = colors.textSecondary,
-                        fontSize = 11.5.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
                 Switch(
                     checked = pureBlackOled,
-                    onCheckedChange = onTogglePureBlackOled,
+                    onCheckedChange = null,
                     colors = SwitchDefaults.colors(
                         checkedTrackColor = colors.accentGreen,
                         checkedThumbColor = Color.White
@@ -234,7 +253,7 @@ fun ThemeSelectorGrid(
                         "Accent Color · ${selectedAccent.label}"
                     },
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.Medium
                 )
                 Row(
@@ -295,9 +314,9 @@ fun ThemeSelectorGrid(
         if (onCustomBubbleColorsChange != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Outgoing Bubble Tint",
+                    text = stringResource(R.string.ui_theme_picker_outgoing_bubble_tint),
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.Medium
                 )
                 Row(
@@ -340,15 +359,15 @@ fun ThemeSelectorGrid(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Bubble Corner Roundness",
+                        text = stringResource(R.string.ui_theme_picker_bubble_corner_roundness),
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.Medium
                     )
                     Text(
                         text = "${bubbleCornerRadiusDp}dp",
                         color = colors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -364,12 +383,51 @@ fun ThemeSelectorGrid(
             }
         }
 
+        if (onToggleBubbleTails != null) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(WuppRadius.Large))
+                    .background(colors.appSurface.copy(alpha = 0.55f))
+                    .toggleable(
+                        value = bubbleTails,
+                        role = Role.Switch,
+                        onValueChange = { onToggleBubbleTails?.invoke(it) }
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ui_theme_picker_bubble_tails),
+                        color = colors.textPrimary,
+                        fontSize = WuppTextSize.Body,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(R.string.ui_theme_picker_point_the_last_bubble_in),
+                        color = colors.textSecondary,
+                        fontSize = WuppTextSize.Label
+                    )
+                }
+                Switch(
+                    checked = bubbleTails,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = colors.accentGreen,
+                        checkedThumbColor = Color.White
+                    )
+                )
+            }
+        }
+
         if (onSelectFontStyle != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = "Typography · ${selectedFontStyle.label}",
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.Medium
                 )
                 Row(
@@ -391,7 +449,7 @@ fun ThemeSelectorGrid(
                                     onSelectFontStyle(fontOpt)
                                 }
                             },
-                            label = { Text(fontOpt.label, fontSize = 12.sp) },
+                            label = { Text(fontOpt.label, fontSize = WuppTextSize.Label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.pillActiveBg,
                                 selectedLabelColor = colors.pillActiveText
@@ -408,7 +466,7 @@ fun ThemeSelectorGrid(
                         ) {
                             Icon(Icons.Rounded.TextFields, null, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (hasImportedFont) "Replace .ttf" else "Import .ttf/.otf", fontSize = 11.5.sp)
+                            Text(if (hasImportedFont) "Replace .ttf" else "Import .ttf/.otf", fontSize = WuppTextSize.Label)
                         }
                     }
                 }
@@ -430,6 +488,8 @@ fun ThemePickerDialog(
     onToggleDynamicMaterialYou: ((Boolean) -> Unit)? = null,
     bubbleCornerRadiusDp: Int = 17,
     onBubbleCornerRadiusChange: ((Int) -> Unit)? = null,
+    bubbleTails: Boolean = true,
+    onToggleBubbleTails: ((Boolean) -> Unit)? = null,
     customOutgoingBubbleArgb: Long = 0L,
     customIncomingBubbleArgb: Long = 0L,
     onCustomBubbleColorsChange: ((Long, Long) -> Unit)? = null,
@@ -446,9 +506,9 @@ fun ThemePickerDialog(
         textContentColor = colors.textSecondary,
         title = {
             Text(
-                text = "Themes, OLED & Fonts",
+                text = stringResource(R.string.ui_theme_picker_themes_oled_fonts),
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 19.sp
+                fontSize = WuppTextSize.Headline
             )
         },
         text = {
@@ -469,6 +529,8 @@ fun ThemePickerDialog(
                     onToggleDynamicMaterialYou = onToggleDynamicMaterialYou,
                     bubbleCornerRadiusDp = bubbleCornerRadiusDp,
                     onBubbleCornerRadiusChange = onBubbleCornerRadiusChange,
+                    bubbleTails = bubbleTails,
+                    onToggleBubbleTails = onToggleBubbleTails,
                     customOutgoingBubbleArgb = customOutgoingBubbleArgb,
                     customIncomingBubbleArgb = customIncomingBubbleArgb,
                     onCustomBubbleColorsChange = onCustomBubbleColorsChange,
@@ -481,7 +543,7 @@ fun ThemePickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = colors.brightGreen)
+                Text(stringResource(R.string.common_done), color = colors.brightGreen)
             }
         }
     )
@@ -532,14 +594,14 @@ private fun ThemePreviewCard(
 
     Surface(
         modifier = modifier
-            .clip(RoundedCornerShape(16.dp))
+            .clip(RoundedCornerShape(WuppRadius.Large))
             .border(
                 width = if (selected) 2.dp else 1.dp,
                 color = borderColor,
-                shape = RoundedCornerShape(16.dp)
+                shape = RoundedCornerShape(WuppRadius.Large)
             )
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(WuppRadius.Large),
         color = cardBg
     ) {
         Column(
@@ -551,12 +613,12 @@ private fun ThemePreviewCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(74.dp)
-                    .clip(RoundedCornerShape(11.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Medium))
                     .background(preview.chatCanvas)
                     .border(
                         width = 0.6.dp,
                         color = preview.divider,
-                        shape = RoundedCornerShape(11.dp)
+                        shape = RoundedCornerShape(WuppRadius.Medium)
                     )
             ) {
                 if (mode == WuppThemeMode.AURORA) {
@@ -616,7 +678,7 @@ private fun ThemePreviewCard(
                             modifier = Modifier
                                 .width(56.dp)
                                 .height(13.dp)
-                                .clip(RoundedCornerShape(7.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .background(preview.incomingBubble)
                                 .padding(horizontal = 6.dp),
                             contentAlignment = Alignment.CenterStart
@@ -638,7 +700,7 @@ private fun ThemePreviewCard(
                                 modifier = Modifier
                                     .width(66.dp)
                                     .height(14.dp)
-                                    .clip(RoundedCornerShape(7.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Small))
                                     .background(preview.outgoingBubble)
                                     .padding(horizontal = 6.dp),
                                 verticalAlignment = Alignment.CenterVertically,
@@ -677,7 +739,7 @@ private fun ThemePreviewCard(
                 Text(
                     text = mode.label,
                     color = appColors.textPrimary,
-                    fontSize = 13.5.sp,
+                    fontSize = WuppTextSize.Body,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
@@ -696,7 +758,7 @@ private fun ThemePreviewCard(
             Text(
                 text = mode.tagline,
                 color = appColors.textSecondary,
-                fontSize = 11.sp,
+                fontSize = WuppTextSize.Caption,
                 lineHeight = 14.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -781,7 +843,7 @@ fun WallpaperPickerDialog(
                 text = if (supportsPerChat && editThisChat) "Wallpaper for $chatTitle" else "Chat Wallpaper",
                 color = colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
-                fontSize = 18.sp,
+                fontSize = WuppTextSize.TitleLarge,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
@@ -792,7 +854,7 @@ fun WallpaperPickerDialog(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(10.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
                             .background(colors.chatCanvas)
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
@@ -803,7 +865,7 @@ fun WallpaperPickerDialog(
                             Box(
                                 modifier = Modifier
                                     .weight(1f)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Small))
                                     .background(if (selected) colors.accentGreen else Color.Transparent)
                                     .clickable { editThisChat = isThisChat }
                                     .padding(vertical = 7.dp),
@@ -812,7 +874,7 @@ fun WallpaperPickerDialog(
                                 Text(
                                     text = label,
                                     color = if (selected) Color.White else colors.textSecondary,
-                                    fontSize = 12.5.sp,
+                                    fontSize = WuppTextSize.BodySmall,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                 )
                             }
@@ -822,7 +884,7 @@ fun WallpaperPickerDialog(
                         Text(
                             text = "Currently using global wallpaper (${describeChatWallpaper(currentUri)}). Pick a photo or preset to customize only this chat.",
                             color = colors.textSecondary,
-                            fontSize = 11.5.sp,
+                            fontSize = WuppTextSize.Label,
                             lineHeight = 15.sp
                         )
                     }
@@ -830,12 +892,12 @@ fun WallpaperPickerDialog(
 
                 // Live chat preview banner (pinch-to-zoom & drag-to-pan when custom photo active)
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     color = colors.chatCanvas,
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(if (activeUri.startsWith("file:")) 168.dp else 124.dp)
-                        .border(1.dp, colors.divider, RoundedCornerShape(14.dp))
+                        .border(1.dp, colors.divider, RoundedCornerShape(WuppRadius.Large))
                         .onSizeChanged { previewSize = it }
                         .then(
                             if (activeUri.startsWith("file:")) {
@@ -870,13 +932,13 @@ fun WallpaperPickerDialog(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(WuppRadius.Medium),
                                 color = colors.incomingBubble
                             ) {
                                 Text(
                                     text = if (supportsPerChat && editThisChat) "Custom background for $chatTitle" else "Custom background preview",
                                     color = colors.textPrimary,
-                                    fontSize = 12.sp,
+                                    fontSize = WuppTextSize.Label,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
@@ -887,7 +949,7 @@ fun WallpaperPickerDialog(
                                 horizontalArrangement = Arrangement.End
                             ) {
                                 Surface(
-                                    shape = RoundedCornerShape(12.dp),
+                                    shape = RoundedCornerShape(WuppRadius.Medium),
                                     color = colors.outgoingBubble
                                 ) {
                                     Text(
@@ -897,7 +959,7 @@ fun WallpaperPickerDialog(
                                             describeChatWallpaper(activeUri)
                                         },
                                         color = colors.textPrimary,
-                                        fontSize = 12.sp,
+                                        fontSize = WuppTextSize.Label,
                                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
                                     )
                                 }
@@ -922,7 +984,7 @@ fun WallpaperPickerDialog(
                             containerColor = colors.accentGreen,
                             contentColor = Color.White
                         ),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(
@@ -931,7 +993,7 @@ fun WallpaperPickerDialog(
                             modifier = Modifier.size(16.dp)
                         )
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("From gallery", fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(stringResource(R.string.ui_theme_picker_from_gallery), fontSize = WuppTextSize.BodySmall, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                     TextButton(
                         onClick = {
@@ -952,7 +1014,7 @@ fun WallpaperPickerDialog(
                         Text(
                             text = if (supportsPerChat && editThisChat) "Use global" else "Default",
                             color = colors.textSecondary,
-                            fontSize = 13.sp
+                            fontSize = WuppTextSize.BodySmall
                         )
                     }
                 }
@@ -960,9 +1022,9 @@ fun WallpaperPickerDialog(
                 // Curated color/gradient presets
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                     Text(
-                        text = "Presets",
+                        text = stringResource(R.string.ui_theme_picker_presets),
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.Medium
                     )
                     Row(
@@ -1008,7 +1070,7 @@ fun WallpaperPickerDialog(
                                 Text(
                                     text = preset.label,
                                     color = if (isSelected) colors.textPrimary else colors.textSecondary,
-                                    fontSize = 10.5.sp
+                                    fontSize = WuppTextSize.Caption
                                 )
                             }
                         }
@@ -1033,16 +1095,16 @@ fun WallpaperPickerDialog(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "Zoom (${String.format("%.1f", activeScale)}x) • drag preview to pan",
+                                    text = "Zoom (${String.format("%.1f", activeScale)}x) · drag preview to pan",
                                     color = colors.textSecondary,
-                                    fontSize = 11.5.sp
+                                    fontSize = WuppTextSize.Label
                                 )
                             }
                             if (activeScale != 1f || activeOffsetX != 0f || activeOffsetY != 0f) {
                                 Text(
-                                    text = "Reset fit",
+                                    text = stringResource(R.string.wallpaper_reset_fit),
                                     color = colors.brightGreen,
-                                    fontSize = 11.5.sp,
+                                    fontSize = WuppTextSize.Label,
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.clickable { updatePosition(1f, 0f, 0f) }
                                 )
@@ -1063,7 +1125,7 @@ fun WallpaperPickerDialog(
                         Text(
                             text = "Overlay dimness (${(activeDim * 100).toInt()}%)",
                             color = colors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = WuppTextSize.Label
                         )
                         Slider(
                             value = activeDim.coerceIn(0f, 0.75f),
@@ -1089,9 +1151,9 @@ fun WallpaperPickerDialog(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = "Show doodle overlay",
+                            text = stringResource(R.string.ui_theme_picker_show_doodle_overlay),
                             color = colors.textPrimary,
-                            fontSize = 13.5.sp
+                            fontSize = WuppTextSize.Body
                         )
                         Switch(
                             checked = activeShowDoodle,
@@ -1113,7 +1175,7 @@ fun WallpaperPickerDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Done", color = colors.brightGreen, fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.common_done), color = colors.brightGreen, fontWeight = FontWeight.SemiBold)
             }
         }
     )

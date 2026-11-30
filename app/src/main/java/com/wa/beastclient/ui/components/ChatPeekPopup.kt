@@ -72,13 +72,15 @@ import com.wa.beastclient.R
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaDao
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWuppClassicUi
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 internal fun isHiddenPeekPlaceholder(msg: MessageEntity): Boolean =
     msg.msgType == "UNKNOWN" &&
@@ -269,7 +271,7 @@ private fun ChatPeekPreviewCard(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
-    val shape = RoundedCornerShape(24.dp)
+    val shape = RoundedCornerShape(WuppRadius.XXLarge)
     val rimColor = if (colors.isDark) Color.White.copy(alpha = 0.14f) else Color.White.copy(alpha = 0.72f)
     val listState = rememberLazyListState()
 
@@ -314,7 +316,7 @@ private fun ChatPeekPreviewCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
-                WhatsAppAvatar(
+                ContactAvatar(
                     jid = chat.jid,
                     avatarPath = chat.avatarPath,
                     isGroup = chat.isGroup,
@@ -324,7 +326,7 @@ private fun ChatPeekPreviewCard(
                     Text(
                         text = chat.name.ifBlank { chat.jid.substringBefore("@") },
                         color = colors.textPrimary,
-                        fontSize = 15.5.sp,
+                        fontSize = WuppTextSize.Title,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -333,7 +335,7 @@ private fun ChatPeekPreviewCard(
                         Text(
                             text = subtitle,
                             color = if (chat.isOnline || chat.chatPresence.isNotBlank()) colors.brightGreen else colors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -349,15 +351,15 @@ private fun ChatPeekPreviewCard(
                     ) {
                         Text(
                             text = chat.unreadCount.toString(),
-                            color = Color(0xFF0B141A),
-                            fontSize = 11.sp,
+                            color = Color(0xFF0C1317),
+                            fontSize = WuppTextSize.Caption,
                             fontWeight = FontWeight.Bold
                         )
                     }
                 }
                 Row(
                     modifier = Modifier
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Large))
                         .background(colors.pillActiveBg.copy(alpha = 0.85f))
                         .clickable(onClick = onOpenChat)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
@@ -367,7 +369,7 @@ private fun ChatPeekPreviewCard(
                     Text(
                         text = stringResource(R.string.chat_peek_open),
                         color = colors.pillActiveText,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold
                     )
                     Icon(
@@ -393,7 +395,7 @@ private fun ChatPeekPreviewCard(
                 Text(
                     text = stringResource(R.string.chat_no_messages),
                     color = colors.textSecondary,
-                    fontSize = 13.5.sp
+                    fontSize = WuppTextSize.Body
                 )
             }
         } else {
@@ -478,7 +480,7 @@ private fun ChatPeekMessageBubble(
                 Text(
                     text = senderLabel,
                     color = colors.brightGreen,
-                    fontSize = 11.5.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.SemiBold,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
@@ -490,7 +492,7 @@ private fun ChatPeekMessageBubble(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(6.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Small))
                         .background(colors.quotedBg)
                         .padding(horizontal = 7.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -505,7 +507,7 @@ private fun ChatPeekMessageBubble(
                     Text(
                         text = quoted,
                         color = colors.textSecondary,
-                        fontSize = 11.5.sp,
+                        fontSize = WuppTextSize.Label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -520,7 +522,7 @@ private fun ChatPeekMessageBubble(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(max = 128.dp)
-                        .clip(RoundedCornerShape(9.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Small))
                 )
             }
 
@@ -536,7 +538,7 @@ private fun ChatPeekMessageBubble(
                 Text(
                     text = formattedBody,
                     color = if (msg.isDeletedBySender) colors.antiDeleteRed else colors.textPrimary,
-                    fontSize = 13.5.sp,
+                    fontSize = WuppTextSize.Body,
                     lineHeight = 18.sp,
                     fontStyle = if (msg.isDeletedBySender) FontStyle.Italic else FontStyle.Normal
                 )
@@ -550,7 +552,7 @@ private fun ChatPeekMessageBubble(
                 if (msg.reactionSummary.isNotBlank()) {
                     Text(
                         text = msg.reactionSummary,
-                        fontSize = 11.sp,
+                        fontSize = WuppTextSize.Caption,
                         color = colors.textPrimary,
                         modifier = Modifier
                             .clip(CircleShape)
@@ -560,14 +562,14 @@ private fun ChatPeekMessageBubble(
                 }
                 if (msg.isEdited) {
                     Text(
-                        text = "Edited",
-                        fontSize = 10.sp,
+                        text = stringResource(R.string.ui_chat_peek_popup_edited),
+                        fontSize = WuppTextSize.Micro,
                         color = colors.textSecondary
                     )
                 }
                 Text(
                     text = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
-                    fontSize = 10.sp,
+                    fontSize = WuppTextSize.Micro,
                     color = colors.textSecondary
                 )
                 if (msg.isFromMe) {
@@ -684,7 +686,7 @@ private fun ChatPeekActionMenu(
     WuppGlassContainer(
         modifier = Modifier.widthIn(min = 230.dp, max = 280.dp),
         colors = colors,
-        shape = RoundedCornerShape(22.dp),
+        shape = RoundedCornerShape(WuppRadius.XXLarge),
         elevation = 20.dp,
         backdropState = backdropState,
         blurRadius = 12.dp,
@@ -706,7 +708,7 @@ private fun ChatPeekActionMenu(
                     Text(
                         text = spec.label,
                         color = tint,
-                        fontSize = 14.5.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.Medium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,

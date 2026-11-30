@@ -88,7 +88,7 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.wa.beastclient.R
 import com.wa.beastclient.data.db.StatusEntity
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import kotlinx.coroutines.delay
@@ -98,6 +98,8 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 data class StatusGroup(
     val senderJid: String,
@@ -520,7 +522,7 @@ private fun StatusGroupPage(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(Color(0xFF0B141A)),
+                        .background(Color(0xFF0C1317)),
                     contentAlignment = Alignment.Center
                 ) {
                     Column(
@@ -530,14 +532,14 @@ private fun StatusGroupPage(
                     ) {
                         if (isDownloading) {
                             CircularProgressIndicator(
-                                color = Color(0xFF25D366),
+                                color = Color(0xFF2BC46D),
                                 strokeWidth = 2.8.dp,
                                 modifier = Modifier.size(38.dp)
                             )
                             Text(
                                 text = stringResource(R.string.status_loading_media),
-                                color = Color(0xFFD1D7DB),
-                                fontSize = 14.sp,
+                                color = Color(0xFFD0D6DA),
+                                fontSize = WuppTextSize.Body,
                                 textAlign = TextAlign.Center
                             )
                         } else {
@@ -545,21 +547,21 @@ private fun StatusGroupPage(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 modifier = Modifier
-                                    .clip(RoundedCornerShape(24.dp))
-                                    .background(Color(0xFF202C33))
+                                    .clip(RoundedCornerShape(WuppRadius.XXLarge))
+                                    .background(Color(0xFF212A30))
                                     .clickable { onRequestDownload(current) }
                                     .padding(horizontal = 18.dp, vertical = 10.dp)
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Refresh,
                                     contentDescription = null,
-                                    tint = Color(0xFF25D366),
+                                    tint = Color(0xFF2BC46D),
                                     modifier = Modifier.size(20.dp)
                                 )
                                 Text(
                                     text = failedReason ?: stringResource(R.string.status_tap_to_retry),
                                     color = Color.White,
-                                    fontSize = 14.sp,
+                                    fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.Medium
                                 )
                             }
@@ -576,7 +578,7 @@ private fun StatusGroupPage(
                     Text(
                         text = current.caption.ifBlank { "Status update" },
                         color = Color.White,
-                        fontSize = 24.sp,
+                        fontSize = WuppTextSize.HeadlineLarge,
                         lineHeight = 32.sp,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = TextAlign.Center,
@@ -643,7 +645,7 @@ private fun StatusGroupPage(
                         tint = Color.White
                     )
                 }
-                WhatsAppAvatar(
+                ContactAvatar(
                     jid = current.senderJid,
                     avatarPath = group.senderAvatarPath,
                     isGroup = false,
@@ -662,15 +664,15 @@ private fun StatusGroupPage(
                     Text(
                         text = headerTitle,
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = WuppTextSize.Title,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
                         text = formatStatusRelativeTime(current.timestamp, LocalWuppUse24Hour.current),
-                        color = Color(0xFFD1D7DB),
-                        fontSize = 12.sp,
+                        color = Color(0xFFD0D6DA),
+                        fontSize = WuppTextSize.Label,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -680,10 +682,10 @@ private fun StatusGroupPage(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(5.dp),
                         modifier = Modifier
-                            .clip(RoundedCornerShape(18.dp))
+                            .clip(RoundedCornerShape(WuppRadius.XLarge))
                             .background(
-                                if (markedViewedLocally) Color(0xFF25D366).copy(alpha = 0.22f)
-                                else Color(0xFF202C33).copy(alpha = 0.85f)
+                                if (markedViewedLocally) Color(0xFF2BC46D).copy(alpha = 0.22f)
+                                else Color(0xFF212A30).copy(alpha = 0.85f)
                             )
                             .clickable {
                                 if (!markedViewedLocally) {
@@ -698,13 +700,13 @@ private fun StatusGroupPage(
                         Icon(
                             imageVector = if (markedViewedLocally) Icons.Rounded.DoneAll else Icons.Rounded.Visibility,
                             contentDescription = if (markedViewedLocally) "Viewed" else "Mark as viewed",
-                            tint = if (markedViewedLocally) Color(0xFF25D366) else Color.White,
+                            tint = if (markedViewedLocally) Color(0xFF2BC46D) else Color.White,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
                             text = if (markedViewedLocally) "Viewed" else "Mark viewed",
-                            color = if (markedViewedLocally) Color(0xFF25D366) else Color.White,
-                            fontSize = 12.sp,
+                            color = if (markedViewedLocally) Color(0xFF2BC46D) else Color.White,
+                            fontSize = WuppTextSize.Label,
                             fontWeight = FontWeight.Medium,
                             maxLines = 1,
                             softWrap = false
@@ -722,11 +724,11 @@ private fun StatusGroupPage(
                     DropdownMenu(
                         expanded = showOverflow,
                         onDismissRequest = { showOverflow = false },
-                        containerColor = Color(0xFF233138)
+                        containerColor = Color(0xFF243137)
                     ) {
                         if (!group.isOwn && !markedViewedLocally) {
                             DropdownMenuItem(
-                                text = { Text("Mark as viewed", color = Color.White) },
+                                text = { Text(stringResource(R.string.ui_full_screen_status_viewer_mark_as_viewed), color = Color.White) },
                                 onClick = {
                                     showOverflow = false
                                     markedViewedLocally = true
@@ -736,7 +738,7 @@ private fun StatusGroupPage(
                         }
                         if (mediaFile != null) {
                             DropdownMenuItem(
-                                text = { Text("Save to gallery", color = Color.White) },
+                                text = { Text(stringResource(R.string.ui_full_screen_media_viewer_save_to_gallery), color = Color.White) },
                                 onClick = {
                                     showOverflow = false
                                     onSaveToGallery(current)
@@ -755,7 +757,7 @@ private fun StatusGroupPage(
                         }
                         if (!group.isOwn && onReply != null) {
                             DropdownMenuItem(
-                                text = { Text("Open chat", color = Color.White) },
+                                text = { Text(stringResource(R.string.ui_full_screen_status_viewer_open_chat), color = Color.White) },
                                 onClick = {
                                     showOverflow = false
                                     onReply(current)
@@ -781,13 +783,13 @@ private fun StatusGroupPage(
                             use24Hour = LocalWuppUse24Hour.current
                         ),
                         color = Color(0xFFFF6B6B),
-                        fontSize = 11.sp,
+                        fontSize = WuppTextSize.Caption,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         softWrap = false,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier
-                            .background(Color(0xD944181A), RoundedCornerShape(6.dp))
+                            .background(Color(0xD944181A), RoundedCornerShape(WuppRadius.Small))
                             .padding(horizontal = 8.dp, vertical = 2.dp)
                     )
                 }
@@ -812,7 +814,7 @@ private fun StatusGroupPage(
                 Text(
                     text = current.caption,
                     color = Color.White,
-                    fontSize = 14.5.sp,
+                    fontSize = WuppTextSize.BodyLarge,
                     lineHeight = 20.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.fillMaxWidth()
@@ -829,8 +831,8 @@ private fun StatusGroupPage(
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
                             modifier = Modifier
-                                .clip(RoundedCornerShape(22.dp))
-                                .background(Color(0xFF202C33).copy(alpha = 0.92f))
+                                .clip(RoundedCornerShape(WuppRadius.XXLarge))
+                                .background(Color(0xFF212A30).copy(alpha = 0.92f))
                                 .clickable {
                                     onDismiss()
                                     onAddStatus()
@@ -840,13 +842,13 @@ private fun StatusGroupPage(
                             Icon(
                                 imageVector = Icons.Rounded.Add,
                                 contentDescription = null,
-                                tint = Color(0xFF25D366),
+                                tint = Color(0xFF2BC46D),
                                 modifier = Modifier.size(18.dp)
                             )
                             Text(
                                 text = stringResource(R.string.status_composer_title),
                                 color = Color.White,
-                                fontSize = 14.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -869,7 +871,7 @@ private fun StatusGroupPage(
                             modifier = Modifier
                                 .size(42.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF202C33).copy(alpha = 0.92f))
+                                .background(Color(0xFF212A30).copy(alpha = 0.92f))
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
@@ -884,23 +886,23 @@ private fun StatusGroupPage(
                             onValueChange = { replyText = it },
                             textStyle = TextStyle(
                                 color = Color.White,
-                                fontSize = 15.sp
+                                fontSize = WuppTextSize.BodyLarge
                             ),
-                            cursorBrush = SolidColor(Color(0xFF25D366)),
+                            cursorBrush = SolidColor(Color(0xFF2BC46D)),
                             singleLine = true,
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
-                                .clip(RoundedCornerShape(23.dp))
-                                .background(Color(0xFF202C33).copy(alpha = 0.92f))
+                                .clip(RoundedCornerShape(WuppRadius.XXLarge))
+                                .background(Color(0xFF212A30).copy(alpha = 0.92f))
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             decorationBox = { innerTextField ->
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (replyText.isEmpty()) {
                                         Text(
                                             text = "Reply to ${group.senderName.ifBlank { "status" }}...",
-                                            color = Color(0xFF8696A0),
-                                            fontSize = 15.sp
+                                            color = Color(0xFF8A979F),
+                                            fontSize = WuppTextSize.BodyLarge
                                         )
                                     }
                                     innerTextField()
@@ -926,14 +928,14 @@ private fun StatusGroupPage(
                                 .size(46.dp)
                                 .clip(CircleShape)
                                 .background(
-                                    if (replyText.isNotBlank()) Color(0xFF25D366)
-                                    else Color(0xFF202C33).copy(alpha = 0.7f)
+                                    if (replyText.isNotBlank()) Color(0xFF2BC46D)
+                                    else Color(0xFF212A30).copy(alpha = 0.7f)
                                 )
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
                                 contentDescription = "Send status reply",
-                                tint = if (replyText.isNotBlank()) Color(0xFF0B141A) else Color(0xFF8696A0),
+                                tint = if (replyText.isNotBlank()) Color(0xFF0C1317) else Color(0xFF8A979F),
                                 modifier = Modifier.size(20.dp)
                             )
                         }
@@ -948,8 +950,8 @@ private fun StatusGroupPage(
                             modifier = Modifier
                                 .weight(1f)
                                 .height(46.dp)
-                                .clip(RoundedCornerShape(23.dp))
-                                .background(Color(0xFF202C33).copy(alpha = 0.92f))
+                                .clip(RoundedCornerShape(WuppRadius.XXLarge))
+                                .background(Color(0xFF212A30).copy(alpha = 0.92f))
                                 .clickable {
                                     isReplying = true
                                 }
@@ -957,9 +959,9 @@ private fun StatusGroupPage(
                             contentAlignment = Alignment.CenterStart
                         ) {
                             Text(
-                                text = "Reply",
-                                color = Color(0xFFD1D7DB),
-                                fontSize = 15.sp
+                                text = stringResource(R.string.ui_full_screen_media_viewer_reply),
+                                color = Color(0xFFD0D6DA),
+                                fontSize = WuppTextSize.BodyLarge
                             )
                         }
                         listOf("❤️", "👍", "😮", "😂").forEach { emoji ->
@@ -967,21 +969,21 @@ private fun StatusGroupPage(
                                 modifier = Modifier
                                     .size(40.dp)
                                     .clip(CircleShape)
-                                    .background(Color(0xFF202C33).copy(alpha = 0.92f))
+                                    .background(Color(0xFF212A30).copy(alpha = 0.92f))
                                     .clickable {
                                         onSendReaction?.invoke(current, emoji)
                                         Toast.makeText(context, "Reacted $emoji to status", Toast.LENGTH_SHORT).show()
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
-                                Text(text = emoji, fontSize = 17.sp)
+                                Text(text = emoji, fontSize = WuppTextSize.TitleLarge)
                             }
                         }
                         Box(
                             modifier = Modifier
                                 .size(46.dp)
                                 .clip(CircleShape)
-                                .background(Color(0xFF202C33).copy(alpha = 0.92f))
+                                .background(Color(0xFF212A30).copy(alpha = 0.92f))
                                 .clickable {
                                     liked = !liked
                                     val emoji = if (liked) "❤️" else ""
