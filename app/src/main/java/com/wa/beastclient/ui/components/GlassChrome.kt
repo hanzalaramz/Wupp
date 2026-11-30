@@ -58,6 +58,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
@@ -416,11 +417,12 @@ fun WuppGlassTopBar(
     val hasLiveBackdrop = !classicMode && backdropState != null && isRenderEffectSupported()
     val backdrop: Backdrop = backdropState?.backdrop ?: emptyBackdrop()
     val barTint = resolveChromeBarTintColor(colors)
+    // Fading headers need a denser tint than a plain bar, otherwise busy content shows through as mud.
     val barAlpha = resolveChromeBarSurfaceAlpha(
         isDark = colors.isDark,
         renderEffectSupported = hasLiveBackdrop,
         classicMode = classicMode
-    )
+    ).let { if (showBottomDivider) it else maxOf(it, if (colors.isDark) 0.84f else 0.88f) }
 
     val glassBgModifier = if (classicMode) {
         Modifier.background(colors.appSurface)
@@ -435,7 +437,8 @@ fun WuppGlassTopBar(
                             drawRect(
                                 brush = Brush.verticalGradient(
                                     0.0f to Color.Black,
-                                    0.64f to Color.Black,
+                                    0.55f to Color.Black,
+                                    0.78f to Color.Black.copy(alpha = 0.55f),
                                     1.0f to Color.Transparent
                                 ),
                                 blendMode = BlendMode.DstIn
@@ -450,7 +453,6 @@ fun WuppGlassTopBar(
                 shape = { RectangleShape },
                 effects = {
                     if (hasLiveBackdrop) {
-                        vibrancy()
                         blur(16.dp.toPx())
                     }
                 },
@@ -480,7 +482,8 @@ fun WuppGlassTopBar(
                         drawRect(
                             brush = Brush.verticalGradient(
                                 0.0f to barTint.copy(alpha = barAlpha),
-                                0.64f to barTint.copy(alpha = barAlpha * 0.80f),
+                                0.55f to barTint.copy(alpha = barAlpha * 0.92f),
+                                0.78f to barTint.copy(alpha = barAlpha * 0.5f),
                                 1.0f to Color.Transparent
                             )
                         )
@@ -553,78 +556,31 @@ fun WuppGlassBottomBar(
         renderEffectSupported = hasLiveBackdrop,
         classicMode = classicMode
     )
+    // A plain full-width gradient scrim. No blur here: a blurred rectangle behind the floating pill
+    // showed up as a hard-edged dark band, so the fade goes smoothly to transparent instead.
     val glassBgModifier = if (classicMode) {
         Modifier.background(colors.appSurface)
     } else {
-        Modifier
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
-            .drawWithContent {
-                drawContent()
-                val maskBrush = if (fadeBottom) {
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.32f to Color.Black,
-                        0.76f to Color.Black,
-                        1.0f to Color.Transparent
-                    )
-                } else {
-                    Brush.verticalGradient(
-                        0.0f to Color.Transparent,
-                        0.34f to Color.Black,
-                        1.0f to Color.Black
-                    )
-                }
-                drawRect(
-                    brush = maskBrush,
-                    blendMode = BlendMode.DstIn
+        val scrimAlpha = if (hasLiveBackdrop) barAlpha * 0.78f else barAlpha
+        Modifier.drawBehind {
+            val brush = if (fadeBottom) {
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.30f to barTint.copy(alpha = scrimAlpha * 0.6f),
+                    0.55f to barTint.copy(alpha = scrimAlpha),
+                    0.80f to barTint.copy(alpha = scrimAlpha * 0.6f),
+                    1.0f to Color.Transparent
+                )
+            } else {
+                Brush.verticalGradient(
+                    0.0f to Color.Transparent,
+                    0.30f to barTint.copy(alpha = scrimAlpha * 0.6f),
+                    0.60f to barTint.copy(alpha = scrimAlpha),
+                    1.0f to barTint.copy(alpha = scrimAlpha)
                 )
             }
-            .drawBackdrop(
-                backdrop = backdrop,
-                shape = { RectangleShape },
-                effects = {
-                    if (hasLiveBackdrop) {
-                        vibrancy()
-                        blur(16.dp.toPx())
-                    }
-                },
-                highlight = {
-                    Highlight(
-                        width = 0.dp,
-                        alpha = 0f,
-                        style = HighlightStyle.Default
-                    )
-                },
-                shadow = {
-                    Shadow(
-                        radius = 0.dp,
-                        color = Color.Transparent
-                    )
-                },
-                innerShadow = {
-                    InnerShadow(
-                        radius = 0.dp,
-                        alpha = 0f
-                    )
-                },
-                onDrawSurface = {
-                    val surfaceBrush = if (fadeBottom) {
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.32f to barTint.copy(alpha = barAlpha * 0.85f),
-                            0.76f to barTint.copy(alpha = barAlpha * 0.85f),
-                            1.0f to Color.Transparent
-                        )
-                    } else {
-                        Brush.verticalGradient(
-                            0.0f to Color.Transparent,
-                            0.34f to barTint.copy(alpha = barAlpha * 0.80f),
-                            1.0f to barTint.copy(alpha = barAlpha)
-                        )
-                    }
-                    drawRect(brush = surfaceBrush)
-                }
-            )
+            drawRect(brush = brush)
+        }
     }
     Box(modifier = modifier.fillMaxWidth()) {
         Box(modifier = Modifier.matchParentSize().then(glassBgModifier))

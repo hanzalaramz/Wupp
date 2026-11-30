@@ -125,7 +125,10 @@ object Whatsbridge {
         qualityMode: String,
         isVoiceNote: Boolean,
         durationSec: Long,
-        waveformCsv: String
+        waveformCsv: String,
+        quotedId: String = "",
+        quotedSender: String = "",
+        quotedBody: String = ""
     ): String = nativeSendMediaMessage(
         chatJid,
         filePath,
@@ -134,7 +137,10 @@ object Whatsbridge {
         qualityMode,
         isVoiceNote,
         durationSec.coerceIn(0L, Int.MAX_VALUE.toLong()).toInt(),
-        waveformCsv
+        waveformCsv,
+        quotedId,
+        quotedSender,
+        quotedBody
     ).orEmpty()
 
     @JvmStatic
@@ -421,7 +427,10 @@ object Whatsbridge {
         qualityMode: String,
         isVoiceNote: Boolean,
         durationSec: Int,
-        waveformCsv: String
+        waveformCsv: String,
+        quotedId: String,
+        quotedSender: String,
+        quotedBody: String
     ): String?
     private external fun nativeSendGifMessage(
         chatJid: String,

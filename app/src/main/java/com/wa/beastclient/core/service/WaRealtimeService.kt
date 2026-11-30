@@ -4838,7 +4838,8 @@ class WaRealtimeService : Service() {
             isViewOnce: Boolean = false,
             waveformCsvOverride: String = "",
             allowUnsavedColdStart: Boolean = false,
-            forceDocument: Boolean = false
+            forceDocument: Boolean = false,
+            quoted: MessageEntity? = null
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 ensureOnlineForOutbound()
@@ -4906,7 +4907,10 @@ class WaRealtimeService : Service() {
                         wireModeWithVo,
                         isVoiceNote,
                         effectiveDurationSec.toLong(),
-                        waveformCsv
+                        waveformCsv,
+                        quoted?.id ?: "",
+                        quoted?.senderJid ?: "",
+                        quoted?.body ?: ""
                     )
                 } else {
                     "MEDIA_${UUID.randomUUID().toString().take(12).uppercase()}"
@@ -4929,7 +4933,10 @@ class WaRealtimeService : Service() {
                     waveformCsv = waveformCsv,
                     deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT",
                     isViewOnce = voActive,
-                    viewOnceState = if (voActive) "AVAILABLE" else "NONE"
+                    viewOnceState = if (voActive) "AVAILABLE" else "NONE",
+                    quotedId = quoted?.id,
+                    quotedSender = quoted?.senderName ?: quoted?.senderJid,
+                    quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) }
                 )
                 dao.upsertIncomingMessageAndRefreshChat(
                     message = entity,

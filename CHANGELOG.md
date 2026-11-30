@@ -25,6 +25,8 @@
 - Videos sent from Wupp now play for the recipient: HEVC, HDR and other unsupported videos are converted first (#285).
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
 - Video calls now hold the last good picture and ask for a fresh keyframe after lost packets instead of showing green/purple blocks, and the self-view no longer looks stretched after flipping the camera (#302).
+- Voice notes sent as a reply now keep the quoted message (#264).
+- Cleaned up the chat top bar and composer glass so there is no dark band, hard edge or halo behind them (#237).
 
 ## [0.4.2] - 2026-11-29
 

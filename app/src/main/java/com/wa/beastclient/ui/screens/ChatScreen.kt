@@ -1200,8 +1200,10 @@ fun ChatScreen(
                     mimeType = mime,
                     caption = draftValue.text.trim(),
                     qualityMode = qualityMode,
-                    allowUnsavedColdStart = allowUnsavedColdStartFlag
+                    allowUnsavedColdStart = allowUnsavedColdStartFlag,
+                    quoted = replyTarget
                 )
+                replyTarget = null
                 draftValue = TextFieldValue("")
                 viewModel.saveChatDraft(chatJid, "")
                 scope.launch { listState.animateScrollToItem(0) }
@@ -3453,8 +3455,10 @@ fun ChatScreen(
                                                     chatJid = chatJid,
                                                     hasRecordPermission = true,
                                                     allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                                                    isViewOnce = voiceViewOnceEnabled
+                                                    isViewOnce = voiceViewOnceEnabled,
+                                                    quoted = replyTarget
                                                 )
+                                                replyTarget = null
                                                 scope.launch { listState.animateScrollToItem(0) }
                                             },
                                         contentAlignment = Alignment.Center
@@ -5425,8 +5429,10 @@ fun ChatScreen(
                         items = items,
                         qualityMode = chosenQuality,
                         isViewOnce = isViewOnce,
-                        allowUnsavedColdStart = allowUnsavedColdStartFlag
+                        allowUnsavedColdStart = allowUnsavedColdStartFlag,
+                        quoted = replyTarget
                     )
+                    replyTarget = null
                     draftValue = TextFieldValue("")
                     viewModel.saveChatDraft(chatJid, "")
                     scope.launch { listState.animateScrollToItem(0) }

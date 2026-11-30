@@ -1916,12 +1916,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         caption: String,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean,
-        allowUnsavedColdStart: Boolean
+        allowUnsavedColdStart: Boolean,
+        quoted: MessageEntity? = null
     ): Boolean {
         var ok = false
         WaRealtimeService.sendMediaMessage(
             context = appContext,
             chatJid = chatJid,
+            quoted = quoted,
             sourceFile = plan.file,
             mimeType = plan.mimeType,
             caption = caption,
@@ -1950,10 +1952,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         caption: String,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean,
-        allowUnsavedColdStart: Boolean
+        allowUnsavedColdStart: Boolean,
+        quoted: MessageEntity? = null
     ) {
         val plan = planOutboundSend(staged.file, staged.mimeType, staged.isVideo, isViewOnce) ?: return
-        if (sendPlanned(chatJid, staged, plan, caption, qualityMode, isViewOnce, allowUnsavedColdStart)) {
+        if (sendPlanned(chatJid, staged, plan, caption, qualityMode, isViewOnce, allowUnsavedColdStart, quoted)) {
             deleteReplacedOriginal(plan)
         }
     }
@@ -1964,10 +1967,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         caption: String,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean = false,
-        allowUnsavedColdStart: Boolean = false
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         viewModelScope.launch {
-            sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart)
+            sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart, quoted)
         }
     }
 
@@ -2000,11 +2004,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         items: List<Pair<StagedOutboundMedia, String>>,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean = false,
-        allowUnsavedColdStart: Boolean = false
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         viewModelScope.launch {
-            for ((staged, caption) in items) {
-                sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart)
+            for ((index, item) in items.withIndex()) {
+                val (staged, caption) = item
+                sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart, if (index == 0) quoted else null)
             }
         }
     }
@@ -2015,11 +2021,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mimeType: String,
         caption: String,
         qualityMode: OutboundQualityMode,
-        allowUnsavedColdStart: Boolean = false
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         viewModelScope.launch {
             val staged = stageMediaForPreview(uri, mimeType) ?: return@launch
-            sendStagedMediaNow(chatJid, staged, caption, qualityMode, false, allowUnsavedColdStart)
+            sendStagedMediaNow(chatJid, staged, caption, qualityMode, false, allowUnsavedColdStart, quoted)
         }
     }
 
@@ -2050,7 +2057,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         gifMp4File: File,
         caption: String = "",
         durationSec: Int = 0,
-        allowUnsavedColdStart: Boolean = false
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         viewModelScope.launch {
             if (!gifMp4File.exists() || gifMp4File.length() == 0L) {
@@ -2062,6 +2070,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.sendMediaMessage(
                 context = appContext,
                 chatJid = chatJid,
+                quoted = quoted,
                 sourceFile = plan.file,
                 mimeType = plan.mimeType,
                 forceDocument = plan.forceDocument,
@@ -2134,13 +2143,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         chatJid: String,
         hasRecordPermission: Boolean,
         allowUnsavedColdStart: Boolean = false,
-        isViewOnce: Boolean = false
+        isViewOnce: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         if (_isRecordingVoice.value) {
             stopAndSendVoiceRecording(
                 chatJid = chatJid,
                 allowUnsavedColdStart = allowUnsavedColdStart,
-                isViewOnce = isViewOnce
+                isViewOnce = isViewOnce,
+                quoted = quoted
             )
         } else {
             startVoiceRecording(hasRecordPermission)
@@ -2296,7 +2307,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun stopAndSendVoiceRecording(
         chatJid: String,
         allowUnsavedColdStart: Boolean = false,
-        isViewOnce: Boolean = false
+        isViewOnce: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         val opusRec = activeOpusRecorder
         activeOpusRecorder = null
@@ -2360,7 +2372,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 durationSec = validatedDurationSec,
                 isViewOnce = isViewOnce,
                 waveformCsvOverride = if (dispatch.isVoiceNote) recordedWaveformCsv else "",
-                allowUnsavedColdStart = allowUnsavedColdStart
+                allowUnsavedColdStart = allowUnsavedColdStart,
+                quoted = quoted
             ).onFailure { err ->
                 showToast(err.message ?: "Voice send failed")
             }
