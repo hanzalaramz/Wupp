@@ -203,7 +203,13 @@ fun InlineTimestampMessage(
                 if (forcedRtl) {
                     // Forced right-to-left: text hugs the right edge of the bubble even when the
                     // bubble is wider than the text, and the time and ticks sit on the left.
-                    val baseW = max(textPlaceable.width, metaPlaceable.width)
+                    val lastLineW = if (layoutRes != null && lastLineIdx >= 0) {
+                        (layoutRes.getLineRight(lastLineIdx) - layoutRes.getLineLeft(lastLineIdx)).roundToInt()
+                    } else {
+                        textPlaceable.width
+                    }
+                    val tuckW = lastLineW + gapPx + metaPlaceable.width
+                    val baseW = (if (tuckW <= constraints.maxWidth) max(textPlaceable.width, tuckW) else max(textPlaceable.width, metaPlaceable.width))
                         .coerceAtMost(constraints.maxWidth)
                     val layoutW = max(baseW, constraints.minWidth).coerceAtMost(constraints.maxWidth)
                     val textX = layoutW - textPlaceable.width

@@ -282,7 +282,9 @@ import com.wa.beastclient.ui.components.LocationMessageCard
 import com.wa.beastclient.ui.components.MessageHistorySheet
 import com.wa.beastclient.ui.components.ShareLocationSheet
 import com.wa.beastclient.ui.components.ComposerContentReceiver
-import com.wa.beastclient.ui.components.rememberImagePasteToolbar
+import com.wa.beastclient.ui.components.clipboardImage
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import com.wa.beastclient.ui.components.openLocationInMaps
 import com.wa.beastclient.ui.components.parseLocationPayload
 import com.wa.beastclient.ui.components.MessageMetaCluster
@@ -1354,8 +1356,10 @@ fun ChatScreen(
             scope.launch {
                 // Replying from the full-screen viewer: wait until it is closed and the chat
                 // window has focus again, otherwise the keyboard request is dropped.
-                snapshotFlow { mediaLightboxTarget == null && replyWindowInfo.isWindowFocused }
-                    .first { it }
+                withTimeoutOrNull(1500L) {
+                    snapshotFlow { mediaLightboxTarget == null && replyWindowInfo.isWindowFocused }
+                        .first { it }
+                }
                 androidx.compose.runtime.withFrameNanos { }
                 runCatching { draftFocusRequester.requestFocus() }
                 keyboardController?.show()
@@ -3856,11 +3860,7 @@ fun ChatScreen(
                                                         true
                                                     }
                                                 }
-                                                val imagePasteToolbar = rememberImagePasteToolbar(acceptComposerImage)
                                                 ComposerContentReceiver(onContent = acceptComposerImage) {
-                                                androidx.compose.runtime.CompositionLocalProvider(
-                                                    androidx.compose.ui.platform.LocalTextToolbar provides imagePasteToolbar
-                                                ) {
                                                 BasicTextField(
                                                     value = draftValue,
                                                     onValueChange = { draftValue = it },
@@ -3889,9 +3889,21 @@ fun ChatScreen(
                                                     ),
                                                     modifier = Modifier
                                                         .fillMaxWidth()
+                                                        .appendTextContextMenuComponents {
+                                                            if (clipboardImage(context) != null) {
+                                                                item(
+                                                                    key = "wupp_paste_image",
+                                                                    label = context.getString(R.string.chat_paste_image)
+                                                                ) {
+                                                                    clipboardImage(context)?.let { (uri, mime) ->
+                                                                        acceptComposerImage(uri, mime) {}
+                                                                    }
+                                                                    close()
+                                                                }
+                                                            }
+                                                        }
                                                         .focusRequester(draftFocusRequester)
                                                 )
-                                                }
                                                 }
                                             }
                                             IconButton(
@@ -6150,7 +6162,7 @@ private fun MessageBubbleRow(
                 msg.msgType != "PTT" && msg.msgType != "AUDIO"
             // Forced right-to-left text needs the bubble to size itself first so short text can
             // sit on the right edge of a wider bubble (media, quotes, headers).
-            val useRtlIntrinsicWidth = !useTightIntrinsicWidth && !isChannel && !isContactCard &&
+            val useRtlIntrinsicWidth = !useTightIntrinsicWidth && !isContactCard &&
                 msg.msgType != "PTT" && msg.msgType != "AUDIO" &&
                 com.wa.beastclient.ui.theme.LocalWuppChatTextDirection.current ==
                 com.wa.beastclient.domain.stealth.ChatTextDirection.RTL

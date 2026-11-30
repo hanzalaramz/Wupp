@@ -11,12 +11,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.ExperimentalComposeUiApi
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.platform.InterceptPlatformTextInput
-import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalTextToolbar
-import androidx.compose.ui.platform.TextToolbar
-import androidx.compose.ui.platform.TextToolbarStatus
 import androidx.compose.ui.platform.PlatformTextInputInterceptor
 import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.core.view.inputmethod.EditorInfoCompat
@@ -83,68 +78,4 @@ internal fun clipboardImage(context: Context): Pair<Uri, String>? {
         }
         null
     }.getOrNull()
-}
-
-/**
- * Wraps the normal text toolbar so "Paste" also works when the clipboard holds an image.
- * Text paste keeps going through the original toolbar.
- */
-private class ImagePasteTextToolbar(
-    private val original: TextToolbar,
-    private val hasImage: () -> Boolean,
-    private val pasteImage: () -> Unit
-) : TextToolbar {
-    override val status: TextToolbarStatus get() = original.status
-
-    override fun hide() = original.hide()
-
-    private fun wrapPaste(paste: (() -> Unit)?): (() -> Unit)? {
-        if (paste == null && !hasImage()) return null
-        return {
-            if (hasImage()) pasteImage() else paste?.invoke()
-        }
-    }
-
-    override fun showMenu(
-        rect: Rect,
-        onCopyRequested: (() -> Unit)?,
-        onPasteRequested: (() -> Unit)?,
-        onCutRequested: (() -> Unit)?,
-        onSelectAllRequested: (() -> Unit)?
-    ) {
-        original.showMenu(rect, onCopyRequested, wrapPaste(onPasteRequested), onCutRequested, onSelectAllRequested)
-    }
-
-    override fun showMenu(
-        rect: Rect,
-        onCopyRequested: (() -> Unit)?,
-        onPasteRequested: (() -> Unit)?,
-        onCutRequested: (() -> Unit)?,
-        onSelectAllRequested: (() -> Unit)?,
-        onAutofillRequested: (() -> Unit)?
-    ) {
-        original.showMenu(
-            rect, onCopyRequested, wrapPaste(onPasteRequested), onCutRequested,
-            onSelectAllRequested, onAutofillRequested
-        )
-    }
-}
-
-/** A text toolbar that pastes clipboard images through [onImage] and everything else as usual. */
-@Composable
-fun rememberImagePasteToolbar(
-    onImage: (uri: Uri, mimeType: String, release: () -> Unit) -> Boolean
-): TextToolbar {
-    val context = LocalContext.current
-    val original = LocalTextToolbar.current
-    val latest by rememberUpdatedState(onImage)
-    return remember(original, context) {
-        ImagePasteTextToolbar(
-            original = original,
-            hasImage = { clipboardImage(context) != null },
-            pasteImage = {
-                clipboardImage(context)?.let { (uri, mime) -> latest(uri, mime) {} }
-            }
-        )
-    }
 }
