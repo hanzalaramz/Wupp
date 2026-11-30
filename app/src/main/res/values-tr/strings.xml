@@ -161,6 +161,8 @@
     <string name="settings_look_compact_rows_subtitle">Ekrana daha fazla sohbet sığması için satır boşluğunu azaltır</string>
     <string name="settings_look_seconds_title">Saatlerde Saniyeyi Göster</string>
     <string name="settings_look_seconds_subtitle">Mesajlarda ve sohbet satırlarında SS:DD:sn biçimini gösterir</string>
+    <string name="settings_look_refresh_title">Akıcı kaydırma (yüksek yenileme hızı)</string>
+    <string name="settings_look_refresh_subtitle">Ekranının desteklediği en yüksek yenileme hızını (90 veya 120 Hz gibi) kullanır. Biraz daha fazla pil harcayabilir. Kapatırsan sistem varsayılanı kullanılır.</string>
     <string name="settings_look_hide_camera_title">Ana Sayfa Kamera Kısayolunu Gizle</string>
     <string name="settings_look_hide_camera_subtitle">Sohbetler sekmesindeki üst çubuğu sadeleştirir</string>
     <string name="settings_look_hide_badges_title">Gizlilik Durum Rozetlerini Gizle</string>
@@ -190,6 +192,8 @@
     <string name="status_loading_media">Durum medyası indiriliyor…</string>
     <string name="status_tap_to_retry">Medya yerel olarak bulunamadı — tekrar denemek için dokun</string>
     <string name="status_my_status">Durumum</string>
+    <string name="status_viewers_title">Görüntüleyenler</string>
+    <string name="status_viewers_empty">İnsanlar durumunu görünce burada görünür. Okundu bilgisini kapattıysan kimin görüntülediğini göremezsin.</string>
     <string name="status_add_update">Durum güncellemesi eklemek için dokun</string>
     <string name="status_composer_title">Durum Paylaş</string>
     <string name="status_composer_text_tab">Metin</string>

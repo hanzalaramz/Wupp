@@ -52,6 +52,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -217,7 +218,9 @@ fun FullScreenStatusViewer(
     onReply: ((StatusEntity) -> Unit)? = null,
     onSendReply: ((StatusEntity, String) -> Unit)? = null,
     onSendReaction: ((StatusEntity, String) -> Unit)? = null,
-    onAddStatus: (() -> Unit)? = null
+    onAddStatus: (() -> Unit)? = null,
+    viewersFor: ((String) -> kotlinx.coroutines.flow.Flow<List<StatusViewer>>)? = null,
+    viewerIdentityFor: (StatusViewer) -> StatusViewerIdentity = { StatusViewerIdentity(it.jid.substringBefore("@"), null) }
 ) {
     val nonEmptyGroups = remember(groups) { groups.filter { it.items.isNotEmpty() } }
     if (nonEmptyGroups.isEmpty()) {
@@ -370,7 +373,9 @@ fun FullScreenStatusViewer(
                     onReply = onReply,
                     onSendReply = onSendReply,
                     onSendReaction = onSendReaction,
-                    onAddStatus = onAddStatus
+                    onAddStatus = onAddStatus,
+                    viewersFor = viewersFor,
+                    viewerIdentityFor = viewerIdentityFor
                 )
             }
         }
@@ -394,7 +399,9 @@ private fun StatusGroupPage(
     onReply: ((StatusEntity) -> Unit)?,
     onSendReply: ((StatusEntity, String) -> Unit)?,
     onSendReaction: ((StatusEntity, String) -> Unit)?,
-    onAddStatus: (() -> Unit)?
+    onAddStatus: (() -> Unit)?,
+    viewersFor: ((String) -> kotlinx.coroutines.flow.Flow<List<StatusViewer>>)?,
+    viewerIdentityFor: (StatusViewer) -> StatusViewerIdentity
 ) {
     val context = LocalContext.current
     val statuses = group.items
@@ -406,7 +413,12 @@ private fun StatusGroupPage(
     var replyText by remember(current.id) { mutableStateOf("") }
     var liked by remember(current.id) { mutableStateOf(false) }
 
-    val isPaused = !isPageActive || isPressed || showOverflow || isReplying
+    var showViewers by remember(current.id) { mutableStateOf(false) }
+    val viewers by remember(current.id, viewersFor) {
+        viewersFor?.invoke(current.id) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+
+    val isPaused = !isPageActive || isPressed || showOverflow || isReplying || showViewers
 
     val mediaFile = remember(current.id, current.localMediaPath) {
         current.localMediaPath?.takeIf { it.isNotBlank() }?.let { path ->
@@ -821,9 +833,19 @@ private fun StatusGroupPage(
             if (group.isOwn) {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.Center,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    if (viewersFor != null) {
+                        StatusViewersPill(count = viewers.size, onClick = { showViewers = true })
+                        if (showViewers) {
+                            StatusViewersSheet(
+                                viewers = viewers,
+                                identityFor = viewerIdentityFor,
+                                onDismiss = { showViewers = false }
+                            )
+                        }
+                    }
                     if (onAddStatus != null) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,

@@ -755,6 +755,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun observeGroupReceipts(messageId: String): Flow<List<GroupReceiptEntity>> =
         activeDaoFlow.flatMapLatest { it.observeGroupReceipts(messageId) }
 
+    /** Live list of people who viewed one of the user's own statuses (uses saved receipts only). */
+    fun observeStatusViewers(statusId: String): Flow<List<com.wa.beastclient.ui.components.StatusViewer>> =
+        observeGroupReceipts(statusId).map { receipts ->
+            val own = bridgeStatus.value
+            com.wa.beastclient.ui.components.buildStatusViewers(
+                receipts = receipts,
+                lidToPn = WaRealtimeService.persistedLidToPn,
+                ownJids = setOf(own.ownJid, own.ownLid)
+            )
+        }
+
     fun toggleGhostPresence() {
         val next = !stealthConfig.value.ghostPresence
         viewModelScope.launch { WaRealtimeService.setGhostPresence(next) }

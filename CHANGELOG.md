@@ -3,12 +3,15 @@
 ## [Unreleased]
 
 ### ✨ Features
+- You can now see who viewed your status: tap the eye on your own status to open the list (#266).
 - Added **Export / Import Settings** in Help & updates to back up your settings as JSON and restore them from a file or pasted text.
 
 ### ⚡ Improvements
+- Added a **Smooth scrolling (high refresh rate)** option in Appearance that uses your screen's fastest refresh rate (#304).
 - Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
 
 ### 🛠️ Fixes
+- Meta AI no longer shows up twice, and your old Meta AI chat now merges into the one that works (#284).
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
 
 ## [0.4.2] - 2026-11-29

@@ -267,6 +267,21 @@ class WaRealtimeService : Service() {
         markDuplicateLidCleaned(duplicateJid)
     }
 
+    private fun getActiveMetaAiJid(localJids: Collection<String> = emptyList()): String {
+        val prefs = AccountManager.getScopedPreferences(applicationContext, ALIAS_PREFS_NAME)
+        val persisted = prefs.getString(MetaAiJids.PREFS_KEY_ACTIVE, null)
+        val picked = MetaAiJids.pickActive(persisted, localJids)
+        if (persisted.isNullOrBlank() && picked != MetaAiJids.LEGACY_BOT_JID) {
+            prefs.edit().putString(MetaAiJids.PREFS_KEY_ACTIVE, picked).apply()
+        }
+        return picked
+    }
+
+    private fun setActiveMetaAiJid(jid: String) {
+        AccountManager.getScopedPreferences(applicationContext, ALIAS_PREFS_NAME)
+            .edit().putString(MetaAiJids.PREFS_KEY_ACTIVE, jid).apply()
+    }
+
     private suspend fun canonicalizeAndMergeAlias(rawJid: String, rawAltJid: String): String {
         val jid = stripJidDevice(rawJid)
         val alt = stripJidDevice(rawAltJid)
@@ -274,18 +289,23 @@ class WaRealtimeService : Service() {
         if (jid.endsWith("@g.us") || jid.endsWith("@newsletter") || jid == "status@broadcast") {
             return jid
         }
-        val metaCanonical = canonicalMetaAiJid(jid).takeIf { it == META_AI_BOT_JID }
-            ?: canonicalMetaAiJid(alt).takeIf { it == META_AI_BOT_JID }
-        if (metaCanonical != null) {
+        val isMetaAiJid = MetaAiJids.isMetaAi(jid, pushnameCache[jid]) ||
+            (alt.isNotBlank() && MetaAiJids.isMetaAi(alt, pushnameCache[alt]))
+        if (isMetaAiJid) {
+            // A live (non-legacy) bot id means the server is using it now, so make it the target.
+            listOf(jid, alt).firstOrNull { MetaAiJids.isFreshBotJid(it, pushnameCache[it]) }?.let {
+                setActiveMetaAiJid(MetaAiJids.normalizeBot(it))
+            }
+            val target = getActiveMetaAiJid()
             listOf(jid, alt)
-                .filter { it.isNotBlank() && it != META_AI_BOT_JID }
+                .filter { it.isNotBlank() && it != target }
                 .distinct()
                 .forEach { dup ->
-                    mergeDuplicateAliasIfUnverified(canonicalJid = META_AI_BOT_JID, duplicateJid = dup)
-                    if (activeChatJid.value == dup) activeChatJid.value = META_AI_BOT_JID
+                    mergeDuplicateAliasIfUnverified(canonicalJid = target, duplicateJid = dup)
+                    if (activeChatJid.value == dup) activeChatJid.value = target
                 }
-            pushnameCache[META_AI_BOT_JID] = "Meta AI"
-            return META_AI_BOT_JID
+            pushnameCache[target] = "Meta AI"
+            return target
         }
         val mapped = when {
             jid.endsWith("@lid") && alt.endsWith("@s.whatsapp.net") -> {
@@ -354,19 +374,19 @@ class WaRealtimeService : Service() {
             }
         }
         val allChatsSnapshot = dao.getAllChatsOnce()
-        val metaDupJids = allChatsSnapshot
-            .asSequence()
-            .map { stripJidDevice(it.jid) }
-            .filter { it != META_AI_BOT_JID && canonicalMetaAiJid(it) == META_AI_BOT_JID }
-            .distinct()
-            .toList()
-        if (metaDupJids.isNotEmpty()) {
+        val metaChats = allChatsSnapshot
+            .map { stripJidDevice(it.jid) to it.name }
+            .filter { (j, n) -> MetaAiJids.isMetaAi(j, n) }
+        if (metaChats.isNotEmpty()) {
+            val target = getActiveMetaAiJid(metaChats.map { it.first })
+            val metaDupJids = metaChats.map { it.first }.filter { it != target }.distinct()
             metaDupJids.forEach { dup ->
-                dao.mergeDuplicateChatAlias(canonicalJid = META_AI_BOT_JID, duplicateJid = dup)
+                // Move messages over, then drop the stale row so it can't come back.
+                dao.mergeDuplicateChatAlias(canonicalJid = target, duplicateJid = dup)
                 markDuplicateLidCleaned(dup)
-                if (activeChatJid.value == dup) activeChatJid.value = META_AI_BOT_JID
+                if (activeChatJid.value == dup) activeChatJid.value = target
             }
-            dao.updateChatName(META_AI_BOT_JID, "Meta AI", overwrite = true)
+            if (metaDupJids.isNotEmpty()) dao.updateChatName(target, "Meta AI", overwrite = true)
         }
         if (!queryRustBridge) return
         val unresolvedLids = localLids.asSequence()
@@ -2433,7 +2453,11 @@ class WaRealtimeService : Service() {
         var hasUnknownReceiptId = false
         val isStatusReadReceipt = chatJid == "status@broadcast" &&
             (receiptType == "READ_SELF" || receiptType == "PLAYED_SELF" || receiptType == "READ")
-        val resolvedReceiptName = if (chatJid.endsWith("@g.us") && senderJid.isNotBlank()) {
+        // Viewers of the user's own status arrive as READ/PLAYED receipts from the viewer.
+        val isStatusViewerReceipt = chatJid == "status@broadcast" &&
+            (receiptType == "READ" || receiptType == "PLAYED") &&
+            senderJid.isNotBlank()
+        val resolvedReceiptName = if ((chatJid.endsWith("@g.us") || isStatusViewerReceipt) && senderJid.isNotBlank()) {
             resolveSenderNameLocally(senderJid, altSenderJid, "", chatJid)
         } else {
             ""
@@ -2456,7 +2480,7 @@ class WaRealtimeService : Service() {
                 if (msgRow != null && msgRow.timestamp > maxMatchedTs) {
                     maxMatchedTs = msgRow.timestamp
                 }
-                if (chatJid.endsWith("@g.us") && senderJid.isNotBlank()) {
+                if ((chatJid.endsWith("@g.us") || isStatusViewerReceipt) && senderJid.isNotBlank()) {
                     dao.upsertGroupReceiptMonotonic(
                         GroupReceiptEntity(
                             messageId = id,

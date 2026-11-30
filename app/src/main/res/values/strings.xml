@@ -186,6 +186,8 @@
     <string name="settings_look_compact_rows_subtitle">Tighter vertical spacing to fit more chats on screen</string>
     <string name="settings_look_seconds_title">Show Seconds in Timestamps</string>
     <string name="settings_look_seconds_subtitle">Display HH:MM:SS on messages and chat rows</string>
+    <string name="settings_look_refresh_title">Smooth scrolling (high refresh rate)</string>
+    <string name="settings_look_refresh_subtitle">Uses your screen\'s highest refresh rate, like 90 or 120 Hz. This may use a bit more battery. Turn it off to use the system default.</string>
     <string name="settings_look_hide_camera_title">Hide Home Camera Shortcut</string>
     <string name="settings_look_hide_camera_subtitle">Clean up the top bar on Chats tab</string>
     <string name="settings_look_hide_badges_title">Hide Stealth Status Badges</string>
@@ -215,6 +217,8 @@
     <string name="status_loading_media">Downloading status media…</string>
     <string name="status_tap_to_retry">Media unavailable locally — tap to retry</string>
     <string name="status_my_status">My status</string>
+    <string name="status_viewers_title">Viewed by</string>
+    <string name="status_viewers_empty">Viewers appear here when people see your status. If you turned off read receipts, you won\'t see who viewed it.</string>
     <string name="status_add_update">Tap to add status update</string>
     <string name="status_composer_title">Post Status Update</string>
     <string name="status_composer_text_tab">Text</string>
