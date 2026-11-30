@@ -6,6 +6,7 @@ import com.wa.beastclient.data.db.GroupReceiptEntity
 data class StatusViewer(
     val jid: String,
     val storedName: String,
+    /** Latest time this person viewed the status. */
     val viewedAt: Long
 )
 
@@ -39,11 +40,11 @@ internal fun buildStatusViewers(
         if (existing == null) {
             byPerson[jid] = StatusViewer(jid, name, r.timestamp)
         } else {
-            // Keep the earliest view time (first time they saw it) and any real name.
+            // Keep the latest view time and any real name.
             byPerson[jid] = StatusViewer(
                 jid = jid,
                 storedName = existing.storedName.ifBlank { name },
-                viewedAt = minOf(existing.viewedAt, r.timestamp)
+                viewedAt = maxOf(existing.viewedAt, r.timestamp)
             )
         }
     }

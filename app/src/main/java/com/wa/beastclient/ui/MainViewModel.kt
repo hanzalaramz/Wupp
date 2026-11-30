@@ -517,7 +517,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         }
                     }
                 }
-                dao.purgeExpiredStatuses(cutoff)
+                dao.purgeExpiredStatusesWithReceipts(cutoff)
             }
         }
     }

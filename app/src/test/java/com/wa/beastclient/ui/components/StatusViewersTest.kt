@@ -34,6 +34,6 @@ class StatusViewersTest {
         assertEquals(1, out.size)
         assertEquals("5551@s.whatsapp.net", out[0].jid)
         assertEquals("Sam", out[0].storedName)
-        assertEquals(150L, out[0].viewedAt)
+        assertEquals(200L, out[0].viewedAt)
     }
 }

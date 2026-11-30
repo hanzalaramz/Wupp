@@ -267,19 +267,17 @@ class WaRealtimeService : Service() {
         markDuplicateLidCleaned(duplicateJid)
     }
 
-    private fun getActiveMetaAiJid(localJids: Collection<String> = emptyList()): String {
-        val prefs = AccountManager.getScopedPreferences(applicationContext, ALIAS_PREFS_NAME)
-        val persisted = prefs.getString(MetaAiJids.PREFS_KEY_ACTIVE, null)
-        val picked = MetaAiJids.pickActive(persisted, localJids)
-        if (persisted.isNullOrBlank() && picked != MetaAiJids.LEGACY_BOT_JID) {
-            prefs.edit().putString(MetaAiJids.PREFS_KEY_ACTIVE, picked).apply()
-        }
-        return picked
-    }
+    private fun metaAiPrefs() = AccountManager.getScopedPreferences(applicationContext, ALIAS_PREFS_NAME)
 
+    private fun savedActiveMetaAiJid(): String? =
+        metaAiPrefs().getString(MetaAiJids.PREFS_KEY_ACTIVE, null)?.takeIf { it.isNotBlank() }
+
+    private fun getActiveMetaAiJid(): String = savedActiveMetaAiJid() ?: MetaAiJids.LEGACY_BOT_JID
+
+    /** Saves the active Meta AI id. Writes only when the value actually changes. */
     private fun setActiveMetaAiJid(jid: String) {
-        AccountManager.getScopedPreferences(applicationContext, ALIAS_PREFS_NAME)
-            .edit().putString(MetaAiJids.PREFS_KEY_ACTIVE, jid).apply()
+        if (savedActiveMetaAiJid() == jid) return
+        metaAiPrefs().edit().putString(MetaAiJids.PREFS_KEY_ACTIVE, jid).apply()
     }
 
     private suspend fun canonicalizeAndMergeAlias(rawJid: String, rawAltJid: String): String {
@@ -289,13 +287,10 @@ class WaRealtimeService : Service() {
         if (jid.endsWith("@g.us") || jid.endsWith("@newsletter") || jid == "status@broadcast") {
             return jid
         }
-        val isMetaAiJid = MetaAiJids.isMetaAi(jid, pushnameCache[jid]) ||
-            (alt.isNotBlank() && MetaAiJids.isMetaAi(alt, pushnameCache[alt]))
+        val activeMeta = savedActiveMetaAiJid()
+        val isMetaAiJid = MetaAiJids.isMetaAi(jid, pushnameCache[jid], activeMeta) ||
+            (alt.isNotBlank() && MetaAiJids.isMetaAi(alt, pushnameCache[alt], activeMeta))
         if (isMetaAiJid) {
-            // A live (non-legacy) bot id means the server is using it now, so make it the target.
-            listOf(jid, alt).firstOrNull { MetaAiJids.isFreshBotJid(it, pushnameCache[it]) }?.let {
-                setActiveMetaAiJid(MetaAiJids.normalizeBot(it))
-            }
             val target = getActiveMetaAiJid()
             listOf(jid, alt)
                 .filter { it.isNotBlank() && it != target }
@@ -376,9 +371,10 @@ class WaRealtimeService : Service() {
         val allChatsSnapshot = dao.getAllChatsOnce()
         val metaChats = allChatsSnapshot
             .map { stripJidDevice(it.jid) to it.name }
-            .filter { (j, n) -> MetaAiJids.isMetaAi(j, n) }
+            .filter { (j, n) -> MetaAiJids.isMetaAi(j, n, savedActiveMetaAiJid()) }
         if (metaChats.isNotEmpty()) {
-            val target = getActiveMetaAiJid(metaChats.map { it.first })
+            val target = MetaAiJids.pickActive(savedActiveMetaAiJid(), metaChats)
+            if (target != MetaAiJids.LEGACY_BOT_JID) setActiveMetaAiJid(target)
             val metaDupJids = metaChats.map { it.first }.filter { it != target }.distinct()
             metaDupJids.forEach { dup ->
                 // Move messages over, then drop the stale row so it can't come back.
@@ -559,7 +555,7 @@ class WaRealtimeService : Service() {
                         }
                     }
                 }
-                dao.purgeExpiredStatuses(statusCutoff)
+                dao.purgeExpiredStatusesWithReceipts(statusCutoff)
                 dao.deleteEmptyUnknownMessages()
                 dao.purgeLegacyDecryptStubMessages()
                 dao.deleteOrphanReactions()
@@ -1726,11 +1722,19 @@ class WaRealtimeService : Service() {
         if (msg.msgType == "UNKNOWN" && msg.body.isBlank() && !msg.isViewOnce) {
             return
         }
+        val isSync = json.optBoolean("isSync", false)
+        // Strong evidence only: a live message in a Meta AI bot chat (sent by this phone or
+        // received now). History sync, receipts, presence and group senders never promote.
+        if (!isSync) {
+            val liveBotJid = listOf(msg.chatJid, json.optString("altChatJid"))
+                .map { stripJidDevice(it) }
+                .firstOrNull { MetaAiJids.isFreshBotJid(it) }
+            if (liveBotJid != null) setActiveMetaAiJid(MetaAiJids.normalizeBot(liveBotJid))
+        }
         val canonicalChat = canonicalizeAndMergeAlias(msg.chatJid, json.optString("altChatJid"))
         if (canonicalChat != msg.chatJid) {
             msg = msg.copy(chatJid = canonicalChat)
         }
-        val isSync = json.optBoolean("isSync", false)
         val isGrp = json.optBoolean("isGroup", msg.chatJid.endsWith("@g.us"))
         val altSender = stripJidDevice(json.optString("altSenderJid"))
         if (isGrp && DeviceContactFallbackResolver.isGroupJidLikeIdentifier(msg.senderJid, msg.chatJid)) {
@@ -2087,7 +2091,7 @@ class WaRealtimeService : Service() {
                     }
                 }
             }
-            dao.purgeExpiredStatuses(sweepCutoff)
+            dao.purgeExpiredStatusesWithReceipts(sweepCutoff)
         }
     }
 
@@ -2454,9 +2458,23 @@ class WaRealtimeService : Service() {
         val isStatusReadReceipt = chatJid == "status@broadcast" &&
             (receiptType == "READ_SELF" || receiptType == "PLAYED_SELF" || receiptType == "READ")
         // Viewers of the user's own status arrive as READ/PLAYED receipts from the viewer.
-        val isStatusViewerReceipt = chatJid == "status@broadcast" &&
-            (receiptType == "READ" || receiptType == "PLAYED") &&
-            senderJid.isNotBlank()
+        // Only our own statuses that exist locally count; anything else is ignored.
+        val ownStatusIds = HashSet<String>()
+        if (chatJid == "status@broadcast" && (receiptType == "READ" || receiptType == "PLAYED") &&
+            senderJid.isNotBlank() && ids != null
+        ) {
+            val own = _bridgeStatus.value
+            for (i in 0 until ids.length()) {
+                val sid = ids.optString(i)
+                val st = if (sid.isBlank()) null else dao.getStatusById(sid)
+                if (st != null && (isOwnStatusSender(st.senderJid, own.ownJid) ||
+                        (own.ownLid.isNotBlank() && isOwnStatusSender(st.senderJid, own.ownLid)))
+                ) {
+                    ownStatusIds.add(sid)
+                }
+            }
+        }
+        val isStatusViewerReceipt = ownStatusIds.isNotEmpty()
         val resolvedReceiptName = if ((chatJid.endsWith("@g.us") || isStatusViewerReceipt) && senderJid.isNotBlank()) {
             resolveSenderNameLocally(senderJid, altSenderJid, "", chatJid)
         } else {
@@ -2480,7 +2498,7 @@ class WaRealtimeService : Service() {
                 if (msgRow != null && msgRow.timestamp > maxMatchedTs) {
                     maxMatchedTs = msgRow.timestamp
                 }
-                if ((chatJid.endsWith("@g.us") || isStatusViewerReceipt) && senderJid.isNotBlank()) {
+                if (senderJid.isNotBlank() && (chatJid.endsWith("@g.us") || id in ownStatusIds)) {
                     dao.upsertGroupReceiptMonotonic(
                         GroupReceiptEntity(
                             messageId = id,
@@ -3298,6 +3316,12 @@ class WaRealtimeService : Service() {
         ): String {
             loadPersistedAliases(context)
             val clean = rawChatJid.trim()
+            if (clean.isNotBlank()) {
+                val activeMeta = AccountManager.getScopedPreferences(context, ALIAS_PREFS_NAME)
+                    .getString(MetaAiJids.PREFS_KEY_ACTIVE, null)?.takeIf { it.isNotBlank() }
+                val mapped = MetaAiJids.resolveOutbound(clean, activeMeta)
+                if (mapped != clean) return mapped
+            }
             if (clean.isBlank() || !clean.endsWith("@lid")) return clean
             persistedLidToPn[clean]?.let { pn ->
                 dao.mergeDuplicateChatAlias(canonicalJid = pn, duplicateJid = clean)

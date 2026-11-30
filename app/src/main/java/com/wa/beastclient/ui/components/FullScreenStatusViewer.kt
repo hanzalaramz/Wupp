@@ -414,8 +414,9 @@ private fun StatusGroupPage(
     var liked by remember(current.id) { mutableStateOf(false) }
 
     var showViewers by remember(current.id) { mutableStateOf(false) }
-    val viewers by remember(current.id, viewersFor) {
-        viewersFor?.invoke(current.id) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+    val viewers by remember(current.id, viewersFor, group.isOwn) {
+        if (group.isOwn) viewersFor?.invoke(current.id) ?: kotlinx.coroutines.flow.flowOf(emptyList())
+        else kotlinx.coroutines.flow.flowOf(emptyList())
     }.collectAsState(initial = emptyList())
 
     val isPaused = !isPageActive || isPressed || showOverflow || isReplying || showViewers

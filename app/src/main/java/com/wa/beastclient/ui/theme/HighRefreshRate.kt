@@ -24,6 +24,16 @@ fun pickHighestRefreshMode(current: DisplayModeInfo, modes: List<DisplayModeInfo
 }
 
 /**
+ * True when a previously stored preferred mode no longer fits the current display size
+ * (for example after a resolution change), so it should be cleared.
+ */
+fun shouldClearStoredMode(current: DisplayModeInfo, storedModeId: Int, modes: List<DisplayModeInfo>): Boolean {
+    if (storedModeId == 0) return false
+    val stored = modes.firstOrNull { it.id == storedModeId } ?: return true
+    return stored.width != current.width || stored.height != current.height
+}
+
+/**
  * Asks the system to run this window at the highest refresh rate the screen supports at its
  * current resolution. When [enabled] is false the system default is restored.
  */
@@ -49,7 +59,15 @@ fun applyHighRefreshRate(activity: Activity, enabled: Boolean) {
             DisplayModeInfo(m.modeId, m.physicalWidth, m.physicalHeight, m.refreshRate)
         }
         val current = toInfo(display.mode)
-        val target = pickHighestRefreshMode(current, display.supportedModes.map(toInfo)) ?: return
+        val all = display.supportedModes.map(toInfo)
+        val target = pickHighestRefreshMode(current, all)
+        if (target == null) {
+            if (shouldClearStoredMode(current, attrs.preferredDisplayModeId, all)) {
+                attrs.preferredDisplayModeId = 0
+                window.attributes = attrs
+            }
+            return
+        }
         if (attrs.preferredDisplayModeId != target.id) {
             attrs.preferredDisplayModeId = target.id
             window.attributes = attrs

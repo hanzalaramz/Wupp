@@ -155,14 +155,6 @@ class CallActivity : ComponentActivity() {
         super.attachBaseContext(LocaleHelper.wrapContext(newBase))
     }
 
-    override fun onResume() {
-        super.onResume()
-        com.wa.beastclient.ui.theme.applyHighRefreshRate(
-            this,
-            StealthMatrixManager.config.value.highRefreshRate
-        )
-    }
-
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
