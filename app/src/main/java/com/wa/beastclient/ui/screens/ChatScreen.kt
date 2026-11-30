@@ -1205,8 +1205,10 @@ fun ChatScreen(
                     mimeType = mime,
                     caption = draftValue.text.trim(),
                     qualityMode = qualityMode,
-                    allowUnsavedColdStart = allowUnsavedColdStartFlag
+                    allowUnsavedColdStart = allowUnsavedColdStartFlag,
+                    quoted = replyTarget
                 )
+                replyTarget = null
                 draftValue = TextFieldValue("")
                 viewModel.saveChatDraft(chatJid, "")
                 scope.launch { listState.animateScrollToItem(0) }
@@ -5430,8 +5432,10 @@ fun ChatScreen(
                 qualityMode = chosenQuality
                 runWithOutboundGuard {
                     scrollToBottomPending = true
-                    items.forEach { (itemStaged, captionText) ->
+                    val batchQuote = replyTarget
+                    items.forEachIndexed { index, (itemStaged, captionText) ->
                         viewModel.sendStagedMedia(
+                            quoted = if (index == 0) batchQuote else null,
                             chatJid = chatJid,
                             staged = itemStaged,
                             caption = captionText,
@@ -5440,6 +5444,7 @@ fun ChatScreen(
                             allowUnsavedColdStart = allowUnsavedColdStartFlag
                         )
                     }
+                    replyTarget = null
                     draftValue = TextFieldValue("")
                     viewModel.saveChatDraft(chatJid, "")
                     scope.launch { listState.animateScrollToItem(0) }

@@ -1792,12 +1792,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         caption: String,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean = false,
-        allowUnsavedColdStart: Boolean = false
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         viewModelScope.launch {
             WaRealtimeService.sendMediaMessage(
                 context = appContext,
                 chatJid = chatJid,
+                quoted = quoted,
                 sourceFile = staged.file,
                 mimeType = staged.mimeType,
                 caption = caption,
@@ -1818,13 +1820,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         mimeType: String,
         caption: String,
         qualityMode: OutboundQualityMode,
-        allowUnsavedColdStart: Boolean = false
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         viewModelScope.launch {
             val staged = stageMediaForPreview(uri, mimeType) ?: return@launch
             WaRealtimeService.sendMediaMessage(
                 context = appContext,
                 chatJid = chatJid,
+                quoted = quoted,
                 sourceFile = staged.file,
                 mimeType = staged.mimeType,
                 caption = caption,
@@ -1865,7 +1869,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         gifMp4File: File,
         caption: String = "",
         durationSec: Int = 0,
-        allowUnsavedColdStart: Boolean = false
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         viewModelScope.launch {
             if (!gifMp4File.exists() || gifMp4File.length() == 0L) {
@@ -1875,6 +1880,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.sendMediaMessage(
                 context = appContext,
                 chatJid = chatJid,
+                quoted = quoted,
                 sourceFile = gifMp4File,
                 mimeType = "video/mp4",
                 caption = caption,
