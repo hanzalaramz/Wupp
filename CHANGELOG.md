@@ -9,6 +9,7 @@
 - Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
 
 ### 🛠️ Fixes
+- You can now paste images copied from other apps, and send keyboard GIFs and stickers, straight into a chat (#305).
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
 
 ## [0.4.2] - 2026-11-29

@@ -268,6 +268,7 @@ import com.wa.beastclient.ui.ResolvedParticipantUi
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.calling.ActiveCallFloatingBar
 import com.wa.beastclient.ui.calling.CallingSetupDialog
+import com.wa.beastclient.ui.components.KeyboardImageReceiver
 import com.wa.beastclient.ui.components.AnimatedStickerImage
 import com.wa.beastclient.ui.components.ChatEmojiPickerDock
 import com.wa.beastclient.ui.components.ChatMediaVisibilitySelector
@@ -1209,6 +1210,21 @@ fun ChatScreen(
                 draftValue = TextFieldValue("")
                 viewModel.saveChatDraft(chatJid, "")
                 scope.launch { listState.animateScrollToItem(0) }
+            }
+        }
+    }
+
+    // Issue #305: images pasted or inserted from the keyboard open the same preview as gallery picks.
+    fun handleKeyboardImage(uri: Uri, mime: String, release: () -> Unit) {
+        showAttachTray = false
+        scope.launch {
+            try {
+                val staged = viewModel.stageMediaForPreview(uri, mime)
+                if (staged != null) {
+                    pendingOutboundPreviews = listOf(staged)
+                }
+            } finally {
+                release()
             }
         }
     }
@@ -3809,32 +3825,37 @@ fun ChatScreen(
                                                         }
                                                     }
                                                 }
-                                                BasicTextField(
-                                                    value = draftValue,
-                                                    onValueChange = { draftValue = it },
-                                                    enabled = true,
-                                                    interactionSource = draftInteractionSource,
-                                                    textStyle = TextStyle(
-                                                        color = colors.textPrimary,
-                                                        fontSize = 16.sp,
-                                                        lineHeight = 20.5.sp,
-                                                        // Pick LTR/RTL from the first strong character so
-                                                        // Arabic, Hebrew, Persian, Urdu, etc. type right-to-left.
-                                                        textDirection = TextDirection.Content
-                                                    ),
-                                                    cursorBrush = SolidColor(colors.brightGreen),
-                                                    maxLines = 6,
-                                                    keyboardOptions = KeyboardOptions(
-                                                        capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
-                                                        imeAction = if (stealthConfig.enterIsSend) ImeAction.Send else ImeAction.Default
-                                                    ),
-                                                    keyboardActions = KeyboardActions(
-                                                        onSend = { sendCurrentDraft() }
-                                                    ),
-                                                    modifier = Modifier
-                                                        .fillMaxWidth()
-                                                        .focusRequester(draftFocusRequester)
-                                                )
+                                                KeyboardImageReceiver(
+                                                    enabled = canSendOutbound,
+                                                    onImage = { uri, mime, release -> handleKeyboardImage(uri, mime, release) }
+                                                ) {
+                                                    BasicTextField(
+                                                        value = draftValue,
+                                                        onValueChange = { draftValue = it },
+                                                        enabled = true,
+                                                        interactionSource = draftInteractionSource,
+                                                        textStyle = TextStyle(
+                                                            color = colors.textPrimary,
+                                                            fontSize = 16.sp,
+                                                            lineHeight = 20.5.sp,
+                                                            // Pick LTR/RTL from the first strong character so
+                                                            // Arabic, Hebrew, Persian, Urdu, etc. type right-to-left.
+                                                            textDirection = TextDirection.Content
+                                                        ),
+                                                        cursorBrush = SolidColor(colors.brightGreen),
+                                                        maxLines = 6,
+                                                        keyboardOptions = KeyboardOptions(
+                                                            capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
+                                                            imeAction = if (stealthConfig.enterIsSend) ImeAction.Send else ImeAction.Default
+                                                        ),
+                                                        keyboardActions = KeyboardActions(
+                                                            onSend = { sendCurrentDraft() }
+                                                        ),
+                                                        modifier = Modifier
+                                                            .fillMaxWidth()
+                                                            .focusRequester(draftFocusRequester)
+                                                    )
+                                                }
                                             }
                                             IconButton(
                                                 enabled = canSendOutbound,
