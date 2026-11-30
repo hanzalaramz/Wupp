@@ -3461,8 +3461,10 @@ fun ChatScreen(
                                                     chatJid = chatJid,
                                                     hasRecordPermission = true,
                                                     allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                                                    isViewOnce = voiceViewOnceEnabled
+                                                    isViewOnce = voiceViewOnceEnabled,
+                                                    quoted = replyTarget
                                                 )
+                                                replyTarget = null
                                                 scope.launch { listState.animateScrollToItem(0) }
                                             },
                                         contentAlignment = Alignment.Center

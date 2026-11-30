@@ -298,6 +298,9 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
     is_voice_note: jboolean,
     duration_sec: jint,
     waveform_csv: JString<'a>,
+    quoted_id: JString<'a>,
+    quoted_sender: JString<'a>,
+    quoted_body: JString<'a>,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let fp = jstr(&mut env, &file_path);
@@ -305,6 +308,9 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
     let cap = jstr(&mut env, &caption);
     let qmode = jstr(&mut env, &quality_mode);
     let wf = jstr(&mut env, &waveform_csv);
+    let qid = jstr(&mut env, &quoted_id);
+    let qs = jstr(&mut env, &quoted_sender);
+    let qb = jstr(&mut env, &quoted_body);
     let Some(rt) = get_rt(&mut env) else {
         return std::ptr::null_mut();
     };
@@ -319,6 +325,9 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
         duration_sec,
         &wf,
         false,
+        &qid,
+        &qs,
+        &qb,
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -354,6 +363,9 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendGifM
         duration_sec,
         "",
         true,
+        "",
+        "",
+        "",
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {

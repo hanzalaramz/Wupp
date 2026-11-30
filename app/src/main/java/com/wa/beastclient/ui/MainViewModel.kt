@@ -1946,13 +1946,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         chatJid: String,
         hasRecordPermission: Boolean,
         allowUnsavedColdStart: Boolean = false,
-        isViewOnce: Boolean = false
+        isViewOnce: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         if (_isRecordingVoice.value) {
             stopAndSendVoiceRecording(
                 chatJid = chatJid,
                 allowUnsavedColdStart = allowUnsavedColdStart,
-                isViewOnce = isViewOnce
+                isViewOnce = isViewOnce,
+                quoted = quoted
             )
         } else {
             startVoiceRecording(hasRecordPermission)
@@ -2108,7 +2110,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private fun stopAndSendVoiceRecording(
         chatJid: String,
         allowUnsavedColdStart: Boolean = false,
-        isViewOnce: Boolean = false
+        isViewOnce: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
         val opusRec = activeOpusRecorder
         activeOpusRecorder = null
@@ -2172,7 +2175,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 durationSec = validatedDurationSec,
                 isViewOnce = isViewOnce,
                 waveformCsvOverride = if (dispatch.isVoiceNote) recordedWaveformCsv else "",
-                allowUnsavedColdStart = allowUnsavedColdStart
+                allowUnsavedColdStart = allowUnsavedColdStart,
+                quoted = quoted
             ).onFailure { err ->
                 showToast(err.message ?: "Voice send failed")
             }
