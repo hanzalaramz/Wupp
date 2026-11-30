@@ -66,7 +66,6 @@ import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
-import com.wa.beastclient.R
 
 /**
  * Unified Watusi-style Per-Chat Quick Controls sheet organizing receipts, typing visibility,
