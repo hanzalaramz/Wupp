@@ -4,6 +4,7 @@
 
 ### ✨ Features
 - Added **Export / Import Settings** in Help & updates to back up your settings as JSON and restore them from a file or pasted text.
+- Long-press any bottom bar tab to move or hide it, or drag tabs into your own order in **Customize Navigation Bar** (#316).
 
 ### ⚡ Improvements
 - Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.

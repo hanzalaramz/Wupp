@@ -223,6 +223,11 @@ import com.wa.beastclient.domain.drafts.ChatDraftManager
 import com.wa.beastclient.domain.mentions.UnreadMentionManager
 import com.wa.beastclient.domain.appearance.HomeAppearanceConfig
 import com.wa.beastclient.domain.appearance.HomeAppearanceManager
+import com.wa.beastclient.domain.appearance.DEFAULT_NAV_TAB_ORDER
+import com.wa.beastclient.domain.appearance.sanitizeNavTabOrder
+import com.wa.beastclient.domain.appearance.moveNavTab
+import com.wa.beastclient.ui.components.NavBarEditorDialog
+import com.wa.beastclient.ui.components.setNavTabVisible
 import com.wa.beastclient.domain.appearance.HomeBadgeStyle
 import com.wa.beastclient.domain.appearance.HomeLayoutPreset
 import com.wa.beastclient.domain.appearance.HomeNavStyle
@@ -350,20 +355,22 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 
-/** Returns the bottom-bar tab IDs in swipeable left-to-right Wupp order, omitting [hiddenNavTabs]. */
+/**
+ * Returns the bottom-bar tab IDs in the user's left-to-right order ([navTabOrder]), skipping
+ * Groups and Channels when they are not split out, and omitting [hiddenNavTabs].
+ */
 internal fun resolveHomeTabOrder(
     separateGroupsAndChats: Boolean,
     separateChannelsTab: Boolean = false,
-    hiddenNavTabs: Set<Int> = emptySet()
+    hiddenNavTabs: Set<Int> = emptySet(),
+    navTabOrder: List<Int> = DEFAULT_NAV_TAB_ORDER
 ): List<Int> {
-    val full = buildList {
-        add(0)
-        if (separateGroupsAndChats) add(4)
-        add(1)
-        if (separateChannelsTab) add(6)
-        add(2)
-        add(5)
-        add(3)
+    val full = sanitizeNavTabOrder(navTabOrder).filter { id ->
+        when (id) {
+            4 -> separateGroupsAndChats
+            6 -> separateChannelsTab
+            else -> true
+        }
     }
     val filtered = full.filterNot { it in hiddenNavTabs }
     return filtered.ifEmpty { listOf(0) }
@@ -704,17 +711,34 @@ fun HomeScreen(
 
     val backdropState = rememberWuppBackdropState()
     val homeAppearance by HomeAppearanceManager.config.collectAsState()
-    val activeTabOrder = remember(stealth.separateGroupsAndChats, showChannelsTab, homeAppearance.hiddenNavTabs) {
+    val activeTabOrder = remember(
+        stealth.separateGroupsAndChats,
+        showChannelsTab,
+        homeAppearance.hiddenNavTabs,
+        homeAppearance.navTabOrder
+    ) {
         resolveHomeTabOrder(
             separateGroupsAndChats = stealth.separateGroupsAndChats,
             separateChannelsTab = showChannelsTab,
-            hiddenNavTabs = homeAppearance.hiddenNavTabs
+            hiddenNavTabs = homeAppearance.hiddenNavTabs,
+            navTabOrder = homeAppearance.navTabOrder
         )
     }
     LaunchedEffect(activeTabOrder, currentTab) {
         if (currentTab !in activeTabOrder) {
             onSelectTab(activeTabOrder.first())
         }
+    }
+    var showNavBarEditor by remember { mutableStateOf(false) }
+    if (showNavBarEditor) {
+        NavBarEditorDialog(
+            separateGroupsAndChats = stealth.separateGroupsAndChats,
+            channelsAvailable = showChannelsTab,
+            onSetSeparateGroups = { split ->
+                viewModel.updateGlobalStealth { c -> c.copy(separateGroupsAndChats = split) }
+            },
+            onDismiss = { showNavBarEditor = false }
+        )
     }
     val isReducedMotion = remember(homeAppearance.reducedMotion, context) {
         HomeAppearanceManager.isReducedMotionEffective(context, homeAppearance)
@@ -1421,6 +1445,18 @@ fun HomeScreen(
                 showLabels = homeAppearance.showNavLabels && homeAppearance.navBarStyle != HomeNavStyle.COMPACT_ICONS,
                 compactIcons = homeAppearance.navBarStyle == HomeNavStyle.COMPACT_ICONS,
                 hiddenNavTabs = homeAppearance.hiddenNavTabs,
+                navTabOrder = homeAppearance.navTabOrder,
+                onMoveTab = { tabId, step ->
+                    HomeAppearanceManager.update { cfg ->
+                        cfg.copy(navTabOrder = moveNavTab(cfg.navTabOrder, activeTabOrder, tabId, step))
+                    }
+                },
+                onHideTab = { tabId ->
+                    setNavTabVisible(tabId, visible = false) { split ->
+                        viewModel.updateGlobalStealth { c -> c.copy(separateGroupsAndChats = split) }
+                    }
+                },
+                onEditTabs = { showNavBarEditor = true },
                 separateGroupsAndChats = stealth.separateGroupsAndChats,
                 unreadGroupsCount = unreadGroupsCount,
                 separateChannelsTab = showChannelsTab,
@@ -1430,7 +1466,7 @@ fun HomeScreen(
                 channelsLabel = stringResource(R.string.nav_channels),
                 communitiesLabel = stringResource(R.string.nav_communities),
                 callsLabel = stringResource(R.string.nav_calls),
-                youLabel = "You"
+                youLabel = stringResource(R.string.nav_you)
             )
         }
     ) { innerPadding ->
@@ -1507,10 +1543,18 @@ fun HomeScreen(
                         }
                 }
 
+                var lastSyncedTabOrder by remember { mutableStateOf(tabOrder) }
                 LaunchedEffect(currentTab, tabOrder) {
                     val targetPage = resolvePagerIndexForTab(tabOrder, currentTab)
+                    // A reorder or hidden tab moves the open page; jump there instead of sliding past other tabs.
+                    val orderChanged = lastSyncedTabOrder != tabOrder
+                    lastSyncedTabOrder = tabOrder
                     if (pagerState.currentPage != targetPage && pagerState.targetPage != targetPage) {
-                        pagerState.animateScrollToPage(targetPage)
+                        if (orderChanged) {
+                            pagerState.scrollToPage(targetPage)
+                        } else {
+                            pagerState.animateScrollToPage(targetPage)
+                        }
                     }
                 }
 
@@ -7387,93 +7431,13 @@ private fun ToolsVaultTab(
     }
 
     if (showCustomizeNavBarDialog) {
-        val colors = LocalWaColors.current
-        val navAppearance by HomeAppearanceManager.config.collectAsState()
-        val navItems = buildList {
-            add(0 to stringResource(R.string.nav_chats))
-            add(4 to stringResource(R.string.nav_groups))
-            add(1 to stringResource(R.string.nav_updates))
-            if (stealth.separateChannelsTab && !stealth.hideChannels) {
-                add(6 to stringResource(R.string.nav_channels))
-            }
-            add(2 to stringResource(R.string.nav_communities))
-            add(5 to stringResource(R.string.nav_calls))
-            add(3 to "You")
-        }
-        val visibleOrder = resolveHomeTabOrder(
+        NavBarEditorDialog(
             separateGroupsAndChats = stealth.separateGroupsAndChats,
-            separateChannelsTab = stealth.separateChannelsTab && !stealth.hideChannels,
-            hiddenNavTabs = navAppearance.hiddenNavTabs
-        )
-        AlertDialog(
-            onDismissRequest = { showCustomizeNavBarDialog = false },
-            containerColor = colors.elevatedBar,
-            title = { Text("Customize Navigation Bar", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(
-                        text = "Choose which tabs appear on the bottom navigation bar. At least one tab must stay visible.",
-                        color = colors.textSecondary,
-                        fontSize = 12.5.sp
-                    )
-                    Spacer(Modifier.height(4.dp))
-                    navItems.forEach { (tabId, label) ->
-                        val isVisible = if (tabId == 4) {
-                            stealth.separateGroupsAndChats && (4 !in navAppearance.hiddenNavTabs)
-                        } else {
-                            tabId !in navAppearance.hiddenNavTabs
-                        }
-                        val isLastVisible = isVisible && visibleOrder.size <= 1
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(vertical = 2.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.SpaceBetween
-                        ) {
-                            Text(label, color = colors.textPrimary, fontSize = 14.5.sp)
-                            Switch(
-                                checked = isVisible,
-                                enabled = !isLastVisible,
-                                onCheckedChange = { checked ->
-                                    if (tabId == 4) {
-                                        viewModel.updateGlobalStealth { c -> c.copy(separateGroupsAndChats = checked) }
-                                        HomeAppearanceManager.update { cfg ->
-                                            cfg.copy(
-                                                hiddenNavTabs = if (checked) cfg.hiddenNavTabs - 4 else cfg.hiddenNavTabs + 4
-                                            )
-                                        }
-                                    } else {
-                                        HomeAppearanceManager.update { cfg ->
-                                            cfg.copy(
-                                                hiddenNavTabs = if (checked) cfg.hiddenNavTabs - tabId else cfg.hiddenNavTabs + tabId
-                                            )
-                                        }
-                                    }
-                                },
-                                colors = SwitchDefaults.colors(
-                                    checkedTrackColor = colors.accentGreen,
-                                    checkedThumbColor = Color.White
-                                )
-                            )
-                        }
-                    }
-                }
+            channelsAvailable = stealth.separateChannelsTab && !stealth.hideChannels,
+            onSetSeparateGroups = { split ->
+                viewModel.updateGlobalStealth { c -> c.copy(separateGroupsAndChats = split) }
             },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        HomeAppearanceManager.update { cfg -> cfg.copy(hiddenNavTabs = emptySet()) }
-                    }
-                ) {
-                    Text("Restore Default", color = colors.textSecondary)
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = { showCustomizeNavBarDialog = false }) {
-                    Text("Done", color = colors.accentGreen)
-                }
-            }
+            onDismiss = { showCustomizeNavBarDialog = false }
         )
     }
 

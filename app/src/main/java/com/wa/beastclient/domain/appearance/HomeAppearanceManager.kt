@@ -122,7 +122,8 @@ data class HomeAppearanceConfig(
     val showNavLabels: Boolean = true,
     val newChatButtonStyle: HomeNewChatStyle = HomeNewChatStyle.TOP_BAR_ONLY,
     val reducedMotion: Boolean = false,
-    val hiddenNavTabs: Set<Int> = emptySet()
+    val hiddenNavTabs: Set<Int> = emptySet(),
+    val navTabOrder: List<Int> = DEFAULT_NAV_TAB_ORDER
 )
 
 fun presetDefaultsFor(layout: HomeLayoutPreset): HomeAppearanceConfig = when (layout) {
@@ -227,6 +228,46 @@ internal fun moveSectionInOrder(
 
 internal val VALID_NAV_TAB_IDS = setOf(0, 4, 1, 6, 2, 5, 3)
 
+/** Bottom bar tab IDs in their default left-to-right order: Chats, Groups, Updates, Channels, Communities, Calls, You. */
+val DEFAULT_NAV_TAB_ORDER: List<Int> = listOf(0, 4, 1, 6, 2, 5, 3)
+
+/** Keeps known tab IDs once each, in the saved order, and appends any missing ones in default order. */
+internal fun sanitizeNavTabOrder(raw: List<Int>): List<Int> {
+    val clean = LinkedHashSet<Int>()
+    raw.forEach { if (it in VALID_NAV_TAB_IDS) clean.add(it) }
+    DEFAULT_NAV_TAB_ORDER.forEach { clean.add(it) }
+    return clean.toList()
+}
+
+/**
+ * Moves [tabId] one step past its visible neighbour ([step] = -1 earlier, +1 later) and
+ * returns the new full order. Tabs that are hidden or unavailable keep their slots.
+ */
+internal fun moveNavTab(order: List<Int>, visible: List<Int>, tabId: Int, step: Int): List<Int> {
+    val from = visible.indexOf(tabId)
+    val neighbour = visible.getOrNull(from + step)
+    if (from < 0 || neighbour == null) return sanitizeNavTabOrder(order)
+    val full = sanitizeNavTabOrder(order).toMutableList()
+    val a = full.indexOf(tabId)
+    val b = full.indexOf(neighbour)
+    full[a] = neighbour
+    full[b] = tabId
+    return full
+}
+
+/**
+ * Writes a reordered subset of tabs (e.g. the rows shown in the editor) back into the full
+ * order. The subset reuses the slots its tabs held, so tabs outside it do not move.
+ */
+internal fun mergeNavTabSubset(order: List<Int>, reorderedSubset: List<Int>): List<Int> {
+    val full = sanitizeNavTabOrder(order).toMutableList()
+    val subset = reorderedSubset.filter { it in full }.distinct()
+    val slots = full.indices.filter { full[it] in subset }
+    if (slots.size != subset.size) return full
+    slots.forEachIndexed { i, slot -> full[slot] = subset[i] }
+    return full
+}
+
 internal fun sanitizeHiddenNavTabs(raw: Set<Int>): Set<Int> {
     val filtered = raw.filterTo(LinkedHashSet()) { it in VALID_NAV_TAB_IDS }
     // Never allow every tab to be hidden; keep Chats (0) visible if all valid IDs were hidden.
@@ -239,6 +280,7 @@ internal fun sanitizeHiddenNavTabs(raw: Set<Int>): Set<Int> {
 internal fun serializeHomeAppearance(config: HomeAppearanceConfig): String {
     val orderStr = sanitizeSectionOrder(config.sectionOrder).joinToString(",") { it.key }
     val hiddenTabsStr = sanitizeHiddenNavTabs(config.hiddenNavTabs).sorted().joinToString(",")
+    val navOrderStr = sanitizeNavTabOrder(config.navTabOrder).joinToString(",")
     return buildString {
         appendLine("layoutPreset=${config.layoutPreset.key}")
         appendLine("accentStyle=${config.accentStyle.key}")
@@ -258,7 +300,8 @@ internal fun serializeHomeAppearance(config: HomeAppearanceConfig): String {
         appendLine("showNavLabels=${config.showNavLabels}")
         appendLine("newChatButtonStyle=${config.newChatButtonStyle.key}")
         appendLine("reducedMotion=${config.reducedMotion}")
-        append("hiddenNavTabs=$hiddenTabsStr")
+        appendLine("hiddenNavTabs=$hiddenTabsStr")
+        append("navTabOrder=$navOrderStr")
     }
 }
 
@@ -299,6 +342,10 @@ internal fun deserializeHomeAppearance(raw: String?): HomeAppearanceConfig {
             ?.mapNotNull { it.trim().toIntOrNull() }
             ?.toSet()
             ?: emptySet()
+        val parsedNavOrder = map["navTabOrder"]
+            ?.split(',')
+            ?.mapNotNull { it.trim().toIntOrNull() }
+            .orEmpty()
         base.copy(
             accentStyle = HomeAccentStyle.fromKey(map["accentStyle"] ?: base.accentStyle.key),
             unreadBadgeStyle = HomeBadgeStyle.fromKey(map["unreadBadgeStyle"] ?: base.unreadBadgeStyle.key),
@@ -317,7 +364,8 @@ internal fun deserializeHomeAppearance(raw: String?): HomeAppearanceConfig {
             showNavLabels = map["showNavLabels"]?.toBooleanStrictOrNull() ?: base.showNavLabels,
             newChatButtonStyle = HomeNewChatStyle.fromKey(map["newChatButtonStyle"] ?: base.newChatButtonStyle.key),
             reducedMotion = map["reducedMotion"]?.toBooleanStrictOrNull() ?: base.reducedMotion,
-            hiddenNavTabs = sanitizeHiddenNavTabs(parsedHiddenTabs)
+            hiddenNavTabs = sanitizeHiddenNavTabs(parsedHiddenTabs),
+            navTabOrder = sanitizeNavTabOrder(parsedNavOrder)
         )
     }.getOrDefault(HomeAppearanceConfig())
 }
@@ -352,7 +400,8 @@ object HomeAppearanceManager {
                 avatarSizeDp = it.avatarSizeDp.coerceIn(38, 58),
                 previewMaxLines = it.previewMaxLines.coerceIn(1, 2),
                 sectionOrder = sanitizeSectionOrder(it.sectionOrder),
-                hiddenNavTabs = sanitizeHiddenNavTabs(it.hiddenNavTabs)
+                hiddenNavTabs = sanitizeHiddenNavTabs(it.hiddenNavTabs),
+                navTabOrder = sanitizeNavTabOrder(it.navTabOrder)
             )
         }
         _config.value = next
@@ -376,7 +425,7 @@ object HomeAppearanceManager {
 
     fun applyLayoutPreset(preset: HomeLayoutPreset) {
         val defaults = presetDefaultsFor(preset)
-        update { cur -> defaults.copy(hiddenNavTabs = cur.hiddenNavTabs) }
+        update { cur -> defaults.copy(hiddenNavTabs = cur.hiddenNavTabs, navTabOrder = cur.navTabOrder) }
     }
 
     fun resetCurrentLayout() {
