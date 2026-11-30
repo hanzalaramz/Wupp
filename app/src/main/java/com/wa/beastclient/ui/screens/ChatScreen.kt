@@ -5420,16 +5420,13 @@ fun ChatScreen(
                 qualityMode = chosenQuality
                 runWithOutboundGuard {
                     scrollToBottomPending = true
-                    items.forEach { (itemStaged, captionText) ->
-                        viewModel.sendStagedMedia(
-                            chatJid = chatJid,
-                            staged = itemStaged,
-                            caption = captionText,
-                            qualityMode = chosenQuality,
-                            isViewOnce = isViewOnce,
-                            allowUnsavedColdStart = allowUnsavedColdStartFlag
-                        )
-                    }
+                    viewModel.sendStagedMediaBatch(
+                        chatJid = chatJid,
+                        items = items,
+                        qualityMode = chosenQuality,
+                        isViewOnce = isViewOnce,
+                        allowUnsavedColdStart = allowUnsavedColdStartFlag
+                    )
                     draftValue = TextFieldValue("")
                     viewModel.saveChatDraft(chatJid, "")
                     scope.launch { listState.animateScrollToItem(0) }

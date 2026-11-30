@@ -292,4 +292,9 @@
     <string name="restore_locked_skipped">%1$d kilitli sohbet, kilidi açmak bu telefonda çalışmayacağı için kilitlenmedi.</string>
     <string name="restore_chats_skipped_toast">Yedek başka bir hesaba ait olduğu için sohbet ayarları atlandı.</string>
     <string name="restore_failed">Geri yükleme başarısız oldu</string>
+    <!-- Giden video dönüştürme (#285) -->
+    <string name="video_optimizing">Video gönderim için hazırlanıyor…</string>
+    <string name="video_sent_as_file">Bu video dönüştürülemedi, dosya olarak gönderiliyor</string>
+
+    <string name="video_viewonce_failed">Bu video dönüştürülemedi, bu yüzden tek seferlik gönderilmedi.</string>
 </resources>

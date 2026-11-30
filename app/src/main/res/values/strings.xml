@@ -651,4 +651,9 @@
     <string name="restore_locked_skipped">%1$d locked chats were left unlocked because unlocking would not work on this phone.</string>
     <string name="restore_chats_skipped_toast">Per-chat settings were skipped because the backup is from another account.</string>
     <string name="restore_failed">Restore failed</string>
+    <!-- Outgoing video conversion (#285) -->
+    <string name="video_optimizing">Preparing video for sending…</string>
+    <string name="video_sent_as_file">Couldn\'t convert this video, so it\'s being sent as a file</string>
+
+    <string name="video_viewonce_failed">Couldn\'t convert this video, so view-once wasn\'t sent.</string>
 </resources>
