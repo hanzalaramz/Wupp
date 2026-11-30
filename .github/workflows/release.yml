@@ -24,51 +24,52 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  rust-so:
+    strategy:
+      fail-fast: true
+      matrix:
+        abi: [arm64-v8a, armeabi-v7a, x86_64]
+    uses: ./.github/workflows/build-rust-so.yml
+    with:
+      abi: ${{ matrix.abi }}
+      save-cache: false
+      upload: true
+
   release:
     name: Build & Publish Wupp Release
+    needs: rust-so
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
 
-      - name: Restore cached multi-ABI Rust libraries
-        id: so-cache
-        uses: actions/cache@v4
+      - uses: actions/download-artifact@v4
         with:
-          path: |
-            app/src/main/jniLibs/arm64-v8a/libwhatsbridge_rs.so
-            app/src/main/jniLibs/armeabi-v7a/libwhatsbridge_rs.so
-            app/src/main/jniLibs/x86_64/libwhatsbridge_rs.so
-          key: so-multi-abi-${{ runner.os }}-ndk27-${{ hashFiles('rustbridge/**') }}
+          pattern: rust-so-*
+          path: rust-so
+
+      - name: Place Rust libraries
+        run: |
+          set -euo pipefail
+          for abi in arm64-v8a armeabi-v7a x86_64; do
+            test -s "rust-so/rust-so-$abi/libwhatsbridge_rs.so"
+            mkdir -p "app/src/main/jniLibs/$abi"
+            cp "rust-so/rust-so-$abi/libwhatsbridge_rs.so" "app/src/main/jniLibs/$abi/"
+          done
+          ls -lh app/src/main/jniLibs/*/libwhatsbridge_rs.so
 
       - uses: actions/setup-java@v6
         with:
           distribution: temurin
           java-version: "21"
 
-      - if: steps.so-cache.outputs.cache-hit != 'true'
-        uses: dtolnay/rust-toolchain@stable
-        with:
-          targets: aarch64-linux-android, armv7-linux-androideabi, x86_64-linux-android
-
-      - if: steps.so-cache.outputs.cache-hit != 'true'
-        uses: Swatinem/rust-cache@v2
-        with:
-          workspaces: rustbridge
-          prefix-key: release-multi-abi-v1
-
       - uses: android-actions/setup-android@v3
         with:
           packages: platform-tools
 
       - name: Install Android SDK & Build Tools
-        run: |
-          if [ "${{ steps.so-cache.outputs.cache-hit }}" != "true" ]; then
-            sdkmanager "ndk;27.0.12077973" "platforms;android-37.2" "build-tools;36.0.0"
-          else
-            sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
-          fi
+        run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
 
       - name: Derive version metadata from tag
         id: meta
@@ -99,14 +100,6 @@ jobs:
           echo "version_name=${CLEAN_VER}" >> "$GITHUB_OUTPUT"
           echo "version_code=${VER_CODE}" >> "$GITHUB_OUTPUT"
           echo "is_prerelease=${IS_PRE}" >> "$GITHUB_OUTPUT"
-
-      - name: Build multi-ABI libwhatsbridge_rs.so
-        if: steps.so-cache.outputs.cache-hit != 'true'
-        env:
-          ANDROID_HOME: ${{ env.ANDROID_SDK_ROOT }}
-          ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.0.12077973
-          WUPP_RUST_ABIS: "arm64-v8a armeabi-v7a x86_64"
-        run: bash rustbridge/build-android.sh
 
       - uses: gradle/actions/setup-gradle@v4
         with:
