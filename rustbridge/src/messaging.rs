@@ -1920,19 +1920,19 @@ pub async fn send_media_message(
             quoted_body.to_string()
         });
         ctx.quoted_message = MessageField::from_box(Box::new(qm));
-        if let Some(m) = message.image_message.as_mut() {
+        if let Some(m) = message.image_message.as_option_mut() {
             m.context_info = MessageField::some(ctx.clone());
         }
-        if let Some(m) = message.sticker_message.as_mut() {
+        if let Some(m) = message.sticker_message.as_option_mut() {
             m.context_info = MessageField::some(ctx.clone());
         }
-        if let Some(m) = message.video_message.as_mut() {
+        if let Some(m) = message.video_message.as_option_mut() {
             m.context_info = MessageField::some(ctx.clone());
         }
-        if let Some(m) = message.audio_message.as_mut() {
+        if let Some(m) = message.audio_message.as_option_mut() {
             m.context_info = MessageField::some(ctx.clone());
         }
-        if let Some(m) = message.document_message.as_mut() {
+        if let Some(m) = message.document_message.as_option_mut() {
             m.context_info = MessageField::some(ctx);
         }
     }
