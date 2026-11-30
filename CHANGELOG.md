@@ -26,12 +26,12 @@
 - Messages from other chats now ring and show a banner while you read a different chat; muted and archived chats stay silent (#303).
 - Meta AI no longer shows up twice, and your old Meta AI chat merges into the working one (#284).
 - Photos from the in-chat camera no longer show up sideways (#292).
-- Videos you send now play for the recipient, because unsupported videos are converted first (#285).
+- HEVC, HDR and very large videos are now converted before sending so they play on more phones (#285).
 - Video calls no longer show green or purple blocks, and the self-view stays correct after flipping the camera (#302).
 - Replying to a message now opens the keyboard right away (#311).
 - The reaction bar and message menu no longer overlap (#306).
 - Long-pressing a message with a link now works every time (#275).
-- Voice notes sent as a reply keep the quoted message (#264).
+- Voice notes, photos, videos and documents sent as a reply now keep the quoted message (#264).
 
 ### 🙏 Credits
 - Thanks to draskoo for help.
