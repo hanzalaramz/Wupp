@@ -124,6 +124,7 @@ import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Schedule
+import androidx.compose.material.icons.rounded.Speed
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.Search
@@ -295,6 +296,7 @@ import com.wa.beastclient.ui.components.SettingsProfileHeaderCard
 import com.wa.beastclient.ui.components.StatusComposerMode
 import com.wa.beastclient.ui.components.StatusComposerSheet
 import com.wa.beastclient.ui.components.StatusGroup
+import com.wa.beastclient.ui.components.StatusViewerIdentity
 import com.wa.beastclient.ui.components.StorageUsageDialog
 import com.wa.beastclient.ui.components.WhatsAppAccountPrivacyDialog
 import com.wa.beastclient.ui.components.buildContactStatusSummaries
@@ -2291,6 +2293,7 @@ fun HomeScreen(
         val initialStoryIdx = remember(statusGroups, initialGroupIdx, st.id) {
             statusGroups.getOrNull(initialGroupIdx)?.items?.indexOfFirst { it.id == st.id }?.coerceAtLeast(0) ?: 0
         }
+        val viewerChatLookup = remember(allChats) { buildStatusChatLookup(allChats) }
         FullScreenStatusViewer(
             groups = statusGroups,
             initialGroupIndex = initialGroupIdx,
@@ -2327,7 +2330,22 @@ fun HomeScreen(
                     viewModel.sendStatusReaction(target, emoji)
                 }
             },
-            onAddStatus = { statusComposerInitialMode = StatusComposerMode.MEDIA }
+            onAddStatus = { statusComposerInitialMode = StatusComposerMode.MEDIA },
+            viewersFor = { statusId -> viewModel.observeStatusViewers(statusId) },
+            viewerIdentityFor = { viewer ->
+                val (byJid, byUser) = viewerChatLookup
+                val chat = resolveStatusSenderChat(viewer.jid, byJid, byUser)
+                val contact = allContacts.firstOrNull { it.jid == viewer.jid }
+                StatusViewerIdentity(
+                    name = resolveStatusDisplayName(
+                        senderJid = viewer.jid,
+                        storedName = viewer.storedName,
+                        senderChat = chat,
+                        senderContact = contact
+                    ),
+                    avatarPath = chat?.avatarPath
+                )
+            }
         )
     }
 
@@ -6738,6 +6756,19 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(showSecondsInTimestamps = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = Icons.Rounded.Speed,
+                            title = stringResource(R.string.settings_look_refresh_title),
+                            checked = stealth.highRefreshRate,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.settings_look_refresh_title) to
+                                    context.getString(R.string.settings_look_refresh_subtitle)
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(highRefreshRate = it) }
                             }
                         )
                         val clockFormatSubtitle = when (stealth.clockFormat) {

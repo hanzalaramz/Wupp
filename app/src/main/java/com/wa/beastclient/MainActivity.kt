@@ -145,6 +145,14 @@ class MainActivity : FragmentActivity() {
         super.attachBaseContext(LocaleHelper.wrapContext(newBase))
     }
 
+    override fun onResume() {
+        super.onResume()
+        com.wa.beastclient.ui.theme.applyHighRefreshRate(
+            this,
+            StealthMatrixManager.config.value.highRefreshRate
+        )
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
@@ -192,6 +200,9 @@ class MainActivity : FragmentActivity() {
             }
             val vm: MainViewModel = viewModel()
             val stealth by vm.stealthConfig.collectAsState()
+            androidx.compose.runtime.LaunchedEffect(stealth.highRefreshRate) {
+                com.wa.beastclient.ui.theme.applyHighRefreshRate(this@MainActivity, stealth.highRefreshRate)
+            }
             val appLockConfig by vm.appLockConfig.collectAsState()
             val isAppLocked by vm.isAppLocked.collectAsState()
             val bridgeStatus by vm.bridgeStatus.collectAsState()

@@ -1043,6 +1043,16 @@ interface WaDao {
     @Query("DELETE FROM statuses WHERE timestamp < :cutoffTimestamp")
     suspend fun purgeExpiredStatuses(cutoffTimestamp: Long): Int
 
+    @Query("DELETE FROM group_receipts WHERE message_id IN (SELECT id FROM statuses WHERE timestamp < :cutoffTimestamp)")
+    suspend fun deleteReceiptsForExpiredStatuses(cutoffTimestamp: Long)
+
+    /** Removes expired statuses together with their saved viewer receipts. */
+    @Transaction
+    suspend fun purgeExpiredStatusesWithReceipts(cutoffTimestamp: Long): Int {
+        deleteReceiptsForExpiredStatuses(cutoffTimestamp)
+        return purgeExpiredStatuses(cutoffTimestamp)
+    }
+
     @Query("SELECT * FROM statuses WHERE id = :statusId LIMIT 1")
     suspend fun getStatusById(statusId: String): StatusEntity?
 
