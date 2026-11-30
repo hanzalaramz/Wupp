@@ -262,6 +262,23 @@ internal fun serializeHomeAppearance(config: HomeAppearanceConfig): String {
     }
 }
 
+/** Home layout as plain key/value pairs, for settings export. */
+internal fun homeAppearanceToMap(config: HomeAppearanceConfig): Map<String, String> =
+    serializeHomeAppearance(config).lineSequence()
+        .mapNotNull { line ->
+            val idx = line.indexOf('=')
+            if (idx <= 0) null else line.substring(0, idx) to line.substring(idx + 1)
+        }
+        .toMap()
+
+/** Builds a Home layout from imported key/value pairs. Missing or bad values fall back to preset defaults. */
+internal fun homeAppearanceFromMap(map: Map<String, String>): HomeAppearanceConfig =
+    deserializeHomeAppearance(
+        map.entries
+            .filter { (k, v) -> k.isNotBlank() && '=' !in k && '\n' !in k && '\n' !in v }
+            .joinToString("\n") { (k, v) -> "$k=$v" }
+    )
+
 internal fun deserializeHomeAppearance(raw: String?): HomeAppearanceConfig {
     if (raw.isNullOrBlank()) return HomeAppearanceConfig()
     return runCatching {
@@ -340,6 +357,21 @@ object HomeAppearanceManager {
         }
         _config.value = next
         prefs?.edit()?.putString(KEY_CONFIG_JSON, serializeHomeAppearance(next))?.apply()
+    }
+
+    fun exportPortable(): Map<String, String> = homeAppearanceToMap(_config.value)
+
+    /**
+     * Replaces the Home layout with an imported one.
+     * @return how many of the imported keys were recognized.
+     */
+    fun importPortable(map: Map<String, String>): Int {
+        val known = homeAppearanceToMap(HomeAppearanceConfig()).keys
+        val recognized = map.filterKeys { it in known }
+        if (recognized.isEmpty()) return 0
+        val imported = homeAppearanceFromMap(recognized)
+        update { imported }
+        return recognized.size
     }
 
     fun applyLayoutPreset(preset: HomeLayoutPreset) {

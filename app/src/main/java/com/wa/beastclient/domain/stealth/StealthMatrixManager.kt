@@ -8,6 +8,7 @@ import android.text.format.DateFormat
 import com.wa.beastclient.data.db.PrivacyRuleEntity
 import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.domain.accounts.AccountManager
+import com.wa.beastclient.domain.settings.MapBackedPreferences
 import com.wa.beastclient.ui.theme.LocaleHelper
 import com.wa.beastclient.ui.theme.WuppAccentColor
 import com.wa.beastclient.ui.theme.WuppClockFormat
@@ -425,7 +426,12 @@ object StealthMatrixManager {
         val updated = transform(_config.value)
         _config.value = updated
         if (::prefs.isInitialized) {
-            prefs.edit()
+            writeConfig(prefs.edit(), updated).apply()
+        }
+    }
+
+    private fun writeConfig(editor: SharedPreferences.Editor, updated: GlobalStealthConfig): SharedPreferences.Editor =
+            editor
                 .putBoolean(KEY_GHOST_PRESENCE, updated.ghostPresence)
                 .putBoolean(KEY_HIDE_READ, updated.hideReadReceipts)
                 .putBoolean(KEY_HIDE_PLAYED, updated.hidePlayedReceipts)
@@ -497,8 +503,94 @@ object StealthMatrixManager {
                 .putBoolean(KEY_HIDE_CHAT_CONTACT_NAMES, updated.hideChatContactNames)
                 .putBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, updated.hideChatProfilePictures)
                 .putBoolean(KEY_CHAT_PREVIEW_ON_LONG_PRESS, updated.chatPreviewOnLongPress)
-                .apply()
+
+    /**
+     * Keys left out of settings export/import. They point at files or chats on this phone,
+     * are derived from other keys, or are internal bookkeeping, so copying them is unsafe or useless.
+     */
+    private val NON_PORTABLE_KEYS: Set<String> = setOf(
+        KEY_DARK_THEME,
+        KEY_CHAT_WALLPAPER_URI,
+        KEY_CHAT_WALLPAPER_SCALE,
+        KEY_CHAT_WALLPAPER_OFFSET_X,
+        KEY_CHAT_WALLPAPER_OFFSET_Y,
+        KEY_CHAT_WALLPAPER_OVERRIDES,
+        KEY_PER_CHAT_AUTO_DL,
+        KEY_HIDDEN_GALLERY_JIDS,
+        KEY_VISIBLE_GALLERY_JIDS,
+        KEY_PRIMARY_HEARTBEAT_MS,
+        KEY_OFFICIAL_CALL_MUTE_CONFIRMED,
+        KEY_CUSTOM_FONT_PATH,
+        KEY_VAULT_LOCK_ENABLED
+    )
+
+    /** Current settings as typed key/value pairs that are safe to export. */
+    fun exportPortableSettings(): Map<String, Any> {
+        val all = MapBackedPreferences()
+        writeConfig(all.edit(), _config.value).apply()
+        return all.snapshot()
+            .filterKeys { it !in NON_PORTABLE_KEYS }
+            .filterValues { it is Boolean || it is Int || it is Long || it is Float || it is String }
+            .mapValues { it.value!! }
+            .toSortedMap()
+    }
+
+    /**
+     * Applies imported settings on top of the current ones. Unknown keys, non-portable keys and
+     * values of the wrong type are skipped. Values go through the same parsing and clamping as
+     * normal app start, so bad input falls back to safe defaults.
+     *
+     * @return how many settings were applied.
+     */
+    fun importPortableSettings(values: Map<String, Any?>): Int {
+        val current = _config.value
+        val merged = MapBackedPreferences()
+        writeConfig(merged.edit(), current).apply()
+        val base = merged.snapshot()
+        val editor = merged.edit()
+        var applied = 0
+        values.forEach { (key, raw) ->
+            if (key in NON_PORTABLE_KEYS) return@forEach
+            val existing = base[key] ?: return@forEach
+            val coerced: Any = coercePortableValue(existing, raw) ?: return@forEach
+            when (coerced) {
+                is Boolean -> editor.putBoolean(key, coerced)
+                is Int -> editor.putInt(key, coerced)
+                is Long -> editor.putLong(key, coerced)
+                is Float -> editor.putFloat(key, coerced)
+                is String -> editor.putString(key, coerced)
+            }
+            applied++
         }
+        editor.apply()
+        if (applied == 0) return 0
+
+        var parsed = readConfigFromPrefs(merged, System.currentTimeMillis())
+        if (parsed.fontStyle == WuppFontStyle.CUSTOM && parsed.customFontPath.isBlank()) {
+            // The imported font file is not on this phone; keep the current font instead.
+            parsed = parsed.copy(fontStyle = current.fontStyle, useSystemFont = current.useSystemFont)
+        }
+        if (parsed.appLanguage !in setOf(LocaleHelper.LANG_SYSTEM, LocaleHelper.LANG_EN, LocaleHelper.LANG_TR)) {
+            parsed = parsed.copy(appLanguage = current.appLanguage)
+        }
+        updateConfig { parsed }
+        return applied
+    }
+
+    /** Converts an imported JSON value to the same type as the stored setting, or null if it does not fit. */
+    private fun coercePortableValue(existing: Any, raw: Any?): Any? = when (existing) {
+        is Boolean -> raw as? Boolean
+        is Int -> (raw as? Number)?.let { n ->
+            val d = n.toDouble()
+            if (d % 1.0 == 0.0 && d >= Int.MIN_VALUE && d <= Int.MAX_VALUE) d.toInt() else null
+        }
+        is Long -> (raw as? Number)?.let { n ->
+            val d = n.toDouble()
+            if (n is Long || n is Int) n.toLong() else if (d % 1.0 == 0.0) d.toLong() else null
+        }
+        is Float -> (raw as? Number)?.toFloat()?.takeIf { it.isFinite() }
+        is String -> raw as? String
+        else -> null
     }
 
     fun maskChatTitleIfHidden(
