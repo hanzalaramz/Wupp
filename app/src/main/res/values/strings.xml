@@ -264,4 +264,6 @@
     <!-- Outgoing video conversion (#285) -->
     <string name="video_optimizing">Preparing video for sending…</string>
     <string name="video_sent_as_file">Couldn\'t convert this video, so it\'s being sent as a file</string>
+
+    <string name="video_viewonce_failed">Couldn\'t convert this video, so view-once wasn\'t sent.</string>
 </resources>

@@ -4735,7 +4735,8 @@ class WaRealtimeService : Service() {
             durationSec: Int,
             isViewOnce: Boolean = false,
             waveformCsvOverride: String = "",
-            allowUnsavedColdStart: Boolean = false
+            allowUnsavedColdStart: Boolean = false,
+            forceDocument: Boolean = false
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 ensureOnlineForOutbound()
@@ -4760,11 +4761,15 @@ class WaRealtimeService : Service() {
                     qualityMode
                 }
                 val prepared = EagerMediaVault.prepareOutboundMedia(context, sourceFile, mimeType, effectiveQuality)
-                val (msgType, wireQualityMode) = resolveOutboundMediaDispatch(
-                    mimeType = prepared.mimeType,
-                    qualityMode = effectiveQuality,
-                    isVoiceNote = isVoiceNote
-                )
+                val (msgType, wireQualityMode) = if (forceDocument) {
+                    "DOCUMENT" to "forcedocument"
+                } else {
+                    resolveOutboundMediaDispatch(
+                        mimeType = prepared.mimeType,
+                        qualityMode = effectiveQuality,
+                        isVoiceNote = isVoiceNote
+                    )
+                }
                 val effectiveDurationSec = if (msgType == "VIDEO" && durationSec <= 0) {
                     probeOutboundVideoDurationSec(prepared.file)
                 } else {

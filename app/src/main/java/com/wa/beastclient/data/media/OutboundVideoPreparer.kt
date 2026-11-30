@@ -9,14 +9,21 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
+import androidx.media3.transformer.DefaultEncoderFactory
 import androidx.media3.transformer.EditedMediaItem
 import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.Effects
 import androidx.media3.transformer.ExportException
 import androidx.media3.transformer.ExportResult
 import androidx.media3.transformer.Transformer
+import androidx.media3.transformer.VideoEncoderSettings
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.coroutines.resume
@@ -31,16 +38,20 @@ sealed class OutboundVideoResult {
 }
 
 /**
- * Makes sure outgoing videos are H.264 + AAC in an MP4, which every WhatsApp client plays.
- * Already-compatible files are left alone; everything else is converted with Media3 Transformer
- * (HDR is tone-mapped to SDR).
+ * Makes sure outgoing videos are H.264 + AAC in an MP4 (at most 1080p short side, 30 fps), which every
+ * WhatsApp client plays. Already-compatible files are left alone; everything else is converted with
+ * Media3 Transformer (HDR is tone-mapped to SDR). Conversions run one at a time.
  */
 object OutboundVideoPreparer {
+    private const val TARGET_VIDEO_BITRATE = 4_000_000
+    private val conversionLock = Mutex()
 
     fun probe(file: File, containerMime: String): VideoProbe {
         var videoMime: String? = null
         var audioMime: String? = null
         var hdr = false
+        var shortSide = 0
+        var fps = 0
         val extractor = MediaExtractor()
         try {
             extractor.setDataSource(file.absolutePath)
@@ -55,6 +66,15 @@ object OutboundVideoPreparer {
                         -1
                     }
                     hdr = transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG
+                    val w = if (format.containsKey(MediaFormat.KEY_WIDTH)) format.getInteger(MediaFormat.KEY_WIDTH) else 0
+                    val h = if (format.containsKey(MediaFormat.KEY_HEIGHT)) format.getInteger(MediaFormat.KEY_HEIGHT) else 0
+                    shortSide = if (w > 0 && h > 0) minOf(w, h) else 0
+                    fps = runCatching {
+                        if (!format.containsKey(MediaFormat.KEY_FRAME_RATE)) 0
+                        else Math.round(format.getFloat(MediaFormat.KEY_FRAME_RATE))
+                    }.recoverCatching {
+                        format.getInteger(MediaFormat.KEY_FRAME_RATE)
+                    }.getOrDefault(0)
                 } else if (mime.startsWith("audio/") && audioMime == null) {
                     audioMime = mime
                 }
@@ -64,16 +84,28 @@ object OutboundVideoPreparer {
         } finally {
             runCatching { extractor.release() }
         }
-        return VideoProbe(containerMime, file.extension, videoMime, audioMime, hdr)
+        return VideoProbe(containerMime, file.extension, videoMime, audioMime, hdr, shortSide, fps)
     }
 
-    suspend fun prepare(context: Context, source: File, containerMime: String): OutboundVideoResult {
-        val probe = withContext(Dispatchers.IO) { probe(source, containerMime) }
+    /** Throws [CancellationException] if cancelled (any partial output is deleted). */
+    suspend fun prepare(context: Context, source: File, probe: VideoProbe): OutboundVideoResult {
         if (VideoSendPolicy.decide(probe) == VideoSendAction.SEND_AS_IS) {
             return OutboundVideoResult.Ready(source, "video/mp4", converted = false)
         }
         val dest = File(source.parentFile, "vid_${System.currentTimeMillis()}.mp4")
-        val error = transcodeToH264Aac(context.applicationContext, source, dest)
+        val error = try {
+            conversionLock.withLock {
+                transcodeToH264Aac(
+                    context.applicationContext,
+                    source,
+                    dest,
+                    downscale = VideoSendPolicy.needsDownscale(probe)
+                )
+            }
+        } catch (e: CancellationException) {
+            runCatching { dest.delete() }
+            throw e
+        }
         return if (error == null && dest.exists() && dest.length() > 0L) {
             OutboundVideoResult.Ready(dest, "video/mp4", converted = true)
         } else {
@@ -83,14 +115,20 @@ object OutboundVideoPreparer {
     }
 
     /** Returns null on success, otherwise a short error description. */
-    private suspend fun transcodeToH264Aac(context: Context, src: File, dest: File): String? =
+    private suspend fun transcodeToH264Aac(context: Context, src: File, dest: File, downscale: Boolean): String? =
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine<String?> { cont ->
                 runCatching { dest.delete() }
                 val transformer = try {
+                    val encoderFactory = DefaultEncoderFactory.Builder(context)
+                        .setRequestedVideoEncoderSettings(
+                            VideoEncoderSettings.Builder().setBitrate(TARGET_VIDEO_BITRATE).build()
+                        )
+                        .build()
                     Transformer.Builder(context)
                         .setVideoMimeType(MimeTypes.VIDEO_H264)
                         .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                        .setEncoderFactory(encoderFactory)
                         .addListener(object : Transformer.Listener {
                             override fun onCompleted(composition: Composition, exportResult: ExportResult) {
                                 if (cont.isActive) cont.resume(null)
@@ -110,8 +148,14 @@ object OutboundVideoPreparer {
                     return@suspendCancellableCoroutine
                 }
                 try {
-                    val edited = EditedMediaItem.Builder(MediaItem.fromUri(android.net.Uri.fromFile(src))).build()
-                    val composition = Composition.Builder(listOf(EditedMediaItemSequence(listOf(edited))))
+                    val itemBuilder = EditedMediaItem.Builder(MediaItem.fromUri(android.net.Uri.fromFile(src)))
+                    if (downscale) {
+                        // Only used when the short side is above 1080, so this never upscales.
+                        itemBuilder.setEffects(
+                            Effects(emptyList(), listOf(Presentation.createForShortSide(VideoSendPolicy.MAX_SHORT_SIDE_PX)))
+                        )
+                    }
+                    val composition = Composition.Builder(listOf(EditedMediaItemSequence(listOf(itemBuilder.build()))))
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
                         .build()
                     transformer.start(composition, dest.absolutePath)
@@ -120,7 +164,10 @@ object OutboundVideoPreparer {
                     return@suspendCancellableCoroutine
                 }
                 cont.invokeOnCancellation {
-                    Handler(Looper.getMainLooper()).post { runCatching { transformer.cancel() } }
+                    Handler(Looper.getMainLooper()).post {
+                        runCatching { transformer.cancel() }
+                        runCatching { dest.delete() }
+                    }
                 }
             }
         }

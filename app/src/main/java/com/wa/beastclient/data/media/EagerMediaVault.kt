@@ -209,6 +209,11 @@ object EagerMediaVault {
                 BitmapFactory.Options().apply { inSampleSize = sample }
             ) ?: return@runCatching false
             val upright = applyExifOrientation(decoded, exif)
+            if (upright === decoded) {
+                // Rotation failed (e.g. out of memory): keep the original file and its tag untouched.
+                decoded.recycle()
+                return@runCatching false
+            }
             val tmp = File(file.parentFile, "${file.name}.rot.tmp")
             val ok = try {
                 FileOutputStream(tmp).use { out -> upright.compress(Bitmap.CompressFormat.JPEG, 95, out) }
@@ -219,8 +224,10 @@ object EagerMediaVault {
                 tmp.delete()
                 return@runCatching false
             }
-            tmp.copyTo(file, overwrite = true)
-            tmp.delete()
+            if (!tmp.renameTo(file)) {
+                tmp.copyTo(file, overwrite = true)
+                tmp.delete()
+            }
             true
         }.getOrDefault(false)
     }

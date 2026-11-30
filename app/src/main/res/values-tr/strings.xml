@@ -239,4 +239,6 @@
     <!-- Giden video dönüştürme (#285) -->
     <string name="video_optimizing">Video gönderim için hazırlanıyor…</string>
     <string name="video_sent_as_file">Bu video dönüştürülemedi, dosya olarak gönderiliyor</string>
+
+    <string name="video_viewonce_failed">Bu video dönüştürülemedi, bu yüzden tek seferlik gönderilmedi.</string>
 </resources>

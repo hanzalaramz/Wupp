@@ -49,3 +49,28 @@ class VideoSendPolicyTest {
         assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(probe(container = "", ext = "mkv")))
     }
 }
+
+class VideoSendPolicyLimitsTest {
+    private fun probe(short: Int = 0, fps: Int = 0) =
+        VideoProbe("video/mp4", "mp4", "video/avc", "audio/mp4a-latm", false, short, fps)
+
+    @Test
+    fun `1080p 30fps is sent as is`() =
+        assertEquals(VideoSendAction.SEND_AS_IS, VideoSendPolicy.decide(probe(1080, 30)))
+
+    @Test
+    fun `unknown size and fps are sent as is`() =
+        assertEquals(VideoSendAction.SEND_AS_IS, VideoSendPolicy.decide(probe(0, 0)))
+
+    @Test
+    fun `4k is transcoded and downscaled`() {
+        assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(probe(2160, 30)))
+        org.junit.Assert.assertTrue(VideoSendPolicy.needsDownscale(probe(2160, 30)))
+    }
+
+    @Test
+    fun `60fps is transcoded without downscale`() {
+        assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(probe(1080, 60)))
+        org.junit.Assert.assertFalse(VideoSendPolicy.needsDownscale(probe(1080, 60)))
+    }
+}

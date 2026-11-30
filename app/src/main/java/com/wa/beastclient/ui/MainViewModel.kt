@@ -67,6 +67,7 @@ import com.wa.beastclient.ui.components.StagedOutboundMedia
 import com.wa.beastclient.ui.components.probeVideoMetadata
 import com.wa.beastclient.ui.theme.LocaleHelper
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -1800,55 +1801,129 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         stageMediaForPreview(uri, fallbackMimeType)
     }
 
+    /** What to hand to the sender for one outgoing video (or any media). */
+    private class OutboundSendPlan(
+        val file: File,
+        val mimeType: String,
+        val forceDocument: Boolean = false,
+        /** Original staged file that was replaced by a converted copy (safe to delete after sending). */
+        val replacedOriginal: File? = null
+    )
+
     /**
-     * Makes sure a staged video is H.264/AAC MP4 before sending (#285). Returns the file and mime
-     * to send; if conversion fails the original goes out as a plain file, with a toast.
+     * Makes sure a video is H.264/AAC MP4 before sending (#285). Returns null when the send must be
+     * aborted (view-once video that could not be converted: never downgrade it to a normal file).
+     * If conversion fails otherwise, the original goes out as a plain file, with a toast.
      */
-    private suspend fun prepareStagedForSend(
-        staged: StagedOutboundMedia,
-        qualityMode: OutboundQualityMode
-    ): Pair<File, String> {
-        if (!staged.isVideo || qualityMode == OutboundQualityMode.GIF) return staged.file to staged.mimeType
-        val needsWork = withContext(Dispatchers.IO) {
-            val probe = OutboundVideoPreparer.probe(staged.file, staged.mimeType)
-            VideoSendPolicy.decide(probe) == VideoSendAction.TRANSCODE
+    private suspend fun planOutboundSend(
+        file: File,
+        mimeType: String,
+        isVideo: Boolean,
+        isViewOnce: Boolean
+    ): OutboundSendPlan? {
+        if (!isVideo) return OutboundSendPlan(file, mimeType)
+        val probe = withContext(Dispatchers.IO) { OutboundVideoPreparer.probe(file, mimeType) }
+        if (VideoSendPolicy.decide(probe) == VideoSendAction.TRANSCODE) {
+            showToast(appContext.getString(com.wa.beastclient.R.string.video_optimizing))
         }
-        if (needsWork) showToast(appContext.getString(com.wa.beastclient.R.string.video_optimizing))
-        val prepared = runCatching {
-            OutboundVideoPreparer.prepare(appContext, staged.file, staged.mimeType)
-        }.getOrElse { OutboundVideoResult.SendAsDocument(staged.file, it.message.orEmpty()) }
+        val prepared = try {
+            OutboundVideoPreparer.prepare(appContext, file, probe)
+        } catch (e: CancellationException) {
+            throw e
+        } catch (t: Throwable) {
+            OutboundVideoResult.SendAsDocument(file, t.message.orEmpty())
+        }
         return when (prepared) {
-            is OutboundVideoResult.Ready -> prepared.file to prepared.mimeType
+            is OutboundVideoResult.Ready ->
+                OutboundSendPlan(prepared.file, prepared.mimeType, replacedOriginal = if (prepared.converted) file else null)
             is OutboundVideoResult.SendAsDocument -> {
-                showToast(appContext.getString(com.wa.beastclient.R.string.video_sent_as_file))
-                prepared.file to "application/octet-stream"
+                if (isViewOnce) {
+                    showToast(appContext.getString(com.wa.beastclient.R.string.video_viewonce_failed))
+                    null
+                } else {
+                    showToast(appContext.getString(com.wa.beastclient.R.string.video_sent_as_file))
+                    OutboundSendPlan(
+                        file = withContext(Dispatchers.IO) { renameForDocumentSend(file, mimeType) },
+                        mimeType = mimeType,
+                        forceDocument = true
+                    )
+                }
             }
         }
     }
 
+    /** Gives a document-fallback video a readable name like video_20261201_101500.mp4. */
+    private fun renameForDocumentSend(file: File, mimeType: String): File {
+        val ext = when {
+            mimeType.contains("mp4", ignoreCase = true) -> "mp4"
+            mimeType.contains("quicktime", ignoreCase = true) -> "mov"
+            else -> file.extension.ifBlank { "mp4" }
+        }
+        val stamp = java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+        val target = File(file.parentFile, "video_$stamp.$ext")
+        if (target.exists()) return file
+        // Copy (not rename): the same staged file may still be needed for other chats.
+        return runCatching { file.copyTo(target) }.getOrDefault(file)
+    }
+
+    private suspend fun sendStagedMediaNow(
+        chatJid: String,
+        staged: StagedOutboundMedia,
+        caption: String,
+        qualityMode: OutboundQualityMode,
+        isViewOnce: Boolean,
+        allowUnsavedColdStart: Boolean,
+        cleanupStaged: Boolean
+    ) {
+        val plan = planOutboundSend(staged.file, staged.mimeType, staged.isVideo, isViewOnce) ?: return
+        WaRealtimeService.sendMediaMessage(
+            context = appContext,
+            chatJid = chatJid,
+            sourceFile = plan.file,
+            mimeType = plan.mimeType,
+            caption = caption,
+            qualityMode = qualityMode,
+            isVoiceNote = false,
+            durationSec = staged.durationSec,
+            isViewOnce = isViewOnce,
+            allowUnsavedColdStart = allowUnsavedColdStart,
+            forceDocument = plan.forceDocument
+        ).onSuccess {
+            if (cleanupStaged) plan.replacedOriginal?.let { runCatching { it.delete() } }
+        }.onFailure { err ->
+            showToast(err.message ?: "Media send failed")
+        }
+    }
+
+    /**
+     * [cleanupStaged] deletes the original staged copy after a converted video was sent. Pass false
+     * when the same staged file is sent to several chats, except for the last one.
+     */
     fun sendStagedMedia(
         chatJid: String,
         staged: StagedOutboundMedia,
         caption: String,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean = false,
+        allowUnsavedColdStart: Boolean = false,
+        cleanupStaged: Boolean = true
+    ) {
+        viewModelScope.launch {
+            sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart, cleanupStaged)
+        }
+    }
+
+    /** Sends several staged items one after another so chat order matches selection order. */
+    fun sendStagedMediaBatch(
+        chatJid: String,
+        items: List<Pair<StagedOutboundMedia, String>>,
+        qualityMode: OutboundQualityMode,
+        isViewOnce: Boolean = false,
         allowUnsavedColdStart: Boolean = false
     ) {
         viewModelScope.launch {
-            val (sendFile, sendMime) = prepareStagedForSend(staged, qualityMode)
-            WaRealtimeService.sendMediaMessage(
-                context = appContext,
-                chatJid = chatJid,
-                sourceFile = sendFile,
-                mimeType = sendMime,
-                caption = caption,
-                qualityMode = qualityMode,
-                isVoiceNote = false,
-                durationSec = staged.durationSec,
-                isViewOnce = isViewOnce,
-                allowUnsavedColdStart = allowUnsavedColdStart
-            ).onFailure { err ->
-                showToast(err.message ?: "Media send failed")
+            for ((staged, caption) in items) {
+                sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart, true)
             }
         }
     }
@@ -1863,20 +1938,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val staged = stageMediaForPreview(uri, mimeType) ?: return@launch
-            val (sendFile, sendMime) = prepareStagedForSend(staged, qualityMode)
-            WaRealtimeService.sendMediaMessage(
-                context = appContext,
-                chatJid = chatJid,
-                sourceFile = sendFile,
-                mimeType = sendMime,
-                caption = caption,
-                qualityMode = qualityMode,
-                isVoiceNote = false,
-                durationSec = staged.durationSec,
-                allowUnsavedColdStart = allowUnsavedColdStart
-            ).onFailure { err ->
-                showToast(err.message ?: "Media send failed")
-            }
+            sendStagedMediaNow(chatJid, staged, caption, qualityMode, false, allowUnsavedColdStart, true)
         }
     }
 
@@ -1914,11 +1976,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 showToast("GIF file not found")
                 return@launch
             }
+            // GIF clips that are HEVC or otherwise unsupported go through the same conversion.
+            val plan = planOutboundSend(gifMp4File, "video/mp4", isVideo = true, isViewOnce = false) ?: return@launch
             WaRealtimeService.sendMediaMessage(
                 context = appContext,
                 chatJid = chatJid,
-                sourceFile = gifMp4File,
-                mimeType = "video/mp4",
+                sourceFile = plan.file,
+                mimeType = plan.mimeType,
+                forceDocument = plan.forceDocument,
                 caption = caption,
                 qualityMode = OutboundQualityMode.GIF,
                 isVoiceNote = false,

@@ -2330,6 +2330,8 @@ fn resolve_outbound_media_type(
 
     let media_type = if is_voice_note {
         MediaType::Ptt
+    } else if mode_clean == "forcedocument" {
+        MediaType::Document
     } else if is_gif_out {
         MediaType::Gif
     } else if is_sticker_out
@@ -2394,6 +2396,9 @@ mod tests {
 
         let (mt_vid, _, _) = resolve_outbound_media_type("video/mp4", "clip", "original", false, false);
         assert!(matches!(mt_vid, MediaType::Video));
+        let (mt_forced, _, _) =
+            resolve_outbound_media_type("video/mp4", "", "forcedocument", false, false);
+        assert!(matches!(mt_forced, MediaType::Document));
 
         let (mt_vo, vo, _) = resolve_outbound_media_type("image/jpeg", "", "hd:viewonce", false, false);
         assert!(matches!(mt_vo, MediaType::Image));

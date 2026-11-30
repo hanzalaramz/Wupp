@@ -569,7 +569,9 @@ class MainActivity : FragmentActivity() {
                                                     chatJid = targetJid,
                                                     staged = staged,
                                                     caption = data.text.orEmpty(),
-                                                    qualityMode = com.wa.beastclient.data.media.OutboundQualityMode.STANDARD
+                                                    qualityMode = com.wa.beastclient.data.media.OutboundQualityMode.STANDARD,
+                                                    // Same staged file goes to every chat; conversions run in order, so only the last cleans up.
+                                                    cleanupStaged = targetJid == targetJids.last()
                                                 )
                                             }
                                         }
