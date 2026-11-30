@@ -42,6 +42,8 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.R
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 private val PRESET_REACTION_EMOJIS = listOf(
     "👍", "❤️", "😂", "😮", "😢", "🙏", "😊",
@@ -91,7 +93,7 @@ fun ReactionEmojiCustomizerDialog(
             Text(
                 text = stringResource(R.string.reaction_dialog_title),
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
@@ -99,7 +101,7 @@ fun ReactionEmojiCustomizerDialog(
                 Text(
                     text = stringResource(R.string.reaction_dialog_subtitle, selectedSlot + 1),
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp
+                    fontSize = WuppTextSize.BodySmall
                 )
 
                 Row(
@@ -127,7 +129,7 @@ fun ReactionEmojiCustomizerDialog(
                         ) {
                             Text(
                                 text = emoji,
-                                fontSize = 19.sp,
+                                fontSize = WuppTextSize.Headline,
                                 textAlign = TextAlign.Center
                             )
                         }
@@ -154,7 +156,7 @@ fun ReactionEmojiCustomizerDialog(
                             Text(
                                 text = stringResource(R.string.reaction_custom_hint),
                                 color = colors.textSecondary,
-                                fontSize = 12.sp
+                                fontSize = WuppTextSize.Label
                             )
                         },
                         colors = OutlinedTextFieldDefaults.colors(
@@ -163,7 +165,7 @@ fun ReactionEmojiCustomizerDialog(
                             focusedTextColor = colors.textPrimary,
                             unfocusedTextColor = colors.textPrimary
                         ),
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.fillMaxWidth()
                     )
                 }
@@ -171,7 +173,7 @@ fun ReactionEmojiCustomizerDialog(
                 Text(
                     text = stringResource(R.string.reaction_presets_label),
                     color = colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.Medium
                 )
 
@@ -185,7 +187,7 @@ fun ReactionEmojiCustomizerDialog(
                         Box(
                             modifier = Modifier
                                 .size(36.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .background(
                                     if (active) colors.accentGreen.copy(alpha = 0.18f)
                                     else colors.pillInactiveBg
@@ -193,12 +195,12 @@ fun ReactionEmojiCustomizerDialog(
                                 .border(
                                     width = if (active) 1.dp else 0.5.dp,
                                     color = if (active) colors.accentGreen else colors.divider,
-                                    shape = RoundedCornerShape(10.dp)
+                                    shape = RoundedCornerShape(WuppRadius.Medium)
                                 )
                                 .clickable { assignEmoji(emoji) },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(text = emoji, fontSize = 18.sp)
+                            Text(text = emoji, fontSize = WuppTextSize.TitleLarge)
                         }
                     }
                 }
@@ -216,7 +218,7 @@ fun ReactionEmojiCustomizerDialog(
                     Text(
                         text = stringResource(R.string.reaction_reset_defaults),
                         color = colors.accentGreen,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.SemiBold
                     )
                 }

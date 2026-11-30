@@ -6,7 +6,7 @@ import kotlin.math.pow
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
-class WhatsAppThemeContrastTest {
+class WuppThemeContrastTest {
     private fun srgbChannelLuminance(c: Int): Double {
         val v = c / 255.0
         return if (v <= 0.03928) v / 12.92 else ((v + 0.055) / 1.055).pow(2.4)
@@ -30,15 +30,15 @@ class WhatsAppThemeContrastTest {
     @Test
     fun allThemeAccentAndBrightColorsMeetWcagAaWithContrastingContentColor() {
         val whiteLum = 1.0
-        val darkInkLum = relativeLuminance(0xFF0B141A)
+        val darkInkLum = relativeLuminance(0xFF0C1317)
 
         val paletteColors = listOf(
-            "Dark accentGreen" to 0xFF00A884L,
-            "Dark brightGreen" to 0xFF25D366L,
-            "Light accentGreen" to 0xFF008069L,
-            "Light brightGreen" to 0xFF1DAA61L,
+            "Dark accentGreen" to 0xFF0FA58AL,
+            "Dark brightGreen" to 0xFF2BC46DL,
+            "Light accentGreen" to 0xFF0A7D68L,
+            "Light brightGreen" to 0xFF22A464L,
             "AMOLED accentGreen" to 0xFF00C49AL,
-            "AMOLED brightGreen" to 0xFF25D366L,
+            "AMOLED brightGreen" to 0xFF2BC46DL,
             "Aurora accentGreen" to 0xFF00E5B8L,
             "Aurora brightGreen" to 0xFF3DF5C8L,
             "Synthwave accentGreen" to 0xFFF43F5EL,

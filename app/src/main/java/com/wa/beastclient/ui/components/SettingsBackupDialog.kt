@@ -57,6 +57,10 @@ import com.wa.beastclient.ui.theme.contrastingContentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 /**
  * Export the current settings as a JSON file (or copy the JSON), and import settings
@@ -144,10 +148,10 @@ fun SettingsBackupDialog(
             ) {
                 Icon(Icons.Rounded.ImportExport, contentDescription = null, tint = colors.brightGreen)
                 Text(
-                    text = "Export / Import Settings",
+                    text = stringResource(R.string.ui_settings_backup_export_import_settings),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
             }
         },
@@ -157,10 +161,10 @@ fun SettingsBackupDialog(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = "Save your current settings as a JSON file, or load settings from one. " +
+                    text = stringResource(R.string.ui_settings_backup_save_your_current_settings_as) +
                         "Your app lock PIN, vault lock, wallpapers, fonts and per-chat settings are not included.",
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     lineHeight = 17.sp
                 )
 
@@ -171,12 +175,12 @@ fun SettingsBackupDialog(
                 ) {
                     OutlinedButton(
                         onClick = { saveLauncher.launch(SettingsBackupManager.suggestedFileName()) },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.SaveAs, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save file", fontSize = 13.sp)
+                        Text(stringResource(R.string.ui_settings_backup_save_file), fontSize = WuppTextSize.BodySmall)
                     }
                     OutlinedButton(
                         onClick = {
@@ -185,12 +189,12 @@ fun SettingsBackupDialog(
                             cm?.setPrimaryClip(ClipData.newPlainText("Wupp settings", json))
                             Toast.makeText(context, "Settings JSON copied", Toast.LENGTH_SHORT).show()
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Copy JSON", fontSize = 13.sp)
+                        Text(stringResource(R.string.ui_settings_backup_copy_json), fontSize = WuppTextSize.BodySmall)
                     }
                 }
 
@@ -202,12 +206,12 @@ fun SettingsBackupDialog(
                         errorText = null
                         openLauncher.launch(arrayOf("application/json", "text/*", "application/octet-stream"))
                     },
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(WuppRadius.Medium),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Rounded.FileOpen, contentDescription = null, modifier = Modifier.size(16.dp))
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("Choose JSON file", fontSize = 13.sp)
+                    Text(stringResource(R.string.ui_settings_backup_choose_json_file), fontSize = WuppTextSize.BodySmall)
                 }
 
                 OutlinedTextField(
@@ -216,9 +220,9 @@ fun SettingsBackupDialog(
                         pastedJson = it.take(SettingsBackupFormat.MAX_INPUT_CHARS + 1)
                         errorText = null
                     },
-                    label = { Text("Or paste settings JSON") },
-                    placeholder = { Text("{ \"format\": \"wupp-settings\", ... }") },
-                    textStyle = TextStyle(fontFamily = mono, fontSize = 11.sp, color = colors.textPrimary),
+                    label = { Text(stringResource(R.string.ui_settings_backup_or_paste_settings_json)) },
+                    placeholder = { Text(stringResource(R.string.ui_settings_backup_format_wupp_settings)) },
+                    textStyle = TextStyle(fontFamily = mono, fontSize = WuppTextSize.Caption, color = colors.textPrimary),
                     minLines = 4,
                     maxLines = 8,
                     modifier = Modifier
@@ -233,24 +237,24 @@ fun SettingsBackupDialog(
                         containerColor = colors.brightGreen,
                         contentColor = colors.brightGreen.contrastingContentColor()
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(WuppRadius.Medium),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Rounded.ContentPaste, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Import pasted JSON", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_settings_backup_import_pasted_json), fontWeight = FontWeight.SemiBold)
                 }
 
                 errorText?.let { msg ->
                     Surface(
                         color = colors.antiDeleteRed.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
                             text = msg,
                             color = colors.antiDeleteRed,
-                            fontSize = 12.5.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
@@ -260,7 +264,7 @@ fun SettingsBackupDialog(
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.brightGreen)
+                Text(stringResource(R.string.common_close), color = colors.brightGreen)
             }
         }
     )
@@ -271,10 +275,10 @@ fun SettingsBackupDialog(
             containerColor = colors.elevatedBar,
             title = {
                 Text(
-                    text = "Replace your settings?",
+                    text = stringResource(R.string.ui_settings_backup_replace_your_settings),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
             },
             text = {
@@ -291,7 +295,7 @@ fun SettingsBackupDialog(
                         if (from.isNotBlank()) append("\n\n$from")
                     },
                     color = colors.textSecondary,
-                    fontSize = 14.sp,
+                    fontSize = WuppTextSize.Body,
                     lineHeight = 20.sp
                 )
             },
@@ -311,12 +315,12 @@ fun SettingsBackupDialog(
                         errorText = err.message ?: "Import failed"
                     }
                 }) {
-                    Text("Replace", color = colors.brightGreen, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_settings_backup_replace), color = colors.brightGreen, fontWeight = FontWeight.SemiBold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { pendingBackup = null }) {
-                    Text("Cancel", color = colors.textSecondary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
         )
@@ -330,7 +334,7 @@ private fun SectionLabel(text: String) {
         text = text,
         color = colors.textPrimary,
         fontWeight = FontWeight.SemiBold,
-        fontSize = 14.sp
+        fontSize = WuppTextSize.Body
     )
 }
 

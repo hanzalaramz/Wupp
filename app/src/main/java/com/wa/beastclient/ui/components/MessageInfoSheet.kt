@@ -56,6 +56,10 @@ import com.wa.beastclient.ui.theme.WaColors
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
@@ -113,16 +117,16 @@ internal fun MessageInfoSheet(
                     modifier = Modifier.size(20.dp)
                 )
                 Text(
-                    text = "Message info",
+                    text = stringResource(R.string.ui_message_info_message_info),
                     fontWeight = FontWeight.Bold,
                     color = colors.textPrimary,
-                    fontSize = 18.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
             }
 
             // Message Summary Card
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(WuppRadius.Large),
                 color = colors.appSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -156,7 +160,7 @@ internal fun MessageInfoSheet(
                             text = senderLabel,
                             color = colors.accentGreen,
                             fontWeight = FontWeight.SemiBold,
-                            fontSize = 13.5.sp,
+                            fontSize = WuppTextSize.Body,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
@@ -165,9 +169,9 @@ internal fun MessageInfoSheet(
                             text = msg.msgType.uppercase(),
                             color = colors.textSecondary,
                             fontFamily = mono,
-                            fontSize = 11.sp,
+                            fontSize = WuppTextSize.Caption,
                             modifier = Modifier
-                                .clip(RoundedCornerShape(6.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .background(colors.textSecondary.copy(alpha = 0.14f))
                                 .padding(horizontal = 6.dp, vertical = 2.dp)
                         )
@@ -178,7 +182,7 @@ internal fun MessageInfoSheet(
                         Text(
                             text = previewBody,
                             color = colors.textPrimary,
-                            fontSize = 14.sp,
+                            fontSize = WuppTextSize.Body,
                             maxLines = 4,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -208,9 +212,9 @@ internal fun MessageInfoSheet(
                                 Text(
                                     text = badge,
                                     color = colors.textSecondary,
-                                    fontSize = 11.sp,
+                                    fontSize = WuppTextSize.Caption,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(6.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.Small))
                                         .background(colors.textSecondary.copy(alpha = 0.12f))
                                         .padding(horizontal = 6.dp, vertical = 2.dp)
                                 )
@@ -222,7 +226,7 @@ internal fun MessageInfoSheet(
 
             // Delivery & Read Status Card
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(WuppRadius.Large),
                 color = colors.appSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -324,16 +328,16 @@ internal fun MessageInfoSheet(
                         )
                         HorizontalDivider(color = colors.textSecondary.copy(alpha = 0.12f))
                         Text(
-                            text = "Group Per-Participant Receipts",
+                            text = stringResource(R.string.ui_message_info_receipts_by_member),
                             fontWeight = FontWeight.SemiBold,
                             color = colors.textPrimary,
-                            fontSize = 13.5.sp
+                            fontSize = WuppTextSize.Body
                         )
                         if (effectiveGroupReceipts.isEmpty()) {
                             Text(
-                                text = "No individual receipts recorded for this message yet.",
+                                text = stringResource(R.string.ui_message_info_no_individual_receipts_recorded_for),
                                 color = colors.textSecondary,
-                                fontSize = 13.sp
+                                fontSize = WuppTextSize.BodySmall
                             )
                         } else {
                             Column(
@@ -370,7 +374,7 @@ internal fun MessageInfoSheet(
                                             Text(
                                                 text = resolved.primary,
                                                 color = colors.textPrimary,
-                                                fontSize = 13.5.sp,
+                                                fontSize = WuppTextSize.Body,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -381,7 +385,7 @@ internal fun MessageInfoSheet(
                                                 Text(
                                                     text = resolved.secondaryPhone,
                                                     color = colors.textSecondary,
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = WuppTextSize.Label,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -392,7 +396,7 @@ internal fun MessageInfoSheet(
                                             text = "${r.status} · ${formatMessageClock(r.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour)}",
                                             color = if (rRank >= 3) colors.blueTick else colors.textSecondary,
                                             fontFamily = mono,
-                                            fontSize = 12.sp
+                                            fontSize = WuppTextSize.Label
                                         )
                                     }
                                 }
@@ -404,7 +408,7 @@ internal fun MessageInfoSheet(
 
             // Technical Metadata Card
             Surface(
-                shape = RoundedCornerShape(14.dp),
+                shape = RoundedCornerShape(WuppRadius.Large),
                 color = colors.appSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -417,15 +421,15 @@ internal fun MessageInfoSheet(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "Message ID",
+                            text = stringResource(R.string.ui_message_info_message_id),
                             color = colors.textSecondary,
-                            fontSize = 11.sp
+                            fontSize = WuppTextSize.Caption
                         )
                         Text(
                             text = msg.id,
                             color = colors.textPrimary,
                             fontFamily = mono,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
                         )
@@ -434,7 +438,7 @@ internal fun MessageInfoSheet(
                                 text = msg.mimeType,
                                 color = colors.textSecondary,
                                 fontFamily = mono,
-                                fontSize = 11.sp
+                                fontSize = WuppTextSize.Caption
                             )
                         }
                     }
@@ -486,7 +490,7 @@ private fun MessageReceiptRow(
             Text(
                 text = label,
                 color = colors.textPrimary,
-                fontSize = 14.sp,
+                fontSize = WuppTextSize.Body,
                 fontWeight = FontWeight.Medium
             )
         }
@@ -494,7 +498,7 @@ private fun MessageReceiptRow(
             text = value,
             color = colors.textSecondary,
             fontFamily = mono,
-            fontSize = 12.5.sp
+            fontSize = WuppTextSize.BodySmall
         )
     }
 }

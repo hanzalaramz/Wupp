@@ -52,6 +52,9 @@ import java.util.Date
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
 
 fun formatDeletedLabel(
     deletedAtMs: Long,
@@ -76,13 +79,13 @@ fun DeletedTimestampBadge(
     val use24Hour = LocalWuppUse24Hour.current
     Row(
         modifier = modifier
-            .background(colors.antiDeleteRed.copy(alpha = 0.16f), RoundedCornerShape(6.dp))
+            .background(colors.antiDeleteRed.copy(alpha = 0.16f), RoundedCornerShape(WuppRadius.Small))
             .padding(horizontal = 7.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Icon(
-            painter = painterResource(R.drawable.vec_ic_delete_sweep),
+            painter = painterResource(R.drawable.ic_delete_sweep),
             contentDescription = "Anti-Deleted",
             tint = colors.antiDeleteRed,
             modifier = Modifier.size(13.dp)
@@ -95,7 +98,7 @@ fun DeletedTimestampBadge(
                 use24Hour = use24Hour
             ),
             color = colors.antiDeleteRed,
-            fontSize = 11.sp,
+            fontSize = WuppTextSize.Caption,
             fontWeight = FontWeight.SemiBold,
             fontFamily = mono,
             maxLines = 1,
@@ -271,20 +274,20 @@ fun MessageMetaCluster(
         if (isEphemeral) {
             Text(
                 text = "⏳",
-                fontSize = 10.5.sp,
+                fontSize = WuppTextSize.Caption,
                 color = colors.accentGreen
             )
         }
         if (isEdited) {
             Text(
-                text = "Edited",
-                fontSize = 11.5.sp,
+                text = stringResource(R.string.ui_chat_peek_popup_edited),
+                fontSize = WuppTextSize.Label,
                 color = secondary
             )
         }
         Text(
             text = timeText,
-            fontSize = 12.sp,
+            fontSize = WuppTextSize.Label,
             color = secondary
         )
         if (isFromMe) {
@@ -302,10 +305,10 @@ fun DeliveryTickIcon(
 ) {
     val colors = LocalWaColors.current
     val (resId, tint) = when (status.uppercase()) {
-        "READ", "PLAYED" -> R.drawable.msg_status_client_received to colors.blueTick
-        "DELIVERED" -> R.drawable.msg_status_client_received to mutedColor
-        "SENT", "LOCAL_SENT" -> R.drawable.msg_status_server_receive to mutedColor
-        else -> R.drawable.msg_status_client to mutedColor
+        "READ", "PLAYED" -> R.drawable.ic_msg_delivered to colors.blueTick
+        "DELIVERED" -> R.drawable.ic_msg_delivered to mutedColor
+        "SENT", "LOCAL_SENT" -> R.drawable.ic_msg_sent to mutedColor
+        else -> R.drawable.ic_msg_pending to mutedColor
     }
     Image(
         painter = painterResource(resId),

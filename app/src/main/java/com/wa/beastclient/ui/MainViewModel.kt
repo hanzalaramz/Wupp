@@ -876,6 +876,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         StealthMatrixManager.updateConfig { it.copy(bubbleCornerRadiusDp = radiusDp.coerceIn(4, 24)) }
     }
 
+    fun setBubbleTails(enabled: Boolean) {
+        StealthMatrixManager.updateConfig { it.copy(bubbleTails = enabled) }
+    }
+
     fun setCustomBubbleColors(outgoingArgb: Long, incomingArgb: Long) {
         StealthMatrixManager.updateConfig {
             it.copy(

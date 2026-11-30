@@ -69,7 +69,7 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.R
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.media.VoiceNotePlaybackManager
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
@@ -84,6 +84,7 @@ import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.pow
 import kotlin.math.sin
+import com.wa.beastclient.ui.theme.WuppTextSize
 
 private const val VOICE_WAVEFORM_BARS = 42
 
@@ -382,7 +383,7 @@ fun VoiceNoteBubble(
                                 2 -> "2×"
                                 else -> "1×"
                             },
-                            fontSize = 11.5.sp,
+                            fontSize = WuppTextSize.Label,
                             fontWeight = FontWeight.Bold,
                             fontFamily = mono,
                             color = colors.textPrimary
@@ -405,7 +406,7 @@ fun VoiceNoteBubble(
                             .takeIf { it.isNotBlank() && !it.startsWith("+") && it.first().isLetter() }
                             ?.take(1)
                             ?.uppercase()
-                        WhatsAppAvatar(
+                        ContactAvatar(
                             jid = if (msg.isFromMe) "" else msg.senderJid,
                             avatarPath = avatarPath,
                             isGroup = false,
@@ -421,13 +422,13 @@ fun VoiceNoteBubble(
                             contentAlignment = Alignment.Center
                         ) {
                             Image(
-                                painter = painterResource(R.drawable.msg_status_mic),
+                                painter = painterResource(R.drawable.ic_msg_voice),
                                 contentDescription = null,
                                 colorFilter = ColorFilter.tint(bubbleSurfaceColor),
                                 modifier = Modifier.size(18.dp)
                             )
                             Image(
-                                painter = painterResource(R.drawable.msg_status_mic),
+                                painter = painterResource(R.drawable.ic_msg_voice),
                                 contentDescription = null,
                                 colorFilter = ColorFilter.tint(micTint),
                                 modifier = Modifier.size(15.dp)
@@ -643,7 +644,7 @@ fun VoiceNoteBubble(
                     val durationText = "%d:%02d".format(shownSec / 60, shownSec % 60)
                     Text(
                         text = durationText,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         color = if (isScrubbing) {
                             colors.brightGreen
                         } else if (msg.isFromMe && colors.isDark) {

@@ -55,6 +55,10 @@ import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.theme.WaColors
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 data class InAppContactItem(
     val displayName: String,
@@ -245,7 +249,7 @@ fun InAppContactPickerSheet(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevatedBar,
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(WuppRadius.XLarge),
         title = {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -254,15 +258,15 @@ fun InAppContactPickerSheet(
             ) {
                 Column {
                     Text(
-                        text = "Share Contact",
+                        text = stringResource(R.string.ui_contact_sharing_helper_share_contact),
                         color = colors.textPrimary,
                         fontWeight = FontWeight.Bold,
-                        fontSize = 18.sp
+                        fontSize = WuppTextSize.TitleLarge
                     )
                     Text(
                         text = if (isLoading) "Loading contacts..." else "${filteredContacts.size} contacts",
                         color = colors.textSecondary,
-                        fontSize = 12.sp
+                        fontSize = WuppTextSize.Label
                     )
                 }
                 IconButton(onClick = onDismiss) {
@@ -287,9 +291,9 @@ fun InAppContactPickerSheet(
                     onValueChange = { query = it },
                     placeholder = {
                         Text(
-                            text = "Search name or number...",
+                            text = stringResource(R.string.ui_in_app_contact_picker_search_name_or_number),
                             color = colors.textSecondary.copy(alpha = 0.7f),
-                            fontSize = 14.sp
+                            fontSize = WuppTextSize.Body
                         )
                     },
                     leadingIcon = {
@@ -322,14 +326,14 @@ fun InAppContactPickerSheet(
                         focusedContainerColor = colors.appSurface,
                         unfocusedContainerColor = colors.appSurface
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(WuppRadius.Medium),
                     modifier = Modifier.fillMaxWidth()
                 )
 
                 // Optional permission prompt banner if READ_CONTACTS is missing
                 if (!hasReadContacts) {
                     Surface(
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         color = colors.accentGreen.copy(alpha = 0.1f),
                         modifier = Modifier
                             .fillMaxWidth()
@@ -340,9 +344,9 @@ fun InAppContactPickerSheet(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Text(
-                                text = "Tap to include phonebook contacts",
+                                text = stringResource(R.string.ui_in_app_contact_picker_tap_to_include_phonebook_contacts),
                                 color = colors.accentGreen,
-                                fontSize = 12.sp,
+                                fontSize = WuppTextSize.Label,
                                 fontWeight = FontWeight.Medium,
                                 modifier = Modifier.weight(1f)
                             )
@@ -367,7 +371,7 @@ fun InAppContactPickerSheet(
                                 Text(
                                     text = if (query.isBlank()) "No contacts found" else "No matching contacts",
                                     color = colors.textSecondary,
-                                    fontSize = 14.sp
+                                    fontSize = WuppTextSize.Body
                                 )
                             }
                         }
@@ -380,7 +384,7 @@ fun InAppContactPickerSheet(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .clickable {
                                     val phones = if (item.allPhones.isNotEmpty()) {
                                         item.allPhones
@@ -419,7 +423,7 @@ fun InAppContactPickerSheet(
                                             text = initial.uppercase(),
                                             color = colors.accentGreen,
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 16.sp
+                                            fontSize = WuppTextSize.Title
                                         )
                                     } else {
                                         Icon(
@@ -439,7 +443,7 @@ fun InAppContactPickerSheet(
                                     text = item.displayName,
                                     color = colors.textPrimary,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.5.sp,
+                                    fontSize = WuppTextSize.BodyLarge,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -455,7 +459,7 @@ fun InAppContactPickerSheet(
                                 Text(
                                     text = subtitle,
                                     color = colors.textSecondary,
-                                    fontSize = 12.sp,
+                                    fontSize = WuppTextSize.Label,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
@@ -469,9 +473,9 @@ fun InAppContactPickerSheet(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(WuppRadius.Medium)
             ) {
-                Text(text = "Cancel", color = colors.textSecondary)
+                Text(text = stringResource(R.string.common_cancel), color = colors.textSecondary)
             }
         }
     )

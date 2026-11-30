@@ -76,6 +76,8 @@ import java.io.File
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 private val DOC_EXTENSIONS = setOf(
     "pdf", "doc", "docx", "xls", "xlsx", "ppt", "pptx",
@@ -429,7 +431,7 @@ fun DocumentMessageCard(
     Column(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(WuppRadius.Medium))
             .background(colors.quotedBg)
             .combinedClickable(
                 onClick = onClick,
@@ -456,7 +458,7 @@ fun DocumentMessageCard(
             Box(
                 modifier = Modifier
                     .size(38.dp)
-                    .clip(RoundedCornerShape(10.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Medium))
                     .background(badgeColor.copy(alpha = 0.16f)),
                 contentAlignment = Alignment.Center
             ) {
@@ -474,7 +476,7 @@ fun DocumentMessageCard(
                 Text(
                     text = titleText,
                     color = colors.textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = WuppTextSize.Body,
                     fontWeight = FontWeight.Medium,
                     lineHeight = 18.sp,
                     maxLines = 2,
@@ -484,7 +486,7 @@ fun DocumentMessageCard(
                 Text(
                     text = metaLine,
                     color = if (errorMsg != null && !isDownloading && !hasLocalFile) colors.warningAmber else colors.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = WuppTextSize.Label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -532,7 +534,7 @@ fun DocumentMessageCard(
             Text(
                 text = captionText,
                 color = colors.textPrimary,
-                fontSize = 13.5.sp,
+                fontSize = WuppTextSize.Body,
                 lineHeight = 18.sp,
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
             )
@@ -591,7 +593,7 @@ fun InAppPdfViewerDialog(
                     Text(
                         text = title,
                         color = Color.White,
-                        fontSize = 15.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -600,7 +602,7 @@ fun InAppPdfViewerDialog(
                         Text(
                             text = "$pageCount ${if (pageCount == 1) "page" else "pages"} · PDF",
                             color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 12.sp
+                            fontSize = WuppTextSize.Label
                         )
                     }
                 }
@@ -608,7 +610,7 @@ fun InAppPdfViewerDialog(
 
             if (holder == null || pageCount <= 0) {
                 Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Unable to preview PDF", color = Color.White.copy(alpha = 0.7f))
+                    Text(stringResource(R.string.ui_document_message_card_unable_to_preview_pdf), color = Color.White.copy(alpha = 0.7f))
                 }
             } else {
                 LazyColumn(
@@ -643,14 +645,14 @@ fun InAppPdfViewerDialog(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .aspectRatio(aspect)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Small))
                             )
                         } else {
                             Box(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(260.dp)
-                                    .clip(RoundedCornerShape(8.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Small))
                                     .background(Color(0xFF1A1A1A))
                             )
                         }

@@ -38,6 +38,8 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.core.calling.CallPhase
 import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 /**
  * Floating banner displayed across HomeScreen and ChatScreen while a call is running minimized,
@@ -62,9 +64,9 @@ fun ActiveCallFloatingBar(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 12.dp, vertical = 6.dp)
-                .clip(RoundedCornerShape(16.dp))
+                .clip(RoundedCornerShape(WuppRadius.Large))
                 .background(Color(0xFF0E4D3B))
-                .border(1.dp, Color(0x5525D366), RoundedCornerShape(16.dp))
+                .border(1.dp, Color(0x552BC46D), RoundedCornerShape(WuppRadius.Large))
                 .clickable { CallStateManager.launchCallActivity(context) }
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -78,13 +80,13 @@ fun ActiveCallFloatingBar(
                     modifier = Modifier
                         .size(9.dp)
                         .clip(CircleShape)
-                        .background(Color(0xFF25D366))
+                        .background(Color(0xFF2BC46D))
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
                     text = "${callState.peerName.ifBlank { "Call" }} · ${callState.statusText.ifBlank { "Active" }}",
                     color = Color.White,
-                    fontSize = 13.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold,
                     fontFamily = if (callState.phase == CallPhase.ACTIVE) mono else null,
                     maxLines = 1,

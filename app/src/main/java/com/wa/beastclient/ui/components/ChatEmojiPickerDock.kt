@@ -111,6 +111,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 /**
  * Inserts [insert] into [current] at the active selection range (replacing any selected text)
@@ -216,9 +218,9 @@ fun ChatEmojiPickerDock(
     val latestOnCreateSticker by rememberUpdatedState(onCreateSticker)
 
     val dockBg = if (colors.isDark) Color(0xFF0B141B) else Color(0xFFFFFFFF)
-    val barBg = if (colors.isDark) Color(0xFF121B22) else Color(0xFFF0F2F5)
-    val pillBg = if (colors.isDark) Color(0xFF1F2C34) else Color(0xFFE9EDEF)
-    val pillActiveBg = if (colors.isDark) Color(0xFF2A3942) else Color.White
+    val barBg = if (colors.isDark) Color(0xFF121B22) else Color(0xFFF1F3F5)
+    val pillBg = if (colors.isDark) Color(0xFF202B32) else Color(0xFFE8ECEE)
+    val pillActiveBg = if (colors.isDark) Color(0xFF2B3840) else Color.White
     val greenAccent = colors.accentGreen
     val scope = rememberCoroutineScope()
 
@@ -294,7 +296,7 @@ fun ChatEmojiPickerDock(
                     onValueChange = { searchQuery = it },
                     textStyle = TextStyle(
                         color = colors.textPrimary,
-                        fontSize = 15.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.Normal
                     ),
                     cursorBrush = SolidColor(greenAccent),
@@ -311,7 +313,7 @@ fun ChatEmojiPickerDock(
                                         DockTab.STICKER -> stringResource(R.string.chat_sticker_search_hint)
                                     },
                                     color = colors.textSecondary.copy(alpha = 0.6f),
-                                    fontSize = 14.5.sp
+                                    fontSize = WuppTextSize.BodyLarge
                                 )
                             }
                             innerTextField()
@@ -349,9 +351,9 @@ fun ChatEmojiPickerDock(
 
                 // Center: WhatsApp 3-Segment Stadium Pill [ 😊 | GIF | 📑 ]
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(WuppRadius.XLarge),
                     color = pillBg,
-                    border = BorderStroke(0.7.dp, Color(0x1F8696A0)),
+                    border = BorderStroke(0.7.dp, Color(0x1F8A979F)),
                     modifier = Modifier.height(35.dp)
                 ) {
                     Row(
@@ -364,7 +366,7 @@ fun ChatEmojiPickerDock(
                             modifier = Modifier
                                 .height(31.dp)
                                 .width(50.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Large))
                                 .background(if (isEmojiSelected) pillActiveBg else Color.Transparent)
                                 .clickable { selectedTab = DockTab.EMOJI },
                             contentAlignment = Alignment.Center
@@ -385,7 +387,7 @@ fun ChatEmojiPickerDock(
                             modifier = Modifier
                                 .height(31.dp)
                                 .width(50.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Large))
                                 .background(if (isGifSelected) pillActiveBg else Color.Transparent)
                                 .clickable { selectedTab = DockTab.GIF },
                             contentAlignment = Alignment.Center
@@ -393,7 +395,7 @@ fun ChatEmojiPickerDock(
                             Text(
                                 text = "GIF",
                                 fontWeight = FontWeight.Bold,
-                                fontSize = 11.5.sp,
+                                fontSize = WuppTextSize.Label,
                                 color = if (isGifSelected) {
                                     if (colors.isDark) Color.White else greenAccent
                                 } else colors.textSecondary
@@ -406,7 +408,7 @@ fun ChatEmojiPickerDock(
                             modifier = Modifier
                                 .height(31.dp)
                                 .width(50.dp)
-                                .clip(RoundedCornerShape(16.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Large))
                                 .background(if (isStickerSelected) pillActiveBg else Color.Transparent)
                                 .clickable { selectedTab = DockTab.STICKER },
                             contentAlignment = Alignment.Center
@@ -432,7 +434,7 @@ fun ChatEmojiPickerDock(
                         Box(
                             modifier = Modifier
                                 .size(38.dp)
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .semantics {
                                     contentDescription = "Backspace"
                                     role = Role.Button
@@ -559,15 +561,15 @@ fun ChatEmojiPickerDock(
                             items(reactionTags) { tag ->
                                 val isTagActive = activeTag == tag
                                 Surface(
-                                    shape = RoundedCornerShape(16.dp),
+                                    shape = RoundedCornerShape(WuppRadius.Large),
                                     color = if (isTagActive) greenAccent else pillBg,
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(16.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.Large))
                                         .clickable { activeTag = tag }
                                 ) {
                                     Text(
                                         text = tag,
-                                        fontSize = 12.5.sp,
+                                        fontSize = WuppTextSize.BodySmall,
                                         fontWeight = if (isTagActive) FontWeight.SemiBold else FontWeight.Normal,
                                         color = if (isTagActive) Color.White else colors.textPrimary,
                                         modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp)
@@ -598,7 +600,7 @@ fun ChatEmojiPickerDock(
                                         Text(
                                             text = "GIF",
                                             fontWeight = FontWeight.Bold,
-                                            fontSize = 18.sp,
+                                            fontSize = WuppTextSize.TitleLarge,
                                             color = greenAccent
                                         )
                                     }
@@ -607,14 +609,14 @@ fun ChatEmojiPickerDock(
                                 Text(
                                     text = "GIFs for \"$activeTag\"",
                                     color = colors.textPrimary,
-                                    fontSize = 15.sp,
+                                    fontSize = WuppTextSize.BodyLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
                                 Spacer(modifier = Modifier.height(6.dp))
                                 Text(
-                                    text = "Tap search to find animated GIFs from the web",
+                                    text = stringResource(R.string.ui_chat_emoji_picker_dock_tap_search_to_find_animated),
                                     color = colors.textSecondary,
-                                    fontSize = 13.sp,
+                                    fontSize = WuppTextSize.BodySmall,
                                     textAlign = TextAlign.Center
                                 )
                             }
@@ -705,7 +707,7 @@ fun ChatEmojiPickerDock(
                                         Text(
                                             text = CustomStickerStore.PACK_NAME,
                                             color = colors.accentGreen,
-                                            fontSize = 13.sp,
+                                            fontSize = WuppTextSize.BodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(start = 4.dp, top = 8.dp, bottom = 4.dp)
                                         )
@@ -744,7 +746,7 @@ fun ChatEmojiPickerDock(
                                         Text(
                                             text = stringResource(R.string.chat_sticker_favorites_title),
                                             color = colors.textSecondary,
-                                            fontSize = 13.sp,
+                                            fontSize = WuppTextSize.BodySmall,
                                             fontWeight = FontWeight.SemiBold,
                                             modifier = Modifier.padding(start = 4.dp, top = 10.dp, bottom = 4.dp)
                                         )
@@ -773,7 +775,7 @@ fun ChatEmojiPickerDock(
                                             Text(
                                                 text = CuppyPackManager.PACK_NAME,
                                                 color = colors.textSecondary,
-                                                fontSize = 13.sp,
+                                                fontSize = WuppTextSize.BodySmall,
                                                 fontWeight = FontWeight.SemiBold,
                                                 modifier = Modifier.weight(1f)
                                             )
@@ -824,7 +826,7 @@ fun ChatEmojiPickerDock(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(if (isRecentActive) (if (colors.isDark) Color(0xFF2A3942) else Color(0xFFD9DCE0)) else Color.Transparent),
+                                        .background(if (isRecentActive) (if (colors.isDark) Color(0xFF2B3840) else Color(0xFFD9DCE0)) else Color.Transparent),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -859,7 +861,7 @@ fun ChatEmojiPickerDock(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(if (isFavActive) (if (colors.isDark) Color(0xFF2A3942) else Color(0xFFD9DCE0)) else Color.Transparent),
+                                        .background(if (isFavActive) (if (colors.isDark) Color(0xFF2B3840) else Color(0xFFD9DCE0)) else Color.Transparent),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -892,7 +894,7 @@ fun ChatEmojiPickerDock(
                                     modifier = Modifier
                                         .size(36.dp)
                                         .clip(CircleShape)
-                                        .background(if (isCuppyActive) (if (colors.isDark) Color(0xFF2A3942) else Color(0xFFD9DCE0)) else Color.Transparent),
+                                        .background(if (isCuppyActive) (if (colors.isDark) Color(0xFF2B3840) else Color(0xFFD9DCE0)) else Color.Transparent),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
@@ -935,14 +937,14 @@ fun ChatEmojiPickerDock(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { contextStickerItem = null }) {
-                    Text("Close", color = greenAccent)
+                    Text(stringResource(R.string.common_close), color = greenAccent)
                 }
             },
             title = {
                 Text(
-                    text = "Sticker Options",
+                    text = stringResource(R.string.ui_chat_emoji_picker_dock_sticker_options),
                     color = colors.textPrimary,
-                    fontSize = 17.sp,
+                    fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.SemiBold
                 )
             },
@@ -958,7 +960,7 @@ fun ChatEmojiPickerDock(
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable {
                                     latestOnToggleFav(item)
                                     contextStickerItem = null
@@ -980,14 +982,14 @@ fun ChatEmojiPickerDock(
                                     stringResource(R.string.chat_sticker_add_favorite)
                                 },
                                 color = colors.textPrimary,
-                                fontSize = 15.sp
+                                fontSize = WuppTextSize.BodyLarge
                             )
                         }
 
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable {
                                     latestOnStickerSelected(item)
                                     contextStickerItem = null
@@ -1005,14 +1007,14 @@ fun ChatEmojiPickerDock(
                             Text(
                                 text = stringResource(R.string.chat_sticker_send),
                                 color = colors.textPrimary,
-                                fontSize = 15.sp
+                                fontSize = WuppTextSize.BodyLarge
                             )
                         }
                     } else if (item is CustomStickerItem) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable {
                                     latestOnSendCustom(item)
                                     contextStickerItem = null
@@ -1030,13 +1032,13 @@ fun ChatEmojiPickerDock(
                             Text(
                                 text = stringResource(R.string.chat_sticker_send),
                                 color = colors.textPrimary,
-                                fontSize = 15.sp
+                                fontSize = WuppTextSize.BodyLarge
                             )
                         }
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable {
                                     latestOnDeleteCustom(item)
                                     contextStickerItem = null
@@ -1052,16 +1054,16 @@ fun ChatEmojiPickerDock(
                             )
                             Spacer(modifier = Modifier.width(14.dp))
                             Text(
-                                text = "Delete custom sticker",
+                                text = stringResource(R.string.ui_chat_emoji_picker_dock_delete_custom_sticker),
                                 color = colors.antiDeleteRed,
-                                fontSize = 15.sp
+                                fontSize = WuppTextSize.BodyLarge
                             )
                         }
                     } else if (item is BuiltinSticker) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .clickable {
                                     latestOnSendBuiltin(item)
                                     contextStickerItem = null
@@ -1079,7 +1081,7 @@ fun ChatEmojiPickerDock(
                             Text(
                                 text = stringResource(R.string.chat_sticker_send),
                                 color = colors.textPrimary,
-                                fontSize = 15.sp
+                                fontSize = WuppTextSize.BodyLarge
                             )
                         }
                     }
@@ -1101,7 +1103,7 @@ private fun CreateStickerActionTile(
     Box(
         modifier = Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(WuppRadius.Medium))
             .background(if (colors.isDark) Color(0xFF141D22) else Color(0xFFF2F5F7))
             .clickable(onClick = onClick)
             .padding(4.dp),
@@ -1129,7 +1131,7 @@ private fun CreateStickerActionTile(
             Text(
                 text = stringResource(R.string.chat_sticker_create_title),
                 color = colors.accentGreen,
-                fontSize = 11.sp,
+                fontSize = WuppTextSize.Caption,
                 fontWeight = FontWeight.Medium,
                 textAlign = TextAlign.Center,
                 lineHeight = 13.sp,
@@ -1157,7 +1159,7 @@ private fun StickerPickerGridItem(
     Box(
         modifier = Modifier
             .aspectRatio(1f)
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(WuppRadius.Small))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -1175,7 +1177,7 @@ private fun StickerPickerGridItem(
                     Box(
                         modifier = Modifier
                             .fillMaxSize()
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Small))
                             .background(colors.incomingBubble.copy(alpha = 0.35f))
                     )
                 }
@@ -1184,7 +1186,7 @@ private fun StickerPickerGridItem(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .clip(RoundedCornerShape(8.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Small))
                     .background(colors.incomingBubble.copy(alpha = 0.35f))
             )
         }

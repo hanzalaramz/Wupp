@@ -87,6 +87,10 @@ import com.wa.beastclient.domain.appearance.HomeSurfaceTone
 import com.wa.beastclient.domain.appearance.moveSectionInOrder
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.contrastingContentColor
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 /**
  * Original geometric Wupp rounded emblem (squircle + twin rounded wave stroke).
@@ -173,21 +177,21 @@ fun HomeAppearanceSheet(
                     )
                     Column {
                         Text(
-                            text = "Home appearance",
+                            text = stringResource(R.string.ui_home_appearance_home_appearance),
                             color = colors.textPrimary,
-                            fontSize = 18.sp,
+                            fontSize = WuppTextSize.TitleLarge,
                             fontWeight = FontWeight.Bold
                         )
                         Text(
                             text = "${cfg.layoutPreset.label} preset · live preview",
                             color = colors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = WuppTextSize.Label
                         )
                     }
                 }
                 OutlinedButton(
                     onClick = { HomeAppearanceManager.resetCurrentLayout() },
-                    shape = RoundedCornerShape(14.dp)
+                    shape = RoundedCornerShape(WuppRadius.Large)
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.RestartAlt,
@@ -195,7 +199,7 @@ fun HomeAppearanceSheet(
                         modifier = Modifier.size(16.dp)
                     )
                     Spacer(modifier = Modifier.width(5.dp))
-                    Text("Reset", fontSize = 12.5.sp)
+                    Text(stringResource(R.string.common_reset), fontSize = WuppTextSize.BodySmall)
                 }
             }
 
@@ -219,12 +223,12 @@ fun HomeAppearanceSheet(
                     )
                     Box(
                         modifier = Modifier
-                            .clip(RoundedCornerShape(16.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Large))
                             .background(bg)
                             .border(
                                 1.dp,
                                 if (active) accent else colors.divider,
-                                RoundedCornerShape(16.dp)
+                                RoundedCornerShape(WuppRadius.Large)
                             )
                             .clickable { selectedCategory = idx }
                             .padding(horizontal = 13.dp, vertical = 7.dp)
@@ -232,7 +236,7 @@ fun HomeAppearanceSheet(
                         Text(
                             text = label,
                             color = if (active) accent else colors.textSecondary,
-                            fontSize = 12.5.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium
                         )
                     }
@@ -241,7 +245,7 @@ fun HomeAppearanceSheet(
 
             // Control Panel
             Surface(
-                shape = RoundedCornerShape(18.dp),
+                shape = RoundedCornerShape(WuppRadius.XLarge),
                 color = colors.appSurface,
                 modifier = Modifier.fillMaxWidth()
             ) {
@@ -264,13 +268,13 @@ fun HomeAppearanceSheet(
             Button(
                 onClick = onDismiss,
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(WuppRadius.Large),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = cfg.accentStyle.resolve(colors.isDark),
                     contentColor = cfg.accentStyle.resolve(colors.isDark).contrastingContentColor()
                 )
             ) {
-                Text("Done", fontWeight = FontWeight.SemiBold)
+                Text(stringResource(R.string.common_done), fontWeight = FontWeight.SemiBold)
             }
         }
     }
@@ -294,9 +298,9 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(22.dp))
+            .clip(RoundedCornerShape(WuppRadius.XXLarge))
             .background(previewSurface)
-            .border(1.dp, colors.divider, RoundedCornerShape(22.dp))
+            .border(1.dp, colors.divider, RoundedCornerShape(WuppRadius.XXLarge))
             .padding(12.dp)
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -309,9 +313,9 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Text(
-                            text = "Chats",
+                            text = stringResource(R.string.nav_chats),
                             color = colors.textPrimary,
-                            fontSize = 18.sp,
+                            fontSize = WuppTextSize.TitleLarge,
                             fontWeight = FontWeight.ExtraBold
                         )
                         if (cfg.newChatButtonStyle == HomeNewChatStyle.TOP_BAR_ONLY ||
@@ -348,7 +352,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                             Text(
                                 text = "Wupp",
                                 color = colors.textPrimary,
-                                fontSize = 15.5.sp,
+                                fontSize = WuppTextSize.Title,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -381,9 +385,9 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                                     .background(accent)
                             )
                             Text(
-                                text = "Chats",
+                                text = stringResource(R.string.nav_chats),
                                 color = colors.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -408,7 +412,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                         Row(
                             modifier = Modifier
                                 .fillMaxWidth()
-                                .clip(RoundedCornerShape(10.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .background(colors.elevatedBar)
                                 .padding(horizontal = 8.dp, vertical = 5.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -420,7 +424,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(12.dp)
                             )
-                            Text("Search", color = colors.textSecondary, fontSize = 10.5.sp)
+                            Text(stringResource(R.string.ui_home_appearance_search), color = colors.textSecondary, fontSize = WuppTextSize.Caption)
                         }
                     }
                     HomeSectionKind.FILTER_CHIPS -> if (cfg.showFilterChips) {
@@ -428,19 +432,19 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                             listOf("All" to true, "Unread 3" to false, "Groups" to false).forEach { (lbl, act) ->
                                 Box(
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(10.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.Medium))
                                         .background(if (act) accent.copy(alpha = 0.18f) else Color.Transparent)
                                         .border(
                                             0.8.dp,
                                             if (act) accent else colors.divider,
-                                            RoundedCornerShape(10.dp)
+                                            RoundedCornerShape(WuppRadius.Medium)
                                         )
                                         .padding(horizontal = 7.dp, vertical = 2.dp)
                                 ) {
                                     Text(
                                         text = lbl,
                                         color = if (act) accent else colors.textSecondary,
-                                        fontSize = 9.5.sp,
+                                        fontSize = WuppTextSize.Micro,
                                         fontWeight = FontWeight.Medium
                                     )
                                 }
@@ -460,9 +464,9 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                                 modifier = Modifier.size(11.dp)
                             )
                             Text(
-                                text = "Archived",
+                                text = stringResource(R.string.home_archived_chats),
                                 color = colors.textSecondary,
-                                fontSize = 10.sp,
+                                fontSize = WuppTextSize.Micro,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -497,9 +501,9 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
 
             // Mini Bottom Bar
             val barShape = when (cfg.navBarStyle) {
-                HomeNavStyle.FLOATING_PILL -> RoundedCornerShape(16.dp)
-                HomeNavStyle.DOCKED_BAR -> RoundedCornerShape(8.dp)
-                HomeNavStyle.COMPACT_ICONS -> RoundedCornerShape(12.dp)
+                HomeNavStyle.FLOATING_PILL -> RoundedCornerShape(WuppRadius.Large)
+                HomeNavStyle.DOCKED_BAR -> RoundedCornerShape(WuppRadius.Small)
+                HomeNavStyle.COMPACT_ICONS -> RoundedCornerShape(WuppRadius.Medium)
             }
             Row(
                 modifier = Modifier
@@ -530,7 +534,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                             Text(
                                 text = label,
                                 color = if (idx == 0) accent else colors.textSecondary,
-                                fontSize = 8.5.sp
+                                fontSize = WuppTextSize.Micro
                             )
                         }
                     }
@@ -548,7 +552,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .padding(end = 6.dp, bottom = 36.dp)
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(accent)
                     .padding(horizontal = if (isExtended) 9.dp else 7.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -562,9 +566,9 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                 )
                 if (isExtended) {
                     Text(
-                        text = "New chat",
+                        text = stringResource(R.string.ui_home_appearance_new_chat),
                         color = accent.contrastingContentColor(),
-                        fontSize = 9.5.sp,
+                        fontSize = WuppTextSize.Micro,
                         fontWeight = FontWeight.SemiBold
                     )
                 }
@@ -590,7 +594,7 @@ private fun PreviewSampleRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(10.dp))
+            .clip(RoundedCornerShape(WuppRadius.Medium))
             .background(rowBg)
             .padding(horizontal = 6.dp, vertical = vPad),
         verticalAlignment = Alignment.CenterVertically
@@ -605,7 +609,7 @@ private fun PreviewSampleRow(
             Text(
                 text = name.take(1),
                 color = accent,
-                fontSize = 11.sp,
+                fontSize = WuppTextSize.Caption,
                 fontWeight = FontWeight.Bold
             )
         }
@@ -625,7 +629,7 @@ private fun PreviewSampleRow(
                 Text(
                     text = time,
                     color = if (unread > 0) accent else colors.textSecondary,
-                    fontSize = 9.5.sp
+                    fontSize = WuppTextSize.Micro
                 )
             }
             Row(
@@ -646,27 +650,27 @@ private fun PreviewSampleRow(
                     when (cfg.unreadBadgeStyle) {
                         HomeBadgeStyle.SOLID_PILL -> Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .background(accent)
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
                                 text = unread.toString(),
                                 color = accent.contrastingContentColor(),
-                                fontSize = 9.sp,
+                                fontSize = WuppTextSize.Micro,
                                 fontWeight = FontWeight.Bold
                             )
                         }
                         HomeBadgeStyle.SOFT_TINT -> Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(8.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Small))
                                 .background(accent.copy(alpha = 0.18f))
                                 .padding(horizontal = 5.dp, vertical = 1.dp)
                         ) {
                             Text(
                                 text = unread.toString(),
                                 color = accent,
-                                fontSize = 9.sp,
+                                fontSize = WuppTextSize.Micro,
                                 fontWeight = FontWeight.Bold
                             )
                         }
@@ -688,9 +692,9 @@ private fun LayoutPresetControls(cfg: HomeAppearanceConfig) {
     val colors = LocalWaColors.current
     val accent = cfg.accentStyle.resolve(colors.isDark)
     Text(
-        text = "Choose a Home layout",
+        text = stringResource(R.string.ui_home_appearance_choose_a_home_layout),
         color = colors.textPrimary,
-        fontSize = 14.sp,
+        fontSize = WuppTextSize.Body,
         fontWeight = FontWeight.SemiBold
     )
     HomeLayoutPreset.entries.forEach { preset ->
@@ -698,12 +702,12 @@ private fun LayoutPresetControls(cfg: HomeAppearanceConfig) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(14.dp))
+                .clip(RoundedCornerShape(WuppRadius.Large))
                 .background(if (selected) accent.copy(alpha = 0.14f) else colors.elevatedBar)
                 .border(
                     1.2.dp,
                     if (selected) accent else colors.divider,
-                    RoundedCornerShape(14.dp)
+                    RoundedCornerShape(WuppRadius.Large)
                 )
                 .clickable { HomeAppearanceManager.applyLayoutPreset(preset) }
                 .padding(horizontal = 12.dp, vertical = 10.dp),
@@ -714,13 +718,13 @@ private fun LayoutPresetControls(cfg: HomeAppearanceConfig) {
                 Text(
                     text = preset.label,
                     color = if (selected) accent else colors.textPrimary,
-                    fontSize = 14.sp,
+                    fontSize = WuppTextSize.Body,
                     fontWeight = FontWeight.Bold
                 )
                 Text(
                     text = preset.subtitle,
                     color = colors.textSecondary,
-                    fontSize = 12.sp
+                    fontSize = WuppTextSize.Label
                 )
             }
             if (selected) {
@@ -739,7 +743,7 @@ private fun LayoutPresetControls(cfg: HomeAppearanceConfig) {
 private fun ColorControls(cfg: HomeAppearanceConfig) {
     val colors = LocalWaColors.current
     val activeAccent = cfg.accentStyle.resolve(colors.isDark)
-    Text("Accent tint", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_accent_tint), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         HomeAccentStyle.entries.forEach { style ->
             val swatch = style.resolve(colors.isDark)
@@ -769,7 +773,7 @@ private fun ColorControls(cfg: HomeAppearanceConfig) {
         }
     }
 
-    Text("Unread badge", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_unread_badge), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
         options = HomeBadgeStyle.entries.map { it to it.label },
         selected = cfg.unreadBadgeStyle,
@@ -777,7 +781,7 @@ private fun ColorControls(cfg: HomeAppearanceConfig) {
         onSelect = { style -> HomeAppearanceManager.update { it.copy(unreadBadgeStyle = style) } }
     )
 
-    Text("Surface tone", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_surface_tone), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
         options = HomeSurfaceTone.entries.map { it to it.label },
         selected = cfg.surfaceTone,
@@ -795,8 +799,8 @@ private fun TypographyControls(cfg: HomeAppearanceConfig) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text("Chat title size", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-        Text("${(cfg.titleScale * 100).toInt()}%", color = accent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.ui_home_appearance_chat_title_size), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
+        Text("${(cfg.titleScale * 100).toInt()}%", color = accent, fontSize = WuppTextSize.BodySmall, fontWeight = FontWeight.Bold)
     }
     Slider(
         value = cfg.titleScale,
@@ -809,8 +813,8 @@ private fun TypographyControls(cfg: HomeAppearanceConfig) {
         modifier = Modifier.fillMaxWidth(),
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
-        Text("Message preview size", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
-        Text("${(cfg.subtitleScale * 100).toInt()}%", color = accent, fontSize = 12.5.sp, fontWeight = FontWeight.Bold)
+        Text(stringResource(R.string.ui_home_appearance_message_preview_size), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
+        Text("${(cfg.subtitleScale * 100).toInt()}%", color = accent, fontSize = WuppTextSize.BodySmall, fontWeight = FontWeight.Bold)
     }
     Slider(
         value = cfg.subtitleScale,
@@ -833,7 +837,7 @@ private fun ChatRowControls(cfg: HomeAppearanceConfig) {
     val colors = LocalWaColors.current
     val accent = cfg.accentStyle.resolve(colors.isDark)
 
-    Text("Row spacing", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_row_spacing), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
         options = HomeRowDensity.entries.map { it to it.label },
         selected = cfg.rowDensity,
@@ -841,7 +845,7 @@ private fun ChatRowControls(cfg: HomeAppearanceConfig) {
         onSelect = { density -> HomeAppearanceManager.update { it.copy(rowDensity = density) } }
     )
 
-    Text("Avatar size", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_avatar_size), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
         options = listOf(42 to "Small", 48 to "Medium", 54 to "Large"),
         selected = cfg.avatarSizeDp,
@@ -849,7 +853,7 @@ private fun ChatRowControls(cfg: HomeAppearanceConfig) {
         onSelect = { size -> HomeAppearanceManager.update { it.copy(avatarSizeDp = size) } }
     )
 
-    Text("Preview lines", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_preview_lines), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
         options = listOf(1 to "1 line", 2 to "2 lines"),
         selected = cfg.previewMaxLines,
@@ -871,12 +875,12 @@ private fun SectionOrderControls(cfg: HomeAppearanceConfig) {
     val colors = LocalWaColors.current
     val accent = cfg.accentStyle.resolve(colors.isDark)
 
-    Text("Section order", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_section_order), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     cfg.sectionOrder.forEachIndexed { idx, section ->
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(RoundedCornerShape(12.dp))
+                .clip(RoundedCornerShape(WuppRadius.Medium))
                 .background(colors.elevatedBar)
                 .padding(horizontal = 12.dp, vertical = 6.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -885,7 +889,7 @@ private fun SectionOrderControls(cfg: HomeAppearanceConfig) {
             Text(
                 text = "${idx + 1}. ${section.label}",
                 color = colors.textPrimary,
-                fontSize = 13.sp,
+                fontSize = WuppTextSize.BodySmall,
                 fontWeight = FontWeight.Medium
             )
             Row {
@@ -944,7 +948,7 @@ private fun NavAndNewChatControls(cfg: HomeAppearanceConfig) {
     val colors = LocalWaColors.current
     val accent = cfg.accentStyle.resolve(colors.isDark)
 
-    Text("Navigation bar", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_navigation_bar), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
         options = HomeNavStyle.entries.map { it to it.label },
         selected = cfg.navBarStyle,
@@ -960,7 +964,7 @@ private fun NavAndNewChatControls(cfg: HomeAppearanceConfig) {
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(showNavLabels = checked) } }
     )
 
-    Text("New-chat button", color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.SemiBold)
+    Text(stringResource(R.string.ui_home_appearance_new_chat_button), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
         options = HomeNewChatStyle.entries.map { it to it.label },
         selected = cfg.newChatButtonStyle,
@@ -999,12 +1003,12 @@ private fun <T> ChoiceChipRow(
             val isSelected = value == selected
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(14.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(if (isSelected) accent.copy(alpha = 0.18f) else colors.elevatedBar)
                     .border(
                         1.dp,
                         if (isSelected) accent else colors.divider,
-                        RoundedCornerShape(14.dp)
+                        RoundedCornerShape(WuppRadius.Large)
                     )
                     .clickable { onSelect(value) }
                     .padding(horizontal = 12.dp, vertical = 7.dp)
@@ -1012,7 +1016,7 @@ private fun <T> ChoiceChipRow(
                 Text(
                     text = label,
                     color = if (isSelected) accent else colors.textSecondary,
-                    fontSize = 12.sp,
+                    fontSize = WuppTextSize.Label,
                     fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium
                 )
             }
@@ -1035,8 +1039,8 @@ private fun ToggleRow(
         horizontalArrangement = Arrangement.SpaceBetween
     ) {
         Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
-            Text(text = title, color = colors.textPrimary, fontSize = 13.5.sp, fontWeight = FontWeight.Medium)
-            Text(text = subtitle, color = colors.textSecondary, fontSize = 11.5.sp)
+            Text(text = title, color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.Medium)
+            Text(text = subtitle, color = colors.textSecondary, fontSize = WuppTextSize.Label)
         }
         Switch(
             checked = checked,

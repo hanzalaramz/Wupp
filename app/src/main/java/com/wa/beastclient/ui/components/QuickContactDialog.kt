@@ -44,6 +44,8 @@ import androidx.compose.ui.window.Dialog
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.ui.theme.LocalWaColors
 import java.io.File
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 /**
  * Spring-animated 260.dp square WhatsApp Quick Contact preview modal triggered when tapping
@@ -101,7 +103,7 @@ fun QuickContactDialog(
             modifier = Modifier
                 .size(260.dp)
                 .scale(scale.value),
-            shape = RoundedCornerShape(14.dp),
+            shape = RoundedCornerShape(WuppRadius.Large),
             color = colors.elevatedBar,
             tonalElevation = 8.dp
         ) {
@@ -152,7 +154,7 @@ fun QuickContactDialog(
                         Text(
                             text = chat.name,
                             color = Color.White,
-                            fontSize = 16.sp,
+                            fontSize = WuppTextSize.Title,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1
                         )
@@ -169,7 +171,7 @@ fun QuickContactDialog(
                             Text(
                                 text = resolvedBio,
                                 color = Color.White.copy(alpha = 0.92f),
-                                fontSize = 11.5.sp,
+                                fontSize = WuppTextSize.Label,
                                 maxLines = 2
                             )
                         }

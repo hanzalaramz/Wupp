@@ -138,10 +138,14 @@ import com.wa.beastclient.core.calling.resolveEffectiveRemoteDisplayRotation
 import com.wa.beastclient.core.calling.shouldShowLocalPreviewAsPip
 import com.wa.beastclient.domain.stealth.CallPipTapAction
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
-import com.wa.beastclient.ui.screens.WhatsAppAvatar
+import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocaleHelper
-import com.wa.beastclient.ui.theme.WhatsAppTheme
+import com.wa.beastclient.ui.theme.WuppTheme
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 /**
  * Full-screen native Voice & Video call interface backed by `whatsapp-rust` VoIP pipelines.
@@ -283,7 +287,7 @@ class CallActivity : ComponentActivity() {
                 }
             }
 
-            WhatsAppTheme(
+            WuppTheme(
                 themeMode = stealth.themeMode,
                 accentColor = stealth.accentColor,
                 pureBlackOled = stealth.pureBlackOled,
@@ -297,7 +301,7 @@ class CallActivity : ComponentActivity() {
                 showSecondsInTimestamps = stealth.showSecondsInTimestamps,
                 use24HourFormat = StealthMatrixManager.is24HourEnabled(this, stealth.clockFormat),
                 chatFontScale = stealth.chatFontScale,
-                classicUi = stealth.classicWhatsAppLook,
+                classicUi = stealth.classicFlatLook,
                 assetManager = assets
             ) {
                 CallScreenContent(
@@ -567,12 +571,12 @@ private fun CallScreenContent(
             val pipCardModifier = pipPositionModifier
                 .size(width = pipWidthDp, height = pipHeightDp)
                 .scale(pipDragScale)
-                .clip(RoundedCornerShape(18.dp))
+                .clip(RoundedCornerShape(WuppRadius.XLarge))
                 .background(Color(0xFF101C22))
                 .border(
                     width = if (isDraggingPip) 2.dp else 1.5.dp,
                     color = Color.White.copy(alpha = if (isDraggingPip) 0.52f else 0.28f),
-                    shape = RoundedCornerShape(18.dp)
+                    shape = RoundedCornerShape(WuppRadius.XLarge)
                 )
                 .pointerInput(state.callId) {
                     detectDragGestures(
@@ -703,7 +707,7 @@ private fun CallScreenContent(
                             Text(
                                 text = state.peerName.ifBlank { "Peer" },
                                 color = Color.White,
-                                fontSize = 10.5.sp,
+                                fontSize = WuppTextSize.Caption,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -816,9 +820,9 @@ private fun CallScreenContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "You",
+                                text = stringResource(R.string.ui_call_you),
                                 color = Color.White,
-                                fontSize = 10.5.sp,
+                                fontSize = WuppTextSize.Caption,
                                 fontWeight = FontWeight.Medium
                             )
                         }
@@ -900,7 +904,7 @@ private fun CallScreenContent(
                                 Text(
                                     text = state.peerName.ifBlank { "Call" },
                                     color = Color.White,
-                                    fontSize = 16.sp,
+                                    fontSize = WuppTextSize.Title,
                                     fontWeight = FontWeight.Bold,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -908,7 +912,7 @@ private fun CallScreenContent(
                                 Text(
                                     text = state.statusText.ifBlank { "Connecting…" },
                                     color = if (state.phase == CallPhase.ACTIVE) accentGreen else Color(0xFFE0E7EB),
-                                    fontSize = 12.5.sp,
+                                    fontSize = WuppTextSize.BodySmall,
                                     fontFamily = mono,
                                     fontWeight = FontWeight.Medium
                                 )
@@ -917,7 +921,7 @@ private fun CallScreenContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.Large))
                                         .background(Color(0x66142026))
                                         .padding(horizontal = 10.dp, vertical = 4.dp)
                                 ) {
@@ -930,7 +934,7 @@ private fun CallScreenContent(
                                     Text(
                                         text = if (state.isVideo) "End-to-end encrypted video" else "End-to-end encrypted",
                                         color = Color(0xCCDAE5EA),
-                                        fontSize = 11.5.sp
+                                        fontSize = WuppTextSize.Label
                                     )
                                 }
                             }
@@ -946,7 +950,7 @@ private fun CallScreenContent(
                                     verticalAlignment = Alignment.CenterVertically,
                                     horizontalArrangement = Arrangement.spacedBy(5.dp),
                                     modifier = Modifier
-                                        .clip(RoundedCornerShape(14.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.Large))
                                         .background(Color(0xD9E53935))
                                         .padding(horizontal = 9.dp, vertical = 5.dp)
                                 ) {
@@ -959,7 +963,7 @@ private fun CallScreenContent(
                                     Text(
                                         text = formatCallTimer(state.recordingDurationSec),
                                         color = Color.White,
-                                        fontSize = 11.sp,
+                                        fontSize = WuppTextSize.Caption,
                                         fontFamily = mono,
                                         fontWeight = FontWeight.Bold
                                     )
@@ -1001,27 +1005,27 @@ private fun CallScreenContent(
                                 horizontalArrangement = Arrangement.SpaceBetween,
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clip(RoundedCornerShape(20.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.XLarge))
                                     .background(Color(0xEB152026))
-                                    .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(20.dp))
+                                    .border(1.dp, Color(0x38FFFFFF), RoundedCornerShape(WuppRadius.XLarge))
                                     .padding(horizontal = 16.dp, vertical = 10.dp)
                             ) {
                                 Text(
-                                    text = "Peer requested video",
+                                    text = stringResource(R.string.ui_call_peer_requested_video),
                                     color = Color.White,
-                                    fontSize = 13.5.sp,
+                                    fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier.weight(1f)
                                 )
                                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     OutlinedButton(onClick = onDeclineVideoUpgrade) {
-                                        Text("Voice", color = Color.White, fontSize = 12.sp)
+                                        Text(stringResource(R.string.ui_call_voice), color = Color.White, fontSize = WuppTextSize.Label)
                                     }
                                     Button(
                                         onClick = onAcceptVideoUpgrade,
                                         colors = ButtonDefaults.buttonColors(containerColor = accentGreen)
                                     ) {
-                                        Text("Switch", color = Color(0xFF0A1418), fontSize = 12.sp)
+                                        Text(stringResource(R.string.ui_call_switch), color = Color(0xFF0A1418), fontSize = WuppTextSize.Label)
                                     }
                                 }
                             }
@@ -1032,27 +1036,27 @@ private fun CallScreenContent(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clip(RoundedCornerShape(24.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.XXLarge))
                                         .background(Color(0xE0152026))
-                                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(24.dp))
+                                        .border(1.dp, Color(0x33FFFFFF), RoundedCornerShape(WuppRadius.XXLarge))
                                         .padding(20.dp)
                                 ) {
                                     Text(
                                         text = state.errorReason ?: "Couldn't connect call",
                                         color = Color(0xFFFF8A80),
-                                        fontSize = 14.sp,
+                                        fontSize = WuppTextSize.Body,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Spacer(modifier = Modifier.height(14.dp))
                                     Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                                         OutlinedButton(onClick = onDismissFailed) {
-                                            Text("Close", color = Color.White)
+                                            Text(stringResource(R.string.common_close), color = Color.White)
                                         }
                                         Button(
                                             onClick = onOpenOfficialWa,
                                             colors = ButtonDefaults.buttonColors(containerColor = accentGreen)
                                         ) {
-                                            Text("Open in Official App", color = Color(0xFF0A1418))
+                                            Text(stringResource(R.string.ui_call_open_in_official_app), color = Color(0xFF0A1418))
                                         }
                                     }
                                 }
@@ -1099,7 +1103,7 @@ private fun CallScreenContent(
                                     }
                                     if (state.canAnswerInApp && state.isVideo) {
                                         OutlinedButton(onClick = { onAnswer(true) }) {
-                                            Text("Answer audio only", color = Color.White, fontSize = 13.sp)
+                                            Text(stringResource(R.string.ui_call_answer_audio_only), color = Color.White, fontSize = WuppTextSize.BodySmall)
                                         }
                                     }
                                 }
@@ -1135,7 +1139,7 @@ private fun CallScreenContent(
                                             Text(
                                                 text = "${playing.emoji} · Tap to stop",
                                                 color = Color.White,
-                                                fontSize = 12.sp,
+                                                fontSize = WuppTextSize.Label,
                                                 fontWeight = FontWeight.Medium
                                             )
                                         }
@@ -1205,7 +1209,7 @@ private fun CallScreenContent(
                                             }
                                             if (canSwapViews) {
                                                 DropdownMenuItem(
-                                                    text = { Text("Swap main / mini view") },
+                                                    text = { Text(stringResource(R.string.ui_call_swap_main_mini_view)) },
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = Icons.Rounded.PictureInPictureAlt,
@@ -1240,7 +1244,7 @@ private fun CallScreenContent(
                                                     }
                                                 )
                                                 DropdownMenuItem(
-                                                    text = { Text("Rotate peer video (+90°)") },
+                                                    text = { Text(stringResource(R.string.ui_call_rotate_peer_video_90)) },
                                                     leadingIcon = {
                                                         Icon(
                                                             imageVector = Icons.Rounded.RotateRight,
@@ -1276,7 +1280,7 @@ private fun CallScreenContent(
                                                 )
                                             }
                                             DropdownMenuItem(
-                                                text = { Text("Minimize call") },
+                                                text = { Text(stringResource(R.string.ui_call_minimize_call)) },
                                                 leadingIcon = {
                                                     Icon(
                                                         imageVector = Icons.Rounded.CloseFullscreen,
@@ -1417,7 +1421,7 @@ private fun VoiceCallBackdropContent(
                         .background(accentColor.copy(alpha = 0.20f))
                 )
             }
-            WhatsAppAvatar(
+            ContactAvatar(
                 jid = state.peerJid.ifBlank { "call" },
                 avatarPath = state.peerAvatarPath,
                 isGroup = state.isGroup,
@@ -1429,7 +1433,7 @@ private fun VoiceCallBackdropContent(
             Text(
                 text = state.peerName.ifBlank { "Incoming Call" },
                 color = Color.White,
-                fontSize = 26.sp,
+                fontSize = WuppTextSize.Display,
                 fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -1438,8 +1442,8 @@ private fun VoiceCallBackdropContent(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "Started by ${state.senderName}",
-                    color = Color(0xCCD1D7DB),
-                    fontSize = 14.sp,
+                    color = Color(0xCCD0D6DA),
+                    fontSize = WuppTextSize.Body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -1447,16 +1451,16 @@ private fun VoiceCallBackdropContent(
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     text = "+${state.peerPhoneDigits}",
-                    color = Color(0xB3D1D7DB),
-                    fontSize = 14.sp,
+                    color = Color(0xB3D0D6DA),
+                    fontSize = WuppTextSize.Body,
                     fontFamily = mono
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
                 text = state.statusText.ifBlank { "Calling…" },
-                color = if (state.phase == CallPhase.ACTIVE) accentColor else Color(0xFFD1D7DB),
-                fontSize = 16.sp,
+                color = if (state.phase == CallPhase.ACTIVE) accentColor else Color(0xFFD0D6DA),
+                fontSize = WuppTextSize.Title,
                 fontWeight = FontWeight.Medium,
                 fontFamily = if (state.phase == CallPhase.ACTIVE) mono else null
             )
@@ -1491,7 +1495,7 @@ private fun CallRoundAction(
         Text(
             text = label,
             color = Color.White,
-            fontSize = 12.5.sp,
+            fontSize = WuppTextSize.BodySmall,
             fontWeight = FontWeight.Medium
         )
     }
@@ -1544,7 +1548,7 @@ private fun CallAudioEmojiTray(
             ) {
                 Text(
                     text = item.emoji,
-                    fontSize = 21.sp
+                    fontSize = WuppTextSize.Headline
                 )
             }
         }

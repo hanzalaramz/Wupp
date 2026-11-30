@@ -59,6 +59,10 @@ import com.wa.beastclient.ui.theme.contrastingContentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @Composable
 fun DiagnosticsLogsDialog(
@@ -123,10 +127,10 @@ fun DiagnosticsLogsDialog(
                     tint = if (hasCrash) colors.antiDeleteRed else colors.brightGreen
                 )
                 Text(
-                    text = "Diagnostics & Crash Logs",
+                    text = stringResource(R.string.ui_diagnostics_logs_diagnostics_crash_logs),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 18.sp
+                    fontSize = WuppTextSize.TitleLarge
                 )
             }
         },
@@ -135,22 +139,22 @@ fun DiagnosticsLogsDialog(
                 if (hasCrash) {
                     Surface(
                         color = colors.antiDeleteRed.copy(alpha = 0.14f),
-                        shape = RoundedCornerShape(10.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.fillMaxWidth()
                     ) {
                         Text(
-                            text = "Crash log recorded from a recent session. Share or save this file when reporting bugs.",
+                            text = stringResource(R.string.ui_diagnostics_logs_crash_log_recorded_from_a),
                             color = colors.antiDeleteRed,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             fontWeight = FontWeight.Medium,
                             modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp)
                         )
                     }
                 } else {
                     Text(
-                        text = "Rolling app, voice recorder, VoIP, and crash logs stored safely on your device.",
+                        text = stringResource(R.string.ui_diagnostics_logs_app_voice_recorder_call_and),
                         color = colors.textSecondary,
-                        fontSize = 12.5.sp
+                        fontSize = WuppTextSize.BodySmall
                     )
                 }
 
@@ -158,9 +162,9 @@ fun DiagnosticsLogsDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 180.dp, max = 300.dp)
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                         .background(if (colors.isDark) Color(0xFF0C1013) else colors.appSurface)
-                        .border(0.7.dp, colors.divider, RoundedCornerShape(12.dp))
+                        .border(0.7.dp, colors.divider, RoundedCornerShape(WuppRadius.Medium))
                         .verticalScroll(rememberScrollState())
                         .horizontalScroll(rememberScrollState())
                         .padding(10.dp)
@@ -169,7 +173,7 @@ fun DiagnosticsLogsDialog(
                         text = previewText,
                         color = colors.textPrimary,
                         fontFamily = mono,
-                        fontSize = 10.5.sp,
+                        fontSize = WuppTextSize.Caption,
                         lineHeight = 14.sp
                     )
                 }
@@ -192,23 +196,23 @@ fun DiagnosticsLogsDialog(
                                 }
                             }
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.Download, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save", fontSize = 13.sp)
+                        Text(stringResource(R.string.common_save), fontSize = WuppTextSize.BodySmall)
                     }
                     OutlinedButton(
                         onClick = {
                             saveAsLauncher.launch(AppLogManager.suggestedLogFileName())
                         },
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.weight(1f)
                     ) {
                         Icon(Icons.Rounded.SaveAs, contentDescription = null, modifier = Modifier.size(16.dp))
                         Spacer(modifier = Modifier.width(6.dp))
-                        Text("Save As", fontSize = 13.sp)
+                        Text(stringResource(R.string.ui_diagnostics_logs_save_as), fontSize = WuppTextSize.BodySmall)
                     }
                 }
 
@@ -234,18 +238,18 @@ fun DiagnosticsLogsDialog(
                         containerColor = colors.brightGreen,
                         contentColor = colors.brightGreen.contrastingContentColor()
                     ),
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(WuppRadius.Medium),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Icon(Icons.Rounded.Share, contentDescription = null, modifier = Modifier.size(17.dp))
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Share Log File", fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_diagnostics_logs_share_log_file), fontWeight = FontWeight.SemiBold)
                 }
             }
         },
         confirmButton = {
             TextButton(onClick = onDismiss) {
-                Text("Close", color = colors.brightGreen)
+                Text(stringResource(R.string.common_close), color = colors.brightGreen)
             }
         },
         dismissButton = {
@@ -257,7 +261,7 @@ fun DiagnosticsLogsDialog(
             }) {
                 Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.antiDeleteRed, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))
-                Text("Clear", color = colors.antiDeleteRed)
+                Text(stringResource(R.string.ui_diagnostics_logs_clear), color = colors.antiDeleteRed)
             }
         }
     )

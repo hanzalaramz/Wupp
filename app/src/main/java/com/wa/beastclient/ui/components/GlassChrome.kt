@@ -103,6 +103,7 @@ import kotlinx.coroutines.launch
 import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlin.math.sign
+import com.wa.beastclient.ui.theme.WuppTextSize
 
 internal enum class ChromeSurfaceStyle {
     LIQUID_GLASS,
@@ -785,7 +786,7 @@ fun WuppGlassNavBar(
                                         Text(
                                             text = if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString(),
                                             color = colors.brightGreen.contrastingContentColor(),
-                                            fontSize = 9.5.sp,
+                                            fontSize = WuppTextSize.Micro,
                                             fontWeight = FontWeight.Bold
                                         )
                                     }
@@ -1035,7 +1036,7 @@ fun WuppGlassNavBar(
                             selected && colors.isDark -> Color.White
                             selected -> colors.accentGreen
                             colors.isDark -> Color.White.copy(alpha = 0.86f)
-                            else -> Color(0xFF1F2C34).copy(alpha = 0.78f)
+                            else -> Color(0xFF202B32).copy(alpha = 0.78f)
                         },
                         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
                         label = "glass_nav_tint_${tab.index}"
@@ -1101,7 +1102,7 @@ fun WuppGlassNavBar(
                                     Text(
                                         text = if (tab.badgeCount > 99) "99+" else tab.badgeCount.toString(),
                                         color = colors.brightGreen.contrastingContentColor(),
-                                        fontSize = 9.5.sp,
+                                        fontSize = WuppTextSize.Micro,
                                         lineHeight = 10.sp,
                                         fontWeight = FontWeight.ExtraBold
                                     )

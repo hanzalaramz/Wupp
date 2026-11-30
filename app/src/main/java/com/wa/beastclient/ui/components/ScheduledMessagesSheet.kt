@@ -58,6 +58,10 @@ import com.wa.beastclient.domain.scheduling.ScheduledStatus
 import com.wa.beastclient.domain.scheduling.formatRecurrenceLabel
 import com.wa.beastclient.domain.scheduling.formatScheduledDateTime
 import com.wa.beastclient.ui.theme.WaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -108,9 +112,9 @@ fun ScheduledMessagesSheet(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Scheduled Messages",
+                        text = stringResource(R.string.ui_scheduled_messages_scheduled_messages),
                         color = colors.textPrimary,
-                        fontSize = 18.sp,
+                        fontSize = WuppTextSize.TitleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     if (displayedMessages.isNotEmpty()) {
@@ -122,7 +126,7 @@ fun ScheduledMessagesSheet(
                             Text(
                                 text = "${displayedMessages.size}",
                                 color = colors.accentGreen,
-                                fontSize = 12.sp,
+                                fontSize = WuppTextSize.Label,
                                 fontWeight = FontWeight.Bold,
                                 modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp)
                             )
@@ -139,7 +143,7 @@ fun ScheduledMessagesSheet(
                 ) {
                     Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp), tint = colors.accentGreen)
                     Spacer(Modifier.width(4.dp))
-                    Text("Schedule", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_scheduled_messages_schedule), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
                 }
             }
 
@@ -154,7 +158,7 @@ fun ScheduledMessagesSheet(
                     FilterChip(
                         selected = onlyThisChat,
                         onClick = { onlyThisChat = true },
-                        label = { Text("This chat (${filterChatTitle.ifBlank { "Current" }})", fontSize = 12.sp) },
+                        label = { Text("This chat (${filterChatTitle.ifBlank { "Current" }})", fontSize = WuppTextSize.Label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.accentGreen,
                             selectedLabelColor = Color.White
@@ -163,7 +167,7 @@ fun ScheduledMessagesSheet(
                     FilterChip(
                         selected = !onlyThisChat,
                         onClick = { onlyThisChat = false },
-                        label = { Text("All chats", fontSize = 12.sp) },
+                        label = { Text(stringResource(R.string.ui_scheduled_messages_all_chats), fontSize = WuppTextSize.Label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.accentGreen,
                             selectedLabelColor = Color.White
@@ -202,16 +206,16 @@ fun ScheduledMessagesSheet(
                     }
                     Spacer(Modifier.height(12.dp))
                     Text(
-                        text = "No scheduled messages",
+                        text = stringResource(R.string.ui_scheduled_messages_no_scheduled_messages),
                         color = colors.textPrimary,
                         fontWeight = FontWeight.SemiBold,
-                        fontSize = 15.sp
+                        fontSize = WuppTextSize.BodyLarge
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "Compose a message and set it to send automatically at any date or recurring interval.",
+                        text = stringResource(R.string.ui_scheduled_messages_compose_a_message_and_set),
                         color = colors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         modifier = Modifier.padding(horizontal = 24.dp),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center
                     )
@@ -223,9 +227,9 @@ fun ScheduledMessagesSheet(
                             onOpenComposer(targetJid, targetTitle)
                         },
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
-                        shape = RoundedCornerShape(12.dp)
+                        shape = RoundedCornerShape(WuppRadius.Medium)
                     ) {
-                        Text("Schedule a message", color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ui_scheduled_messages_schedule_a_message), color = Color.White, fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else {
@@ -267,7 +271,7 @@ private fun ScheduledMessageCard(
     onRetry: () -> Unit
 ) {
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(WuppRadius.Large),
         color = colors.appSurface.copy(alpha = 0.5f),
         modifier = Modifier.fillMaxWidth()
     ) {
@@ -286,7 +290,7 @@ private fun ScheduledMessageCard(
                     text = item.chatTitle.ifBlank { item.chatJid.substringBefore("@") },
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 14.sp,
+                    fontSize = WuppTextSize.Body,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
@@ -303,13 +307,13 @@ private fun ScheduledMessageCard(
                 }
 
                 Surface(
-                    shape = RoundedCornerShape(8.dp),
+                    shape = RoundedCornerShape(WuppRadius.Small),
                     color = badgeBg
                 ) {
                     Text(
                         text = badgeText,
                         color = badgeColor,
-                        fontSize = 11.sp,
+                        fontSize = WuppTextSize.Caption,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.dp)
                     )
@@ -322,7 +326,7 @@ private fun ScheduledMessageCard(
             Text(
                 text = item.text,
                 color = colors.textPrimary,
-                fontSize = 13.5.sp,
+                fontSize = WuppTextSize.Body,
                 maxLines = 3,
                 overflow = TextOverflow.Ellipsis
             )
@@ -332,7 +336,7 @@ private fun ScheduledMessageCard(
                 Text(
                     text = "Reason: ${item.failureReason}",
                     color = Color(0xFFF44336),
-                    fontSize = 11.5.sp,
+                    fontSize = WuppTextSize.Label,
                     maxLines = 2
                 )
             }
@@ -354,7 +358,7 @@ private fun ScheduledMessageCard(
                 Text(
                     text = "${formatScheduledDateTime(item.scheduledEpochMs)} · ${formatRecurrenceLabel(item.repeatType, item.customDaysOfWeek)}",
                     color = colors.textSecondary,
-                    fontSize = 11.5.sp,
+                    fontSize = WuppTextSize.Label,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)

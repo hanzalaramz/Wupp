@@ -94,6 +94,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.File
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 data class StagedOutboundMedia(
     val file: File,
@@ -166,7 +168,7 @@ fun OutboundMediaPreviewDialog(
     var rotationAngle by remember(staged.file.absolutePath) { mutableIntStateOf(0) }
     var activeFilter by remember(staged.file.absolutePath) { mutableStateOf(PhotoFilterPreset.NORMAL) }
     var isPenActive by remember(staged.file.absolutePath) { mutableStateOf(false) }
-    var activeColor by remember(staged.file.absolutePath) { mutableStateOf(WHATSAPP_PALETTE_COLORS.first()) }
+    var activeColor by remember(staged.file.absolutePath) { mutableStateOf(EDITOR_PALETTE_COLORS.first()) }
     val strokes = remember(staged.file.absolutePath) { mutableStateListOf<DoodleStroke>() }
     val textOverlays = remember(staged.file.absolutePath) { mutableStateListOf<TextOverlayItem>() }
     val stickerOverlays = remember(staged.file.absolutePath) { mutableStateListOf<StickerOverlayItem>() }
@@ -435,7 +437,7 @@ fun OutboundMediaPreviewDialog(
                         Text(
                             text = if (filterActive) "Filter · ${activeFilter.label}" else "Filters",
                             color = Color.White,
-                            fontSize = 12.5.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -459,7 +461,7 @@ fun OutboundMediaPreviewDialog(
                         Text(
                             text = notice,
                             color = Color.White.copy(alpha = 0.94f),
-                            fontSize = 14.sp,
+                            fontSize = WuppTextSize.Body,
                             fontWeight = FontWeight.Medium,
                             style = TextStyle(
                                 shadow = Shadow(
@@ -573,11 +575,11 @@ fun OutboundMediaPreviewDialog(
                     ) {
                         Box(
                             modifier = Modifier
-                                .clip(RoundedCornerShape(4.dp))
+                                .clip(RoundedCornerShape(WuppRadius.XSmall))
                                 .border(
                                     width = 1.25.dp,
                                     color = hdColor,
-                                    shape = RoundedCornerShape(4.dp)
+                                    shape = RoundedCornerShape(WuppRadius.XSmall)
                                 )
                                 .padding(horizontal = 3.5.dp, vertical = 1.dp),
                             contentAlignment = Alignment.Center
@@ -631,9 +633,9 @@ fun OutboundMediaPreviewDialog(
                             borderColor = if (hasText) Color.White.copy(alpha = 0.28f) else darkOrbBorder
                         ) {
                             Text(
-                                text = "Aa",
+                                text = stringResource(R.string.ui_outbound_media_preview_aa),
                                 color = Color.White,
-                                fontSize = 15.5.sp,
+                                fontSize = WuppTextSize.Title,
                                 fontWeight = FontWeight.SemiBold,
                                 letterSpacing = (-0.3).sp
                             )
@@ -679,12 +681,12 @@ fun OutboundMediaPreviewDialog(
                     modifier = Modifier
                         .fillMaxWidth()
                         .heightIn(min = 48.dp, max = 112.dp)
-                        .clip(RoundedCornerShape(26.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Sheet))
                         .background(Color(0xFF121518))
                         .border(
                             width = 0.6.dp,
                             color = Color.White.copy(alpha = 0.08f),
-                            shape = RoundedCornerShape(26.dp)
+                            shape = RoundedCornerShape(WuppRadius.Sheet)
                         )
                         .padding(start = 14.dp, end = 10.dp, top = 6.dp, bottom = 6.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -706,7 +708,7 @@ fun OutboundMediaPreviewDialog(
                             Text(
                                 text = stringResource(R.string.chat_media_add_caption),
                                 color = Color(0xFFA0A8B0),
-                                fontSize = 15.5.sp
+                                fontSize = WuppTextSize.Title
                             )
                         }
                         BasicTextField(
@@ -714,10 +716,10 @@ fun OutboundMediaPreviewDialog(
                             onValueChange = { captionsByPath[staged.file.absolutePath] = it },
                             textStyle = TextStyle(
                                 color = Color.White,
-                                fontSize = 15.5.sp,
+                                fontSize = WuppTextSize.Title,
                                 lineHeight = 20.sp
                             ),
-                            cursorBrush = SolidColor(Color(0xFF25D366)),
+                            cursorBrush = SolidColor(Color(0xFF2BC46D)),
                             maxLines = 4,
                             modifier = Modifier.fillMaxWidth()
                         )
@@ -755,12 +757,12 @@ fun OutboundMediaPreviewDialog(
                             Text(
                                 text = "1",
                                 color = Color(0xFF0A0D10),
-                                fontSize = 13.5.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.ExtraBold
                             )
                         } else {
                             Icon(
-                                painter = painterResource(R.drawable.vec_ic_view_once),
+                                painter = painterResource(R.drawable.ic_view_once),
                                 contentDescription = "View once",
                                 tint = Color.White.copy(alpha = 0.86f),
                                 modifier = Modifier.size(22.dp)
@@ -780,11 +782,11 @@ fun OutboundMediaPreviewDialog(
                             Box(
                                 modifier = Modifier
                                     .size(54.dp)
-                                    .clip(RoundedCornerShape(10.dp))
+                                    .clip(RoundedCornerShape(WuppRadius.Medium))
                                     .border(
                                         width = if (isSelected) 2.dp else 0.75.dp,
-                                        color = if (isSelected) Color(0xFF25D366) else Color.White.copy(alpha = 0.25f),
-                                        shape = RoundedCornerShape(10.dp)
+                                        color = if (isSelected) Color(0xFF2BC46D) else Color.White.copy(alpha = 0.25f),
+                                        shape = RoundedCornerShape(WuppRadius.Medium)
                                     )
                                     .clickable { selectedIndex = idx }
                             ) {
@@ -837,7 +839,7 @@ fun OutboundMediaPreviewDialog(
                             Text(
                                 text = recipientLabel,
                                 color = Color(0xFF8C969E),
-                                fontSize = 13.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 fontWeight = FontWeight.Medium,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -856,7 +858,7 @@ fun OutboundMediaPreviewDialog(
                             Text(
                                 text = "${activeItems.size} items",
                                 color = Color.White.copy(alpha = 0.85f),
-                                fontSize = 12.5.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 fontWeight = FontWeight.SemiBold
                             )
                         }
@@ -865,7 +867,7 @@ fun OutboundMediaPreviewDialog(
                                 .size(50.dp)
                                 .expressivePressScale(sendInteraction, pressedScale = 0.90f)
                                 .clip(CircleShape)
-                                .background(Color(0xFF25D366))
+                                .background(Color(0xFF2BC46D))
                                 .clickable(
                                     interactionSource = sendInteraction,
                                     indication = null
@@ -917,7 +919,7 @@ fun OutboundMediaPreviewDialog(
                     contentAlignment = Alignment.Center
                 ) {
                     CircularProgressIndicator(
-                        color = Color(0xFF25D366),
+                        color = Color(0xFF2BC46D),
                         modifier = Modifier.size(48.dp)
                     )
                 }

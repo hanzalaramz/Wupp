@@ -93,6 +93,9 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.wa.beastclient.ui.theme.WuppTextSize
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 /** Pages shown by the lightbox: the surrounding chat media when [target] is part of it. */
 internal fun resolveLightboxPages(target: MessageEntity, gallery: List<MessageEntity>): List<MessageEntity> =
@@ -268,7 +271,7 @@ fun FullScreenMediaViewer(
                         Text(
                             text = headerTitle,
                             color = Color.White,
-                            fontSize = 16.5.sp,
+                            fontSize = WuppTextSize.Title,
                             fontWeight = FontWeight.SemiBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -280,7 +283,7 @@ fun FullScreenMediaViewer(
                             Text(
                                 text = subtitle,
                                 color = Color(0xFFB8C0C6),
-                                fontSize = 12.sp,
+                                fontSize = WuppTextSize.Label,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
                             )
@@ -300,7 +303,7 @@ fun FullScreenMediaViewer(
                                             use24Hour = use24Hour
                                         ),
                                         color = Color(0xFFFF6B6B),
-                                        fontSize = 10.5.sp,
+                                        fontSize = WuppTextSize.Caption,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,
@@ -313,9 +316,9 @@ fun FullScreenMediaViewer(
                                 }
                                 if (current.isViewOnce) {
                                     Text(
-                                        text = "View Once",
-                                        color = Color(0xFF25D366),
-                                        fontSize = 10.5.sp,
+                                        text = stringResource(R.string.ui_full_screen_media_viewer_view_once),
+                                        color = Color(0xFF2BC46D),
+                                        fontSize = WuppTextSize.Caption,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         softWrap = false,
@@ -379,7 +382,7 @@ fun FullScreenMediaViewer(
                         ) {
                             if (mediaFile != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Save to gallery", color = Color.White) },
+                                    text = { Text(stringResource(R.string.ui_full_screen_media_viewer_save_to_gallery), color = Color.White) },
                                     onClick = {
                                         showOverflow = false
                                         onSaveToGallery(current)
@@ -388,7 +391,7 @@ fun FullScreenMediaViewer(
                             }
                             if (onReply != null) {
                                 DropdownMenuItem(
-                                    text = { Text("Reply", color = Color.White) },
+                                    text = { Text(stringResource(R.string.ui_full_screen_media_viewer_reply), color = Color.White) },
                                     onClick = {
                                         showOverflow = false
                                         onReply(current)
@@ -424,7 +427,7 @@ fun FullScreenMediaViewer(
                         Text(
                             text = current.body,
                             color = Color.White,
-                            fontSize = 14.5.sp,
+                            fontSize = WuppTextSize.BodyLarge,
                             lineHeight = 20.sp
                         )
                     }
@@ -455,9 +458,9 @@ fun FullScreenMediaViewer(
                                     contentAlignment = Alignment.CenterStart
                                 ) {
                                     Text(
-                                        text = "Reply...",
+                                        text = stringResource(R.string.ui_full_screen_media_viewer_reply_2),
                                         color = Color(0xFFB8C0C6),
-                                        fontSize = 15.sp
+                                        fontSize = WuppTextSize.BodyLarge
                                     )
                                 }
                             }
@@ -468,7 +471,7 @@ fun FullScreenMediaViewer(
                                         bgColor = Color(0xE812161B),
                                         borderColor = darkOrbBorder
                                     ) {
-                                        Text(text = emoji, fontSize = 18.sp, maxLines = 1)
+                                        Text(text = emoji, fontSize = WuppTextSize.TitleLarge, maxLines = 1)
                                     }
                                 }
                             }
@@ -669,14 +672,14 @@ private fun LightboxMessagePlaceholder(
             Text(
                 text = if (msg.localMediaPath.isNullOrBlank()) "Downloading media..." else "Unable to open media file",
                 color = Color.White,
-                fontSize = 15.sp,
+                fontSize = WuppTextSize.BodyLarge,
                 fontWeight = FontWeight.Medium
             )
             if (msg.body.isNotBlank()) {
                 Text(
                     text = msg.body,
                     color = Color(0xFFB8C2C7),
-                    fontSize = 13.sp
+                    fontSize = WuppTextSize.BodySmall
                 )
             }
         }
@@ -791,7 +794,7 @@ private fun VideoLightboxStage(
         }
         if (playbackFailed) {
             Text(
-                text = "Video couldn't play. Tap play to retry.",
+                text = stringResource(R.string.ui_full_screen_media_viewer_video_couldn_t_play_tap),
                 color = Color.White,
                 modifier = Modifier.align(Alignment.Center).offset(y = 52.dp)
             )
@@ -811,8 +814,8 @@ private fun VideoLightboxStage(
                         player.seekTo((frac * durationMs).toLong())
                     },
                     colors = SliderDefaults.colors(
-                        thumbColor = Color(0xFF25D366),
-                        activeTrackColor = Color(0xFF25D366),
+                        thumbColor = Color(0xFF2BC46D),
+                        activeTrackColor = Color(0xFF2BC46D),
                         inactiveTrackColor = Color.White.copy(alpha = 0.3f)
                     )
                 )
@@ -901,27 +904,27 @@ private fun AudioLightboxStage(
                 modifier = Modifier
                     .size(116.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF1F2C34)),
+                    .background(Color(0xFF202B32)),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
                     imageVector = Icons.Rounded.GraphicEq,
                     contentDescription = "Voice message",
-                    tint = Color(0xFF25D366),
+                    tint = Color(0xFF2BC46D),
                     modifier = Modifier.size(56.dp)
                 )
             }
             Text(
                 text = if (playbackFailed) "Audio couldn't play. Tap play to retry." else label,
                 color = Color.White,
-                fontSize = 16.sp,
+                fontSize = WuppTextSize.Title,
                 fontWeight = FontWeight.Medium
             )
             Box(
                 modifier = Modifier
                     .size(64.dp)
                     .clip(CircleShape)
-                    .background(Color(0xFF25D366))
+                    .background(Color(0xFF2BC46D))
                     .clickable {
                         if (playbackFailed) {
                             playbackFailed = false
@@ -945,7 +948,7 @@ private fun AudioLightboxStage(
                         isPlaying -> "Pause"
                         else -> "Play"
                     },
-                    tint = Color(0xFF0B141A),
+                    tint = Color(0xFF0C1317),
                     modifier = Modifier.size(36.dp)
                 )
             }
@@ -957,15 +960,15 @@ private fun AudioLightboxStage(
                     player.seekTo((frac * safeDur).toLong())
                 },
                 colors = SliderDefaults.colors(
-                    thumbColor = Color(0xFF25D366),
-                    activeTrackColor = Color(0xFF25D366),
+                    thumbColor = Color(0xFF2BC46D),
+                    activeTrackColor = Color(0xFF2BC46D),
                     inactiveTrackColor = Color.White.copy(alpha = 0.3f)
                 )
             )
             Text(
                 text = "${formatSec(positionMs)} / ${formatSec(durationMs)}",
-                color = Color(0xFFD1D7DB),
-                fontSize = 13.sp
+                color = Color(0xFFD0D6DA),
+                fontSize = WuppTextSize.BodySmall
             )
         }
     }

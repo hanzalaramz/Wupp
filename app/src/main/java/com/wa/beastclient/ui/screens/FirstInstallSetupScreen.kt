@@ -74,6 +74,8 @@ import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.calling.OfficialWhatsAppCallCoexistenceSection
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
 
 private data class SetupPermissionSnapshot(
     val notificationsGranted: Boolean,
@@ -230,7 +232,7 @@ fun FirstInstallSetupScreen(
                 Text(
                     text = stringResource(R.string.setup_welcome_title),
                     color = colors.textPrimary,
-                    fontSize = 26.sp,
+                    fontSize = WuppTextSize.Display,
                     fontWeight = FontWeight.Bold
                 )
 
@@ -239,7 +241,7 @@ fun FirstInstallSetupScreen(
                 Text(
                     text = stringResource(R.string.setup_welcome_subtitle),
                     color = colors.textSecondary,
-                    fontSize = 14.sp,
+                    fontSize = WuppTextSize.Body,
                     lineHeight = 20.sp,
                     textAlign = TextAlign.Center,
                     modifier = Modifier.padding(horizontal = 8.dp)
@@ -250,9 +252,9 @@ fun FirstInstallSetupScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Large))
                         .background(colors.brightGreen.copy(alpha = 0.12f))
-                        .border(1.dp, colors.brightGreen.copy(alpha = 0.35f), RoundedCornerShape(14.dp))
+                        .border(1.dp, colors.brightGreen.copy(alpha = 0.35f), RoundedCornerShape(WuppRadius.Large))
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalAlignment = Alignment.Top
                 ) {
@@ -267,16 +269,16 @@ fun FirstInstallSetupScreen(
                     Spacer(modifier = Modifier.width(10.dp))
                     Column {
                         Text(
-                            text = "Install alongside WhatsApp — don't replace it",
+                            text = stringResource(R.string.ui_first_install_setup_install_alongside_whatsapp_don_t),
                             color = colors.textPrimary,
-                            fontSize = 13.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.SemiBold
                         )
                         Spacer(modifier = Modifier.height(2.dp))
                         Text(
-                            text = "Wupp works as a linked companion app. Keep official WhatsApp installed for calls, View-Once media, unknown-number DMs, and your 14-day device link.",
+                            text = stringResource(R.string.ui_first_install_setup_wupp_works_as_a_linked),
                             color = colors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             lineHeight = 17.sp
                         )
                     }
@@ -286,11 +288,11 @@ fun FirstInstallSetupScreen(
 
                 val setupCardBorder = if (colors.isDark) Color.White.copy(alpha = 0.07f) else colors.divider
                 Surface(
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(WuppRadius.XLarge),
                     color = colors.elevatedBar,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(0.65.dp, setupCardBorder, RoundedCornerShape(18.dp))
+                        .border(0.65.dp, setupCardBorder, RoundedCornerShape(WuppRadius.XLarge))
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SetupChecklistRow(
@@ -351,12 +353,12 @@ fun FirstInstallSetupScreen(
 
                 if (!snapshot.allRuntimeGranted) {
                     Text(
-                        text = "Denied a prompt by mistake? Open App Settings",
+                        text = stringResource(R.string.ui_first_install_setup_denied_a_prompt_by_mistake),
                         color = colors.accentGreen,
-                        fontSize = 12.5.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium,
                         modifier = Modifier
-                            .clip(RoundedCornerShape(8.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Small))
                             .clickable { openAppPermissionSettings(context) }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     )
@@ -386,16 +388,16 @@ fun FirstInstallSetupScreen(
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.brightGreen,
-                        contentColor = Color(0xFF0B141A)
+                        contentColor = Color(0xFF0C1317)
                     ),
-                    shape = RoundedCornerShape(24.dp),
+                    shape = RoundedCornerShape(WuppRadius.XXLarge),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(50.dp)
                 ) {
                     Text(
                         text = primaryLabel,
-                        fontSize = 15.5.sp,
+                        fontSize = WuppTextSize.Title,
                         fontWeight = FontWeight.Bold
                     )
                 }
@@ -406,7 +408,7 @@ fun FirstInstallSetupScreen(
                     Text(
                         text = if (snapshot.allReady) "Enter Wupp" else "Continue anyway",
                         color = colors.textSecondary,
-                        fontSize = 13.5.sp
+                        fontSize = WuppTextSize.Body
                     )
                 }
             }
@@ -452,14 +454,14 @@ private fun SetupChecklistRow(
             Text(
                 text = title,
                 color = colors.textPrimary,
-                fontSize = 15.sp,
+                fontSize = WuppTextSize.BodyLarge,
                 fontWeight = FontWeight.SemiBold
             )
             Spacer(modifier = Modifier.height(2.dp))
             Text(
                 text = subtitle,
                 color = colors.textSecondary,
-                fontSize = 12.5.sp,
+                fontSize = WuppTextSize.BodySmall,
                 lineHeight = 16.sp
             )
         }
@@ -476,7 +478,7 @@ private fun SetupChecklistRow(
         } else {
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(colors.brightGreen.copy(alpha = 0.16f))
                     .clickable(onClick = onActionClick)
                     .padding(horizontal = 12.dp, vertical = 6.dp)
@@ -484,7 +486,7 @@ private fun SetupChecklistRow(
                 Text(
                     text = actionLabel,
                     color = colors.brightGreen,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.Bold
                 )
             }

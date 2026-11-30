@@ -57,6 +57,10 @@ import com.wa.beastclient.domain.stealth.CallBackendMode
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 @Composable
 fun CallingSetupDialog(
@@ -117,7 +121,7 @@ fun CallingSetupCard(
     }
 
     Surface(
-        shape = RoundedCornerShape(20.dp),
+        shape = RoundedCornerShape(WuppRadius.XLarge),
         color = colors.elevatedBar,
         border = BorderStroke(1.dp, colors.divider),
         modifier = modifier
@@ -139,7 +143,7 @@ fun CallingSetupCard(
                     modifier = Modifier.weight(1f)
                 ) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         color = (if (nativeEnabled) colors.brightGreen else colors.textSecondary)
                             .copy(alpha = 0.14f)
                     ) {
@@ -154,19 +158,19 @@ fun CallingSetupCard(
                     }
                     Column {
                         Text(
-                            text = "Voice & Video Calling",
+                            text = stringResource(R.string.ui_calling_setup_voice_video_calling),
                             color = colors.textPrimary,
-                            fontSize = 17.sp,
+                            fontSize = WuppTextSize.TitleLarge,
                             fontWeight = FontWeight.SemiBold
                         )
                         Text(
                             text = if (nativeEnabled) {
-                                "Native WhatsApp VoIP Active • Single Linked Device"
+                                "Calls ready · One linked device"
                             } else {
                                 "Handing off calls to Official WhatsApp"
                             },
                             color = if (nativeEnabled) colors.brightGreen else colors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             fontWeight = FontWeight.Medium
                         )
                     }
@@ -184,16 +188,16 @@ fun CallingSetupCard(
             }
 
             Text(
-                text = "Wupp places and answers end-to-end encrypted voice and video calls natively over Rust (`whatsapp-rust`) using your existing linked session—no second browser link required.",
+                text = stringResource(R.string.ui_calling_setup_wupp_makes_and_answers_end),
                 color = colors.textSecondary,
-                fontSize = 13.sp,
+                fontSize = WuppTextSize.BodySmall,
                 lineHeight = 18.sp
             )
 
             orderedModes.forEach { mode ->
                 val selected = stealth.callBackendMode == mode
                 Surface(
-                    shape = RoundedCornerShape(12.dp),
+                    shape = RoundedCornerShape(WuppRadius.Medium),
                     color = if (selected) colors.brightGreen.copy(alpha = 0.12f) else colors.appSurface.copy(alpha = 0.6f),
                     border = BorderStroke(
                         width = if (selected) 1.5.dp else 1.dp,
@@ -201,7 +205,7 @@ fun CallingSetupCard(
                     ),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .clip(RoundedCornerShape(12.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                         .clickable {
                             StealthMatrixManager.updateConfig {
                                 it.copy(callBackendMode = mode)
@@ -224,13 +228,13 @@ fun CallingSetupCard(
                             Text(
                                 text = mode.title,
                                 color = colors.textPrimary,
-                                fontSize = 14.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = FontWeight.SemiBold
                             )
                             Text(
                                 text = mode.subtitle,
                                 color = colors.textSecondary,
-                                fontSize = 12.sp,
+                                fontSize = WuppTextSize.Label,
                                 lineHeight = 16.sp
                             )
                         }
@@ -239,7 +243,7 @@ fun CallingSetupCard(
             }
 
             Surface(
-                shape = RoundedCornerShape(12.dp),
+                shape = RoundedCornerShape(WuppRadius.Medium),
                 color = colors.appSurface.copy(alpha = 0.55f),
                 border = BorderStroke(1.dp, colors.divider),
                 modifier = Modifier.fillMaxWidth()
@@ -264,15 +268,15 @@ fun CallingSetupCard(
                         )
                         Column {
                             Text(
-                                text = "Mic & Camera Access",
+                                text = stringResource(R.string.ui_calling_setup_mic_camera_access),
                                 color = colors.textPrimary,
-                                fontSize = 13.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Mic: ${if (hasMic) "Granted" else "Needed"} • Camera: ${if (hasCam) "Granted" else "Needed"}",
+                                text = "Mic: ${if (hasMic) "Granted" else "Needed"} · Camera: ${if (hasCam) "Granted" else "Needed"}",
                                 color = colors.textSecondary,
-                                fontSize = 11.5.sp
+                                fontSize = WuppTextSize.Label
                             )
                         }
                     }
@@ -288,7 +292,7 @@ fun CallingSetupCard(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.brightGreen)
                         ) {
-                            Text("Allow", fontSize = 12.sp, color = Color.Black)
+                            Text(stringResource(R.string.ui_calling_setup_allow), fontSize = WuppTextSize.Label, color = Color.Black)
                         }
                     }
                 }
@@ -316,9 +320,9 @@ fun CallingSetupCard(
                     )
                     Spacer(Modifier.width(8.dp))
                     Text(
-                        text = "Open Official WhatsApp App",
+                        text = stringResource(R.string.ui_calling_setup_open_official_whatsapp_app),
                         color = colors.textPrimary,
-                        fontSize = 13.sp
+                        fontSize = WuppTextSize.BodySmall
                     )
                 }
             }
@@ -344,7 +348,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
     val configured = stealth.officialCallMuteConfirmed || stealth.suppressIncomingRingWhenOfficialInstalled
 
     Surface(
-        shape = RoundedCornerShape(14.dp),
+        shape = RoundedCornerShape(WuppRadius.Large),
         color = colors.appSurface.copy(alpha = 0.72f),
         border = BorderStroke(
             width = if (configured) 1.5.dp else 1.dp,
@@ -371,24 +375,24 @@ fun OfficialWhatsAppCallCoexistenceSection(
                 )
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
-                        text = "Avoid Double Call Ringing",
+                        text = stringResource(R.string.ui_calling_setup_avoid_double_call_ringing),
                         color = colors.textPrimary,
-                        fontSize = 14.5.sp,
+                        fontSize = WuppTextSize.BodyLarge,
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
                         text = "$appLabel is also installed, so incoming calls alert both apps.",
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         lineHeight = 16.sp
                     )
                 }
             }
 
             Text(
-                text = "To let Wupp ring alone: tap below → Call notifications → set Sound to Silent and turn Pop on screen Off. (Android doesn't allow Wupp to check WhatsApp's channel automatically.)",
+                text = stringResource(R.string.ui_calling_setup_to_let_wupp_ring_alone),
                 color = colors.textSecondary,
-                fontSize = 12.sp,
+                fontSize = WuppTextSize.Label,
                 lineHeight = 16.5.sp
             )
 
@@ -407,7 +411,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
                 Text(
                     text = "Open $appLabel Notifications",
                     color = colors.brightGreen,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -418,12 +422,12 @@ fun OfficialWhatsAppCallCoexistenceSection(
             ) {
                 val mutedOfficialSelected = stealth.officialCallMuteConfirmed && !stealth.suppressIncomingRingWhenOfficialInstalled
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(WuppRadius.Medium),
                     color = if (mutedOfficialSelected) colors.brightGreen.copy(alpha = 0.16f) else colors.elevatedBar,
                     border = BorderStroke(1.dp, if (mutedOfficialSelected) colors.brightGreen else colors.divider),
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                         .clickable {
                             StealthMatrixManager.updateConfig {
                                 it.copy(
@@ -438,7 +442,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
                     Text(
                         text = if (mutedOfficialSelected) "✓ Official Muted" else "I Muted Official",
                         color = if (mutedOfficialSelected) colors.brightGreen else colors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
                     )
@@ -446,12 +450,12 @@ fun OfficialWhatsAppCallCoexistenceSection(
 
                 val officialRingsSelected = stealth.suppressIncomingRingWhenOfficialInstalled
                 Surface(
-                    shape = RoundedCornerShape(10.dp),
+                    shape = RoundedCornerShape(WuppRadius.Medium),
                     color = if (officialRingsSelected) colors.brightGreen.copy(alpha = 0.16f) else colors.elevatedBar,
                     border = BorderStroke(1.dp, if (officialRingsSelected) colors.brightGreen else colors.divider),
                     modifier = Modifier
                         .weight(1f)
-                        .clip(RoundedCornerShape(10.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
                         .clickable {
                             StealthMatrixManager.updateConfig {
                                 it.copy(
@@ -466,7 +470,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
                     Text(
                         text = if (officialRingsSelected) "✓ Official Rings" else "Let Official Ring",
                         color = if (officialRingsSelected) colors.brightGreen else colors.textPrimary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold,
                         modifier = Modifier.padding(horizontal = 10.dp, vertical = 9.dp)
                     )
@@ -488,7 +492,7 @@ fun OfficialWhatsAppCoexistenceDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false)
     ) {
         Surface(
-            shape = RoundedCornerShape(20.dp),
+            shape = RoundedCornerShape(WuppRadius.XLarge),
             color = colors.elevatedBar,
             border = BorderStroke(1.dp, colors.divider),
             modifier = Modifier
@@ -508,9 +512,9 @@ fun OfficialWhatsAppCoexistenceDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Text(
-                        text = "Call Ringing Setup",
+                        text = stringResource(R.string.ui_calling_setup_call_ringing_setup),
                         color = colors.textPrimary,
-                        fontSize = 17.sp,
+                        fontSize = WuppTextSize.TitleLarge,
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onDismiss) {
@@ -531,7 +535,7 @@ fun OfficialWhatsAppCoexistenceDialog(
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     TextButton(onClick = onDismiss) {
-                        Text("Later", color = colors.textSecondary)
+                        Text(stringResource(R.string.ui_calling_setup_later), color = colors.textSecondary)
                     }
                 }
             }

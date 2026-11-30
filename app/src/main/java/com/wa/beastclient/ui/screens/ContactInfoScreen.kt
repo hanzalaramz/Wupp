@@ -137,6 +137,10 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 internal data class ChatWallLinkItem(
     val messageId: String,
@@ -443,7 +447,7 @@ fun ContactInfoScreen(
     }
 
     val infoBackdropState = rememberWuppBackdropState()
-    val classicMode = stealthConfig.classicWhatsAppLook
+    val classicMode = stealthConfig.classicFlatLook
 
     Scaffold(
         topBar = {
@@ -465,7 +469,7 @@ fun ContactInfoScreen(
                     Text(
                         text = if (isGroup) "Group Info" else if (isChannel) "Channel Info" else "Contact Info",
                         color = colors.textPrimary,
-                        fontSize = 17.sp,
+                        fontSize = WuppTextSize.TitleLarge,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -488,7 +492,7 @@ fun ContactInfoScreen(
                         ) {
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Share, null) },
-                                text = { Text("Share") },
+                                text = { Text(stringResource(R.string.ui_contact_qr_code_share)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     viewModel.exportChatToText(chatJid, context)
@@ -496,7 +500,7 @@ fun ContactInfoScreen(
                             )
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Wallpaper, null) },
-                                text = { Text("Wallpaper & sound") },
+                                text = { Text(stringResource(R.string.ui_contact_info_wallpaper_sound)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     showWallpaperDialog = true
@@ -504,7 +508,7 @@ fun ContactInfoScreen(
                             )
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Security, null) },
-                                text = { Text("Privacy overrides") },
+                                text = { Text(stringResource(R.string.ui_contact_info_privacy_overrides)) },
                                 onClick = {
                                     showOverflowMenu = false
                                     showGhostPrivacySheet = true
@@ -512,7 +516,7 @@ fun ContactInfoScreen(
                             )
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Clear, null, tint = colors.antiDeleteRed) },
-                                text = { Text("Clear chat", color = colors.antiDeleteRed) },
+                                text = { Text(stringResource(R.string.ui_contact_info_clear_chat), color = colors.antiDeleteRed) },
                                 onClick = {
                                     showOverflowMenu = false
                                     showClearChatDialog = true
@@ -549,7 +553,7 @@ fun ContactInfoScreen(
                             .clickable { showProfilePhotoLightbox = true },
                         contentAlignment = Alignment.Center
                     ) {
-                        WhatsAppAvatar(
+                        ContactAvatar(
                             jid = chatJid,
                             avatarPath = chat?.avatarPath,
                             isGroup = isGroup,
@@ -562,7 +566,7 @@ fun ContactInfoScreen(
                     Text(
                         text = chatTitle,
                         color = colors.textPrimary,
-                        fontSize = 23.sp,
+                        fontSize = WuppTextSize.HeadlineLarge,
                         fontWeight = FontWeight.Bold,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
@@ -581,7 +585,7 @@ fun ContactInfoScreen(
                     Text(
                         text = subtitleText,
                         color = if (chat?.isOnline == true && !isGroup && !isChannel) colors.brightGreen else colors.textSecondary,
-                        fontSize = 14.sp,
+                        fontSize = WuppTextSize.Body,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.padding(horizontal = 24.dp)
@@ -644,9 +648,9 @@ fun ContactInfoScreen(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 16.dp, vertical = 6.dp)
-                        .clip(RoundedCornerShape(14.dp))
+                        .clip(RoundedCornerShape(WuppRadius.Large))
                         .background(colors.elevatedBar)
-                        .border(0.6.dp, trackBorder, RoundedCornerShape(14.dp))
+                        .border(0.6.dp, trackBorder, RoundedCornerShape(WuppRadius.Large))
                         .padding(3.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
@@ -655,7 +659,7 @@ fun ContactInfoScreen(
                         Box(
                             modifier = Modifier
                                 .weight(1f)
-                                .clip(RoundedCornerShape(11.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .background(
                                     if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
                                     else Color.Transparent
@@ -666,7 +670,7 @@ fun ContactInfoScreen(
                         ) {
                             Text(
                                 text = title,
-                                fontSize = 13.5.sp,
+                                fontSize = WuppTextSize.Body,
                                 fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                                 color = if (active) colors.accentGreen else colors.textSecondary
                             )
@@ -692,7 +696,7 @@ fun ContactInfoScreen(
                                 Text(
                                     text = "$totalMembersCount members",
                                     color = colors.textSecondary,
-                                    fontSize = 13.5.sp,
+                                    fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.Medium
                                 )
                                 IconButton(
@@ -710,7 +714,7 @@ fun ContactInfoScreen(
                                 OutlinedTextField(
                                     value = memberSearchQuery,
                                     onValueChange = { memberSearchQuery = it },
-                                    placeholder = { Text("Search members...", fontSize = 13.5.sp) },
+                                    placeholder = { Text(stringResource(R.string.ui_contact_info_search_members), fontSize = WuppTextSize.Body) },
                                     singleLine = true,
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -749,24 +753,24 @@ fun ContactInfoScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
-                                        text = "You",
+                                        text = stringResource(R.string.ui_call_you),
                                         color = colors.accentGreen,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 13.sp
+                                        fontSize = WuppTextSize.BodySmall
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "You",
+                                        text = stringResource(R.string.ui_call_you),
                                         color = colors.textPrimary,
-                                        fontSize = 15.sp,
+                                        fontSize = WuppTextSize.BodyLarge,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
                                         text = if (ownPhone.isNotBlank()) "+$ownPhone" else "Add member tag",
                                         color = colors.brightGreen,
-                                        fontSize = 12.5.sp
+                                        fontSize = WuppTextSize.BodySmall
                                     )
                                 }
                                 val isSelfAdmin = groupAdmins.contains("me") ||
@@ -817,7 +821,7 @@ fun ContactInfoScreen(
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                WhatsAppAvatar(
+                                ContactAvatar(
                                     jid = resolvedChatJid,
                                     avatarPath = resolved.avatarPath ?: meta?.avatarPath,
                                     isGroup = false,
@@ -828,7 +832,7 @@ fun ContactInfoScreen(
                                     Text(
                                         text = pName,
                                         color = colors.textPrimary,
-                                        fontSize = 15.sp,
+                                        fontSize = WuppTextSize.BodyLarge,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -836,7 +840,7 @@ fun ContactInfoScreen(
                                     Text(
                                         text = pPhone.ifBlank { "Private WhatsApp ID" },
                                         color = colors.textSecondary,
-                                        fontSize = 12.5.sp,
+                                        fontSize = WuppTextSize.BodySmall,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
@@ -857,7 +861,7 @@ fun ContactInfoScreen(
                                 Text(
                                     text = "See all ($totalMembersCount members)",
                                     color = colors.brightGreen,
-                                    fontSize = 14.sp,
+                                    fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier
                                         .clickable {
@@ -866,9 +870,9 @@ fun ContactInfoScreen(
                                         .padding(vertical = 6.dp)
                                 )
                                 Text(
-                                    text = "View member changes",
+                                    text = stringResource(R.string.ui_contact_info_view_member_changes),
                                     color = colors.brightGreen,
-                                    fontSize = 14.sp,
+                                    fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier
                                         .clickable {
@@ -955,7 +959,7 @@ fun ContactInfoScreen(
                                     label = {
                                         Text(
                                             text = label,
-                                            fontSize = 12.5.sp,
+                                            fontSize = WuppTextSize.BodySmall,
                                             fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                         )
                                     },
@@ -981,9 +985,9 @@ fun ContactInfoScreen(
                                             .padding(horizontal = 16.dp, vertical = 22.dp)
                                     ) {
                                         Text(
-                                            text = "No photos or videos shared in this chat yet.",
+                                            text = stringResource(R.string.ui_contact_info_no_photos_or_videos_shared),
                                             color = colors.textSecondary,
-                                            fontSize = 13.sp
+                                            fontSize = WuppTextSize.BodySmall
                                         )
                                     }
                                 }
@@ -1018,7 +1022,7 @@ fun ContactInfoScreen(
                                                     modifier = Modifier
                                                         .weight(1f)
                                                         .aspectRatio(1f)
-                                                        .clip(RoundedCornerShape(10.dp))
+                                                        .clip(RoundedCornerShape(WuppRadius.Medium))
                                                         .background(colors.pillInactiveBg)
                                                         .clickable {
                                                             if (localFile != null) {
@@ -1101,9 +1105,9 @@ fun ContactInfoScreen(
                                             .padding(horizontal = 16.dp, vertical = 22.dp)
                                     ) {
                                         Text(
-                                            text = "No documents shared in this chat yet.",
+                                            text = stringResource(R.string.ui_contact_info_no_documents_shared_in_this),
                                             color = colors.textSecondary,
-                                            fontSize = 13.sp
+                                            fontSize = WuppTextSize.BodySmall
                                         )
                                     }
                                 }
@@ -1156,7 +1160,7 @@ fun ContactInfoScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(42.dp)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                                 .background(colors.pillActiveBg),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1170,7 +1174,7 @@ fun ContactInfoScreen(
                                                 Text(
                                                     text = extBadge,
                                                     color = colors.pillActiveText,
-                                                    fontSize = 11.sp,
+                                                    fontSize = WuppTextSize.Caption,
                                                     fontWeight = FontWeight.Bold
                                                 )
                                             }
@@ -1180,7 +1184,7 @@ fun ContactInfoScreen(
                                             Text(
                                                 text = title,
                                                 color = colors.textPrimary,
-                                                fontSize = 14.5.sp,
+                                                fontSize = WuppTextSize.BodyLarge,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1189,7 +1193,7 @@ fun ContactInfoScreen(
                                             Text(
                                                 text = metaLine,
                                                 color = colors.textSecondary,
-                                                fontSize = 12.sp,
+                                                fontSize = WuppTextSize.Label,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1224,9 +1228,9 @@ fun ContactInfoScreen(
                                             .padding(horizontal = 16.dp, vertical = 22.dp)
                                     ) {
                                         Text(
-                                            text = "No links shared in this chat yet.",
+                                            text = stringResource(R.string.ui_contact_info_no_links_shared_in_this),
                                             color = colors.textSecondary,
-                                            fontSize = 13.sp
+                                            fontSize = WuppTextSize.BodySmall
                                         )
                                     }
                                 }
@@ -1256,7 +1260,7 @@ fun ContactInfoScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(42.dp)
-                                                .clip(RoundedCornerShape(10.dp))
+                                                .clip(RoundedCornerShape(WuppRadius.Medium))
                                                 .background(colors.pillActiveBg),
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -1272,7 +1276,7 @@ fun ContactInfoScreen(
                                             Text(
                                                 text = link.rawUrl,
                                                 color = colors.brightGreen,
-                                                fontSize = 13.5.sp,
+                                                fontSize = WuppTextSize.Body,
                                                 fontWeight = FontWeight.Medium,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -1281,7 +1285,7 @@ fun ContactInfoScreen(
                                             Text(
                                                 text = "${link.host} · $dateLabel",
                                                 color = colors.textSecondary,
-                                                fontSize = 11.5.sp,
+                                                fontSize = WuppTextSize.Label,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
                                             )
@@ -1289,7 +1293,7 @@ fun ContactInfoScreen(
                                                 Text(
                                                     text = link.snippet,
                                                     color = colors.textSecondary.copy(alpha = 0.8f),
-                                                    fontSize = 11.5.sp,
+                                                    fontSize = WuppTextSize.Label,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis
                                                 )
@@ -1337,9 +1341,9 @@ fun ContactInfoScreen(
                     // Settings Tab (Image 1)
                     item(key = "settings_header_label") {
                         Text(
-                            text = "Settings",
+                            text = stringResource(R.string.nav_settings),
                             color = colors.textSecondary,
-                            fontSize = 13.sp,
+                            fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Bold,
                             modifier = Modifier.padding(horizontal = 16.dp, vertical = 10.dp)
                         )
@@ -1606,7 +1610,7 @@ fun ContactInfoScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    WhatsAppAvatar(
+                    ContactAvatar(
                         jid = pChatJid,
                         avatarPath = pAvatar,
                         isGroup = false,
@@ -1617,12 +1621,12 @@ fun ContactInfoScreen(
                             text = pName,
                             color = colors.textPrimary,
                             fontWeight = FontWeight.Bold,
-                            fontSize = 16.sp
+                            fontSize = WuppTextSize.Title
                         )
                         Text(
                             text = pPhone.ifBlank { "Phone number hidden by privacy settings" },
                             color = colors.textSecondary,
-                            fontSize = 13.sp
+                            fontSize = WuppTextSize.BodySmall
                         )
                     }
                 }
@@ -1642,7 +1646,7 @@ fun ContactInfoScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.Chat, null, tint = colors.accentGreen)
-                        Text("Message $pName", color = colors.textPrimary, fontSize = 15.sp)
+                        Text("Message $pName", color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
                     }
                 }
 
@@ -1662,7 +1666,7 @@ fun ContactInfoScreen(
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Icon(Icons.Rounded.ContentCopy, null, tint = colors.accentGreen)
-                            Text("Copy phone number", color = colors.textPrimary, fontSize = 15.sp)
+                            Text(stringResource(R.string.ui_contact_info_copy_phone_number), color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
                         }
                     }
                 }
@@ -1680,7 +1684,7 @@ fun ContactInfoScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Rounded.Call, null, tint = colors.accentGreen)
-                        Text("Voice call $pName", color = colors.textPrimary, fontSize = 15.sp)
+                        Text("Voice call $pName", color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
                     }
                 }
             }
@@ -1693,16 +1697,16 @@ fun ContactInfoScreen(
             onDismissRequest = { showClearChatDialog = false },
             title = {
                 Text(
-                    text = "Clear this chat?",
+                    text = stringResource(R.string.ui_contact_info_clear_this_chat),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
             },
             text = {
                 Text(
-                    text = "This will permanently delete all messages and media stored locally in this chat.",
+                    text = stringResource(R.string.ui_contact_info_this_will_permanently_delete_all),
                     color = colors.textSecondary,
-                    fontSize = 14.sp
+                    fontSize = WuppTextSize.Body
                 )
             },
             confirmButton = {
@@ -1713,12 +1717,12 @@ fun ContactInfoScreen(
                         Toast.makeText(context, "Chat cleared", Toast.LENGTH_SHORT).show()
                     }
                 ) {
-                    Text("Clear chat", color = colors.antiDeleteRed, fontWeight = FontWeight.Bold)
+                    Text(stringResource(R.string.ui_contact_info_clear_chat), color = colors.antiDeleteRed, fontWeight = FontWeight.Bold)
                 }
             },
             dismissButton = {
                 TextButton(onClick = { showClearChatDialog = false }) {
-                    Text("Cancel", color = colors.textPrimary)
+                    Text(stringResource(R.string.common_cancel), color = colors.textPrimary)
                 }
             },
             containerColor = colors.elevatedBar
@@ -1731,7 +1735,7 @@ fun ContactInfoScreen(
             onDismissRequest = { showMediaVisibilityDialog = false },
             title = {
                 Text(
-                    text = "Media visibility",
+                    text = stringResource(R.string.ui_contact_info_media_visibility),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
@@ -1739,9 +1743,9 @@ fun ContactInfoScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = "Show newly downloaded media from this chat in your device's gallery?",
+                        text = stringResource(R.string.ui_contact_info_show_newly_downloaded_media_from),
                         color = colors.textSecondary,
-                        fontSize = 13.5.sp
+                        fontSize = WuppTextSize.Body
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     ChatMediaVisibilitySelector(
@@ -1757,7 +1761,7 @@ fun ContactInfoScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showMediaVisibilityDialog = false }) {
-                    Text("Close", color = colors.textPrimary)
+                    Text(stringResource(R.string.common_close), color = colors.textPrimary)
                 }
             },
             containerColor = colors.elevatedBar
@@ -1835,16 +1839,16 @@ fun ContactInfoScreen(
         ) {
             Column(modifier = Modifier.padding(horizontal = 16.dp, vertical = 8.dp)) {
                 Text(
-                    text = "Media auto-download",
+                    text = stringResource(R.string.ui_contact_info_media_auto_download),
                     fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
+                    fontSize = WuppTextSize.Title,
                     color = colors.textPrimary,
                     modifier = Modifier.padding(bottom = 4.dp)
                 )
                 Text(
-                    text = "Override global auto-download settings for this chat.",
+                    text = stringResource(R.string.ui_contact_info_override_global_auto_download_settings),
                     color = colors.textSecondary,
-                    fontSize = 13.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     modifier = Modifier.padding(bottom = 12.dp)
                 )
 
@@ -1855,7 +1859,7 @@ fun ContactInfoScreen(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                 ) {
-                    Text("Photos", color = colors.textPrimary, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.ui_contact_info_photos), color = colors.textPrimary, modifier = Modifier.weight(1f))
                     Switch(
                         checked = photoOn,
                         onCheckedChange = { photoOn = it },
@@ -1869,7 +1873,7 @@ fun ContactInfoScreen(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                 ) {
-                    Text("Videos", color = colors.textPrimary, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.ui_contact_info_videos), color = colors.textPrimary, modifier = Modifier.weight(1f))
                     Switch(
                         checked = videoOn,
                         onCheckedChange = { videoOn = it },
@@ -1883,7 +1887,7 @@ fun ContactInfoScreen(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                 ) {
-                    Text("Audio", color = colors.textPrimary, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.ui_contact_info_audio), color = colors.textPrimary, modifier = Modifier.weight(1f))
                     Switch(
                         checked = audioOn,
                         onCheckedChange = { audioOn = it },
@@ -1897,7 +1901,7 @@ fun ContactInfoScreen(
                         .fillMaxWidth()
                         .padding(vertical = 4.dp)
                 ) {
-                    Text("Documents", color = colors.textPrimary, modifier = Modifier.weight(1f))
+                    Text(stringResource(R.string.ui_contact_info_documents), color = colors.textPrimary, modifier = Modifier.weight(1f))
                     Switch(
                         checked = docOn,
                         onCheckedChange = { docOn = it },
@@ -1918,7 +1922,7 @@ fun ContactInfoScreen(
                             },
                             modifier = Modifier.weight(1f)
                         ) {
-                            Text("Reset to global", color = colors.textSecondary)
+                            Text(stringResource(R.string.ui_contact_info_reset_to_global), color = colors.textSecondary)
                         }
                     }
                     TextButton(
@@ -1933,7 +1937,7 @@ fun ContactInfoScreen(
                         },
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text("Save", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.common_save), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
@@ -2016,10 +2020,10 @@ private fun InfoActionPill(
     val cardBorder = if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.divider
     Surface(
         onClick = onClick,
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(WuppRadius.Large),
         color = colors.elevatedBar,
         tonalElevation = 0.dp,
-        modifier = modifier.border(0.65.dp, cardBorder, RoundedCornerShape(16.dp))
+        modifier = modifier.border(0.65.dp, cardBorder, RoundedCornerShape(WuppRadius.Large))
     ) {
         Column(
             modifier = Modifier
@@ -2037,7 +2041,7 @@ private fun InfoActionPill(
             Text(
                 text = label,
                 color = colors.textPrimary,
-                fontSize = 12.5.sp,
+                fontSize = WuppTextSize.BodySmall,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
@@ -2049,14 +2053,14 @@ private fun InfoActionPill(
 @Composable
 private fun AdminBadge(bgColor: Color, textColor: Color) {
     Surface(
-        shape = RoundedCornerShape(6.dp),
+        shape = RoundedCornerShape(WuppRadius.Small),
         color = bgColor.copy(alpha = 0.18f),
         modifier = Modifier.padding(start = 8.dp)
     ) {
         Text(
-            text = "Group Admin",
+            text = stringResource(R.string.ui_contact_info_group_admin),
             color = textColor,
-            fontSize = 11.sp,
+            fontSize = WuppTextSize.Caption,
             fontWeight = FontWeight.SemiBold,
             modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp)
         )
@@ -2076,13 +2080,13 @@ private fun SettingsCard(
 ) {
     val cardBorder = if (colors.isDark) Color.White.copy(alpha = 0.06f) else colors.divider
     Surface(
-        shape = RoundedCornerShape(16.dp),
+        shape = RoundedCornerShape(WuppRadius.Large),
         color = colors.elevatedBar,
         modifier = Modifier
             .fillMaxWidth()
             .padding(horizontal = 14.dp, vertical = 3.5.dp)
-            .border(0.6.dp, cardBorder, RoundedCornerShape(16.dp))
-            .clip(RoundedCornerShape(16.dp))
+            .border(0.6.dp, cardBorder, RoundedCornerShape(WuppRadius.Large))
+            .clip(RoundedCornerShape(WuppRadius.Large))
             .clickable(onClick = onClick)
     ) {
         Row(
@@ -2102,7 +2106,7 @@ private fun SettingsCard(
                 Text(
                     text = title,
                     color = titleColor,
-                    fontSize = 14.5.sp,
+                    fontSize = WuppTextSize.BodyLarge,
                     fontWeight = FontWeight.Medium
                 )
                 if (subtitle.isNotBlank()) {
@@ -2110,7 +2114,7 @@ private fun SettingsCard(
                     Text(
                         text = subtitle,
                         color = colors.textSecondary,
-                        fontSize = 12.sp,
+                        fontSize = WuppTextSize.Label,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )

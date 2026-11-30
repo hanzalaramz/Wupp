@@ -40,6 +40,10 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.ui.theme.WaColors
 import java.io.File
 import java.io.FileOutputStream
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 data class SharedContactPreview(
     val displayName: String,
@@ -282,10 +286,10 @@ fun SendContactPreviewDialog(
         containerColor = colors.elevatedBar,
         title = {
             Text(
-                text = "Share Contact",
+                text = stringResource(R.string.ui_contact_sharing_helper_share_contact),
                 color = colors.textPrimary,
                 fontWeight = FontWeight.Bold,
-                fontSize = 18.sp
+                fontSize = WuppTextSize.TitleLarge
             )
         },
         text = {
@@ -318,7 +322,7 @@ fun SendContactPreviewDialog(
                     text = contact.displayName,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = 17.sp,
+                    fontSize = WuppTextSize.TitleLarge,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -334,15 +338,15 @@ fun SendContactPreviewDialog(
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = "Select phone number:",
+                            text = stringResource(R.string.ui_contact_sharing_helper_select_phone_number),
                             color = colors.textSecondary,
-                            fontSize = 12.sp,
+                            fontSize = WuppTextSize.Label,
                             fontWeight = FontWeight.Medium
                         )
                         contact.allPhones.forEach { (number, label) ->
                             val isSelected = selectedPhone == number
                             Surface(
-                                shape = RoundedCornerShape(12.dp),
+                                shape = RoundedCornerShape(WuppRadius.Medium),
                                 color = if (isSelected) colors.accentGreen.copy(alpha = 0.12f) else colors.appSurface,
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -364,12 +368,12 @@ fun SendContactPreviewDialog(
                                             text = number,
                                             color = colors.textPrimary,
                                             fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Normal,
-                                            fontSize = 14.sp
+                                            fontSize = WuppTextSize.Body
                                         )
                                         Text(
                                             text = label,
                                             color = colors.textSecondary,
-                                            fontSize = 11.5.sp
+                                            fontSize = WuppTextSize.Label
                                         )
                                     }
                                 }
@@ -378,7 +382,7 @@ fun SendContactPreviewDialog(
                     }
                 } else if (contact.phoneNumber.isNotBlank()) {
                     Surface(
-                        shape = RoundedCornerShape(12.dp),
+                        shape = RoundedCornerShape(WuppRadius.Medium),
                         color = colors.appSurface,
                         modifier = Modifier
                             .fillMaxWidth()
@@ -400,21 +404,21 @@ fun SendContactPreviewDialog(
                                     text = contact.phoneNumber,
                                     color = colors.textPrimary,
                                     fontWeight = FontWeight.SemiBold,
-                                    fontSize = 14.sp
+                                    fontSize = WuppTextSize.Body
                                 )
                                 Text(
                                     text = contact.phoneTypeLabel,
                                     color = colors.textSecondary,
-                                    fontSize = 11.5.sp
+                                    fontSize = WuppTextSize.Label
                                 )
                             }
                         }
                     }
                 } else {
                     Text(
-                        text = "No phone number found for this contact",
+                        text = stringResource(R.string.ui_contact_sharing_helper_no_phone_number_found_for),
                         color = colors.textSecondary,
-                        fontSize = 13.sp,
+                        fontSize = WuppTextSize.BodySmall,
                         modifier = Modifier.padding(top = 8.dp)
                     )
                 }
@@ -431,10 +435,10 @@ fun SendContactPreviewDialog(
                     onSend(finalContact)
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(WuppRadius.Medium)
             ) {
                 Text(
-                    text = "Send Contact",
+                    text = stringResource(R.string.ui_contact_sharing_helper_send_contact),
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold
                 )
@@ -443,10 +447,10 @@ fun SendContactPreviewDialog(
         dismissButton = {
             TextButton(
                 onClick = onDismiss,
-                shape = RoundedCornerShape(12.dp)
+                shape = RoundedCornerShape(WuppRadius.Medium)
             ) {
                 Text(
-                    text = "Cancel",
+                    text = stringResource(R.string.common_cancel),
                     color = colors.textSecondary
                 )
             }

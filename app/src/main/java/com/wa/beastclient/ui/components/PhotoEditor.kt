@@ -83,6 +83,10 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.UUID
 import kotlin.math.roundToInt
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 data class NormPoint(val x: Float, val y: Float)
 
@@ -158,8 +162,8 @@ enum class PhotoFilterPreset(val label: String, val matrixArray: FloatArray?) {
     )
 }
 
-val WHATSAPP_PALETTE_COLORS = listOf(
-    Color(0xFF25D366), // WhatsApp Green
+val EDITOR_PALETTE_COLORS = listOf(
+    Color(0xFF2BC46D), // WhatsApp Green
     Color(0xFFFFCC00), // Yellow
     Color(0xFFFF9500), // Orange
     Color(0xFFFF3B30), // Red
@@ -168,7 +172,7 @@ val WHATSAPP_PALETTE_COLORS = listOf(
     Color(0xFF007AFF), // Blue
     Color(0xFF5AC8FA), // Cyan
     Color(0xFFFFFFFF), // White
-    Color(0xFF1F2C34)  // Dark
+    Color(0xFF202B32)  // Dark
 )
 
 val POPULAR_STICKER_EMOJIS = listOf(
@@ -420,7 +424,7 @@ private fun DraggableTextItem(
                     )
                 }
             }
-            .clip(RoundedCornerShape(8.dp))
+            .clip(RoundedCornerShape(WuppRadius.Small))
             .background(Color.Black.copy(alpha = 0.55f))
             .padding(horizontal = 10.dp, vertical = 6.dp),
         contentAlignment = Alignment.Center
@@ -428,7 +432,7 @@ private fun DraggableTextItem(
         Text(
             text = item.text,
             color = item.color,
-            fontSize = 20.sp,
+            fontSize = WuppTextSize.Headline,
             fontWeight = FontWeight.Bold
         )
     }
@@ -445,13 +449,13 @@ fun PhotoEditorColorPalette(
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(24.dp))
+            .clip(RoundedCornerShape(WuppRadius.XXLarge))
             .background(Color.Black.copy(alpha = 0.65f))
             .padding(vertical = 8.dp, horizontal = 6.dp),
         verticalArrangement = Arrangement.spacedBy(8.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        WHATSAPP_PALETTE_COLORS.forEach { color ->
+        EDITOR_PALETTE_COLORS.forEach { color ->
             val isSelected = color == selectedColor
             Box(
                 modifier = Modifier
@@ -490,23 +494,23 @@ fun PhotoEditorFilterBar(
             val isSelected = filter == selectedFilter
             Box(
                 modifier = Modifier
-                    .clip(RoundedCornerShape(16.dp))
+                    .clip(RoundedCornerShape(WuppRadius.Large))
                     .background(
-                        if (isSelected) Color(0xFF25D366).copy(alpha = 0.28f)
+                        if (isSelected) Color(0xFF2BC46D).copy(alpha = 0.28f)
                         else Color.White.copy(alpha = 0.16f)
                     )
                     .border(
                         width = 1.2.dp,
-                        color = if (isSelected) Color(0xFF25D366) else Color.White.copy(alpha = 0.35f),
-                        shape = RoundedCornerShape(16.dp)
+                        color = if (isSelected) Color(0xFF2BC46D) else Color.White.copy(alpha = 0.35f),
+                        shape = RoundedCornerShape(WuppRadius.Large)
                     )
                     .clickable { onFilterSelected(filter) }
                     .padding(horizontal = 14.dp, vertical = 7.dp)
             ) {
                 Text(
                     text = filter.label,
-                    color = if (isSelected) Color(0xFF25D366) else Color.White,
-                    fontSize = 12.5.sp,
+                    color = if (isSelected) Color(0xFF2BC46D) else Color.White,
+                    fontSize = WuppTextSize.BodySmall,
                     fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium
                 )
             }
@@ -562,7 +566,7 @@ fun PhotoEditorTextInputDialog(
                         Icon(
                             Icons.Rounded.Check,
                             "Done",
-                            tint = if (text.isNotBlank()) Color(0xFF25D366) else Color.Gray
+                            tint = if (text.isNotBlank()) Color(0xFF2BC46D) else Color.Gray
                         )
                     }
                 }
@@ -572,7 +576,7 @@ fun PhotoEditorTextInputDialog(
                     onValueChange = { text = it },
                     textStyle = TextStyle(
                         color = selectedColor,
-                        fontSize = 28.sp,
+                        fontSize = WuppTextSize.Display,
                         fontWeight = FontWeight.Bold
                     ),
                     modifier = Modifier
@@ -582,9 +586,9 @@ fun PhotoEditorTextInputDialog(
                         Box(contentAlignment = Alignment.Center) {
                             if (text.isEmpty()) {
                                 Text(
-                                    text = "Type text...",
+                                    text = stringResource(R.string.ui_photo_editor_type_text),
                                     color = Color.White.copy(alpha = 0.5f),
-                                    fontSize = 28.sp,
+                                    fontSize = WuppTextSize.Display,
                                     fontWeight = FontWeight.Bold
                                 )
                             }
@@ -600,7 +604,7 @@ fun PhotoEditorTextInputDialog(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    WHATSAPP_PALETTE_COLORS.forEach { color ->
+                    EDITOR_PALETTE_COLORS.forEach { color ->
                         val isSel = color == selectedColor
                         Box(
                             modifier = Modifier
@@ -645,7 +649,7 @@ fun PhotoEditorEmojiSheet(
                 modifier = Modifier
                     .fillMaxWidth()
                     .clip(RoundedCornerShape(topStart = 24.dp, topEnd = 24.dp))
-                    .background(Color(0xFF1F2C34))
+                    .background(Color(0xFF202B32))
                     .clickable(enabled = false) {}
                     .padding(16.dp)
             ) {
@@ -655,9 +659,9 @@ fun PhotoEditorEmojiSheet(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = "Add Sticker",
+                        text = stringResource(R.string.ui_photo_editor_add_sticker),
                         color = Color.White,
-                        fontSize = 16.sp,
+                        fontSize = WuppTextSize.Title,
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onDismiss) {
@@ -686,7 +690,7 @@ fun PhotoEditorEmojiSheet(
                                 },
                             contentAlignment = Alignment.Center
                         ) {
-                            Text(text = emoji, fontSize = 24.sp)
+                            Text(text = emoji, fontSize = WuppTextSize.HeadlineLarge)
                         }
                     }
                 }

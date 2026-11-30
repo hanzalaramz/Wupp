@@ -84,6 +84,10 @@ import kotlinx.coroutines.suspendCancellableCoroutine
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.resume
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 data class ParsedLocationPayload(
     val latitude: Double,
@@ -348,9 +352,9 @@ fun LocationMapPreviewCanvas(
                     modifier = Modifier.size(12.dp)
                 )
                 Text(
-                    text = "Maps",
+                    text = stringResource(R.string.ui_location_message_helper_maps),
                     color = Color.White,
-                    fontSize = 10.5.sp,
+                    fontSize = WuppTextSize.Caption,
                     fontWeight = FontWeight.Medium
                 )
             }
@@ -371,7 +375,7 @@ fun LocationMessageCard(
     Column(
         modifier = Modifier
             .widthIn(min = 232.dp, max = 272.dp)
-            .clip(RoundedCornerShape(12.dp))
+            .clip(RoundedCornerShape(WuppRadius.Medium))
             .combinedClickable(
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -386,7 +390,7 @@ fun LocationMessageCard(
             modifier = Modifier
                 .fillMaxWidth()
                 .height(138.dp)
-                .clip(RoundedCornerShape(10.dp))
+                .clip(RoundedCornerShape(WuppRadius.Medium))
         )
         Column(
             modifier = Modifier
@@ -396,7 +400,7 @@ fun LocationMessageCard(
             Text(
                 text = payload.title,
                 color = if (msg.isFromMe) colors.textPrimary else colors.brightGreen,
-                fontSize = 14.5.sp,
+                fontSize = WuppTextSize.BodyLarge,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis
@@ -406,7 +410,7 @@ fun LocationMessageCard(
                 Text(
                     text = payload.address,
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp,
+                    fontSize = WuppTextSize.BodySmall,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis
                 )
@@ -499,9 +503,9 @@ fun ShareLocationSheet(
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
-                text = "Send location",
+                text = stringResource(R.string.ui_location_message_helper_send_location),
                 color = colors.textPrimary,
-                fontSize = 19.sp,
+                fontSize = WuppTextSize.Headline,
                 fontWeight = FontWeight.SemiBold
             )
 
@@ -514,7 +518,7 @@ fun ShareLocationSheet(
                 OutlinedTextField(
                     value = searchQuery,
                     onValueChange = { searchQuery = it },
-                    placeholder = { Text("Search place or paste lat, lng") },
+                    placeholder = { Text(stringResource(R.string.ui_location_message_helper_search_place_or_paste_lat)) },
                     singleLine = true,
                     colors = OutlinedTextFieldDefaults.colors(
                         focusedBorderColor = colors.brightGreen,
@@ -525,7 +529,7 @@ fun ShareLocationSheet(
                     modifier = Modifier.weight(1f)
                 )
                 Surface(
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     color = colors.brightGreen,
                     modifier = Modifier
                         .height(50.dp)
@@ -589,7 +593,7 @@ fun ShareLocationSheet(
                     }
                 },
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(14.dp)
+                shape = RoundedCornerShape(WuppRadius.Large)
             ) {
                 if (isFetchingGps) {
                     CircularProgressIndicator(
@@ -617,11 +621,11 @@ fun ShareLocationSheet(
             val loc = selectedLocation
             if (loc != null) {
                 Surface(
-                    shape = RoundedCornerShape(16.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     color = if (colors.isDark) Color(0xFF1B2126) else colors.appSurface,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .border(0.7.dp, colors.divider.copy(alpha = 0.6f), RoundedCornerShape(16.dp))
+                        .border(0.7.dp, colors.divider.copy(alpha = 0.6f), RoundedCornerShape(WuppRadius.Large))
                 ) {
                     Column(modifier = Modifier.fillMaxWidth()) {
                         LocationMapPreviewCanvas(
@@ -640,7 +644,7 @@ fun ShareLocationSheet(
                             Text(
                                 text = labelOverride.ifBlank { loc.title },
                                 color = colors.brightGreen,
-                                fontSize = 15.sp,
+                                fontSize = WuppTextSize.BodyLarge,
                                 fontWeight = FontWeight.SemiBold,
                                 maxLines = 1,
                                 overflow = TextOverflow.Ellipsis
@@ -648,14 +652,14 @@ fun ShareLocationSheet(
                             Text(
                                 text = loc.address,
                                 color = colors.textSecondary,
-                                fontSize = 12.5.sp,
+                                fontSize = WuppTextSize.BodySmall,
                                 maxLines = 2,
                                 overflow = TextOverflow.Ellipsis
                             )
                             OutlinedTextField(
                                 value = labelOverride,
                                 onValueChange = { labelOverride = it },
-                                placeholder = { Text("Optional place name (e.g. Home, Office)") },
+                                placeholder = { Text(stringResource(R.string.ui_location_message_helper_optional_place_name_e_g)) },
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth()
                             )
@@ -672,7 +676,7 @@ fun ShareLocationSheet(
                         containerColor = colors.brightGreen,
                         contentColor = colors.brightGreen.contrastingContentColor()
                     ),
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(WuppRadius.Large),
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(48.dp)
@@ -683,13 +687,13 @@ fun ShareLocationSheet(
                         modifier = Modifier.size(18.dp)
                     )
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("Send this location", fontWeight = FontWeight.SemiBold, fontSize = 15.sp)
+                    Text(stringResource(R.string.ui_location_message_helper_send_this_location), fontWeight = FontWeight.SemiBold, fontSize = WuppTextSize.BodyLarge)
                 }
             } else {
                 Text(
                     text = statusText,
                     color = colors.textSecondary,
-                    fontSize = 12.5.sp
+                    fontSize = WuppTextSize.BodySmall
                 )
             }
         }

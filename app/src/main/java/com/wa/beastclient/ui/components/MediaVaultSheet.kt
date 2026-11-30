@@ -106,6 +106,10 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.stringResource
+import com.wa.beastclient.R
 
 private sealed interface VaultFolderTarget {
     data object Root : VaultFolderTarget
@@ -354,11 +358,11 @@ fun MediaVaultSheet(
                             VaultFolderTarget.Avatars -> "Saved Avatars"
                             is VaultFolderTarget.Custom -> target.folderName
                         }
-                        Text(headerTitle, color = colors.textPrimary, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                        Text(headerTitle, color = colors.textPrimary, fontSize = WuppTextSize.TitleLarge, fontWeight = FontWeight.Bold)
                         Text(
                             text = if (!unlocked) "Locked private storage" else "Stored offline on your device",
                             color = colors.textSecondary,
-                            fontSize = 12.sp
+                            fontSize = WuppTextSize.Label
                         )
                     }
                 }
@@ -371,7 +375,7 @@ fun MediaVaultSheet(
                 // Vault Lock Gate
                 Card(
                     colors = CardDefaults.cardColors(containerColor = colors.appSurface),
-                    shape = RoundedCornerShape(18.dp),
+                    shape = RoundedCornerShape(WuppRadius.XLarge),
                     modifier = Modifier.fillMaxWidth()
                 ) {
                     Column(
@@ -390,11 +394,11 @@ fun MediaVaultSheet(
                         ) {
                             Icon(Icons.Rounded.Lock, null, tint = colors.accentGreen, modifier = Modifier.size(28.dp))
                         }
-                        Text("Media Vault Locked", color = colors.textPrimary, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text(stringResource(R.string.ui_media_vault_media_vault_locked), color = colors.textPrimary, fontSize = WuppTextSize.TitleLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            text = "Biometric or PIN verification required to view private media folders.",
+                            text = stringResource(R.string.ui_media_vault_biometric_or_pin_verification_required),
                             color = colors.textSecondary,
-                            fontSize = 13.sp
+                            fontSize = WuppTextSize.BodySmall
                         )
                         if (appLockConfig.mode == AppLockMode.CUSTOM_PIN && appLockConfig.hasCustomPin) {
                             OutlinedTextField(
@@ -407,14 +411,14 @@ fun MediaVaultSheet(
                                         lockError = null
                                     }
                                 },
-                                label = { Text("Enter Wupp PIN") },
+                                label = { Text(stringResource(R.string.ui_media_vault_enter_wupp_pin)) },
                                 visualTransformation = PasswordVisualTransformation(),
                                 singleLine = true,
                                 modifier = Modifier.fillMaxWidth(0.75f)
                             )
                         }
                         lockError?.let { err ->
-                            Text(err, color = colors.antiDeleteRed, fontSize = 12.sp)
+                            Text(err, color = colors.antiDeleteRed, fontSize = WuppTextSize.Label)
                         }
                         Button(
                             onClick = {
@@ -433,7 +437,7 @@ fun MediaVaultSheet(
                         ) {
                             Icon(Icons.Rounded.LockOpen, null, tint = Color.White, modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text("Unlock Vault", color = Color.White)
+                            Text(stringResource(R.string.ui_media_vault_unlock_vault), color = Color.White)
                         }
                     }
                 }
@@ -443,15 +447,15 @@ fun MediaVaultSheet(
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clip(RoundedCornerShape(14.dp))
+                            .clip(RoundedCornerShape(WuppRadius.Large))
                             .background(colors.appSurface)
                             .padding(horizontal = 14.dp, vertical = 10.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(modifier = Modifier.weight(1f)) {
-                            Text("Require Lock to Open Vault", color = colors.textPrimary, fontSize = 14.sp, fontWeight = FontWeight.SemiBold)
-                            Text("Protects saved View Once, Statuses & Recordings", color = colors.textSecondary, fontSize = 11.5.sp)
+                            Text(stringResource(R.string.ui_media_vault_require_lock_to_open_vault), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
+                            Text(stringResource(R.string.ui_media_vault_protects_saved_view_once_statuses), color = colors.textSecondary, fontSize = WuppTextSize.Label)
                         }
                         Switch(
                             checked = vaultLockEnabled,
@@ -465,11 +469,11 @@ fun MediaVaultSheet(
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("Folders", color = colors.textSecondary, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ui_media_vault_folders), color = colors.textSecondary, fontSize = WuppTextSize.BodySmall, fontWeight = FontWeight.SemiBold)
                         TextButton(onClick = { showCreateFolderDialog = true }) {
                             Icon(Icons.Rounded.CreateNewFolder, null, tint = colors.accentGreen, modifier = Modifier.size(18.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("New Folder", color = colors.accentGreen, fontSize = 13.sp)
+                            Text(stringResource(R.string.ui_media_vault_new_folder), color = colors.accentGreen, fontSize = WuppTextSize.BodySmall)
                         }
                     }
 
@@ -495,7 +499,7 @@ fun MediaVaultSheet(
                             val (icon, target) = iconAndTarget
                             Card(
                                 colors = CardDefaults.cardColors(containerColor = colors.appSurface),
-                                shape = RoundedCornerShape(16.dp),
+                                shape = RoundedCornerShape(WuppRadius.Large),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .clickable { activeFolder = target }
@@ -507,7 +511,7 @@ fun MediaVaultSheet(
                                     Box(
                                         modifier = Modifier
                                             .size(38.dp)
-                                            .clip(RoundedCornerShape(10.dp))
+                                            .clip(RoundedCornerShape(WuppRadius.Medium))
                                             .background(colors.pillActiveBg),
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -517,11 +521,11 @@ fun MediaVaultSheet(
                                         text = title,
                                         color = colors.textPrimary,
                                         fontWeight = FontWeight.Bold,
-                                        fontSize = 14.5.sp,
+                                        fontSize = WuppTextSize.BodyLarge,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    Text(countLabel, color = colors.textSecondary, fontSize = 12.sp)
+                                    Text(countLabel, color = colors.textSecondary, fontSize = WuppTextSize.Label)
                                 }
                             }
                         }
@@ -530,7 +534,7 @@ fun MediaVaultSheet(
                     // Call Recordings List with Inline WAV Player
                     if (callRecordFiles.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Text("No recorded calls yet — tap Record during any call.", color = colors.textSecondary, fontSize = 13.5.sp)
+                            Text(stringResource(R.string.ui_media_vault_no_recorded_calls_yet_tap), color = colors.textSecondary, fontSize = WuppTextSize.Body)
                         }
                     } else {
                         LazyColumn(
@@ -542,7 +546,7 @@ fun MediaVaultSheet(
                                 val isThisPlaying = activeAudioPath == file.absolutePath && isAudioPlaying
                                 Card(
                                     colors = CardDefaults.cardColors(containerColor = colors.appSurface),
-                                    shape = RoundedCornerShape(14.dp)
+                                    shape = RoundedCornerShape(WuppRadius.Large)
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -585,7 +589,7 @@ fun MediaVaultSheet(
                                             Text(
                                                 text = file.nameWithoutExtension.removePrefix("call_"),
                                                 color = colors.textPrimary,
-                                                fontSize = 14.sp,
+                                                fontSize = WuppTextSize.Body,
                                                 fontWeight = FontWeight.SemiBold,
                                                 maxLines = 1,
                                                 overflow = TextOverflow.Ellipsis
@@ -593,7 +597,7 @@ fun MediaVaultSheet(
                                             Text(
                                                 text = "${formatVaultDate(file.lastModified())} · ${formatFileBytes(file.length())}",
                                                 color = colors.textSecondary,
-                                                fontSize = 11.5.sp,
+                                                fontSize = WuppTextSize.Label,
                                                 fontFamily = mono
                                             )
                                         }
@@ -632,7 +636,7 @@ fun MediaVaultSheet(
                             ) {
                                 Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(5.dp))
-                                Text("Import Media", fontSize = 12.5.sp)
+                                Text(stringResource(R.string.ui_media_vault_import_media), fontSize = WuppTextSize.BodySmall)
                             }
                             OutlinedButton(
                                 onClick = {
@@ -643,7 +647,7 @@ fun MediaVaultSheet(
                             ) {
                                 Icon(Icons.Rounded.DeleteOutline, null, tint = colors.antiDeleteRed, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
-                                Text("Delete Folder", color = colors.antiDeleteRed, fontSize = 12.5.sp)
+                                Text(stringResource(R.string.ui_media_vault_delete_folder), color = colors.antiDeleteRed, fontSize = WuppTextSize.BodySmall)
                             }
                         }
                     }
@@ -679,7 +683,7 @@ fun MediaVaultSheet(
 
                     if (gridItems.isEmpty()) {
                         Box(modifier = Modifier.fillMaxWidth().weight(1f), contentAlignment = Alignment.Center) {
-                            Text("This folder is empty.", color = colors.textSecondary, fontSize = 13.5.sp)
+                            Text(stringResource(R.string.ui_media_vault_this_folder_is_empty), color = colors.textSecondary, fontSize = WuppTextSize.Body)
                         }
                     } else {
                         LazyVerticalGrid(
@@ -699,9 +703,9 @@ fun MediaVaultSheet(
                                 Box(
                                     modifier = Modifier
                                         .aspectRatio(1f)
-                                        .clip(RoundedCornerShape(12.dp))
+                                        .clip(RoundedCornerShape(WuppRadius.Medium))
                                         .background(colors.appSurface)
-                                        .border(0.7.dp, colors.divider, RoundedCornerShape(12.dp))
+                                        .border(0.7.dp, colors.divider, RoundedCornerShape(WuppRadius.Medium))
                                         .clickable { previewMediaItem = item },
                                     contentAlignment = Alignment.BottomStart
                                 ) {
@@ -722,7 +726,7 @@ fun MediaVaultSheet(
                                         Text(
                                             text = item.title,
                                             color = Color.White,
-                                            fontSize = 10.5.sp,
+                                            fontSize = WuppTextSize.Caption,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
@@ -740,12 +744,12 @@ fun MediaVaultSheet(
         AlertDialog(
             onDismissRequest = { showCreateFolderDialog = false },
             containerColor = colors.elevatedBar,
-            title = { Text("Create Vault Folder", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+            title = { Text(stringResource(R.string.ui_media_vault_create_vault_folder), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
             text = {
                 OutlinedTextField(
                     value = newFolderName,
                     onValueChange = { newFolderName = it.take(36) },
-                    label = { Text("Folder name") },
+                    label = { Text(stringResource(R.string.ui_media_vault_folder_name)) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -762,11 +766,11 @@ fun MediaVaultSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
-                    Text("Create", color = Color.White)
+                    Text(stringResource(R.string.ui_media_vault_create), color = Color.White)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showCreateFolderDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { showCreateFolderDialog = false }) { Text(stringResource(R.string.common_cancel)) }
             }
         )
     }
@@ -780,7 +784,7 @@ fun MediaVaultSheet(
         AlertDialog(
             onDismissRequest = { previewMediaItem = null },
             containerColor = colors.elevatedBar,
-            title = { Text(item.title, color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = 16.sp) },
+            title = { Text(item.title, color = colors.textPrimary, fontWeight = FontWeight.Bold, fontSize = WuppTextSize.Title) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     fullBmp?.let { bmp ->
@@ -791,10 +795,10 @@ fun MediaVaultSheet(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .height(290.dp)
-                                .clip(RoundedCornerShape(12.dp))
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
                         )
                     }
-                    Text("${item.subtitle} · ${formatFileBytes(item.file.length())}", color = colors.textSecondary, fontSize = 12.sp)
+                    Text("${item.subtitle} · ${formatFileBytes(item.file.length())}", color = colors.textSecondary, fontSize = WuppTextSize.Label)
                 }
             },
             confirmButton = {
@@ -805,7 +809,7 @@ fun MediaVaultSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
-                    Text("Save to Gallery", color = Color.White)
+                    Text(stringResource(R.string.ui_media_vault_save_to_gallery), color = Color.White)
                 }
             },
             dismissButton = {
@@ -817,9 +821,9 @@ fun MediaVaultSheet(
                             folderRefreshTick++
                         }
                     ) {
-                        Text("Delete", color = colors.antiDeleteRed)
+                        Text(stringResource(R.string.chat_peek_delete), color = colors.antiDeleteRed)
                     }
-                    TextButton(onClick = { previewMediaItem = null }) { Text("Close") }
+                    TextButton(onClick = { previewMediaItem = null }) { Text(stringResource(R.string.common_close)) }
                 }
             }
         )

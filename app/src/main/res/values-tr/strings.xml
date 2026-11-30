@@ -155,8 +155,8 @@
     <string name="settings_look_vertical_status_subtitle">Güncellemeler sekmesinde durumları yatay kartlar yerine dikey liste halinde gösterir</string>
     <string name="settings_look_always_bio_title">Önbellekteki Hakkında\'yı Her Zaman Göster</string>
     <string name="settings_look_always_bio_subtitle">Sohbet üst çubuğu ve profil önizlemesinde senkronize Hakkında yazısını gösterir (ekstra sunucu sorgusu yok)</string>
-    <string name="settings_look_classic_ui_title">Klasik WhatsApp Görünümü</string>
-    <string name="settings_look_classic_ui_subtitle">Üst çubuklar, alt gezinme ve sohbet kutusundaki yüzen cam kapsülleri düz klasik WhatsApp görünümüne döndürür</string>
+    <string name="settings_look_classic_ui_title">Klasik Düz Stil</string>
+    <string name="settings_look_classic_ui_subtitle">Üst çubuklar, alt gezinme ve sohbet kutusundaki yüzen cam kapsülleri düz, sade çubuklarla değiştirir</string>
     <string name="settings_look_compact_rows_title">Sıkıştırılmış Sohbet Listesi</string>
     <string name="settings_look_compact_rows_subtitle">Ekrana daha fazla sohbet sığması için satır boşluğunu azaltır</string>
     <string name="settings_look_seconds_title">Saatlerde Saniyeyi Göster</string>
