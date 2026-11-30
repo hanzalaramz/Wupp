@@ -44,8 +44,10 @@ internal class VideoDecodeGate(
     data class Decision(val feed: Boolean, val requestKeyframe: Boolean)
 
     /** Call for every received packet so discontinuities are never missed. */
-    fun observe(ts90k: Long, isKey: Boolean) {
-        if (detector.observe(ts90k, isKey)) awaitingKeyframe = true
+    fun observe(ts90k: Long, isKey: Boolean): Boolean {
+        val gap = detector.observe(ts90k, isKey)
+        if (gap) awaitingKeyframe = true
+        return gap
     }
 
     /** Decide whether the current frame may reach the decoder. */

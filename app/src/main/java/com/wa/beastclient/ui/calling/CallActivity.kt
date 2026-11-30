@@ -730,8 +730,9 @@ private fun CallScreenContent(
                                 var boundSizer: ((Int, Int) -> Unit)? = null
                                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
-                                        val bufW = localHState.coerceAtLeast(1)
-                                        val bufH = localWState.coerceAtLeast(1)
+                                        val captured = CallStateManager.lastCaptureBuffer
+                                        val bufW = captured?.first ?: localHState.coerceAtLeast(1)
+                                        val bufH = captured?.second ?: localWState.coerceAtLeast(1)
                                         st.setDefaultBufferSize(bufW, bufH)
                                         tag = bufW to bufH
                                         applyLocalPreviewTransform(

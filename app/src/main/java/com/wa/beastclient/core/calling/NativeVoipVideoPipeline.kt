@@ -483,8 +483,20 @@ class NativeVoipVideoPipeline(
         val fmt = MediaFormat.createVideoFormat(MIME_AVC, CAM_WIDTH, CAM_HEIGHT)
         csd0?.let { fmt.setByteBuffer("csd-0", ByteBuffer.wrap(it)) }
         // Adaptive playback: tolerate a mid-stream resolution change without reconfiguring.
-        fmt.setInteger(MediaFormat.KEY_MAX_WIDTH, 1920)
-        fmt.setInteger(MediaFormat.KEY_MAX_HEIGHT, 1920)
+        // Clamped to the device decoder's real limits when they can be queried.
+        var maxW = 1920
+        var maxH = 1088
+        runCatching {
+            val caps = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .firstOrNull { !it.isEncoder && it.supportedTypes.any { t -> t.equals(MIME_AVC, true) } }
+                ?.getCapabilitiesForType(MIME_AVC)?.videoCapabilities
+            if (caps != null) {
+                maxW = maxW.coerceAtMost(caps.supportedWidths.upper)
+                maxH = maxH.coerceAtMost(caps.supportedHeights.upper)
+            }
+        }
+        fmt.setInteger(MediaFormat.KEY_MAX_WIDTH, maxW)
+        fmt.setInteger(MediaFormat.KEY_MAX_HEIGHT, maxH)
         return fmt
     }
 
