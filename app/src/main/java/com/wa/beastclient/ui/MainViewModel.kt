@@ -54,6 +54,8 @@ import com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
 import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
 import com.wa.beastclient.domain.security.AppLockConfig
 import com.wa.beastclient.domain.security.AppLockManager
+import com.wa.beastclient.domain.settings.SettingsBackupManager
+import com.wa.beastclient.domain.settings.SettingsBackupPending
 import com.wa.beastclient.domain.stealth.AutoDownloadNetwork
 import com.wa.beastclient.domain.stealth.EffectiveChatPrivacy
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
@@ -71,6 +73,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
@@ -329,6 +332,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val allChatsIncludingArchived: StateFlow<List<ChatEntity>> = activeDaoFlow
         .flatMapLatest { it.observeChats(true) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    init {
+        // Settings restored from a backup can name chats that were not synced yet. Apply those
+        // chat settings once the chats show up. collectLatest + delay acts as a debounce.
+        viewModelScope.launch {
+            allChatsIncludingArchived.collectLatest { chats ->
+                if (chats.isEmpty() || !SettingsBackupPending.hasAny(appContext)) return@collectLatest
+                kotlinx.coroutines.delay(1500)
+                // Take the account and its database together, and finish the pass even if a new
+                // chat-list emission (often caused by our own writes) arrives meanwhile.
+                val accountId = AccountManager.activeAccountId.value
+                val activeDao = dao
+                val ownJid = SettingsBackupManager.currentOwnJid(bridgeStatus.value.ownJid)
+                val jids = chats.mapTo(HashSet(chats.size * 2)) { it.jid }
+                withContext(kotlinx.coroutines.NonCancellable) {
+                    try {
+                        SettingsBackupManager.applyPendingChatSettings(appContext, activeDao, accountId, ownJid, jids)
+                    } catch (e: Exception) {
+                        // Entries stay pending and the next chat-list change tries again.
+                    }
+                }
+            }
+        }
+    }
 
     val allChats: StateFlow<List<ChatEntity>> = activeDaoFlow
         .flatMapLatest { it.observeChats(false) }

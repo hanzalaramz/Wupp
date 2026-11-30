@@ -1113,6 +1113,9 @@ interface WaDao {
     @Query("SELECT * FROM privacy_rules")
     fun observeAllPrivacyRules(): Flow<List<PrivacyRuleEntity>>
 
+    @Query("SELECT * FROM privacy_rules")
+    suspend fun getAllPrivacyRules(): List<PrivacyRuleEntity>
+
     @Query("DELETE FROM privacy_rules WHERE jid = :jid")
     suspend fun deletePrivacyRule(jid: String)
 

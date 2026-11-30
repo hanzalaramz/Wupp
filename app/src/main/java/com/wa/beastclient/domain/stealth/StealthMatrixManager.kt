@@ -717,6 +717,36 @@ object StealthMatrixManager {
         }
     }
 
+    /**
+     * Applies per-chat auto-download masks and gallery overrides from a settings backup in one write.
+     * [galleryVisible]: true = visible, false = hidden. Local only.
+     */
+    fun importPerChatOverrides(autoDownload: Map<String, Int>, galleryVisible: Map<String, Boolean>) {
+        if (autoDownload.isEmpty() && galleryVisible.isEmpty()) return
+        updateConfig { cfg ->
+            val dl = cfg.perChatAutoDownload.toMutableMap()
+            autoDownload.forEach { (jid, mask) -> if (jid.isNotBlank()) dl[jid] = mask.coerceIn(MEDIA_NONE, MEDIA_ALL) }
+            val hidden = cfg.hiddenGalleryJids.toMutableSet()
+            val visible = cfg.visibleGalleryJids.toMutableSet()
+            galleryVisible.forEach { (jid, show) ->
+                if (jid.isBlank()) return@forEach
+                if (show) {
+                    hidden.remove(jid)
+                    visible.add(jid)
+                } else {
+                    visible.remove(jid)
+                    hidden.add(jid)
+                }
+            }
+            cfg.copy(perChatAutoDownload = dl, hiddenGalleryJids = hidden, visibleGalleryJids = visible)
+        }
+        autoDownload.forEach { (jid, mask) ->
+            runCatching {
+                com.wa.bridge.whatsbridge.Whatsbridge.setChatAutoDownload(jid, mask.coerceIn(MEDIA_NONE, MEDIA_ALL))
+            }
+        }
+    }
+
     fun shouldShowChatMediaInGallery(
         chatJid: String,
         altChatJid: String = "",

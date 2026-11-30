@@ -235,4 +235,45 @@
 
     <!-- Quoted Message Jump (#34) -->
     <string name="chat_quoted_not_found">Orijinal mesaj bu cihazda bulunamadı</string>
+
+    <!-- Settings backup and restore (#314) -->
+    <string name="settings_backup_row_title">Ayarları yedekle</string>
+    <string name="settings_backup_row_subtitle">Tüm ayarları sonra geri yükleyebileceğiniz bir dosyaya kaydedin</string>
+    <string name="settings_restore_row_title">Ayarları geri yükle</string>
+    <string name="settings_restore_row_subtitle">Ayarları bir yedek dosyasından yükleyin</string>
+    <string name="backup_dialog_title">Ayarları yedekle</string>
+    <string name="backup_intro">Ayarlarınızı bu telefondaki veya dosya saklayan herhangi bir uygulamadaki bir dosyaya kaydedin. Uygulama kilidi PIN\'i, kasa kilidi, duvar kağıtları ve yazı tipleri dahil değildir.</string>
+    <string name="backup_include_chats_title">Sohbet ayarlarını da ekle</string>
+    <string name="backup_include_chats_note">Bu durumda dosya, ayarların ait olduğu sohbetleri de listeler.</string>
+    <string name="backup_update_last">Son yedeği güncelle</string>
+    <string name="backup_save_as_new">Yeni dosya olarak kaydet…</string>
+    <string name="backup_copy_json">JSON\'u kopyala</string>
+    <string name="backup_saved">Ayarlar kaydedildi</string>
+    <string name="backup_updated">Yedek güncellendi</string>
+    <string name="backup_save_failed">Dosya kaydedilemedi</string>
+    <string name="backup_last_failed">Son yedek dosyası güncellenemedi. Bunun yerine nereye kaydedileceğini seçin.</string>
+    <string name="backup_json_copied">Ayar JSON\'u kopyalandı</string>
+    <string name="backup_close">Kapat</string>
+    <string name="restore_dialog_title">Ayarları geri yükle</string>
+    <string name="restore_intro">Bir yedek dosyası seçin veya metnini yapıştırın. Hiçbir şey değişmeden önce içindekileri göreceksiniz.</string>
+    <string name="restore_choose_file">Yedek dosyası seç…</string>
+    <string name="restore_paste_label">Ya da ayar JSON\'unu yapıştırın</string>
+    <string name="restore_paste_button">Yapıştırılan JSON\'u kontrol et</string>
+    <string name="restore_read_failed">Dosya okunamadı</string>
+    <string name="restore_confirm_title">Ayarlarınız değiştirilsin mi?</string>
+    <string name="restore_confirm_body">%1$d ayar bulundu. Eşleşen ayarlar bu dosyadakilerle değiştirilecek.</string>
+    <string name="restore_confirm_body_chats">%1$d ayar, %2$d sohbet ayarı bulundu. Eşleşen ayarlar bu dosyadakilerle değiştirilecek.</string>
+    <string name="restore_chats_skipped_warning">Bu yedek farklı bir hesaba ait, bu yüzden sohbet ayarları atlanacak. Diğer ayarlar yine de geri yüklenir.</string>
+    <string name="restore_from_version">Wupp v%1$s sürümünden</string>
+    <string name="restore_saved_at">%1$s UTC tarihinde kaydedildi</string>
+    <string name="restore_replace">Değiştir</string>
+    <string name="restore_cancel">İptal</string>
+    <string name="restore_done">%1$d ayar geri yüklendi</string>
+    <string name="restore_done_chats">%1$d ayar, %2$d sohbet ayarı geri yüklendi</string>
+    <string name="restore_nothing">Bu dosyadan geri yüklenecek bir şey yok</string>
+    <string name="restore_chats_pending">Sohbet ayarlarının %1$d tanesi, sohbetler eşitlendikten sonra uygulanacak.</string>
+    <string name="backup_copy_failed">JSON kopyalanamadı. Bunun yerine bir dosyaya kaydetmeyi deneyin.</string>
+    <string name="restore_locked_skipped">%1$d kilitli sohbet, kilidi açmak bu telefonda çalışmayacağı için kilitlenmedi.</string>
+    <string name="restore_chats_skipped_toast">Yedek başka bir hesaba ait olduğu için sohbet ayarları atlandı.</string>
+    <string name="restore_failed">Geri yükleme başarısız oldu</string>
 </resources>

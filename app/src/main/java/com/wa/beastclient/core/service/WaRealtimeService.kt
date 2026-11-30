@@ -3267,6 +3267,49 @@ class WaRealtimeService : Service() {
             return aliases.toList()
         }
 
+        /**
+         * Looks up the phone/LID counterpart for many one-to-one chat JIDs with at most one native call.
+         * Returns jid -> alias for the JIDs that have a known alias. Local only.
+         */
+        /** How many LID/phone pairs are known locally. Cheap; grows when new aliases are learned. */
+        internal fun knownAliasCount(context: Context): Int {
+            loadPersistedAliases(context)
+            return persistedLidToPn.size
+        }
+
+        internal fun findKnownAliasesForBatch(context: Context, jids: Collection<String>): Map<String, String> {
+            loadPersistedAliases(context)
+            val clean = jids.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+            if (clean.isEmpty()) return emptyMap()
+            val out = HashMap<String, String>()
+            val pnToLid = HashMap<String, String>()
+            for ((lid, pn) in persistedLidToPn) pnToLid[pn] = lid
+            val unresolved = ArrayList<String>()
+            for (jid in clean) {
+                val known = if (jid.endsWith("@lid")) persistedLidToPn[jid] else pnToLid[jid]
+                if (known != null && known != jid) out[jid] = known else unresolved.add(jid)
+            }
+            if (unresolved.isNotEmpty()) {
+                val raw = runCatching { Whatsbridge.resolveLocalDmAliasesJson(unresolved.joinToString(",")) }.getOrNull()
+                if (!raw.isNullOrBlank()) {
+                    runCatching {
+                        // The bridge answers as lid -> pn, so read it in both directions.
+                        val obj = JSONObject(raw)
+                        val want = unresolved.toHashSet()
+                        val keys = obj.keys()
+                        while (keys.hasNext()) {
+                            val lid = keys.next()
+                            val pn = obj.optString(lid).trim()
+                            if (pn.isBlank()) continue
+                            if (lid in want && pn != lid) out[lid] = pn
+                            if (pn in want && lid != pn) out.putIfAbsent(pn, lid)
+                        }
+                    }
+                }
+            }
+            return out
+        }
+
         internal suspend fun resolveCanonicalOutboundChatJid(
             context: Context,
             dao: WaDao,
