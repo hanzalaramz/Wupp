@@ -9,6 +9,7 @@ import android.os.Build
 import android.provider.ContactsContract
 import android.widget.Toast
 import androidx.core.content.ContextCompat
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.activity.compose.BackHandler
@@ -38,9 +39,11 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -419,7 +422,8 @@ fun HomeScreen(
     val ftsHits by viewModel.ftsSearchResults.collectAsState()
     val stealth by viewModel.stealthConfig.collectAsState()
     val appLockConfig by viewModel.appLockConfig.collectAsState()
-    val includeArchived by viewModel.includeArchived.collectAsState()
+    val archivedScreenOpen by viewModel.archivedScreenOpen.collectAsState()
+    val archivedChats by viewModel.archivedChats.collectAsState()
     val archivedCount by viewModel.archivedCount.collectAsState()
     val lockedChatsRevealed by viewModel.lockedChatsRevealed.collectAsState()
     val hiddenLockedCount by viewModel.hiddenLockedChatsCount.collectAsState()
@@ -498,14 +502,22 @@ fun HomeScreen(
     var quickControlsWallpaperChat by remember { mutableStateOf<ChatEntity?>(null) }
     var showLockedChatsPinPrompt by remember { mutableStateOf(false) }
     var chatSelectionState by remember { mutableStateOf(ChatSelectionState()) }
-    val liveSingleSelectedChat = remember(chatSelectionState.singleTarget, allChats) {
-        chatSelectionState.singleTarget?.let { target -> allChats.firstOrNull { it.jid == target.jid } ?: target }
+    val liveSingleSelectedChat = remember(chatSelectionState.singleTarget, allChats, archivedChats) {
+        chatSelectionState.singleTarget?.let { target ->
+            allChats.firstOrNull { it.jid == target.jid }
+                ?: archivedChats.firstOrNull { it.jid == target.jid }
+                ?: target
+        }
     }
     var selectionOverflowExpanded by remember { mutableStateOf(false) }
     var pendingDeleteJids by remember { mutableStateOf<List<String>>(emptyList()) }
     var peekChatTarget by remember { mutableStateOf<ChatEntity?>(null) }
-    val peekChat = remember(peekChatTarget, allChats) {
-        peekChatTarget?.let { target -> allChats.firstOrNull { it.jid == target.jid } ?: target }
+    val peekChat = remember(peekChatTarget, allChats, archivedChats) {
+        peekChatTarget?.let { target ->
+            allChats.firstOrNull { it.jid == target.jid }
+                ?: archivedChats.firstOrNull { it.jid == target.jid }
+                ?: target
+        }
     }
     var lastPeekChat by remember { mutableStateOf<ChatEntity?>(null) }
     LaunchedEffect(peekChat) {
@@ -654,8 +666,8 @@ fun HomeScreen(
         }
     }
 
-    val selectedChats = remember(chatSelectionState, allChats, chats, groupsChats) {
-        val merged = (allChats + chats + groupsChats).associateBy { it.jid }
+    val selectedChats = remember(chatSelectionState, allChats, chats, groupsChats, archivedChats) {
+        val merged = (allChats + chats + groupsChats + archivedChats).associateBy { it.jid }
         val jids = if (chatSelectionState.multiSelectedJids.isNotEmpty()) {
             chatSelectionState.multiSelectedJids
         } else {
@@ -672,6 +684,10 @@ fun HomeScreen(
             chatSelectionState = ChatSelectionState()
             selectionOverflowExpanded = false
         }
+    }
+
+    BackHandler(enabled = archivedScreenOpen) {
+        viewModel.closeArchivedScreen()
     }
 
     BackHandler(enabled = peekChat != null) {
@@ -717,6 +733,7 @@ fun HomeScreen(
                 val topBarState = when {
                     selectionTabActive && chatSelectionState.multiSelectedJids.isNotEmpty() -> 2
                     selectionTabActive && liveSingleSelectedChat != null -> 1
+                    archivedScreenOpen -> 3
                     else -> 0
                 }
                 AnimatedContent(
@@ -729,6 +746,35 @@ fun HomeScreen(
                     label = "home_topbar_mode"
                 ) { barState ->
                 when (barState) {
+                3 -> {
+                    WuppGlassTopBar(
+                        backdropState = backdropState,
+                        classicMode = stealth.classicWhatsAppLook,
+                        showBottomDivider = false,
+                        height = 56.dp,
+                        leading = {
+                            IconButton(
+                                onClick = { viewModel.closeArchivedScreen() },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(23.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.home_archived_chats),
+                                fontSize = 20.sp,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                                maxLines = 1
+                            )
+                        }
+                    )
+                }
                 2 -> {
                     val selCount = chatSelectionState.multiSelectedJids.size
                     val allPinned = selectedChats.isNotEmpty() && selectedChats.all { it.isPinned }
@@ -1020,15 +1066,12 @@ fun HomeScreen(
                                     )
                                     DropdownMenuItem(
                                         text = {
-                                            Text(
-                                                if (includeArchived) stringResource(R.string.home_back_to_active_chats)
-                                                else stringResource(R.string.home_archived_chats)
-                                            )
+                                            Text(stringResource(R.string.home_archived_chats))
                                         },
                                         leadingIcon = { Icon(Icons.Rounded.Archive, null) },
                                         onClick = {
                                             overflowExpanded = false
-                                            viewModel.toggleArchivedIncluded()
+                                            viewModel.openArchivedScreen()
                                         }
                                     )
                                     DropdownMenuItem(
@@ -1328,6 +1371,7 @@ fun HomeScreen(
         },
         floatingActionButton = {
             val showFab = (currentTab == 0 || currentTab == 4) &&
+                !archivedScreenOpen &&
                 !chatSelectionState.hasAnySelection &&
                 (homeAppearance.newChatButtonStyle == HomeNewChatStyle.FLOATING_CIRCLE ||
                     homeAppearance.newChatButtonStyle == HomeNewChatStyle.EXTENDED_PILL ||
@@ -1355,7 +1399,7 @@ fun HomeScreen(
             }
         },
         bottomBar = {
-            WuppGlassNavBar(
+            if (!archivedScreenOpen) WuppGlassNavBar(
                 currentTab = currentTab,
                 unreadChatsCount = unreadChatsCount,
                 onSelectTab = onSelectTab,
@@ -1378,8 +1422,8 @@ fun HomeScreen(
         }
     ) { innerPadding ->
         val contentBottomPad = innerPadding.calculateBottomPadding() + 14.dp
-        val mergedChatsByJid = remember(allChats, chats, groupsChats) {
-            (allChats + chats + groupsChats).associateBy { it.jid }
+        val mergedChatsByJid = remember(allChats, chats, groupsChats, archivedChats) {
+            (allChats + chats + groupsChats + archivedChats).associateBy { it.jid }
         }
         val toggleSelection: (ChatEntity) -> Unit = { chat ->
             chatSelectionState = applyChatTapInSelection(
@@ -1462,7 +1506,7 @@ fun HomeScreen(
                     HorizontalPager(
                         state = pagerState,
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !chatSelectionState.hasAnySelection && peekChat == null,
+                        userScrollEnabled = !chatSelectionState.hasAnySelection && peekChat == null && !archivedScreenOpen,
                         key = { pageIndex -> resolveTabIdForPagerIndex(tabOrder, pageIndex) },
                         modifier = Modifier
                             .weight(1f)
@@ -1490,7 +1534,6 @@ fun HomeScreen(
                                     onDismissSelection = { chatSelectionState = ChatSelectionState() },
                                     bottomPadding = contentBottomPad,
                                     archivedCount = archivedCount,
-                                    includeArchived = includeArchived,
                                     hiddenLockedCount = hiddenLockedCount,
                                     hideLockedBehindLock = appLockConfig.hideLockedChatsBehindLock,
                                     hasSecretCode = appLockConfig.hasSecretCode,
@@ -1508,7 +1551,7 @@ fun HomeScreen(
                                         revealIfLockedFilter(chip)
                                         if (isGroupsTab) viewModel.selectGroupsFilter(chip) else viewModel.selectFilter(chip)
                                     },
-                                    onToggleIncludeArchived = { viewModel.setIncludeArchived(it) },
+                                    onOpenArchived = { viewModel.openArchivedScreen() },
                                     onRequestRevealLockedChats = { requestRevealLockedChats() },
                                     onHideRevealedLockedChats = { viewModel.setLockedChatsRevealed(false) },
                                     onResetHeartbeat = { viewModel.recordPrimaryHeartbeatNow() },
@@ -1616,6 +1659,29 @@ fun HomeScreen(
                         }
                     }
                 }
+            }
+
+            AnimatedVisibility(
+                visible = archivedScreenOpen,
+                enter = if (isReducedMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
+                exit = if (isReducedMotion) fadeOut() else slideOutHorizontally { it } + fadeOut()
+            ) {
+                ArchivedChatsContent(
+                    chats = archivedChats,
+                    selectedChatJids = chatSelectionState.multiSelectedJids,
+                    singleSelectedChatJid = liveSingleSelectedChat?.jid,
+                    compactRows = stealth.compactChatRows,
+                    homeAppearance = homeAppearance,
+                    reducedMotion = isReducedMotion,
+                    showSeconds = showSeconds,
+                    hideStealthBadges = stealth.hideStealthStatusBadges,
+                    background = effectiveAppSurface,
+                    bottomPadding = contentBottomPad,
+                    onRowBoundsChanged = { jid, rect -> rowBoundsInRoot[jid] = rect },
+                    onAvatarClick = handleAvatarClick,
+                    onChatClick = handleChatClick,
+                    onChatLongClick = handleLongClick
+                )
             }
 
             Box(
@@ -3035,7 +3101,6 @@ private fun ChatsTabContent(
     onDismissSelection: () -> Unit = {},
     bottomPadding: Dp = 96.dp,
     archivedCount: Int = 0,
-    includeArchived: Boolean = false,
     hiddenLockedCount: Int = 0,
     hideLockedBehindLock: Boolean = false,
     hasSecretCode: Boolean = false,
@@ -3050,7 +3115,7 @@ private fun ChatsTabContent(
     heartbeat: com.wa.beastclient.domain.stealth.PrimaryHeartbeatStatus,
     bridgeStatus: com.wa.beastclient.core.service.BridgeStatus,
     onSelectChip: (HomeFilterChip) -> Unit,
-    onToggleIncludeArchived: (Boolean) -> Unit = {},
+    onOpenArchived: () -> Unit = {},
     onRequestRevealLockedChats: () -> Unit = {},
     onHideRevealedLockedChats: () -> Unit = {},
     onResetHeartbeat: () -> Unit,
@@ -3288,13 +3353,13 @@ private fun ChatsTabContent(
                     }
                 }
                 HomeSectionKind.ARCHIVED_BANNER -> {
-                    if (archivedCount > 0 || includeArchived) {
+                    if (archivedCount > 0) {
                         item(key = "archived_banner_row") {
                             val archAccent = homeAppearance.accentStyle.resolve(colors.isDark)
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .clickable { onToggleIncludeArchived(!includeArchived) }
+                                    .clickable { onOpenArchived() }
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
@@ -3302,14 +3367,11 @@ private fun ChatsTabContent(
                                     modifier = Modifier
                                         .size(38.dp)
                                         .clip(CircleShape)
-                                        .background(
-                                            if (includeArchived) archAccent.copy(alpha = 0.18f)
-                                            else colors.elevatedBar
-                                        ),
+                                        .background(colors.elevatedBar),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = if (includeArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
+                                        imageVector = Icons.Rounded.Archive,
                                         contentDescription = null,
                                         tint = archAccent,
                                         modifier = Modifier.size(20.dp)
@@ -3317,11 +3379,7 @@ private fun ChatsTabContent(
                                 }
                                 Spacer(modifier = Modifier.width(14.dp))
                                 Text(
-                                    text = if (includeArchived) {
-                                        stringResource(R.string.home_back_to_active_chats)
-                                    } else {
-                                        stringResource(R.string.home_archived_chats)
-                                    },
+                                    text = stringResource(R.string.home_archived_chats),
                                     color = colors.textPrimary,
                                     fontSize = 15.sp,
                                     fontWeight = FontWeight.SemiBold,
@@ -3597,6 +3655,78 @@ internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
 }
 
 @OptIn(ExperimentalFoundationApi::class)
+/**
+ * Separate Archived chats screen body. Shows only archived chats, like the official app,
+ * instead of mixing them into the main Home list.
+ */
+@Composable
+private fun ArchivedChatsContent(
+    chats: List<ChatEntity>,
+    selectedChatJids: Set<String>,
+    singleSelectedChatJid: String?,
+    compactRows: Boolean,
+    homeAppearance: HomeAppearanceConfig,
+    reducedMotion: Boolean,
+    showSeconds: Boolean,
+    hideStealthBadges: Boolean,
+    background: Color,
+    bottomPadding: Dp,
+    onRowBoundsChanged: (String, Rect) -> Unit,
+    onAvatarClick: (ChatEntity) -> Unit,
+    onChatClick: (ChatEntity) -> Unit,
+    onChatLongClick: (ChatEntity) -> Unit
+) {
+    val colors = LocalWaColors.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(background)
+            // Swallow touches so nothing behind this screen reacts to taps or swipes.
+            .pointerInput(Unit) { detectTapGestures { } }
+    ) {
+        if (chats.isEmpty()) {
+            Text(
+                text = stringResource(R.string.home_archived_empty),
+                color = colors.textSecondary,
+                fontSize = 14.sp,
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 32.dp)
+            )
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .navigationBarsPadding(),
+                contentPadding = PaddingValues(bottom = bottomPadding)
+            ) {
+                items(chats, key = { "archived_${it.jid}" }) { chat ->
+                    ChatListRow(
+                        chat = chat,
+                        selected = chat.jid == singleSelectedChatJid || chat.jid in selectedChatJids,
+                        compactRows = compactRows,
+                        homeAppearance = homeAppearance,
+                        reducedMotion = reducedMotion,
+                        showSeconds = showSeconds,
+                        hideStealthBadges = hideStealthBadges,
+                        onAvatarClick = { onAvatarClick(chat) },
+                        onRowClick = { onChatClick(chat) },
+                        onRowLongClick = { onChatLongClick(chat) },
+                        onBoundsChanged = { rect -> onRowBoundsChanged(chat.jid, rect) }
+                    )
+                    if (homeAppearance.showRowDividers) {
+                        HorizontalDivider(
+                            color = colors.divider.copy(alpha = 0.65f),
+                            thickness = 0.5.dp,
+                            modifier = Modifier.padding(start = (homeAppearance.avatarSizeDp + 26).dp, end = 16.dp)
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun ChatListRow(
     chat: ChatEntity,

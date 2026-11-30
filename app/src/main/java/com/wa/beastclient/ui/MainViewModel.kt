@@ -214,8 +214,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val lockedChatsRevealed: StateFlow<Boolean> = AppLockManager.lockedChatsRevealed
 
-    private val _includeArchived = MutableStateFlow(false)
-    val includeArchived: StateFlow<Boolean> = _includeArchived.asStateFlow()
+    /** True while the separate Archived chats screen is open (Home never mixes archived chats in). */
+    private val _archivedScreenOpen = MutableStateFlow(false)
+    val archivedScreenOpen: StateFlow<Boolean> = _archivedScreenOpen.asStateFlow()
 
     private val _selectedFilter = MutableStateFlow(HomeFilterChip.ALL)
     val selectedFilter: StateFlow<HomeFilterChip> = _selectedFilter.asStateFlow()
@@ -315,10 +316,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flatMapLatest { it.observeChats(true) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val allChats: StateFlow<List<ChatEntity>> = combine(activeDaoFlow, _includeArchived) { activeDao, archived ->
-        activeDao to archived
-    }
-        .flatMapLatest { (activeDao, archived) -> activeDao.observeChats(archived) }
+    val allChats: StateFlow<List<ChatEntity>> = activeDaoFlow
+        .flatMapLatest { it.observeChats(false) }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val hiddenLockedJids: StateFlow<Set<String>> = combine(
@@ -402,6 +401,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 it.jid !in hiddenJids
         }
     }.stateIn(viewModelScope, SharingStarted.Lazily, 0)
+
+    /** Only archived chat threads, for the separate Archived screen. Locked chats stay hidden when locked. */
+    val archivedChats: StateFlow<List<ChatEntity>> = combine(
+        allChatsIncludingArchived,
+        appLockConfig,
+        lockedChatsRevealed
+    ) { chats, lockCfg, revealed ->
+        filterHomeThreads(
+            chats = chats.filter { it.isArchived },
+            chip = HomeFilterChip.ALL,
+            query = "",
+            hideLocked = AppLockManager.shouldHideLockedChats(lockCfg, revealed)
+        )
+    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val hiddenLockedChatsCount: StateFlow<Int> = combine(
         allChats,
@@ -521,12 +534,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _selectedGroupsFilter.value = chip
     }
 
-    fun toggleArchivedIncluded() {
-        _includeArchived.value = !_includeArchived.value
+    fun openArchivedScreen() {
+        _archivedScreenOpen.value = true
     }
 
-    fun setIncludeArchived(include: Boolean) {
-        _includeArchived.value = include
+    fun closeArchivedScreen() {
+        _archivedScreenOpen.value = false
     }
 
     fun setLockedChatsRevealed(revealed: Boolean) {

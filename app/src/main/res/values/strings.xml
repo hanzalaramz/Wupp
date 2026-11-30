@@ -23,7 +23,7 @@
     <string name="home_search_placeholder">Search chats or contacts…</string>
     <string name="home_archived_chats">Archived</string>
     <string name="home_archived_row_title">Archived (%1$d)</string>
-    <string name="home_back_to_active_chats">Back to active chats</string>
+    <string name="home_archived_empty">No archived chats</string>
     <string name="home_locked_chats_banner">Locked chats (%1$d hidden)</string>
     <string name="home_locked_chats_unlock_action">Unlock to view</string>
     <string name="home_locked_chats_unlocked_banner">Locked chats visible (tap to hide)</string>

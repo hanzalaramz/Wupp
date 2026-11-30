@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### ⚡ Improvements
+- Archived chats now open on their own screen with a back button, instead of mixing into your main chat list.
+
 ## [0.4.2] - 2026-11-29
 
 ### ⚡ Improvements
