@@ -24,10 +24,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
+
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextLinkStyles
+
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -35,7 +35,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
+
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -45,6 +45,9 @@ import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppChatFontScale
+import com.wa.beastclient.ui.theme.LocalWuppChatTextDirection
+import com.wa.beastclient.domain.stealth.ChatTextDirection
+import androidx.compose.ui.platform.LocalUriHandler
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import java.text.SimpleDateFormat
@@ -121,7 +124,11 @@ fun InlineTimestampMessage(
     val showSeconds = LocalWuppShowSeconds.current
     val use24Hour = LocalWuppUse24Hour.current
     val fontScale = LocalWuppChatFontScale.current
+    val chatTextDirection = LocalWuppChatTextDirection.current
+    val uriHandler = LocalUriHandler.current
     var lastLayout: TextLayoutResult? = null
+    // Survives recompositions so the tap handler never reads a stale layout.
+    val linkLayout = androidx.compose.runtime.remember { arrayOfNulls<TextLayoutResult>(1) }
 
     val displayText = if (msg.mentionsCsv.isNotBlank() && mentionDisplayResolver != null) {
         resolveMentionsInText(msg.body, msg.mentionsCsv, mentionDisplayResolver)
@@ -157,10 +164,19 @@ fun InlineTimestampMessage(
                         color = colors.textPrimary,
                         fontSize = (15.5f * fontScale).sp,
                         lineHeight = (20.5f * fontScale).sp,
-                        // Match the composer: pick LTR/RTL from the message's own first
-                        // strong character so RTL text keeps the order it was typed in.
-                        style = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
-                        onTextLayout = { lastLayout = it }
+                        // Auto: pick LTR/RTL from the message's own first strong character.
+                        // Right-to-left / Left-to-right: the chat's setting wins, which also
+                        // moves the lines to that side inside the bubble.
+                        style = LocalTextStyle.current.copy(textDirection = chatTextDirection.toComposeTextDirection()),
+                        onTextLayout = {
+                            lastLayout = it
+                            linkLayout[0] = it
+                        },
+                        modifier = Modifier.messageLinkTaps(
+                            text = styledText,
+                            layout = { linkLayout[0] },
+                            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
+                        )
                     )
                     MessageMetaCluster(
                         timeText = timeText,
@@ -386,19 +402,13 @@ fun formatWhatsAppBody(
             val rawUrl = match.value.trimEnd('.', ',', ';', ')', '!')
             val trailing = match.value.substring(rawUrl.length)
             val targetUrl = if (rawUrl.startsWith("http", ignoreCase = true)) rawUrl else "https://$rawUrl"
-            withLink(
-                LinkAnnotation.Url(
-                    url = targetUrl,
-                    styles = TextLinkStyles(
-                        style = SpanStyle(
-                            color = linkColor,
-                            textDecoration = TextDecoration.Underline
-                        )
-                    )
-                )
-            ) {
+            // Plain tagged range (not a Compose link) so long-press on the text still reaches the
+            // bubble. Taps are handled by messageLinkTaps().
+            val tagIndex = pushStringAnnotation(MESSAGE_URL_TAG, targetUrl)
+            withStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)) {
                 append(rawUrl)
             }
+            pop(tagIndex)
             if (trailing.isNotEmpty()) {
                 append(trailing)
             }
@@ -486,4 +496,11 @@ private fun appendFormattedSegment(
         builder.append(ch)
         i++
     }
+}
+
+/** Maps the per-chat choice to a Compose text direction. Auto picks it from the text itself. */
+internal fun ChatTextDirection.toComposeTextDirection(): TextDirection = when (this) {
+    ChatTextDirection.RTL -> TextDirection.Rtl
+    ChatTextDirection.LTR -> TextDirection.Ltr
+    ChatTextDirection.AUTO -> TextDirection.Content
 }

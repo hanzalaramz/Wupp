@@ -235,4 +235,9 @@
 
     <!-- Quoted Message Jump (#34) -->
     <string name="chat_quoted_not_found">Orijinal mesaj bu cihazda bulunamadı</string>
+    <string name="chat_text_direction_title">Bu sohbette metin yönü</string>
+    <string name="chat_text_direction_hint">Balonlar yerinde kalır. Bu ayar yalnızca metnin balonların ve mesaj kutusunun içinde nasıl hizalanacağını değiştirir.</string>
+    <string name="chat_text_direction_auto">Otomatik</string>
+    <string name="chat_text_direction_rtl">Sağdan sola</string>
+    <string name="chat_text_direction_ltr">Soldan sağa</string>
 </resources>

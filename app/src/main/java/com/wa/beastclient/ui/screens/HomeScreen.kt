@@ -2131,6 +2131,7 @@ fun HomeScreen(
             onSetHideChatDps = { enabled ->
                 viewModel.updateGlobalStealth { c -> c.copy(hideChatProfilePictures = enabled) }
             },
+            onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(liveTarget.jid, mode) },
             onSetHideChatNamesAndDps = { enabled ->
                 viewModel.updateGlobalStealth { c ->
                     c.copy(hideChatContactNames = enabled, hideChatProfilePictures = enabled)

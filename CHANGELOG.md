@@ -3,12 +3,17 @@
 ## [Unreleased]
 
 ### ✨ Features
+- Pick **Auto, Right to left or Left to right** text direction for each chat from its quick controls (#299).
 - Added **Export / Import Settings** in Help & updates to back up your settings as JSON and restore them from a file or pasted text.
 
 ### ⚡ Improvements
 - Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
 
 ### 🛠️ Fixes
+- Swiping or choosing Reply on a message now opens the keyboard so you can type right away (#311).
+- You can paste or insert images and GIFs from your keyboard into the message box and send them with a caption (#305).
+- The reaction bar and the message menu no longer overlap when you long-press a message (#306).
+- Long-pressing a message with a link now works every time, and tapping the link still opens it (#275).
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
 
 ## [0.4.2] - 2026-11-29

@@ -159,6 +159,7 @@ data class GlobalStealthConfig(
     val chatWallpaperOffsetY: Float = 0f,
     val perChatWallpapers: Map<String, ChatWallpaperOverride> = emptyMap(),
     val perChatAutoDownload: Map<String, Int> = emptyMap(),
+    val perChatTextDirection: Map<String, ChatTextDirection> = emptyMap(),
     val autoDownloadEnabled: Boolean = true,
     val autoDownloadMobileMask: Int = StealthMatrixManager.MEDIA_ALL,
     val autoDownloadWifiMask: Int = StealthMatrixManager.MEDIA_ALL,
@@ -236,6 +237,7 @@ object StealthMatrixManager {
     private const val KEY_CHAT_WALLPAPER_OFFSET_Y = "chat_wallpaper_offset_y"
     private const val KEY_CHAT_WALLPAPER_OVERRIDES = "chat_wallpaper_overrides_json"
     private const val KEY_PER_CHAT_AUTO_DL = "per_chat_auto_dl_json"
+    private const val KEY_PER_CHAT_TEXT_DIR = "per_chat_text_direction_json"
     private const val KEY_USE_SYSTEM_FONT = "use_system_font"
     private const val KEY_QUICK_REACTIONS = "quick_reaction_emojis_json"
     private const val KEY_CLASSIC_LOOK = "classic_whatsapp_look"
@@ -389,6 +391,7 @@ object StealthMatrixManager {
             chatWallpaperOffsetY = prefs.getFloat(KEY_CHAT_WALLPAPER_OFFSET_Y, 0f).coerceIn(-1f, 1f),
             perChatWallpapers = parsePerChatWallpapers(prefs.getString(KEY_CHAT_WALLPAPER_OVERRIDES, null)),
             perChatAutoDownload = parsePerChatAutoDownload(prefs.getString(KEY_PER_CHAT_AUTO_DL, null)),
+            perChatTextDirection = parsePerChatTextDirection(prefs.getString(KEY_PER_CHAT_TEXT_DIR, null)),
             autoDownloadEnabled = prefs.getBoolean(KEY_AUTO_DL_ENABLED, true),
             autoDownloadMobileMask = prefs.getInt(KEY_AUTO_DL_MOBILE, MEDIA_ALL),
             autoDownloadWifiMask = prefs.getInt(KEY_AUTO_DL_WIFI, MEDIA_ALL),
@@ -475,6 +478,7 @@ object StealthMatrixManager {
                 .putFloat(KEY_CHAT_WALLPAPER_OFFSET_Y, updated.chatWallpaperOffsetY)
                 .putString(KEY_CHAT_WALLPAPER_OVERRIDES, encodePerChatWallpapers(updated.perChatWallpapers))
                 .putString(KEY_PER_CHAT_AUTO_DL, encodePerChatAutoDownload(updated.perChatAutoDownload))
+                .putString(KEY_PER_CHAT_TEXT_DIR, encodePerChatTextDirection(updated.perChatTextDirection))
                 .putBoolean(KEY_AUTO_DL_ENABLED, updated.autoDownloadEnabled)
                 .putInt(KEY_AUTO_DL_MOBILE, updated.autoDownloadMobileMask)
                 .putInt(KEY_AUTO_DL_WIFI, updated.autoDownloadWifiMask)
@@ -516,6 +520,7 @@ object StealthMatrixManager {
         KEY_CHAT_WALLPAPER_OFFSET_Y,
         KEY_CHAT_WALLPAPER_OVERRIDES,
         KEY_PER_CHAT_AUTO_DL,
+        KEY_PER_CHAT_TEXT_DIR,
         KEY_HIDDEN_GALLERY_JIDS,
         KEY_VISIBLE_GALLERY_JIDS,
         KEY_PRIMARY_HEARTBEAT_MS,
@@ -912,6 +917,18 @@ object StealthMatrixManager {
         }
         runCatching {
             com.wa.bridge.whatsbridge.Whatsbridge.setChatAutoDownload(chatJid, mask ?: -1)
+        }
+    }
+
+    fun getPerChatTextDirection(chatJid: String, cfg: GlobalStealthConfig = _config.value): ChatTextDirection =
+        cfg.perChatTextDirection[chatJid] ?: ChatTextDirection.AUTO
+
+    fun setPerChatTextDirection(chatJid: String, mode: ChatTextDirection) {
+        if (chatJid.isBlank()) return
+        updateConfig { cfg ->
+            val next = cfg.perChatTextDirection.toMutableMap()
+            if (mode == ChatTextDirection.AUTO) next.remove(chatJid) else next[chatJid] = mode
+            cfg.copy(perChatTextDirection = next)
         }
     }
 

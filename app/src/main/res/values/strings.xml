@@ -260,4 +260,9 @@
 
     <!-- Quoted Message Jump (#34) -->
     <string name="chat_quoted_not_found">Original message not found on this device</string>
+    <string name="chat_text_direction_title">Text direction in this chat</string>
+    <string name="chat_text_direction_hint">Bubbles stay on their sides. This only changes how text lines up inside them and in the message box.</string>
+    <string name="chat_text_direction_auto">Auto</string>
+    <string name="chat_text_direction_rtl">Right to left</string>
+    <string name="chat_text_direction_ltr">Left to right</string>
 </resources>

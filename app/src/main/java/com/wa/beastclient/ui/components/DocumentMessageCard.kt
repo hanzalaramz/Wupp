@@ -534,6 +534,9 @@ fun DocumentMessageCard(
                 color = colors.textPrimary,
                 fontSize = 13.5.sp,
                 lineHeight = 18.sp,
+                style = androidx.compose.material3.LocalTextStyle.current.copy(
+                    textDirection = com.wa.beastclient.ui.theme.LocalWuppChatTextDirection.current.toComposeTextDirection()
+                ),
                 modifier = Modifier.padding(start = 10.dp, end = 10.dp, bottom = 8.dp)
             )
         }
