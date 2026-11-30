@@ -19,7 +19,7 @@ class VideoDecodeGateTest {
     fun longGapOrBackwardsJumpOnDeltaFrameIsAGap() {
         val d = VideoDecodeGapDetector()
         d.observe(1_000L, true)
-        assertTrue(d.observe(1_000L + 90_000L, false))
+        assertTrue(d.observe(1_000L + 300_000L, false))
         assertTrue(d.observe(10_000L, false))
     }
 
@@ -49,10 +49,10 @@ class VideoDecodeGateTest {
     fun gapClosesGateUntilNextIdr() {
         val g = VideoDecodeGate()
         g.onFrame(1_000L, true)
-        assertEquals(VideoDecodeGate.Decision(false, true), g.onFrame(1_000L + 200_000L, false))
+        assertEquals(VideoDecodeGate.Decision(false, true), g.onFrame(1_000L + 400_000L, false))
         assertTrue(g.awaitingKeyframe)
-        assertEquals(VideoDecodeGate.Decision(false, true), g.onFrame(1_000L + 203_000L, false))
-        assertEquals(VideoDecodeGate.Decision(true, false), g.onFrame(1_000L + 206_000L, true))
+        assertEquals(VideoDecodeGate.Decision(false, true), g.onFrame(1_000L + 403_000L, false))
+        assertEquals(VideoDecodeGate.Decision(true, false), g.onFrame(1_000L + 406_000L, true))
         assertFalse(g.awaitingKeyframe)
     }
 

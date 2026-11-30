@@ -9,8 +9,8 @@ package com.wa.beastclient.core.calling
  * stop feeding P-frames, keep showing the last good frame, and ask the peer for a keyframe.
  */
 internal class VideoDecodeGapDetector(
-    /** Largest believable spacing between two consecutive frames (90 kHz ticks). ~0.7 s. */
-    private val maxGap90k: Long = 63_000L
+    /** Backstop only (frame_num continuity is the primary loss signal): 2.5 s in 90 kHz ticks. */
+    private val maxGap90k: Long = 225_000L
 ) {
     private var lastTs90k: Long = -1L
 

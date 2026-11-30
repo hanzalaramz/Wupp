@@ -727,6 +727,7 @@ private fun CallScreenContent(
                         factory = { ctx ->
                             TextureView(ctx).apply {
                                 var boundSurface: Surface? = null
+                                var boundSizer: ((Int, Int) -> Unit)? = null
                                 surfaceTextureListener = object : TextureView.SurfaceTextureListener {
                                     override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
                                         val bufW = localHState.coerceAtLeast(1)
@@ -743,11 +744,13 @@ private fun CallScreenContent(
                                         )
                                         val s = Surface(st)
                                         boundSurface = s
-                                        CallStateManager.localPreviewBufferSizer = { camW, camH ->
+                                        val sizer: (Int, Int) -> Unit = { camW, camH ->
                                             val (bw, bh) = previewBufferSizeForCapture(camW, camH)
                                             runCatching { st.setDefaultBufferSize(bw, bh) }
                                             tag = bw to bh
                                         }
+                                        boundSizer = sizer
+                                        CallStateManager.localPreviewBufferSizer = sizer
                                         CallStateManager.attachLocalVideoSurface(s)
                                     }
                                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
@@ -764,7 +767,11 @@ private fun CallScreenContent(
                                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                                         val staleSurface = boundSurface
                                         boundSurface = null
-                                        CallStateManager.localPreviewBufferSizer = null
+                                        // Compare-and-clear: a newer view may already own the sizer.
+                                        if (CallStateManager.localPreviewBufferSizer === boundSizer) {
+                                            CallStateManager.localPreviewBufferSizer = null
+                                        }
+                                        boundSizer = null
                                         CallStateManager.attachLocalVideoSurface(null) {
                                             runCatching { staleSurface?.release() }
                                             runCatching { st.release() }
@@ -777,7 +784,8 @@ private fun CallScreenContent(
                         update = { tv ->
                             val curLW = state.localVideoWidth
                             val curLH = state.localVideoHeight
-                            val targetBuf = curLH.coerceAtLeast(1) to curLW.coerceAtLeast(1)
+                            val targetBuf = CallStateManager.lastCaptureBuffer
+                                ?: (curLH.coerceAtLeast(1) to curLW.coerceAtLeast(1))
                             if (tv.tag != targetBuf) {
                                 tv.surfaceTexture?.setDefaultBufferSize(targetBuf.first, targetBuf.second)
                                 tv.tag = targetBuf
