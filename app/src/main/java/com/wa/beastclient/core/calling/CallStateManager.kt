@@ -773,6 +773,13 @@ object CallStateManager {
         _uiState.update { it.copy(activeAudioEmojiId = null) }
     }
 
+    /**
+     * Set by the call UI while the self-view TextureView is alive; resizes its default buffer to the
+     * capture size the pipeline just picked (safe to call from any thread).
+     */
+    @Volatile
+    var localPreviewBufferSizer: ((Int, Int) -> Unit)? = null
+
     fun attachLocalVideoSurface(surface: Surface?, onPreviousDetached: (() -> Unit)? = null) {
         localPreviewSurface = surface
         val pipeline = videoPipeline
@@ -948,6 +955,7 @@ object CallStateManager {
                             }
                         }
                     },
+                    onLocalCaptureSizeChosen = { w, h -> localPreviewBufferSizer?.invoke(w, h) },
                     onLocalVideoSizeChanged = { w, h ->
                         mainScope.launch {
                             _uiState.update {

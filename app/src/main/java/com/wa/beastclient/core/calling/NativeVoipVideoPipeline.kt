@@ -243,6 +243,8 @@ class NativeVoipVideoPipeline(
     private val onRemoteCodecRotationDegrees: (Int) -> Unit = {},
     private val onRemoteVideoSizeChanged: (Int, Int) -> Unit = { _, _ -> },
     private val onLocalVideoSizeChanged: (Int, Int) -> Unit = { _, _ -> },
+    /** Called synchronously with the chosen capture size BEFORE the capture session is created. */
+    private val onLocalCaptureSizeChosen: (Int, Int) -> Unit = { _, _ -> },
     private val onRemoteFirstFrameDecoded: () -> Unit = {},
     private val onRemoteVideoPacketReceived: () -> Unit = {}
 ) {
@@ -584,6 +586,10 @@ class NativeVoipVideoPipeline(
                     ?.map { it.width to it.height }
                     .orEmpty()
                 val (camW, camH) = selectBestCameraCaptureSize(availableSizes, CAM_WIDTH, CAM_HEIGHT)
+                // Resize the on-screen preview buffer first so the camera streams exactly this size
+                // into it; otherwise a flip keeps the old camera's buffer size and the self-view
+                // is stretched/squeezed by the UI transform.
+                onLocalCaptureSizeChosen(camW, camH)
                 onLocalVideoSizeChanged(camH.coerceAtMost(camW), maxOf(camW, camH))
 
                 val relay = CameraVideoGlRelay(
@@ -1059,8 +1065,9 @@ class NativeVoipVideoPipeline(
         return null
     }
 
-    private fun queueDecoderFrame(dec: MediaCodec, data: ByteArray, ts90k: Long, isKey: Boolean) {
-        val inIdx = dec.dequeueInputBuffer(5_000)
+    /** @return false when the frame was NOT handed to the decoder (no input buffer / too large). */
+    private fun queueDecoderFrame(dec: MediaCodec, data: ByteArray, ts90k: Long, isKey: Boolean): Boolean {
+        val inIdx = dec.dequeueInputBuffer(20_000)
         if (inIdx >= 0) {
             val inBuf = dec.getInputBuffer(inIdx)
             inBuf?.clear()
@@ -1069,10 +1076,13 @@ class NativeVoipVideoPipeline(
                 inBuf.put(data)
                 val decFlags = if (isKey) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 dec.queueInputBuffer(inIdx, 0, data.size, ptsUs, decFlags)
+                return true
             } else {
                 dec.queueInputBuffer(inIdx, 0, 0, ptsUs, 0)
+                return false
             }
         }
+        return false
     }
 
     private fun runDecoderLoop() {
@@ -1083,7 +1093,7 @@ class NativeVoipVideoPipeline(
         var lastKeyframeOrientation = -1
         var firstFrameReported = false
         var remotePacketReported = false
-        var awaitingDecoderKeyframe = true
+        val gate = VideoDecodeGate()
         var lastPeerKeyframeReqMs = 0L
         val info = MediaCodec.BufferInfo()
 
@@ -1116,7 +1126,7 @@ class NativeVoipVideoPipeline(
                                     if (opened != null) {
                                         activeDecoder = opened
                                         configuredRemoteSurface = targetSurface
-                                        awaitingDecoderKeyframe = false
+                                        gate.onBootstrappedWithKeyframe()
                                         runCatching { queueDecoderFrame(opened, idleIdr, cachedIdrTs90k, true) }
                                     }
                                 }
@@ -1168,13 +1178,16 @@ class NativeVoipVideoPipeline(
                     onRemoteVideoPacketReceived()
                 }
 
+                // Timestamp gap / backwards jump => frames were lost before reaching us.
+                gate.observe(ts90k, isKey)
+
                 var requestPeerKeyframe = false
                 synchronized(decoderSurfaceLock) {
                     val targetSurface = remoteSurfaceRef.get()
                     if (targetSurface == null || !targetSurface.isValid) {
                         if (activeDecoder != null) {
                             releaseActiveDecoderLocked()
-                            awaitingDecoderKeyframe = true
+                            gate.onDecoderProblem()
                         }
                         return@synchronized
                     }
@@ -1182,7 +1195,7 @@ class NativeVoipVideoPipeline(
                     var feedCurrent = true
                     if (activeDecoder == null || configuredRemoteSurface !== targetSurface) {
                         releaseActiveDecoderLocked()
-                        awaitingDecoderKeyframe = true
+                        gate.onDecoderProblem()
                         val plan = resolveDecoderBootstrap(
                             isCurrentKey = isKey,
                             currentPayload = payload,
@@ -1201,9 +1214,11 @@ class NativeVoipVideoPipeline(
                         if (opened != null) {
                             activeDecoder = opened
                             configuredRemoteSurface = targetSurface
-                            awaitingDecoderKeyframe = false
+                            gate.onBootstrappedWithKeyframe()
                             plan.bootstrapIdrFrame?.let { bootIdr ->
-                                queueDecoderFrame(opened, bootIdr, plan.bootstrapIdrTs90k, true)
+                                if (!queueDecoderFrame(opened, bootIdr, plan.bootstrapIdrTs90k, true)) {
+                                    gate.onDecoderProblem()
+                                }
                             }
                             feedCurrent = plan.feedCurrentFrame
                         } else {
@@ -1211,18 +1226,21 @@ class NativeVoipVideoPipeline(
                         }
                     }
 
-                    if (awaitingDecoderKeyframe) {
-                        if (!isKey) {
-                            requestPeerKeyframe = true
-                            return@synchronized
-                        }
-                        awaitingDecoderKeyframe = false
+                    // Drop P-frames (keep the last good picture on screen) until an IDR arrives
+                    // after any loss/gap/decoder problem; ask the peer for one meanwhile.
+                    val decision = gate.decide(isKey)
+                    if (!decision.feed) {
+                        requestPeerKeyframe = decision.requestKeyframe
+                        return@synchronized
                     }
 
                     val dec = activeDecoder ?: return@synchronized
                     try {
-                        if (feedCurrent) {
-                            queueDecoderFrame(dec, payload, ts90k, isKey)
+                        if (feedCurrent && !queueDecoderFrame(dec, payload, ts90k, isKey)) {
+                            // Input buffer was not available in time: this frame was NOT decoded, so
+                            // every following P-frame would reference a missing picture.
+                            gate.onDecoderProblem()
+                            requestPeerKeyframe = true
                         }
 
                         while (true) {
@@ -1265,7 +1283,7 @@ class NativeVoipVideoPipeline(
                     } catch (t: Throwable) {
                         Log.w(TAG, "Recoverable decoder frame failure, resetting decoder: ${t.message}")
                         releaseActiveDecoderLocked()
-                        awaitingDecoderKeyframe = true
+                        gate.onDecoderProblem()
                         requestPeerKeyframe = true
                     }
                 }

@@ -135,6 +135,7 @@ import com.wa.beastclient.core.calling.shouldShowCallAudioEmojiControls
 import com.wa.beastclient.core.calling.computeSmartVideoDisplayScale
 import com.wa.beastclient.core.calling.formatCallTimer
 import com.wa.beastclient.core.calling.resolveEffectiveRemoteDisplayRotation
+import com.wa.beastclient.core.calling.previewBufferSizeForCapture
 import com.wa.beastclient.core.calling.shouldShowLocalPreviewAsPip
 import com.wa.beastclient.domain.stealth.CallPipTapAction
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
@@ -742,6 +743,11 @@ private fun CallScreenContent(
                                         )
                                         val s = Surface(st)
                                         boundSurface = s
+                                        CallStateManager.localPreviewBufferSizer = { camW, camH ->
+                                            val (bw, bh) = previewBufferSizeForCapture(camW, camH)
+                                            runCatching { st.setDefaultBufferSize(bw, bh) }
+                                            tag = bw to bh
+                                        }
                                         CallStateManager.attachLocalVideoSurface(s)
                                     }
                                     override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
@@ -758,6 +764,7 @@ private fun CallScreenContent(
                                     override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
                                         val staleSurface = boundSurface
                                         boundSurface = null
+                                        CallStateManager.localPreviewBufferSizer = null
                                         CallStateManager.attachLocalVideoSurface(null) {
                                             runCatching { staleSurface?.release() }
                                             runCatching { st.release() }

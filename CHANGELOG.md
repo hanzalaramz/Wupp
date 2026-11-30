@@ -10,6 +10,7 @@
 
 ### 🛠️ Fixes
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
+- Fixed remote video turning into green/purple blocks during calls (for example after sending a Call Audio Emoji), and the self-view looking stretched after flipping the camera (#302).
 
 ## [0.4.2] - 2026-11-29
 
