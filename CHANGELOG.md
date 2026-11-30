@@ -22,6 +22,7 @@
 - You can now paste images copied from other apps, and send keyboard GIFs and stickers, straight into a chat (#305).
 - Meta AI no longer shows up twice, and your old Meta AI chat now merges into the one that works (#284).
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
+- Video calls now hold the last good picture and ask for a fresh keyframe after lost packets instead of showing green/purple blocks, and the self-view no longer looks stretched after flipping the camera (#302).
 
 ## [0.4.2] - 2026-11-29
 

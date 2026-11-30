@@ -243,8 +243,16 @@ class NativeVoipVideoPipeline(
     private val onRemoteCodecRotationDegrees: (Int) -> Unit = {},
     private val onRemoteVideoSizeChanged: (Int, Int) -> Unit = { _, _ -> },
     private val onLocalVideoSizeChanged: (Int, Int) -> Unit = { _, _ -> },
+    /** Called synchronously with the chosen capture size BEFORE the capture session is created. */
+    private val onLocalCaptureSizeChosen: (Int, Int) -> Unit = { _, _ -> },
     private val onRemoteFirstFrameDecoded: () -> Unit = {},
-    private val onRemoteVideoPacketReceived: () -> Unit = {}
+    private val onRemoteVideoPacketReceived: () -> Unit = {},
+    /**
+     * Loss detection (timestamp gaps, H.264 frame_num continuity, queue failures) closes the decode
+     * gate and asks the peer for keyframes. Group calls multiplex several senders into one channel
+     * without a sender id, so interleaved streams would look like constant loss: disabled there.
+     */
+    private val lossRecoveryEnabled: Boolean = true
 ) {
     companion object {
         private const val TAG = "NativeVoipVideo"
@@ -466,6 +474,74 @@ class NativeVoipVideoPipeline(
         }
     }
 
+    // Decoder-thread state (only touched on the decoder thread under decoderSurfaceLock).
+    private var remoteFirstFrameReported = false
+    private var configuredSpsPps: ByteArray? = null
+    private val decoderInfo = MediaCodec.BufferInfo()
+
+    private fun buildDecoderFormat(csd0: ByteArray?): MediaFormat {
+        val fmt = MediaFormat.createVideoFormat(MIME_AVC, CAM_WIDTH, CAM_HEIGHT)
+        csd0?.let { fmt.setByteBuffer("csd-0", ByteBuffer.wrap(it)) }
+        // Adaptive playback: tolerate a mid-stream resolution change without reconfiguring.
+        // Clamped to the device decoder's real limits when they can be queried.
+        var maxW = 1920
+        var maxH = 1088
+        runCatching {
+            val caps = MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .firstOrNull { !it.isEncoder && it.supportedTypes.any { t -> t.equals(MIME_AVC, true) } }
+                ?.getCapabilitiesForType(MIME_AVC)?.videoCapabilities
+            if (caps != null) {
+                maxW = maxW.coerceAtMost(caps.supportedWidths.upper)
+                maxH = maxH.coerceAtMost(caps.supportedHeights.upper)
+            }
+        }
+        fmt.setInteger(MediaFormat.KEY_MAX_WIDTH, maxW)
+        fmt.setInteger(MediaFormat.KEY_MAX_HEIGHT, maxH)
+        return fmt
+    }
+
+    /** Renders every decoded frame that is ready. Call with [decoderSurfaceLock] held. */
+    private fun drainDecoderOutputLocked(dec: MediaCodec) {
+        val info = decoderInfo
+        while (true) {
+            val outIdx = dec.dequeueOutputBuffer(info, 0)
+            if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
+                runCatching {
+                    val outFmt = dec.outputFormat
+                    val w = if (outFmt.containsKey("crop-right") && outFmt.containsKey("crop-left")) {
+                        outFmt.getInteger("crop-right") - outFmt.getInteger("crop-left") + 1
+                    } else if (outFmt.containsKey(MediaFormat.KEY_WIDTH)) {
+                        outFmt.getInteger(MediaFormat.KEY_WIDTH)
+                    } else {
+                        0
+                    }
+                    val h = if (outFmt.containsKey("crop-bottom") && outFmt.containsKey("crop-top")) {
+                        outFmt.getInteger("crop-bottom") - outFmt.getInteger("crop-top") + 1
+                    } else if (outFmt.containsKey(MediaFormat.KEY_HEIGHT)) {
+                        outFmt.getInteger(MediaFormat.KEY_HEIGHT)
+                    } else {
+                        0
+                    }
+                    // MediaCodec rendering directly to a SurfaceTexture/TextureView
+                    // already applies MediaFormat.KEY_ROTATION automatically on API 21+;
+                    // avoid double-rotating on top of TextureView's implicit transform.
+                    onRemoteCodecRotationDegrees(0)
+                    if (w > 0 && h > 0) {
+                        onRemoteVideoSizeChanged(w, h)
+                    }
+                }
+            } else if (outIdx >= 0) {
+                dec.releaseOutputBuffer(outIdx, true)
+                if (!remoteFirstFrameReported) {
+                    remoteFirstFrameReported = true
+                    onRemoteFirstFrameDecoded()
+                }
+            } else {
+                break
+            }
+        }
+    }
+
     private fun releaseActiveDecoderLocked() {
         activeDecoder?.let { dec ->
             runCatching { dec.stop() }
@@ -584,6 +660,11 @@ class NativeVoipVideoPipeline(
                     ?.map { it.width to it.height }
                     .orEmpty()
                 val (camW, camH) = selectBestCameraCaptureSize(availableSizes, CAM_WIDTH, CAM_HEIGHT)
+                // Resize the on-screen preview buffer first so the camera streams exactly this size
+                // into it; otherwise a flip keeps the old camera's buffer size and the self-view
+                // is stretched/squeezed by the UI transform.
+                Log.i(TAG, "capture size ${camW}x$camH facing=${if (isFront) "front" else "back"} sensor=$sensorDeg")
+                onLocalCaptureSizeChosen(camW, camH)
                 onLocalVideoSizeChanged(camH.coerceAtMost(camW), maxOf(camW, camH))
 
                 val relay = CameraVideoGlRelay(
@@ -1059,8 +1140,11 @@ class NativeVoipVideoPipeline(
         return null
     }
 
-    private fun queueDecoderFrame(dec: MediaCodec, data: ByteArray, ts90k: Long, isKey: Boolean) {
-        val inIdx = dec.dequeueInputBuffer(5_000)
+    /** @return false when the frame was NOT handed to the decoder (no input buffer / too large). */
+    private fun queueDecoderFrame(dec: MediaCodec, data: ByteArray, ts90k: Long, isKey: Boolean): Boolean {
+        // Free output buffers first so the codec can always accept the next input buffer.
+        drainDecoderOutputLocked(dec)
+        val inIdx = dec.dequeueInputBuffer(20_000)
         if (inIdx >= 0) {
             val inBuf = dec.getInputBuffer(inIdx)
             inBuf?.clear()
@@ -1069,10 +1153,13 @@ class NativeVoipVideoPipeline(
                 inBuf.put(data)
                 val decFlags = if (isKey) MediaCodec.BUFFER_FLAG_KEY_FRAME else 0
                 dec.queueInputBuffer(inIdx, 0, data.size, ptsUs, decFlags)
+                return true
             } else {
                 dec.queueInputBuffer(inIdx, 0, 0, ptsUs, 0)
+                return false
             }
         }
+        return false
     }
 
     private fun runDecoderLoop() {
@@ -1081,14 +1168,30 @@ class NativeVoipVideoPipeline(
         var cachedIdrTs90k = 0L
         var lastOrientation = -1
         var lastKeyframeOrientation = -1
-        var firstFrameReported = false
+        remoteFirstFrameReported = false
+        configuredSpsPps = null
+        var deltasSinceIdr = 0
+        var peerKeyframeReqsSinceIdr = 0
         var remotePacketReported = false
-        var awaitingDecoderKeyframe = true
+        val gate = VideoDecodeGate()
+        val frameNumTracker = H264FrameNumTracker()
         var lastPeerKeyframeReqMs = 0L
-        val info = MediaCodec.BufferInfo()
 
         try {
             while (running.get()) {
+                // Keep draining decoded frames even when no packet is pending or the gate is closed.
+                synchronized(decoderSurfaceLock) {
+                    val d = activeDecoder
+                    if (d != null) {
+                        try {
+                            drainDecoderOutputLocked(d)
+                        } catch (t: Throwable) {
+                            Log.w(TAG, "Decoder drain failed, resetting decoder: ${t.message}")
+                            releaseActiveDecoderLocked()
+                            gate.onDecoderProblem()
+                        }
+                    }
+                }
                 val pullStartNs = System.nanoTime()
                 val packet = runCatching { Whatsbridge.pullVoipVideoFrame(callId) }.getOrNull()
                 if (packet == null) {
@@ -1110,14 +1213,18 @@ class NativeVoipVideoPipeline(
                                 )
                                 if (plan != null) {
                                     releaseActiveDecoderLocked()
-                                    val fmt = MediaFormat.createVideoFormat(MIME_AVC, CAM_WIDTH, CAM_HEIGHT)
-                                    plan.csd0?.let { fmt.setByteBuffer("csd-0", ByteBuffer.wrap(it)) }
-                                    val opened = openConfiguredAvcDecoder(fmt, targetSurface)
+                                    val opened = openConfiguredAvcDecoder(buildDecoderFormat(plan.csd0), targetSurface)
                                     if (opened != null) {
                                         activeDecoder = opened
                                         configuredRemoteSurface = targetSurface
-                                        awaitingDecoderKeyframe = false
-                                        runCatching { queueDecoderFrame(opened, idleIdr, cachedIdrTs90k, true) }
+                                        configuredSpsPps = plan.csd0
+                                        gate.onDecoderProblem()
+                                        val queued = runCatching {
+                                            queueDecoderFrame(opened, idleIdr, cachedIdrTs90k, true)
+                                        }.getOrDefault(false)
+                                        // The cached IDR is only a still picture. Later P-frames may
+                                        // follow it only if nothing newer has arrived since.
+                                        if (queued && deltasSinceIdr == 0) gate.onBootstrappedWithKeyframe()
                                     }
                                 }
                             }
@@ -1132,11 +1239,12 @@ class NativeVoipVideoPipeline(
                 }
                 if (packet.size <= 8) continue
 
-                val flags = packet[0].toInt() and 0xFF
-                val isKeyHeader = (flags and 1) != 0
+                // The header keyframe bit is also set for SPS/PPS-only access units, which must
+                // never be treated as a resume point: only a real IDR slice (NAL 5) counts.
                 val rawOrientation = packet[1].toInt() and 0x03
                 val payload = packet.copyOfRange(8, packet.size)
-                val isKey = isKeyHeader || annexBContainsNalType(payload, 5)
+                val isKey = annexBContainsNalType(payload, 5)
+                if (isKey) deltasSinceIdr = 0 else deltasSinceIdr++
                 if (isKey) {
                     lastKeyframeOrientation = rawOrientation
                     if (payload.isNotEmpty()) {
@@ -1162,10 +1270,24 @@ class NativeVoipVideoPipeline(
                     cachedIdrTs90k = ts90k
                 }
 
-                extractParameterSetsAnnexB(payload)?.let { cachedSpsPps = it }
+                var spsChanged = false
+                extractParameterSetsAnnexB(payload)?.let { ps ->
+                    val configured = configuredSpsPps
+                    spsChanged = isKey && configured != null && !ps.contentEquals(configured)
+                    cachedSpsPps = ps
+                }
                 if (!remotePacketReported && (isKey || cachedSpsPps != null)) {
                     remotePacketReported = true
                     onRemoteVideoPacketReceived()
+                }
+
+                // Timestamp gap / backwards jump / H.264 frame_num hole => frames were lost.
+                var lossSuspected = false
+                if (lossRecoveryEnabled) {
+                    val tsLoss = gate.observe(ts90k, isKey)
+                    val fnLoss = frameNumTracker.inspect(payload)
+                    if (fnLoss && !isKey) gate.onDecoderProblem()
+                    lossSuspected = tsLoss || fnLoss
                 }
 
                 var requestPeerKeyframe = false
@@ -1174,15 +1296,21 @@ class NativeVoipVideoPipeline(
                     if (targetSurface == null || !targetSurface.isValid) {
                         if (activeDecoder != null) {
                             releaseActiveDecoderLocked()
-                            awaitingDecoderKeyframe = true
+                            gate.onDecoderProblem()
                         }
                         return@synchronized
+                    }
+
+                    if (spsChanged && activeDecoder != null) {
+                        // New resolution/profile on an IDR: rebuild the decoder from this IDR's SPS/PPS.
+                        releaseActiveDecoderLocked()
+                        gate.onDecoderProblem()
                     }
 
                     var feedCurrent = true
                     if (activeDecoder == null || configuredRemoteSurface !== targetSurface) {
                         releaseActiveDecoderLocked()
-                        awaitingDecoderKeyframe = true
+                        gate.onDecoderProblem()
                         val plan = resolveDecoderBootstrap(
                             isCurrentKey = isKey,
                             currentPayload = payload,
@@ -1195,84 +1323,70 @@ class NativeVoipVideoPipeline(
                             requestPeerKeyframe = true
                             return@synchronized
                         }
-                        val fmt = MediaFormat.createVideoFormat(MIME_AVC, CAM_WIDTH, CAM_HEIGHT)
-                        plan.csd0?.let { fmt.setByteBuffer("csd-0", ByteBuffer.wrap(it)) }
-                        val opened = openConfiguredAvcDecoder(fmt, targetSurface)
+                        val opened = openConfiguredAvcDecoder(buildDecoderFormat(plan.csd0), targetSurface)
                         if (opened != null) {
                             activeDecoder = opened
                             configuredRemoteSurface = targetSurface
-                            awaitingDecoderKeyframe = false
-                            plan.bootstrapIdrFrame?.let { bootIdr ->
-                                queueDecoderFrame(opened, bootIdr, plan.bootstrapIdrTs90k, true)
+                            configuredSpsPps = plan.csd0
+                            val bootIdr = plan.bootstrapIdrFrame
+                            if (bootIdr == null) {
+                                // Opened directly on the current IDR.
+                                gate.onBootstrappedWithKeyframe()
+                            } else {
+                                val queued = runCatching {
+                                    queueDecoderFrame(opened, bootIdr, plan.bootstrapIdrTs90k, true)
+                                }.getOrDefault(false)
+                                // A cached IDR is a still picture. The current delta frame may only
+                                // follow it if it is the very next frame with no loss in between;
+                                // otherwise keep the gate closed and wait for a fresh IDR.
+                                val contiguous = queued && deltasSinceIdr <= 1 && !lossSuspected
+                                if (contiguous) {
+                                    gate.onBootstrappedWithKeyframe()
+                                } else {
+                                    gate.onDecoderProblem()
+                                    feedCurrent = false
+                                    requestPeerKeyframe = true
+                                }
                             }
-                            feedCurrent = plan.feedCurrentFrame
+                            if (feedCurrent) feedCurrent = plan.feedCurrentFrame
                         } else {
                             return@synchronized
                         }
                     }
 
-                    if (awaitingDecoderKeyframe) {
-                        if (!isKey) {
-                            requestPeerKeyframe = true
-                            return@synchronized
-                        }
-                        awaitingDecoderKeyframe = false
+                    // Drop P-frames (keep the last good picture on screen) until an IDR arrives
+                    // after any loss/gap/decoder problem; ask the peer for one meanwhile.
+                    val decision = gate.decide(isKey)
+                    if (!decision.feed) {
+                        requestPeerKeyframe = requestPeerKeyframe || decision.requestKeyframe
+                        return@synchronized
                     }
+                    if (isKey) peerKeyframeReqsSinceIdr = 0
 
                     val dec = activeDecoder ?: return@synchronized
                     try {
-                        if (feedCurrent) {
-                            queueDecoderFrame(dec, payload, ts90k, isKey)
+                        if (feedCurrent && !queueDecoderFrame(dec, payload, ts90k, isKey) && lossRecoveryEnabled) {
+                            // Input buffer was not available in time: this frame was NOT decoded, so
+                            // every following P-frame would reference a missing picture.
+                            gate.onDecoderProblem()
+                            requestPeerKeyframe = true
                         }
 
-                        while (true) {
-                            val outIdx = dec.dequeueOutputBuffer(info, 0)
-                            if (outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
-                                runCatching {
-                                    val outFmt = dec.outputFormat
-                                    val w = if (outFmt.containsKey("crop-right") && outFmt.containsKey("crop-left")) {
-                                        outFmt.getInteger("crop-right") - outFmt.getInteger("crop-left") + 1
-                                    } else if (outFmt.containsKey(MediaFormat.KEY_WIDTH)) {
-                                        outFmt.getInteger(MediaFormat.KEY_WIDTH)
-                                    } else {
-                                        0
-                                    }
-                                    val h = if (outFmt.containsKey("crop-bottom") && outFmt.containsKey("crop-top")) {
-                                        outFmt.getInteger("crop-bottom") - outFmt.getInteger("crop-top") + 1
-                                    } else if (outFmt.containsKey(MediaFormat.KEY_HEIGHT)) {
-                                        outFmt.getInteger(MediaFormat.KEY_HEIGHT)
-                                    } else {
-                                        0
-                                    }
-                                    // MediaCodec rendering directly to a SurfaceTexture/TextureView
-                                    // already applies MediaFormat.KEY_ROTATION automatically on API 21+;
-                                    // avoid double-rotating on top of TextureView's implicit transform.
-                                    onRemoteCodecRotationDegrees(0)
-                                    if (w > 0 && h > 0) {
-                                        onRemoteVideoSizeChanged(w, h)
-                                    }
-                                }
-                            } else if (outIdx >= 0) {
-                                dec.releaseOutputBuffer(outIdx, true)
-                                if (!firstFrameReported) {
-                                    firstFrameReported = true
-                                    onRemoteFirstFrameDecoded()
-                                }
-                            } else {
-                                break
-                            }
-                        }
+                        drainDecoderOutputLocked(dec)
                     } catch (t: Throwable) {
                         Log.w(TAG, "Recoverable decoder frame failure, resetting decoder: ${t.message}")
                         releaseActiveDecoderLocked()
-                        awaitingDecoderKeyframe = true
+                        gate.onDecoderProblem()
                         requestPeerKeyframe = true
                     }
                 }
                 if (requestPeerKeyframe) {
                     val nowMs = System.currentTimeMillis()
-                    if (nowMs - lastPeerKeyframeReqMs >= 500L) {
+                    // Back off after 3 unanswered requests so a stubborn sender is not flooded.
+                    val minGapMs = if (peerKeyframeReqsSinceIdr >= 3) 2_000L else 500L
+                    if (nowMs - lastPeerKeyframeReqMs >= minGapMs) {
                         lastPeerKeyframeReqMs = nowMs
+                        peerKeyframeReqsSinceIdr++
                         runCatching { Whatsbridge.requestPeerKeyframe(callId) }
                     }
                 }

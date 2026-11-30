@@ -773,6 +773,21 @@ object CallStateManager {
         _uiState.update { it.copy(activeAudioEmojiId = null) }
     }
 
+    /**
+     * Set by the call UI while the self-view TextureView is alive; resizes its default buffer to the
+     * capture size the pipeline just picked (safe to call from any thread).
+     */
+    @Volatile
+    var localPreviewBufferSizer: ((Int, Int) -> Unit)? = null
+
+    /**
+     * Single source of truth for the self-view buffer size: the last capture size the pipeline
+     * picked (landscape). The UI's recomposition path must use this instead of Compose state, which
+     * can lag behind a camera flip and would otherwise restore the previous camera's size.
+     */
+    @Volatile
+    var lastCaptureBuffer: Pair<Int, Int>? = null
+
     fun attachLocalVideoSurface(surface: Surface?, onPreviousDetached: (() -> Unit)? = null) {
         localPreviewSurface = surface
         val pipeline = videoPipeline
@@ -948,6 +963,11 @@ object CallStateManager {
                             }
                         }
                     },
+                    onLocalCaptureSizeChosen = { w, h ->
+                        lastCaptureBuffer = previewBufferSizeForCapture(w, h)
+                        localPreviewBufferSizer?.invoke(w, h)
+                    },
+                    lossRecoveryEnabled = !_uiState.value.isGroup,
                     onLocalVideoSizeChanged = { w, h ->
                         mainScope.launch {
                             _uiState.update {
@@ -989,6 +1009,7 @@ object CallStateManager {
         audioPipeline = null
         runCatching { videoPipeline?.stop() }
         videoPipeline = null
+        lastCaptureBuffer = null
     }
 
     private fun failCall(reason: String) {
