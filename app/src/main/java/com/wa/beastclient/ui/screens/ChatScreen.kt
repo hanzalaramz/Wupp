@@ -281,10 +281,12 @@ import com.wa.beastclient.ui.components.InlineTimestampMessage
 import com.wa.beastclient.ui.components.LocationMessageCard
 import com.wa.beastclient.ui.components.MessageHistorySheet
 import com.wa.beastclient.ui.components.ShareLocationSheet
-import com.wa.beastclient.ui.components.composerContentReceiver
+import com.wa.beastclient.ui.components.ComposerContentReceiver
+import com.wa.beastclient.ui.components.rememberImagePasteToolbar
 import com.wa.beastclient.ui.components.openLocationInMaps
 import com.wa.beastclient.ui.components.parseLocationPayload
 import com.wa.beastclient.ui.components.MessageMetaCluster
+import com.wa.beastclient.ui.components.maxMenuHeightPx
 import com.wa.beastclient.ui.components.placeMessageMenu
 import com.wa.beastclient.ui.components.OutboundMediaPreviewDialog
 import com.wa.beastclient.ui.components.PerChatQuickControlsSheet
@@ -1342,13 +1344,19 @@ fun ChatScreen(
     var overlaySizePx by remember { mutableStateOf(IntSize.Zero) }
 
     // Replying should put the cursor in the message box and bring up the keyboard.
+    val replyWindowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
     val startReplyTo: (MessageEntity) -> Unit = { target ->
         replyTarget = target
         if (!isRecordingVoice) {
+            holdDockForIme = showEmojiPicker || showAttachTray
             showAttachTray = false
             showEmojiPicker = false
-            holdDockForIme = false
             scope.launch {
+                // Replying from the full-screen viewer: wait until it is closed and the chat
+                // window has focus again, otherwise the keyboard request is dropped.
+                snapshotFlow { mediaLightboxTarget == null && replyWindowInfo.isWindowFocused }
+                    .first { it }
+                androidx.compose.runtime.withFrameNanos { }
                 runCatching { draftFocusRequester.requestFocus() }
                 keyboardController?.show()
             }
@@ -2901,9 +2909,7 @@ fun ChatScreen(
                                     )
                                 }
                                 val maxMenuHeightDp = with(overlayDensity) {
-                                    (overlayH - topSafePx - bottomSafePx - estPillH - gapPx * 2)
-                                        .coerceAtLeast(200.dp.roundToPx())
-                                        .toDp()
+                                    maxMenuHeightPx(overlayH, estPillH, gapPx, topSafePx, bottomSafePx).toDp()
                                 }
                                 val menuTextColor = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary
                                 val menuDeleteRed = if (colors.isDark) Color(0xFFD92626) else Color(0xFFD32F2F)
@@ -3793,7 +3799,16 @@ fun ChatScreen(
                                                     Text(
                                                         text = stringResource(R.string.chat_input_placeholder),
                                                         color = colors.textSecondary,
-                                                        fontSize = 16.sp
+                                                        fontSize = 16.sp,
+                                                        // Follow the chat's text direction (right edge for RTL).
+                                                        style = TextStyle(
+                                                            textDirection = when (chatTextDirection) {
+                                                                com.wa.beastclient.domain.stealth.ChatTextDirection.RTL -> TextDirection.Rtl
+                                                                com.wa.beastclient.domain.stealth.ChatTextDirection.LTR -> TextDirection.Ltr
+                                                                else -> TextDirection.Content
+                                                            }
+                                                        ),
+                                                        modifier = Modifier.fillMaxWidth()
                                                     )
                                                 }
                                                 val sendCurrentDraft: () -> Unit = {
@@ -3821,6 +3836,31 @@ fun ChatScreen(
                                                         }
                                                     }
                                                 }
+                                                // Images and GIFs pasted from the keyboard (or the Paste menu)
+                                                // open the same preview as picked photos.
+                                                val acceptComposerImage: (Uri, String, () -> Unit) -> Boolean = { uri, mime, release ->
+                                                    if (!mime.startsWith("image/", ignoreCase = true)) {
+                                                        false
+                                                    } else {
+                                                        scope.launch {
+                                                            try {
+                                                                val staged = viewModel.stageMediaForPreview(uri, mime)
+                                                                if (staged != null) {
+                                                                    showAttachTray = false
+                                                                    pendingOutboundPreviews = listOf(staged)
+                                                                }
+                                                            } finally {
+                                                                release()
+                                                            }
+                                                        }
+                                                        true
+                                                    }
+                                                }
+                                                val imagePasteToolbar = rememberImagePasteToolbar(acceptComposerImage)
+                                                ComposerContentReceiver(onContent = acceptComposerImage) {
+                                                androidx.compose.runtime.CompositionLocalProvider(
+                                                    androidx.compose.ui.platform.LocalTextToolbar provides imagePasteToolbar
+                                                ) {
                                                 BasicTextField(
                                                     value = draftValue,
                                                     onValueChange = { draftValue = it },
@@ -3849,28 +3889,10 @@ fun ChatScreen(
                                                     ),
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        // Images and GIFs pasted from the keyboard open the
-                                                        // same preview as picked photos.
-                                                        .composerContentReceiver { uri, mime, release ->
-                                                            if (!mime.startsWith("image/", ignoreCase = true)) {
-                                                                false
-                                                            } else {
-                                                                scope.launch {
-                                                                    try {
-                                                                        val staged = viewModel.stageMediaForPreview(uri, mime)
-                                                                        if (staged != null) {
-                                                                            showAttachTray = false
-                                                                            pendingOutboundPreviews = listOf(staged)
-                                                                        }
-                                                                    } finally {
-                                                                        release()
-                                                                    }
-                                                                }
-                                                                true
-                                                            }
-                                                        }
                                                         .focusRequester(draftFocusRequester)
                                                 )
+                                                }
+                                                }
                                             }
                                             IconButton(
                                                 enabled = canSendOutbound,
@@ -5408,7 +5430,7 @@ fun ChatScreen(
                     mime
                 )
             },
-            onReply = if (isChannel) null else {
+            onReply = if (isChannel || isGroupComposerBlocked) null else {
                 { item -> startReplyTo(item) }
             },
             onQuickReaction = if (isChannel) null else {
@@ -6126,8 +6148,14 @@ private fun MessageBubbleRow(
             val useTightIntrinsicWidth = !msg.quotedId.isNullOrBlank() &&
                 !isChannel && !isMediaCard && !isDocCard && !isContactCard &&
                 msg.msgType != "PTT" && msg.msgType != "AUDIO"
+            // Forced right-to-left text needs the bubble to size itself first so short text can
+            // sit on the right edge of a wider bubble (media, quotes, headers).
+            val useRtlIntrinsicWidth = !useTightIntrinsicWidth && !isChannel && !isContactCard &&
+                msg.msgType != "PTT" && msg.msgType != "AUDIO" &&
+                com.wa.beastclient.ui.theme.LocalWuppChatTextDirection.current ==
+                com.wa.beastclient.domain.stealth.ChatTextDirection.RTL
             Column(
-                modifier = if (useTightIntrinsicWidth) Modifier.width(IntrinsicSize.Max) else Modifier
+                modifier = if (useTightIntrinsicWidth || useRtlIntrinsicWidth) Modifier.width(IntrinsicSize.Max) else Modifier
             ) {
                 // Sender color label in Groups
                 val cleanSenderJid = msg.senderJid.takeIf {

@@ -265,4 +265,5 @@
     <string name="chat_text_direction_auto">Auto</string>
     <string name="chat_text_direction_rtl">Right to left</string>
     <string name="chat_text_direction_ltr">Left to right</string>
+    <string name="chat_open_link_action">Open link: %1$s</string>
 </resources>

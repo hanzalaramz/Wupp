@@ -240,4 +240,5 @@
     <string name="chat_text_direction_auto">Otomatik</string>
     <string name="chat_text_direction_rtl">Sağdan sola</string>
     <string name="chat_text_direction_ltr">Soldan sağa</string>
+    <string name="chat_open_link_action">Bağlantıyı aç: %1$s</string>
 </resources>

@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,7 +48,6 @@ import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppChatFontScale
 import com.wa.beastclient.ui.theme.LocalWuppChatTextDirection
 import com.wa.beastclient.domain.stealth.ChatTextDirection
-import androidx.compose.ui.platform.LocalUriHandler
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import java.text.SimpleDateFormat
@@ -125,7 +125,7 @@ fun InlineTimestampMessage(
     val use24Hour = LocalWuppUse24Hour.current
     val fontScale = LocalWuppChatFontScale.current
     val chatTextDirection = LocalWuppChatTextDirection.current
-    val uriHandler = LocalUriHandler.current
+    val forcedRtl = chatTextDirection == ChatTextDirection.RTL
     var lastLayout: TextLayoutResult? = null
     // Survives recompositions so the tap handler never reads a stale layout.
     val linkLayout = androidx.compose.runtime.remember { arrayOfNulls<TextLayoutResult>(1) }
@@ -158,6 +158,7 @@ fun InlineTimestampMessage(
 
         if (displayText.isNotEmpty()) {
             Layout(
+                modifier = if (forcedRtl) Modifier.fillMaxWidth() else Modifier,
                 content = {
                     Text(
                         text = styledText,
@@ -172,10 +173,9 @@ fun InlineTimestampMessage(
                             lastLayout = it
                             linkLayout[0] = it
                         },
-                        modifier = Modifier.messageLinkTaps(
+                        modifier = Modifier.messageLinks(
                             text = styledText,
-                            layout = { linkLayout[0] },
-                            onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
+                            layout = { linkLayout[0] }
                         )
                     )
                     MessageMetaCluster(
@@ -199,6 +199,35 @@ fun InlineTimestampMessage(
 
                 val layoutRes = lastLayout
                 val lastLineIdx = (layoutRes?.lineCount ?: 1) - 1
+
+                if (forcedRtl) {
+                    // Forced right-to-left: text hugs the right edge of the bubble even when the
+                    // bubble is wider than the text, and the time and ticks sit on the left.
+                    val baseW = max(textPlaceable.width, metaPlaceable.width)
+                        .coerceAtMost(constraints.maxWidth)
+                    val layoutW = max(baseW, constraints.minWidth).coerceAtMost(constraints.maxWidth)
+                    val textX = layoutW - textPlaceable.width
+                    val lastLineLeft = if (layoutRes != null && lastLineIdx >= 0) {
+                        layoutRes.getLineLeft(lastLineIdx).roundToInt()
+                    } else {
+                        0
+                    }
+                    val tuck = textX + lastLineLeft >= metaPlaceable.width + gapPx
+                    val h = if (tuck) {
+                        max(textPlaceable.height, metaPlaceable.height)
+                    } else {
+                        textPlaceable.height + verticalDropGap + metaPlaceable.height
+                    }
+                    val metaYr = if (tuck) {
+                        (h - metaPlaceable.height).coerceAtLeast(0)
+                    } else {
+                        textPlaceable.height + verticalDropGap
+                    }
+                    return@Layout layout(layoutW, h) {
+                        textPlaceable.place(textX, 0)
+                        metaPlaceable.place(0, metaYr)
+                    }
+                }
                 val lastLineRight = if (layoutRes != null && lastLineIdx >= 0) {
                     layoutRes.getLineRight(lastLineIdx).roundToInt()
                 } else {

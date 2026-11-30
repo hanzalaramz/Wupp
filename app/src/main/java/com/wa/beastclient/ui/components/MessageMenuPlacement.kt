@@ -30,7 +30,7 @@ internal fun placeMessageMenu(
     val pillAboveFits = bubbleTop - gap - pillH >= topSafe
     val menuBelowFits = bubbleBottom + gap + menuHeight <= limit
 
-    return when {
+    val raw = when {
         pillAboveFits && menuBelowFits ->
             MessageMenuPlacement(bubbleTop - gap - pillH, bubbleBottom + gap)
 
@@ -57,6 +57,11 @@ internal fun placeMessageMenu(
             MessageMenuPlacement(stackTop, stackTop + pillH + menuGap)
         }
     }
+
+    // Final safety net: the menu always ends inside the safe area and the pair never overlaps.
+    val menuY = raw.menuY.coerceIn(topSafe, maxOf(topSafe, limit - menuHeight))
+    val pillY = minOf(raw.pillY, menuY - menuGap - pillH).coerceAtLeast(topSafe)
+    return MessageMenuPlacement(pillY, maxOf(menuY, pillY + pillH + menuGap))
 }
 
 /** Tallest the menu may be so that the reaction bar and menu still fit on screen together. */

@@ -2,6 +2,14 @@ package com.wa.beastclient.ui.components
 
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalUriHandler
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
+import androidx.compose.ui.semantics.customActions
+import androidx.compose.ui.semantics.semantics
+import com.wa.beastclient.R
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -55,4 +63,30 @@ internal fun urlAt(text: AnnotatedString, layout: TextLayoutResult?, position: O
     val box = layout.getBoundingBox(offset).inflate(6f)
     if (!box.contains(position)) return null
     return text.getStringAnnotations(MESSAGE_URL_TAG, offset, offset + 1).firstOrNull()?.item
+}
+
+/**
+ * Tap-to-open links plus TalkBack actions ("Open link: ...") for every link in [text].
+ */
+@Composable
+internal fun Modifier.messageLinks(
+    text: AnnotatedString,
+    layout: () -> TextLayoutResult?
+): Modifier {
+    val uriHandler = LocalUriHandler.current
+    val urls = remember(text) {
+        text.getStringAnnotations(MESSAGE_URL_TAG, 0, text.length).map { it.item }.distinct()
+    }
+    val labels = urls.map { stringResource(R.string.chat_open_link_action, it) }
+    val open: (String) -> Unit = { url -> runCatching { uriHandler.openUri(url) } }
+    val withTaps = this.messageLinkTaps(text = text, layout = layout, onOpenUrl = open)
+    if (urls.isEmpty()) return withTaps
+    return withTaps.semantics {
+        customActions = urls.mapIndexed { i, url ->
+            CustomAccessibilityAction(labels[i]) {
+                open(url)
+                true
+            }
+        }
+    }
 }

@@ -16,7 +16,7 @@ enum class ChatTextDirection(val code: String) {
     }
 }
 
-private val PER_CHAT_TEXT_DIRECTION_REGEX = Regex(""""((?:[^"\]|\.)*)":\s*"([^"]*)"""")
+private val PER_CHAT_TEXT_DIRECTION_REGEX = Regex(""""((?:[^"\\]|\\.)*)":\s*"([^"]*)"""")
 
 /** Reads the saved per-chat map. Unknown or broken entries are skipped; AUTO entries are not kept. */
 internal fun parsePerChatTextDirection(rawJson: String?): Map<String, ChatTextDirection> {

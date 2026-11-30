@@ -70,4 +70,17 @@ class MessageMenuPlacementTest {
         val p = place(bTop = 600, bBottom = 700, menu = 0)
         assertEquals(600 - gap - pillH, p.pillY)
     }
+
+    @Test
+    fun cramped_screenKeepsMenuInsideAndApart() {
+        // Menu bigger than the free space, bubble pushed to the very bottom.
+        val p = placeMessageMenu(
+            overlayH = 700, bubbleTop = 650, bubbleBottom = 760,
+            pillH = 150, menuH = 900, gap = gap, topSafe = top, bottomSafe = bottom
+        )
+        val menu = maxMenuHeightPx(700, 150, gap, top, bottom)
+        assertTrue(p.pillY >= top)
+        assertTrue(p.menuY >= p.pillY + 150)
+        assertTrue(p.menuY + menu <= 700 - bottom)
+    }
 }
