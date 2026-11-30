@@ -24,7 +24,9 @@
     <string name="home_search_placeholder">Sohbet veya kişi ara…</string>
     <string name="home_archived_chats">Arşivlenmiş</string>
     <string name="home_archived_row_title">Arşivlenmiş (%1$d)</string>
-    <string name="home_back_to_active_chats">Aktif sohbetlere dön</string>
+    <string name="home_archived_empty">Arşivlenmiş sohbet yok</string>
+    <string name="home_archived_groups">Arşivlenmiş gruplar</string>
+    <string name="home_archived_groups_empty">Arşivlenmiş grup yok</string>
     <string name="home_locked_chats_banner">Kilitli sohbetler (%1$d gizli)</string>
     <string name="home_locked_chats_unlock_action">Görmek için aç</string>
     <string name="home_locked_chats_unlocked_banner">Kilitli sohbetler görünür (gizlemek için dokun)</string>

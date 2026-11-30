@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### ⚡ Improvements
+- Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
+
 ## [0.4.2] - 2026-11-29
 
 ### ⚡ Improvements
