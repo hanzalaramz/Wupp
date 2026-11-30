@@ -1,0 +1,127 @@
+@file:OptIn(androidx.media3.common.util.UnstableApi::class)
+
+package com.wa.beastclient.data.media
+
+import android.content.Context
+import android.media.MediaExtractor
+import android.media.MediaFormat
+import android.os.Handler
+import android.os.Looper
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MimeTypes
+import androidx.media3.transformer.Composition
+import androidx.media3.transformer.EditedMediaItem
+import androidx.media3.transformer.EditedMediaItemSequence
+import androidx.media3.transformer.ExportException
+import androidx.media3.transformer.ExportResult
+import androidx.media3.transformer.Transformer
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.suspendCancellableCoroutine
+import kotlinx.coroutines.withContext
+import java.io.File
+import kotlin.coroutines.resume
+
+/** Outcome of getting a video ready for WhatsApp. */
+sealed class OutboundVideoResult {
+    /** [file] is safe to send as a normal video (H.264/AAC MP4). */
+    data class Ready(val file: File, val mimeType: String, val converted: Boolean) : OutboundVideoResult()
+
+    /** Conversion failed: the original should go out as a plain file instead of a broken video. */
+    data class SendAsDocument(val file: File, val reason: String) : OutboundVideoResult()
+}
+
+/**
+ * Makes sure outgoing videos are H.264 + AAC in an MP4, which every WhatsApp client plays.
+ * Already-compatible files are left alone; everything else is converted with Media3 Transformer
+ * (HDR is tone-mapped to SDR).
+ */
+object OutboundVideoPreparer {
+
+    fun probe(file: File, containerMime: String): VideoProbe {
+        var videoMime: String? = null
+        var audioMime: String? = null
+        var hdr = false
+        val extractor = MediaExtractor()
+        try {
+            extractor.setDataSource(file.absolutePath)
+            for (i in 0 until extractor.trackCount) {
+                val format = extractor.getTrackFormat(i)
+                val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+                if (mime.startsWith("video/") && videoMime == null) {
+                    videoMime = mime
+                    val transfer = if (format.containsKey(MediaFormat.KEY_COLOR_TRANSFER)) {
+                        format.getInteger(MediaFormat.KEY_COLOR_TRANSFER)
+                    } else {
+                        -1
+                    }
+                    hdr = transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG
+                } else if (mime.startsWith("audio/") && audioMime == null) {
+                    audioMime = mime
+                }
+            }
+        } catch (_: Throwable) {
+            // Unreadable: leave codecs null so the policy converts it.
+        } finally {
+            runCatching { extractor.release() }
+        }
+        return VideoProbe(containerMime, file.extension, videoMime, audioMime, hdr)
+    }
+
+    suspend fun prepare(context: Context, source: File, containerMime: String): OutboundVideoResult {
+        val probe = withContext(Dispatchers.IO) { probe(source, containerMime) }
+        if (VideoSendPolicy.decide(probe) == VideoSendAction.SEND_AS_IS) {
+            return OutboundVideoResult.Ready(source, "video/mp4", converted = false)
+        }
+        val dest = File(source.parentFile, "vid_${System.currentTimeMillis()}.mp4")
+        val error = transcodeToH264Aac(context.applicationContext, source, dest)
+        return if (error == null && dest.exists() && dest.length() > 0L) {
+            OutboundVideoResult.Ready(dest, "video/mp4", converted = true)
+        } else {
+            runCatching { dest.delete() }
+            OutboundVideoResult.SendAsDocument(source, error ?: "empty output")
+        }
+    }
+
+    /** Returns null on success, otherwise a short error description. */
+    private suspend fun transcodeToH264Aac(context: Context, src: File, dest: File): String? =
+        withContext(Dispatchers.Main) {
+            suspendCancellableCoroutine<String?> { cont ->
+                runCatching { dest.delete() }
+                val transformer = try {
+                    Transformer.Builder(context)
+                        .setVideoMimeType(MimeTypes.VIDEO_H264)
+                        .setAudioMimeType(MimeTypes.AUDIO_AAC)
+                        .addListener(object : Transformer.Listener {
+                            override fun onCompleted(composition: Composition, exportResult: ExportResult) {
+                                if (cont.isActive) cont.resume(null)
+                            }
+
+                            override fun onError(
+                                composition: Composition,
+                                exportResult: ExportResult,
+                                exportException: ExportException
+                            ) {
+                                if (cont.isActive) cont.resume(exportException.message ?: "export failed")
+                            }
+                        })
+                        .build()
+                } catch (t: Throwable) {
+                    cont.resume(t.message ?: "transformer init failed")
+                    return@suspendCancellableCoroutine
+                }
+                try {
+                    val edited = EditedMediaItem.Builder(MediaItem.fromUri(android.net.Uri.fromFile(src))).build()
+                    val composition = Composition.Builder(listOf(EditedMediaItemSequence(listOf(edited))))
+                        .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
+                        .build()
+                    transformer.start(composition, dest.absolutePath)
+                } catch (t: Throwable) {
+                    if (cont.isActive) cont.resume(t.message ?: "transcode start failed")
+                    return@suspendCancellableCoroutine
+                }
+                cont.invokeOnCancellation {
+                    Handler(Looper.getMainLooper()).post { runCatching { transformer.cancel() } }
+                }
+            }
+        }
+}

@@ -260,4 +260,8 @@
 
     <!-- Quoted Message Jump (#34) -->
     <string name="chat_quoted_not_found">Original message not found on this device</string>
+
+    <!-- Outgoing video conversion (#285) -->
+    <string name="video_optimizing">Preparing video for sending…</string>
+    <string name="video_sent_as_file">Couldn\'t convert this video, so it\'s being sent as a file</string>
 </resources>

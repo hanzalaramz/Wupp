@@ -34,6 +34,10 @@ import com.wa.beastclient.data.media.CuppyPackManager
 import com.wa.beastclient.data.media.CustomStickerItem
 import com.wa.beastclient.data.media.CustomStickerStore
 import com.wa.beastclient.data.media.EagerMediaVault
+import com.wa.beastclient.data.media.OutboundVideoPreparer
+import com.wa.beastclient.data.media.OutboundVideoResult
+import com.wa.beastclient.data.media.VideoSendAction
+import com.wa.beastclient.data.media.VideoSendPolicy
 import com.wa.beastclient.data.media.OpusOggVoiceRecorder
 import com.wa.beastclient.data.media.OutboundQualityMode
 import com.wa.beastclient.data.media.hasExtractableAudioTrack
@@ -1764,7 +1768,17 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             showToast("Unable to read selected file")
             return null
         }
-        val isVideo = resolvedMime.startsWith("video/", ignoreCase = true)
+        var stagedMime = resolvedMime
+        if (resolvedMime.startsWith("image/", ignoreCase = true) &&
+            !resolvedMime.contains("png", ignoreCase = true) &&
+            !resolvedMime.contains("webp", ignoreCase = true) &&
+            !resolvedMime.contains("gif", ignoreCase = true)
+        ) {
+            // Bake the EXIF rotation into the pixels so preview, editor, compression and the
+            // receiver all see the same upright picture (#292).
+            if (EagerMediaVault.normalizeImageOrientation(copied)) stagedMime = "image/jpeg"
+        }
+        val isVideo = stagedMime.startsWith("video/", ignoreCase = true)
         val durationSec = if (isVideo) {
             withContext(Dispatchers.IO) { probeVideoMetadata(copied).durationSec }
         } else {
@@ -1772,7 +1786,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         return StagedOutboundMedia(
             file = copied,
-            mimeType = resolvedMime,
+            mimeType = stagedMime,
             isVideo = isVideo,
             durationSec = durationSec,
             fileSize = copied.length()
@@ -1786,6 +1800,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         stageMediaForPreview(uri, fallbackMimeType)
     }
 
+    /**
+     * Makes sure a staged video is H.264/AAC MP4 before sending (#285). Returns the file and mime
+     * to send; if conversion fails the original goes out as a plain file, with a toast.
+     */
+    private suspend fun prepareStagedForSend(
+        staged: StagedOutboundMedia,
+        qualityMode: OutboundQualityMode
+    ): Pair<File, String> {
+        if (!staged.isVideo || qualityMode == OutboundQualityMode.GIF) return staged.file to staged.mimeType
+        val needsWork = withContext(Dispatchers.IO) {
+            val probe = OutboundVideoPreparer.probe(staged.file, staged.mimeType)
+            VideoSendPolicy.decide(probe) == VideoSendAction.TRANSCODE
+        }
+        if (needsWork) showToast(appContext.getString(com.wa.beastclient.R.string.video_optimizing))
+        val prepared = runCatching {
+            OutboundVideoPreparer.prepare(appContext, staged.file, staged.mimeType)
+        }.getOrElse { OutboundVideoResult.SendAsDocument(staged.file, it.message.orEmpty()) }
+        return when (prepared) {
+            is OutboundVideoResult.Ready -> prepared.file to prepared.mimeType
+            is OutboundVideoResult.SendAsDocument -> {
+                showToast(appContext.getString(com.wa.beastclient.R.string.video_sent_as_file))
+                prepared.file to "application/octet-stream"
+            }
+        }
+    }
+
     fun sendStagedMedia(
         chatJid: String,
         staged: StagedOutboundMedia,
@@ -1795,11 +1835,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         allowUnsavedColdStart: Boolean = false
     ) {
         viewModelScope.launch {
+            val (sendFile, sendMime) = prepareStagedForSend(staged, qualityMode)
             WaRealtimeService.sendMediaMessage(
                 context = appContext,
                 chatJid = chatJid,
-                sourceFile = staged.file,
-                mimeType = staged.mimeType,
+                sourceFile = sendFile,
+                mimeType = sendMime,
                 caption = caption,
                 qualityMode = qualityMode,
                 isVoiceNote = false,
@@ -1822,11 +1863,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val staged = stageMediaForPreview(uri, mimeType) ?: return@launch
+            val (sendFile, sendMime) = prepareStagedForSend(staged, qualityMode)
             WaRealtimeService.sendMediaMessage(
                 context = appContext,
                 chatJid = chatJid,
-                sourceFile = staged.file,
-                mimeType = staged.mimeType,
+                sourceFile = sendFile,
+                mimeType = sendMime,
                 caption = caption,
                 qualityMode = qualityMode,
                 isVoiceNote = false,

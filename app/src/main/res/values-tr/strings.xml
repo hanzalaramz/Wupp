@@ -235,4 +235,8 @@
 
     <!-- Quoted Message Jump (#34) -->
     <string name="chat_quoted_not_found">Orijinal mesaj bu cihazda bulunamadı</string>
+
+    <!-- Giden video dönüştürme (#285) -->
+    <string name="video_optimizing">Video gönderim için hazırlanıyor…</string>
+    <string name="video_sent_as_file">Bu video dönüştürülemedi, dosya olarak gönderiliyor</string>
 </resources>

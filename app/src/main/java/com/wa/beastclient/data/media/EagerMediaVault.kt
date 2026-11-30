@@ -170,6 +170,61 @@ object EagerMediaVault {
             }.getOrNull()
         }
 
+    private fun readExifOrientation(path: String): Int = runCatching {
+        android.media.ExifInterface(path).getAttributeInt(
+            android.media.ExifInterface.TAG_ORIENTATION,
+            android.media.ExifInterface.ORIENTATION_NORMAL
+        )
+    }.getOrDefault(android.media.ExifInterface.ORIENTATION_NORMAL)
+
+    /** Rotates/flips [bmp] to be upright for [exifOrientation]; recycles [bmp] when a copy is made. */
+    private fun applyExifOrientation(bmp: Bitmap, exifOrientation: Int): Bitmap {
+        val t = ImageOrientation.transformFor(exifOrientation)
+        if (t.isIdentity) return bmp
+        val matrix = android.graphics.Matrix()
+        if (t.rotationDegrees != 0) matrix.postRotate(t.rotationDegrees.toFloat())
+        if (t.flipHorizontal) matrix.postScale(-1f, 1f)
+        val out = runCatching { Bitmap.createBitmap(bmp, 0, 0, bmp.width, bmp.height, matrix, true) }
+            .getOrNull() ?: return bmp
+        if (out !== bmp) bmp.recycle()
+        return out
+    }
+
+    /**
+     * If [file] is a JPEG-like image whose EXIF orientation is not "normal", rewrites it with the
+     * rotation baked into the pixels (no orientation tag left). Returns true when the file was rewritten.
+     * Sizes are capped at 4096px on the long side, same as the Original quality cap.
+     */
+    suspend fun normalizeImageOrientation(file: File): Boolean = withContext(Dispatchers.IO) {
+        runCatching {
+            val exif = readExifOrientation(file.absolutePath)
+            if (ImageOrientation.transformFor(exif).isIdentity) return@runCatching false
+            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeFile(file.absolutePath, bounds)
+            if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return@runCatching false
+            var sample = 1
+            while (bounds.outWidth / sample > 4096 || bounds.outHeight / sample > 4096) sample *= 2
+            val decoded = BitmapFactory.decodeFile(
+                file.absolutePath,
+                BitmapFactory.Options().apply { inSampleSize = sample }
+            ) ?: return@runCatching false
+            val upright = applyExifOrientation(decoded, exif)
+            val tmp = File(file.parentFile, "${file.name}.rot.tmp")
+            val ok = try {
+                FileOutputStream(tmp).use { out -> upright.compress(Bitmap.CompressFormat.JPEG, 95, out) }
+            } finally {
+                upright.recycle()
+            }
+            if (!ok || tmp.length() == 0L) {
+                tmp.delete()
+                return@runCatching false
+            }
+            tmp.copyTo(file, overwrite = true)
+            tmp.delete()
+            true
+        }.getOrDefault(false)
+    }
+
     suspend fun prepareOutboundMedia(
         context: Context,
         sourceFile: File,
@@ -296,13 +351,16 @@ object EagerMediaVault {
             sample *= 2
         }
         val decodeOpts = BitmapFactory.Options().apply { inSampleSize = sample }
-        val decoded = BitmapFactory.decodeFile(sourceFile.absolutePath, decodeOpts)
+        val rawDecoded = BitmapFactory.decodeFile(sourceFile.absolutePath, decodeOpts)
             ?: return@withContext PreparedMedia(
                 file = sourceFile,
                 mimeType = mimeType,
                 sha256 = computeSha256(sourceFile),
                 fileSize = sourceFile.length()
             )
+        // Files that skipped staging may still carry an EXIF rotation; re-encoding drops the tag,
+        // so bake it into the pixels first (staged files have none left, so this is a no-op).
+        val decoded = applyExifOrientation(rawDecoded, readExifOrientation(sourceFile.absolutePath))
 
         val scale = min(1f, maxDim.toFloat() / max(decoded.width, decoded.height).toFloat())
         val finalBitmap = if (scale < 0.99f) {

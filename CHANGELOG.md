@@ -9,6 +9,8 @@
 - Archived chats now open on their own screen instead of mixing into your chat list, and with chats and groups in separate tabs each tab opens its own archive.
 
 ### 🛠️ Fixes
+- Photos taken with the in-chat camera no longer show up sideways (#292).
+- Videos sent from Wupp now play for the recipient: HEVC, HDR and other unsupported videos are converted first (#285).
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
 
 ## [0.4.2] - 2026-11-29
