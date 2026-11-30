@@ -297,4 +297,11 @@
     <string name="video_sent_as_file">Bu video dönüştürülemedi, dosya olarak gönderiliyor</string>
 
     <string name="video_viewonce_failed">Bu video dönüştürülemedi, bu yüzden tek seferlik gönderilmedi.</string>
+    <string name="chat_text_direction_title">Bu sohbette metin yönü</string>
+    <string name="chat_text_direction_hint">Balonlar yerinde kalır. Bu ayar yalnızca metnin balonların ve mesaj kutusunun içinde nasıl hizalanacağını değiştirir.</string>
+    <string name="chat_text_direction_auto">Otomatik</string>
+    <string name="chat_text_direction_rtl">Sağdan sola</string>
+    <string name="chat_text_direction_ltr">Soldan sağa</string>
+    <string name="chat_open_link_action">Bağlantıyı aç: %1$s</string>
+    <string name="chat_paste_image">Resmi yapıştır</string>
 </resources>

@@ -562,6 +562,8 @@ val LocalWaMonoFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monosp
 val LocalWuppShowSeconds = staticCompositionLocalOf { false }
 val LocalWuppUse24Hour = staticCompositionLocalOf { false }
 val LocalWuppChatFontScale = staticCompositionLocalOf { 1.0f }
+/** Text direction forced for the open chat (Auto follows each message). */
+val LocalWuppChatTextDirection = staticCompositionLocalOf { com.wa.beastclient.domain.stealth.ChatTextDirection.AUTO }
 val LocalWuppClassicUi = staticCompositionLocalOf { false }
 val LocalWuppBubbleRadiusDp = staticCompositionLocalOf { 15 }
 

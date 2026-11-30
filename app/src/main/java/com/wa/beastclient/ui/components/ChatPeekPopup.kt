@@ -535,12 +535,15 @@ private fun ChatPeekMessageBubble(
             }
 
             if (displayText.isNotBlank() && !(thumbnail != null && msg.body.isBlank())) {
+                val peekLinkLayout = remember { arrayOfNulls<androidx.compose.ui.text.TextLayoutResult>(1) }
                 Text(
                     text = formattedBody,
                     color = if (msg.isDeletedBySender) colors.antiDeleteRed else colors.textPrimary,
                     fontSize = WuppTextSize.Body,
                     lineHeight = 18.sp,
-                    fontStyle = if (msg.isDeletedBySender) FontStyle.Italic else FontStyle.Normal
+                    fontStyle = if (msg.isDeletedBySender) FontStyle.Italic else FontStyle.Normal,
+                    onTextLayout = { peekLinkLayout[0] = it },
+                    modifier = Modifier.messageLinks(text = formattedBody, layout = { peekLinkLayout[0] })
                 )
             }
 

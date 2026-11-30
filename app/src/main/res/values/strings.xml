@@ -656,4 +656,11 @@
     <string name="video_sent_as_file">Couldn\'t convert this video, so it\'s being sent as a file</string>
 
     <string name="video_viewonce_failed">Couldn\'t convert this video, so view-once wasn\'t sent.</string>
+    <string name="chat_text_direction_title">Text direction in this chat</string>
+    <string name="chat_text_direction_hint">Bubbles stay on their sides. This only changes how text lines up inside them and in the message box.</string>
+    <string name="chat_text_direction_auto">Auto</string>
+    <string name="chat_text_direction_rtl">Right to left</string>
+    <string name="chat_text_direction_ltr">Left to right</string>
+    <string name="chat_open_link_action">Open link: %1$s</string>
+    <string name="chat_paste_image">Paste image</string>
 </resources>

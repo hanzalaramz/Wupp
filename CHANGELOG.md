@@ -4,6 +4,7 @@
 
 ### ✨ Features
 - You can now see who viewed your status: tap the eye on your own status to open the list (#266).
+- Pick **Auto, Right to left or Left to right** text direction for each chat from its quick controls (#299).
 - Added **Export / Import Settings** in Help & updates to back up your settings as JSON and restore them from a file or pasted text.
 - Added a **Bubble tails** switch under Themes to turn chat bubble tails on or off.
 - Added **Back up settings** and **Restore settings** under Receive Pre-release Updates to save everything, including per-chat settings, to a file and restore it later on this or another phone (#314).
@@ -23,6 +24,10 @@
 - Meta AI no longer shows up twice, and your old Meta AI chat now merges into the one that works (#284).
 - Photos taken with the in-chat camera no longer show up sideways (#292).
 - Videos sent from Wupp now play for the recipient: HEVC, HDR and other unsupported videos are converted first (#285).
+- Swiping or choosing Reply on a message now opens the keyboard so you can type right away (#311).
+- You can paste or insert images and GIFs from your keyboard into the message box and send them with a caption (#305).
+- The reaction bar and the message menu no longer overlap when you long-press a message (#306).
+- Long-pressing a message with a link now works every time, and tapping the link still opens it (#275).
 - Messages from other chats now ring, vibrate and show a banner while you're reading a different chat, and muted or archived chats stay silent (#303).
 - Video calls now hold the last good picture and ask for a fresh keyframe after lost packets instead of showing green/purple blocks, and the self-view no longer looks stretched after flipping the camera (#302).
 - Voice notes sent as a reply now keep the quoted message (#264).

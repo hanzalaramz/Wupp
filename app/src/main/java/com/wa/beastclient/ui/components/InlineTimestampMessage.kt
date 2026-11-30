@@ -7,6 +7,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -24,10 +25,10 @@ import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
-import androidx.compose.ui.text.LinkAnnotation
+
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-import androidx.compose.ui.text.TextLinkStyles
+
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -35,7 +36,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.text.withLink
+
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.dp
@@ -45,6 +46,8 @@ import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppChatFontScale
+import com.wa.beastclient.ui.theme.LocalWuppChatTextDirection
+import com.wa.beastclient.domain.stealth.ChatTextDirection
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import java.text.SimpleDateFormat
@@ -124,7 +127,11 @@ fun InlineTimestampMessage(
     val showSeconds = LocalWuppShowSeconds.current
     val use24Hour = LocalWuppUse24Hour.current
     val fontScale = LocalWuppChatFontScale.current
+    val chatTextDirection = LocalWuppChatTextDirection.current
+    val forcedRtl = chatTextDirection == ChatTextDirection.RTL
     var lastLayout: TextLayoutResult? = null
+    // Survives recompositions so the tap handler never reads a stale layout.
+    val linkLayout = androidx.compose.runtime.remember { arrayOfNulls<TextLayoutResult>(1) }
 
     val displayText = if (msg.mentionsCsv.isNotBlank() && mentionDisplayResolver != null) {
         resolveMentionsInText(msg.body, msg.mentionsCsv, mentionDisplayResolver)
@@ -154,16 +161,25 @@ fun InlineTimestampMessage(
 
         if (displayText.isNotEmpty()) {
             Layout(
+                modifier = if (forcedRtl) Modifier.fillMaxWidth() else Modifier,
                 content = {
                     Text(
                         text = styledText,
                         color = colors.textPrimary,
                         fontSize = (15.5f * fontScale).sp,
                         lineHeight = (20.5f * fontScale).sp,
-                        // Match the composer: pick LTR/RTL from the message's own first
-                        // strong character so RTL text keeps the order it was typed in.
-                        style = LocalTextStyle.current.copy(textDirection = TextDirection.Content),
-                        onTextLayout = { lastLayout = it }
+                        // Auto: pick LTR/RTL from the message's own first strong character.
+                        // Right-to-left / Left-to-right: the chat's setting wins, which also
+                        // moves the lines to that side inside the bubble.
+                        style = LocalTextStyle.current.copy(textDirection = chatTextDirection.toComposeTextDirection()),
+                        onTextLayout = {
+                            lastLayout = it
+                            linkLayout[0] = it
+                        },
+                        modifier = Modifier.messageLinks(
+                            text = styledText,
+                            layout = { linkLayout[0] }
+                        )
                     )
                     MessageMetaCluster(
                         timeText = timeText,
@@ -186,6 +202,41 @@ fun InlineTimestampMessage(
 
                 val layoutRes = lastLayout
                 val lastLineIdx = (layoutRes?.lineCount ?: 1) - 1
+
+                if (forcedRtl) {
+                    // Forced right-to-left: text hugs the right edge of the bubble even when the
+                    // bubble is wider than the text, and the time and ticks sit on the left.
+                    val lastLineW = if (layoutRes != null && lastLineIdx >= 0) {
+                        (layoutRes.getLineRight(lastLineIdx) - layoutRes.getLineLeft(lastLineIdx)).roundToInt()
+                    } else {
+                        textPlaceable.width
+                    }
+                    val tuckW = lastLineW + gapPx + metaPlaceable.width
+                    val baseW = (if (tuckW <= constraints.maxWidth) max(textPlaceable.width, tuckW) else max(textPlaceable.width, metaPlaceable.width))
+                        .coerceAtMost(constraints.maxWidth)
+                    val layoutW = max(baseW, constraints.minWidth).coerceAtMost(constraints.maxWidth)
+                    val textX = layoutW - textPlaceable.width
+                    val lastLineLeft = if (layoutRes != null && lastLineIdx >= 0) {
+                        layoutRes.getLineLeft(lastLineIdx).roundToInt()
+                    } else {
+                        0
+                    }
+                    val tuck = textX + lastLineLeft >= metaPlaceable.width + gapPx
+                    val h = if (tuck) {
+                        max(textPlaceable.height, metaPlaceable.height)
+                    } else {
+                        textPlaceable.height + verticalDropGap + metaPlaceable.height
+                    }
+                    val metaYr = if (tuck) {
+                        (h - metaPlaceable.height).coerceAtLeast(0)
+                    } else {
+                        textPlaceable.height + verticalDropGap
+                    }
+                    return@Layout layout(layoutW, h) {
+                        textPlaceable.place(textX, 0)
+                        metaPlaceable.place(0, metaYr)
+                    }
+                }
                 val lastLineRight = if (layoutRes != null && lastLineIdx >= 0) {
                     layoutRes.getLineRight(lastLineIdx).roundToInt()
                 } else {
@@ -389,19 +440,13 @@ fun formatWhatsAppBody(
             val rawUrl = match.value.trimEnd('.', ',', ';', ')', '!')
             val trailing = match.value.substring(rawUrl.length)
             val targetUrl = if (rawUrl.startsWith("http", ignoreCase = true)) rawUrl else "https://$rawUrl"
-            withLink(
-                LinkAnnotation.Url(
-                    url = targetUrl,
-                    styles = TextLinkStyles(
-                        style = SpanStyle(
-                            color = linkColor,
-                            textDecoration = TextDecoration.Underline
-                        )
-                    )
-                )
-            ) {
+            // Plain tagged range (not a Compose link) so long-press on the text still reaches the
+            // bubble. Taps are handled by messageLinkTaps().
+            val tagIndex = pushStringAnnotation(MESSAGE_URL_TAG, targetUrl)
+            withStyle(SpanStyle(color = linkColor, textDecoration = TextDecoration.Underline)) {
                 append(rawUrl)
             }
+            pop(tagIndex)
             if (trailing.isNotEmpty()) {
                 append(trailing)
             }
@@ -489,4 +534,11 @@ private fun appendFormattedSegment(
         builder.append(ch)
         i++
     }
+}
+
+/** Maps the per-chat choice to a Compose text direction. Auto picks it from the text itself. */
+internal fun ChatTextDirection.toComposeTextDirection(): TextDirection = when (this) {
+    ChatTextDirection.RTL -> TextDirection.Rtl
+    ChatTextDirection.LTR -> TextDirection.Ltr
+    ChatTextDirection.AUTO -> TextDirection.Content
 }

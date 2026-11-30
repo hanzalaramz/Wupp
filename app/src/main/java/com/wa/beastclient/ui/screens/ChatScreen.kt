@@ -278,9 +278,14 @@ import com.wa.beastclient.ui.components.InlineTimestampMessage
 import com.wa.beastclient.ui.components.LocationMessageCard
 import com.wa.beastclient.ui.components.MessageHistorySheet
 import com.wa.beastclient.ui.components.ShareLocationSheet
+import com.wa.beastclient.ui.components.clipboardImage
+import androidx.compose.foundation.text.contextmenu.builder.item
+import androidx.compose.foundation.text.contextmenu.modifier.appendTextContextMenuComponents
 import com.wa.beastclient.ui.components.openLocationInMaps
 import com.wa.beastclient.ui.components.parseLocationPayload
 import com.wa.beastclient.ui.components.MessageMetaCluster
+import com.wa.beastclient.ui.components.maxMenuHeightPx
+import com.wa.beastclient.ui.components.placeMessageMenu
 import com.wa.beastclient.ui.components.OutboundMediaPreviewDialog
 import com.wa.beastclient.ui.components.PerChatQuickControlsSheet
 import com.wa.beastclient.ui.components.PinDurationDialog
@@ -413,6 +418,7 @@ fun ChatScreen(
     val isGroupComposerBlocked = isGroupAnnounceLocked && !isSelfGroupAdmin
     val effectivePrivacy by remember(chatJid) { viewModel.observeEffectivePrivacy(chatJid) }.collectAsState(initial = null)
     val stealthConfig by viewModel.stealthConfig.collectAsState()
+    val chatTextDirection = stealthConfig.perChatTextDirection[chatJid] ?: com.wa.beastclient.domain.stealth.ChatTextDirection.AUTO
     val effectiveWallpaper = remember(chatJid, stealthConfig) {
         StealthMatrixManager.resolveChatWallpaper(chatJid, cfg = stealthConfig)
     }
@@ -1351,11 +1357,33 @@ fun ChatScreen(
     var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var overlaySizePx by remember { mutableStateOf(IntSize.Zero) }
 
+    // Replying should put the cursor in the message box and bring up the keyboard.
+    val replyWindowInfo = androidx.compose.ui.platform.LocalWindowInfo.current
+    val startReplyTo: (MessageEntity) -> Unit = { target ->
+        replyTarget = target
+        if (!isRecordingVoice) {
+            holdDockForIme = showEmojiPicker || showAttachTray
+            showAttachTray = false
+            showEmojiPicker = false
+            scope.launch {
+                // Replying from the full-screen viewer: wait until it is closed and the chat
+                // window has focus again, otherwise the keyboard request is dropped.
+                withTimeoutOrNull(1500L) {
+                    snapshotFlow { mediaLightboxTarget == null && replyWindowInfo.isWindowFocused }
+                        .first { it }
+                }
+                androidx.compose.runtime.withFrameNanos { }
+                runCatching { draftFocusRequester.requestFocus() }
+                keyboardController?.show()
+            }
+        }
+    }
+
     val triggerSingleMessageAction: (MessageEntity, Boolean, SelectionBarAction) -> Unit = { selectedMsg, isSelectedDoc, action ->
         showSelectionOverflow = false
         when (action) {
             SelectionBarAction.REPLY -> {
-                replyTarget = selectedMsg
+                startReplyTo(selectedMsg)
                 actionMenuTarget = null
                 showMoreReactionEmojis = false
             }
@@ -1488,6 +1516,9 @@ fun ChatScreen(
         }
     }
 
+    androidx.compose.runtime.CompositionLocalProvider(
+        com.wa.beastclient.ui.theme.LocalWuppChatTextDirection provides chatTextDirection
+    ) {
     Scaffold(
         containerColor = colors.chatCanvas,
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Horizontal),
@@ -2470,7 +2501,7 @@ fun ChatScreen(
                                         hideProfilePictures = stealthConfig.hideChatProfilePictures
                                     )
                                 } else {
-                                    SwipeToReplyBox(onReply = { replyTarget = msg }) {
+                                    SwipeToReplyBox(onReply = { startReplyTo(msg) }) {
                                         MessageBubbleRow(
                                             msg = msg,
                                             isGroup = chat?.isGroup == true,
@@ -2644,27 +2675,19 @@ fun ChatScreen(
                             val estMenuW = if (menuSizePx.width > 0) menuSizePx.width else with(overlayDensity) { 196.dp.roundToPx() }
                             val estMenuH = if (menuSizePx.height > 0) menuSizePx.height else with(overlayDensity) { 356.dp.roundToPx() }
 
-                            val maxPillY = (overlayH - bottomSafePx - estPillH).coerceAtLeast(topSafePx)
-                            val maxMenuY = (overlayH - bottomSafePx - estMenuH).coerceAtLeast(topSafePx)
-
-                            val roomBelowBubble = overlayH - bottomSafePx - (bBottom + gapPx)
-                            val roomAboveBubble = bTop - topSafePx - gapPx
-
-                            val menuY: Int
-                            val pillY: Int
-                            if (roomBelowBubble >= estMenuH) {
-                                // Room below bubble: pill sits directly above bubble, glass menu right below bubble
-                                menuY = (bBottom + gapPx).coerceIn(topSafePx, maxMenuY)
-                                pillY = (bTop - gapPx - estPillH).coerceIn(topSafePx, (menuY - gapPx - estPillH).coerceAtLeast(topSafePx))
-                            } else if (roomAboveBubble >= estMenuH + gapPx + estPillH) {
-                                // Bubble near bottom: stack glass menu right above bubble and pill above menu
-                                menuY = (bTop - gapPx - estMenuH).coerceIn(topSafePx, maxMenuY)
-                                pillY = (menuY - gapPx - estPillH).coerceIn(topSafePx, maxPillY)
-                            } else {
-                                // Very tall media bubble or tight viewport: anchor near top of bubble without clipping
-                                pillY = bTop.coerceIn(topSafePx, (overlayH - bottomSafePx - estPillH - gapPx - 120).coerceAtLeast(topSafePx))
-                                menuY = (pillY + estPillH + gapPx).coerceIn(topSafePx, maxMenuY)
-                            }
+                            // Reaction bar and menu are placed together so they never overlap.
+                            val placement = placeMessageMenu(
+                                overlayH = overlayH,
+                                bubbleTop = bTop,
+                                bubbleBottom = bBottom,
+                                pillH = estPillH,
+                                menuH = if (showMoreReactionEmojis) 0 else estMenuH,
+                                gap = gapPx,
+                                topSafe = topSafePx,
+                                bottomSafe = bottomSafePx
+                            )
+                            val pillY = placement.pillY
+                            val menuY = placement.menuY
 
                             val isOutgoingTarget = target.isFromMe && !isChannel
                             val maxPillX = (overlayW - marginPx - estPillW).coerceAtLeast(marginPx)
@@ -2899,9 +2922,7 @@ fun ChatScreen(
                                     )
                                 }
                                 val maxMenuHeightDp = with(overlayDensity) {
-                                    (overlayH - topSafePx - bottomSafePx - estPillH - gapPx * 2)
-                                        .coerceAtLeast(200.dp.roundToPx())
-                                        .toDp()
+                                    maxMenuHeightPx(overlayH, estPillH, gapPx, topSafePx, bottomSafePx).toDp()
                                 }
                                 val menuTextColor = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary
                                 val menuDeleteRed = if (colors.isDark) Color(0xFFD92626) else Color(0xFFD32F2F)
@@ -3793,7 +3814,16 @@ fun ChatScreen(
                                                     Text(
                                                         text = stringResource(R.string.chat_input_placeholder),
                                                         color = colors.textSecondary,
-                                                        fontSize = WuppTextSize.Title
+                                                        fontSize = WuppTextSize.Title,
+                                                        // Follow the chat's text direction (right edge for RTL).
+                                                        style = TextStyle(
+                                                            textDirection = when (chatTextDirection) {
+                                                                com.wa.beastclient.domain.stealth.ChatTextDirection.RTL -> TextDirection.Rtl
+                                                                com.wa.beastclient.domain.stealth.ChatTextDirection.LTR -> TextDirection.Ltr
+                                                                else -> TextDirection.Content
+                                                            }
+                                                        ),
+                                                        modifier = Modifier.fillMaxWidth()
                                                     )
                                                 }
                                                 val sendCurrentDraft: () -> Unit = {
@@ -3836,7 +3866,11 @@ fun ChatScreen(
                                                             lineHeight = 20.5.sp,
                                                             // Pick LTR/RTL from the first strong character so
                                                             // Arabic, Hebrew, Persian, Urdu, etc. type right-to-left.
-                                                            textDirection = TextDirection.Content
+                                                            textDirection = when (chatTextDirection) {
+                                                                com.wa.beastclient.domain.stealth.ChatTextDirection.RTL -> TextDirection.Rtl
+                                                                com.wa.beastclient.domain.stealth.ChatTextDirection.LTR -> TextDirection.Ltr
+                                                                else -> TextDirection.Content
+                                                            }
                                                         ),
                                                         cursorBrush = SolidColor(colors.brightGreen),
                                                         maxLines = 6,
@@ -3849,6 +3883,19 @@ fun ChatScreen(
                                                         ),
                                                         modifier = Modifier
                                                             .fillMaxWidth()
+                                                            .appendTextContextMenuComponents {
+                                                                if (clipboardImage(context) != null) {
+                                                                    item(
+                                                                        key = "wupp_paste_image",
+                                                                        label = context.getString(R.string.chat_paste_image)
+                                                                    ) {
+                                                                        clipboardImage(context)?.let { (uri, mime) ->
+                                                                            handleKeyboardImage(uri, mime) {}
+                                                                        }
+                                                                        close()
+                                                                    }
+                                                                }
+                                                            }
                                                             .focusRequester(draftFocusRequester)
                                                     )
                                                 }
@@ -4348,6 +4395,7 @@ fun ChatScreen(
             }
         }
     }
+    }
 
     // Per-Chat Quick Controls & Privacy Sheet
     if (showGhostOverrideSheet) {
@@ -4380,6 +4428,7 @@ fun ChatScreen(
             onSetHideChatDps = { enabled ->
                 viewModel.updateGlobalStealth { c -> c.copy(hideChatProfilePictures = enabled) }
             },
+            onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(chatJid, mode) },
             onSetHideChatNamesAndDps = { enabled ->
                 viewModel.updateGlobalStealth { c ->
                     c.copy(hideChatContactNames = enabled, hideChatProfilePictures = enabled)
@@ -5387,8 +5436,8 @@ fun ChatScreen(
                     mime
                 )
             },
-            onReply = if (isChannel) null else {
-                { item -> replyTarget = item }
+            onReply = if (isChannel || isGroupComposerBlocked) null else {
+                { item -> startReplyTo(item) }
             },
             onQuickReaction = if (isChannel) null else {
                 { item, emoji ->
@@ -6104,8 +6153,14 @@ private fun MessageBubbleRow(
             val useTightIntrinsicWidth = !msg.quotedId.isNullOrBlank() &&
                 !isChannel && !isMediaCard && !isDocCard && !isContactCard &&
                 msg.msgType != "PTT" && msg.msgType != "AUDIO"
+            // Forced right-to-left text needs the bubble to size itself first so short text can
+            // sit on the right edge of a wider bubble (media, quotes, headers).
+            val useRtlIntrinsicWidth = !useTightIntrinsicWidth && !isContactCard &&
+                msg.msgType != "PTT" && msg.msgType != "AUDIO" &&
+                com.wa.beastclient.ui.theme.LocalWuppChatTextDirection.current ==
+                com.wa.beastclient.domain.stealth.ChatTextDirection.RTL
             Column(
-                modifier = if (useTightIntrinsicWidth) Modifier.width(IntrinsicSize.Max) else Modifier
+                modifier = if (useTightIntrinsicWidth || useRtlIntrinsicWidth) Modifier.width(IntrinsicSize.Max) else Modifier
             ) {
                 // Sender color label in Groups
                 val cleanSenderJid = msg.senderJid.takeIf {

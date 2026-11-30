@@ -1971,6 +1971,7 @@ fun ContactInfoScreen(
             onSetHideChatDps = { enabled ->
                 viewModel.updateGlobalStealth { c -> c.copy(hideChatProfilePictures = enabled) }
             },
+            onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(chatJid, mode) },
             onSetHideChatNamesAndDps = { enabled ->
                 viewModel.updateGlobalStealth { c ->
                     c.copy(hideChatContactNames = enabled, hideChatProfilePictures = enabled)

@@ -15,6 +15,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.FormatTextdirectionLToR
+import androidx.compose.material.icons.rounded.FormatTextdirectionRToL
+import androidx.compose.material.icons.rounded.Translate
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.History
@@ -47,11 +50,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.data.db.ChatEntity
+import com.wa.beastclient.R
+import com.wa.beastclient.domain.stealth.ChatTextDirection
 import com.wa.beastclient.domain.stealth.EffectiveChatPrivacy
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
@@ -86,6 +92,7 @@ fun PerChatQuickControlsSheet(
     onSetHideChatNames: ((Boolean) -> Unit)? = null,
     onSetHideChatDps: ((Boolean) -> Unit)? = null,
     onSetHideChatNamesAndDps: ((Boolean) -> Unit)? = null,
+    onSetTextDirection: ((ChatTextDirection) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val colors = LocalWaColors.current
@@ -252,6 +259,48 @@ fun PerChatQuickControlsSheet(
                             colors = SwitchDefaults.colors(checkedTrackColor = colors.accentGreen, checkedThumbColor = Color.White)
                         )
                     }
+                }
+            }
+
+            if (onSetTextDirection != null) {
+                HorizontalDivider(color = colors.divider)
+                val currentDirection = StealthMatrixManager.getPerChatTextDirection(chatJid, stealthConfig)
+                Text(
+                    text = stringResource(R.string.chat_text_direction_title),
+                    color = colors.textSecondary,
+                    fontSize = 12.5.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    text = stringResource(R.string.chat_text_direction_hint),
+                    color = colors.textSecondary,
+                    fontSize = 12.sp
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    QuickControlTile(
+                        icon = Icons.Rounded.Translate,
+                        label = stringResource(R.string.chat_text_direction_auto),
+                        active = currentDirection == ChatTextDirection.AUTO,
+                        onClick = { onSetTextDirection(ChatTextDirection.AUTO) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickControlTile(
+                        icon = Icons.Rounded.FormatTextdirectionRToL,
+                        label = stringResource(R.string.chat_text_direction_rtl),
+                        active = currentDirection == ChatTextDirection.RTL,
+                        onClick = { onSetTextDirection(ChatTextDirection.RTL) },
+                        modifier = Modifier.weight(1f)
+                    )
+                    QuickControlTile(
+                        icon = Icons.Rounded.FormatTextdirectionLToR,
+                        label = stringResource(R.string.chat_text_direction_ltr),
+                        active = currentDirection == ChatTextDirection.LTR,
+                        onClick = { onSetTextDirection(ChatTextDirection.LTR) },
+                        modifier = Modifier.weight(1f)
+                    )
                 }
             }
 

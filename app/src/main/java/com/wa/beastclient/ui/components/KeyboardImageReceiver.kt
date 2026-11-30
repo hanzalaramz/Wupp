@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import android.content.ClipboardManager
+import android.content.Context
 import android.net.Uri
 import android.view.inputmethod.EditorInfo
 import android.view.inputmethod.InputConnection
@@ -70,4 +72,18 @@ fun KeyboardImageReceiver(
         }
     }
     InterceptPlatformTextInput(interceptor = interceptor, content = content)
+}
+
+/** The first image uri on the clipboard with its mime type, or null if there is none. */
+internal fun clipboardImage(context: Context): Pair<Uri, String>? {
+    val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return null
+    return runCatching {
+        val clip = cm.primaryClip ?: return null
+        val mime = clip.description?.filterMimeTypes("image/*")?.firstOrNull() ?: return null
+        for (i in 0 until clip.itemCount) {
+            val uri = clip.getItemAt(i).uri
+            if (uri != null) return uri to mime
+        }
+        null
+    }.getOrNull()
 }

@@ -1070,6 +1070,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         WaRealtimeService.syncAutoDownloadPolicy(appContext)
     }
 
+    fun setPerChatTextDirection(chatJid: String, mode: com.wa.beastclient.domain.stealth.ChatTextDirection) {
+        StealthMatrixManager.setPerChatTextDirection(chatJid, mode)
+    }
+
     fun setPerChatAutoDownload(chatJid: String, mask: Int?) {
         StealthMatrixManager.setPerChatAutoDownload(chatJid, mask)
         WaRealtimeService.syncAutoDownloadPolicy(appContext)
