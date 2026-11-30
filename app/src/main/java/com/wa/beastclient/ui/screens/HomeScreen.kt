@@ -74,7 +74,8 @@ import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallMissed
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
-import androidx.compose.material.icons.rounded.ImportExport
+import androidx.compose.material.icons.rounded.Backup
+import androidx.compose.material.icons.rounded.Restore
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.AlternateEmail
@@ -283,6 +284,8 @@ import com.wa.beastclient.ui.components.FullScreenMediaViewer
 import com.wa.beastclient.ui.components.FullScreenStatusViewer
 import com.wa.beastclient.ui.components.GalleryVisibilityContactsDialog
 import com.wa.beastclient.ui.components.ProfileEditorDialog
+import com.wa.beastclient.ui.components.SettingsBackupDialog
+import com.wa.beastclient.ui.components.SettingsBackupMode
 import com.wa.beastclient.ui.components.SettingsProfileHeaderCard
 import com.wa.beastclient.ui.components.StatusComposerMode
 import com.wa.beastclient.ui.components.StatusComposerSheet
@@ -5619,7 +5622,7 @@ private fun ToolsVaultTab(
     var showAccountSwitcherSheet by remember { mutableStateOf(false) }
     var showProfileEditorDialog by remember { mutableStateOf(false) }
     var showDiagnosticsLogsDialog by rememberSaveable { mutableStateOf(false) }
-    var showSettingsBackupDialog by rememberSaveable { mutableStateOf(false) }
+    var settingsBackupMode by rememberSaveable { mutableStateOf<SettingsBackupMode?>(null) }
     LaunchedEffect(editProfileRequestNonce) {
         if (editProfileRequestNonce > 0) {
             showProfileEditorDialog = true
@@ -6998,6 +7001,20 @@ private fun ToolsVaultTab(
                             onCheckedChange = { viewModel.setIncludePreReleases(it) }
                         )
                         ExpressiveSegmentedActionRow(
+                            icon = Icons.Rounded.Backup,
+                            title = stringResource(R.string.settings_backup_row_title),
+                            subtitle = stringResource(R.string.settings_backup_row_subtitle),
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onClick = { settingsBackupMode = SettingsBackupMode.BACKUP }
+                        )
+                        ExpressiveSegmentedActionRow(
+                            icon = Icons.Rounded.Restore,
+                            title = stringResource(R.string.settings_restore_row_title),
+                            subtitle = stringResource(R.string.settings_restore_row_subtitle),
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onClick = { settingsBackupMode = SettingsBackupMode.RESTORE }
+                        )
+                        ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.BugReport,
                             title = "Report a Bug / Issue",
                             subtitle = "Open a pre-filled bug report on GitHub",
@@ -7026,13 +7043,6 @@ private fun ToolsVaultTab(
                             badgeText = if (hasPendingCrash) "Crash Log" else null,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { showDiagnosticsLogsDialog = true }
-                        )
-                        ExpressiveSegmentedActionRow(
-                            icon = Icons.Rounded.ImportExport,
-                            title = "Export / Import Settings",
-                            subtitle = "Save your settings as JSON, or load them from a file or pasted text",
-                            position = ExpressiveSegmentPosition.MIDDLE,
-                            onClick = { showSettingsBackupDialog = true }
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Groups,
@@ -7253,11 +7263,16 @@ private fun ToolsVaultTab(
         )
     }
 
-    if (showSettingsBackupDialog) {
-        com.wa.beastclient.ui.components.SettingsBackupDialog(
-            onDismiss = { showSettingsBackupDialog = false },
+    settingsBackupMode?.let { backupMode ->
+        SettingsBackupDialog(
+            mode = backupMode,
+            // bridgeStatus.ownJid is empty while logged out, so fall back to the account's stored JID.
+            ownJid = bridgeStatus.ownJid.ifBlank {
+                accounts.firstOrNull { it.id == activeAccountId }?.ownJid.orEmpty()
+            },
+            onDismiss = { settingsBackupMode = null },
             onLanguageChanged = {
-                showSettingsBackupDialog = false
+                settingsBackupMode = null
                 context.findFragmentActivity()?.recreate()
             }
         )

@@ -46,7 +46,8 @@ object AccountManager {
         "wupp_migrations",
         "wupp_gallery_exported",
         "wupp_jid_aliases",
-        "wupp_group_locks"
+        "wupp_group_locks",
+        "wupp_settings_backup_pending"
     )
 
     private val _accounts = MutableStateFlow(listOf(defaultAccount()))
@@ -181,6 +182,10 @@ object AccountManager {
 
     fun clearActiveIdentity(context: Context) {
         init(context)
+        // Chat settings waiting from a restored backup belong to the account that just logged out.
+        runCatching {
+            com.wa.beastclient.domain.settings.SettingsBackupPending.clear(context, _activeAccountId.value)
+        }
         synchronized(this) {
             val targetId = _activeAccountId.value
             var changed = false

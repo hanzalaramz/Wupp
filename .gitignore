@@ -36,3 +36,6 @@ app/src/main/jniLibs/
 *.so
 *.exe
 *.test
+
+# JVM crash logs
+hs_err_pid*.log
