@@ -71,6 +71,7 @@ import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallMissed
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.ImportExport
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AdminPanelSettings
 import androidx.compose.material.icons.rounded.AlternateEmail
@@ -5470,6 +5471,7 @@ private fun ToolsVaultTab(
     var showAccountSwitcherSheet by remember { mutableStateOf(false) }
     var showProfileEditorDialog by remember { mutableStateOf(false) }
     var showDiagnosticsLogsDialog by rememberSaveable { mutableStateOf(false) }
+    var showSettingsBackupDialog by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(editProfileRequestNonce) {
         if (editProfileRequestNonce > 0) {
             showProfileEditorDialog = true
@@ -5726,7 +5728,7 @@ private fun ToolsVaultTab(
             matchesSearch("notifications", "dm", "group", "preview", "vibrate", "conversation sounds", "chat sounds", "sound", "sync banner", "battery", "unrestricted", "24/7")
             )
         val showUpdatesSection = showCategory(SettingsCategory.UPDATES) && (
-            matchesSearch("update", "pre-release", "bug", "feature", "feedback", "github", "telegram", "community", "group", "version", "about", "log", "logs", "crash", "diagnostic", "share", "save")
+            matchesSearch("update", "pre-release", "bug", "feature", "feedback", "github", "telegram", "community", "group", "version", "about", "log", "logs", "crash", "diagnostic", "share", "save", "export", "import", "backup", "restore", "json", "settings")
             )
         val hasAnyVisibleSection = showAccountSection || showPrivacySection || showCallingSection ||
             showVaultsSection || showMediaSection || showAppearanceSection ||
@@ -6878,6 +6880,13 @@ private fun ToolsVaultTab(
                             onClick = { showDiagnosticsLogsDialog = true }
                         )
                         ExpressiveSegmentedActionRow(
+                            icon = Icons.Rounded.ImportExport,
+                            title = "Export / Import Settings",
+                            subtitle = "Save your settings as JSON, or load them from a file or pasted text",
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onClick = { showSettingsBackupDialog = true }
+                        )
+                        ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Groups,
                             title = "Join Telegram Community",
                             subtitle = "Chat with users, share ideas, and get release news",
@@ -7093,6 +7102,16 @@ private fun ToolsVaultTab(
     if (showDiagnosticsLogsDialog) {
         DiagnosticsLogsDialog(
             onDismiss = { showDiagnosticsLogsDialog = false }
+        )
+    }
+
+    if (showSettingsBackupDialog) {
+        com.wa.beastclient.ui.components.SettingsBackupDialog(
+            onDismiss = { showSettingsBackupDialog = false },
+            onLanguageChanged = {
+                showSettingsBackupDialog = false
+                context.findFragmentActivity()?.recreate()
+            }
         )
     }
 

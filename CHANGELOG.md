@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Added **Export / Import Settings** in Help & updates to back up your settings as JSON and restore them from a file or pasted text.
+
 ## [0.4.2] - 2026-11-29
 
 ### ⚡ Improvements
