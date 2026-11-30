@@ -9,6 +9,8 @@ import android.os.Handler
 import android.os.Looper
 import androidx.media3.common.MediaItem
 import androidx.media3.common.MimeTypes
+import androidx.media3.common.Effect
+import androidx.media3.effect.FrameDropEffect
 import androidx.media3.effect.Presentation
 import androidx.media3.transformer.Composition
 import androidx.media3.transformer.DefaultEncoderFactory
@@ -50,7 +52,9 @@ object OutboundVideoPreparer {
         var videoMime: String? = null
         var audioMime: String? = null
         var hdr = false
-        var shortSide = 0
+        var width = 0
+        var height = 0
+        var rotation = 0
         var fps = 0
         val extractor = MediaExtractor()
         try {
@@ -68,7 +72,9 @@ object OutboundVideoPreparer {
                     hdr = transfer == MediaFormat.COLOR_TRANSFER_ST2084 || transfer == MediaFormat.COLOR_TRANSFER_HLG
                     val w = if (format.containsKey(MediaFormat.KEY_WIDTH)) format.getInteger(MediaFormat.KEY_WIDTH) else 0
                     val h = if (format.containsKey(MediaFormat.KEY_HEIGHT)) format.getInteger(MediaFormat.KEY_HEIGHT) else 0
-                    shortSide = if (w > 0 && h > 0) minOf(w, h) else 0
+                    width = w
+                    height = h
+                    rotation = if (format.containsKey(MediaFormat.KEY_ROTATION)) format.getInteger(MediaFormat.KEY_ROTATION) else 0
                     fps = runCatching {
                         if (!format.containsKey(MediaFormat.KEY_FRAME_RATE)) 0
                         else Math.round(format.getFloat(MediaFormat.KEY_FRAME_RATE))
@@ -84,7 +90,7 @@ object OutboundVideoPreparer {
         } finally {
             runCatching { extractor.release() }
         }
-        return VideoProbe(containerMime, file.extension, videoMime, audioMime, hdr, shortSide, fps)
+        return VideoProbe(containerMime, file.extension, videoMime, audioMime, hdr, width, height, rotation, fps)
     }
 
     /** Throws [CancellationException] if cancelled (any partial output is deleted). */
@@ -99,7 +105,8 @@ object OutboundVideoPreparer {
                     context.applicationContext,
                     source,
                     dest,
-                    downscale = VideoSendPolicy.needsDownscale(probe)
+                    downscaleTo = VideoSendPolicy.downscaleTarget(probe),
+                    limitFps = probe.frameRate > VideoSendPolicy.MAX_FRAME_RATE
                 )
             }
         } catch (e: CancellationException) {
@@ -115,7 +122,13 @@ object OutboundVideoPreparer {
     }
 
     /** Returns null on success, otherwise a short error description. */
-    private suspend fun transcodeToH264Aac(context: Context, src: File, dest: File, downscale: Boolean): String? =
+    private suspend fun transcodeToH264Aac(
+        context: Context,
+        src: File,
+        dest: File,
+        downscaleTo: Pair<Int, Int>?,
+        limitFps: Boolean
+    ): String? =
         withContext(Dispatchers.Main) {
             suspendCancellableCoroutine<String?> { cont ->
                 runCatching { dest.delete() }
@@ -149,12 +162,13 @@ object OutboundVideoPreparer {
                 }
                 try {
                     val itemBuilder = EditedMediaItem.Builder(MediaItem.fromUri(android.net.Uri.fromFile(src)))
-                    if (downscale) {
-                        // Only used when the short side is above 1080, so this never upscales.
-                        itemBuilder.setEffects(
-                            Effects(emptyList(), listOf(Presentation.createForShortSide(VideoSendPolicy.MAX_SHORT_SIDE_PX)))
-                        )
+                    val videoEffects = mutableListOf<Effect>()
+                    // Only set when the short side is above 1080, so this never upscales.
+                    downscaleTo?.let { (w, h) ->
+                        videoEffects += Presentation.createForWidthAndHeight(w, h, Presentation.LAYOUT_SCALE_TO_FIT)
                     }
+                    if (limitFps) videoEffects += FrameDropEffect.createDefaultFrameDropEffect(VideoSendPolicy.MAX_FRAME_RATE.toFloat())
+                    if (videoEffects.isNotEmpty()) itemBuilder.setEffects(Effects(emptyList(), videoEffects))
                     val composition = Composition.Builder(listOf(EditedMediaItemSequence(listOf(itemBuilder.build()))))
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
                         .build()

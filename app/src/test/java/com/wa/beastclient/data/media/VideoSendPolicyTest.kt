@@ -1,6 +1,7 @@
 package com.wa.beastclient.data.media
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 
 class VideoSendPolicyTest {
@@ -51,26 +52,51 @@ class VideoSendPolicyTest {
 }
 
 class VideoSendPolicyLimitsTest {
-    private fun probe(short: Int = 0, fps: Int = 0) =
-        VideoProbe("video/mp4", "mp4", "video/avc", "audio/mp4a-latm", false, short, fps)
+    private fun probe(w: Int = 0, h: Int = 0, rot: Int = 0, fps: Int = 0) =
+        VideoProbe("video/mp4", "mp4", "video/avc", "audio/mp4a-latm", false, w, h, rot, fps)
 
     @Test
     fun `1080p 30fps is sent as is`() =
-        assertEquals(VideoSendAction.SEND_AS_IS, VideoSendPolicy.decide(probe(1080, 30)))
+        assertEquals(VideoSendAction.SEND_AS_IS, VideoSendPolicy.decide(probe(1920, 1080, 0, 30)))
 
     @Test
-    fun `unknown size and fps are sent as is`() =
-        assertEquals(VideoSendAction.SEND_AS_IS, VideoSendPolicy.decide(probe(0, 0)))
+    fun `unknown size and fps are sent as is`() {
+        assertEquals(VideoSendAction.SEND_AS_IS, VideoSendPolicy.decide(probe()))
+        assertNull(VideoSendPolicy.downscaleTarget(probe()))
+    }
 
     @Test
-    fun `4k is transcoded and downscaled`() {
-        assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(probe(2160, 30)))
-        org.junit.Assert.assertTrue(VideoSendPolicy.needsDownscale(probe(2160, 30)))
+    fun `landscape 4k is transcoded and scaled to 1080 short side`() {
+        assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(probe(3840, 2160)))
+        assertEquals(1920 to 1080, VideoSendPolicy.downscaleTarget(probe(3840, 2160)))
+    }
+
+    @Test
+    fun `portrait 4k stored landscape with rotation 90 scales to 1080x1920`() {
+        val p = probe(3840, 2160, 90)
+        assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(p))
+        assertEquals(1080 to 1920, VideoSendPolicy.downscaleTarget(p))
+    }
+
+    @Test
+    fun `rotated 1080p portrait is left alone`() {
+        val p = probe(1920, 1080, 90)
+        assertEquals(VideoSendAction.SEND_AS_IS, VideoSendPolicy.decide(p))
+        assertNull(VideoSendPolicy.downscaleTarget(p))
+    }
+
+    @Test
+    fun `scaled sizes are even`() {
+        val (w, h) = VideoSendPolicy.downscaleTarget(probe(4000, 3001))!!
+        assertEquals(0, w % 2)
+        assertEquals(0, h % 2)
+        assertEquals(1080, minOf(w, h))
     }
 
     @Test
     fun `60fps is transcoded without downscale`() {
-        assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(probe(1080, 60)))
-        org.junit.Assert.assertFalse(VideoSendPolicy.needsDownscale(probe(1080, 60)))
+        val p = probe(1920, 1080, 0, 60)
+        assertEquals(VideoSendAction.TRANSCODE, VideoSendPolicy.decide(p))
+        assertNull(VideoSendPolicy.downscaleTarget(p))
     }
 }

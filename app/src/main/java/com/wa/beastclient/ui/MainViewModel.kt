@@ -1845,7 +1845,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     OutboundSendPlan(
                         file = withContext(Dispatchers.IO) { renameForDocumentSend(file, mimeType) },
                         mimeType = mimeType,
-                        forceDocument = true
+                        forceDocument = true,
+                        replacedOriginal = file
                     )
                 }
             }
@@ -1866,16 +1867,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         return runCatching { file.copyTo(target) }.getOrDefault(file)
     }
 
-    private suspend fun sendStagedMediaNow(
+    private suspend fun sendPlanned(
         chatJid: String,
         staged: StagedOutboundMedia,
+        plan: OutboundSendPlan,
         caption: String,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean,
-        allowUnsavedColdStart: Boolean,
-        cleanupStaged: Boolean
-    ) {
-        val plan = planOutboundSend(staged.file, staged.mimeType, staged.isVideo, isViewOnce) ?: return
+        allowUnsavedColdStart: Boolean
+    ): Boolean {
+        var ok = false
         WaRealtimeService.sendMediaMessage(
             context = appContext,
             chatJid = chatJid,
@@ -1889,27 +1890,65 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             allowUnsavedColdStart = allowUnsavedColdStart,
             forceDocument = plan.forceDocument
         ).onSuccess {
-            if (cleanupStaged) plan.replacedOriginal?.let { runCatching { it.delete() } }
+            ok = true
         }.onFailure { err ->
             showToast(err.message ?: "Media send failed")
         }
+        return ok
     }
 
-    /**
-     * [cleanupStaged] deletes the original staged copy after a converted video was sent. Pass false
-     * when the same staged file is sent to several chats, except for the last one.
-     */
+    private fun deleteReplacedOriginal(plan: OutboundSendPlan) {
+        val original = plan.replacedOriginal ?: return
+        if (original.absolutePath != plan.file.absolutePath) runCatching { original.delete() }
+    }
+
+    private suspend fun sendStagedMediaNow(
+        chatJid: String,
+        staged: StagedOutboundMedia,
+        caption: String,
+        qualityMode: OutboundQualityMode,
+        isViewOnce: Boolean,
+        allowUnsavedColdStart: Boolean
+    ) {
+        val plan = planOutboundSend(staged.file, staged.mimeType, staged.isVideo, isViewOnce) ?: return
+        if (sendPlanned(chatJid, staged, plan, caption, qualityMode, isViewOnce, allowUnsavedColdStart)) {
+            deleteReplacedOriginal(plan)
+        }
+    }
+
     fun sendStagedMedia(
         chatJid: String,
         staged: StagedOutboundMedia,
         caption: String,
         qualityMode: OutboundQualityMode,
         isViewOnce: Boolean = false,
-        allowUnsavedColdStart: Boolean = false,
-        cleanupStaged: Boolean = true
+        allowUnsavedColdStart: Boolean = false
     ) {
         viewModelScope.launch {
-            sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart, cleanupStaged)
+            sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart)
+        }
+    }
+
+    /**
+     * Sends one staged item to several chats. The video is converted once, sent to each chat in
+     * order, and the original staged copy is deleted at the end.
+     */
+    fun sendStagedMediaToChats(
+        targets: List<String>,
+        staged: StagedOutboundMedia,
+        caption: String,
+        qualityMode: OutboundQualityMode,
+        isViewOnce: Boolean = false,
+        allowUnsavedColdStart: Boolean = false
+    ) {
+        if (targets.isEmpty()) return
+        viewModelScope.launch {
+            val plan = planOutboundSend(staged.file, staged.mimeType, staged.isVideo, isViewOnce) ?: return@launch
+            var anySent = false
+            for (jid in targets) {
+                if (sendPlanned(jid, staged, plan, caption, qualityMode, isViewOnce, allowUnsavedColdStart)) anySent = true
+            }
+            if (anySent) deleteReplacedOriginal(plan)
         }
     }
 
@@ -1923,7 +1962,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             for ((staged, caption) in items) {
-                sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart, true)
+                sendStagedMediaNow(chatJid, staged, caption, qualityMode, isViewOnce, allowUnsavedColdStart)
             }
         }
     }
@@ -1938,7 +1977,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             val staged = stageMediaForPreview(uri, mimeType) ?: return@launch
-            sendStagedMediaNow(chatJid, staged, caption, qualityMode, false, allowUnsavedColdStart, true)
+            sendStagedMediaNow(chatJid, staged, caption, qualityMode, false, allowUnsavedColdStart)
         }
     }
 

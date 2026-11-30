@@ -564,16 +564,12 @@ class MainActivity : FragmentActivity() {
                                                 ?.takeIf { it.isNotBlank() }
                                                 ?: data.mimeType
                                             val staged = vm.stageMediaForPreview(u, perUriMime) ?: continue
-                                            for (targetJid in targetJids) {
-                                                vm.sendStagedMedia(
-                                                    chatJid = targetJid,
-                                                    staged = staged,
-                                                    caption = data.text.orEmpty(),
-                                                    qualityMode = com.wa.beastclient.data.media.OutboundQualityMode.STANDARD,
-                                                    // Same staged file goes to every chat; conversions run in order, so only the last cleans up.
-                                                    cleanupStaged = targetJid == targetJids.last()
-                                                )
-                                            }
+                                            vm.sendStagedMediaToChats(
+                                                targets = targetJids,
+                                                staged = staged,
+                                                caption = data.text.orEmpty(),
+                                                qualityMode = com.wa.beastclient.data.media.OutboundQualityMode.STANDARD
+                                            )
                                         }
                                     }
                                 } else if (!data.text.isNullOrBlank()) {
