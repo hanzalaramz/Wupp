@@ -37,6 +37,13 @@ object MetaAiJids {
     /** A bot-server id other than the legacy one: evidence of a Meta AI address that works now. */
     fun isFreshBotJid(rawJid: String): Boolean = isBotServer(rawJid) && !isLegacy(rawJid)
 
+    /**
+     * True when a live message from this jid may promote it to the active Meta AI id:
+     * a non-legacy @bot jid with at least one known name equal to "Meta AI".
+     */
+    fun canPromote(rawJid: String, names: Collection<String?>): Boolean =
+        isFreshBotJid(rawJid) && names.any { isNamedMetaAi(it) }
+
     fun normalizeBot(rawJid: String): String = "${userOf(rawJid)}@bot"
 
     /**

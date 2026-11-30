@@ -42,6 +42,14 @@ class MetaAiJidsTest {
     }
 
     @Test
+    fun onlyBotsNamedMetaAiCanBePromoted() {
+        assertTrue(MetaAiJids.canPromote("111@bot", listOf(null, " meta ai ")))
+        assertFalse(MetaAiJids.canPromote("111@bot", listOf("Other Bot", null, "")))
+        assertFalse(MetaAiJids.canPromote("13135550002@bot", listOf("Meta AI")))
+        assertFalse(MetaAiJids.canPromote("111@lid", listOf("Meta AI")))
+    }
+
+    @Test
     fun outboundMapsToActiveWhenKnown() {
         assertEquals("2@bot", MetaAiJids.resolveOutbound("13135550002@s.whatsapp.net", "2@bot"))
         assertEquals("2@bot", MetaAiJids.resolveOutbound("13135550002@bot", "2@bot"))

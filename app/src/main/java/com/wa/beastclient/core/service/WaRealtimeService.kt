@@ -1729,7 +1729,18 @@ class WaRealtimeService : Service() {
             val liveBotJid = listOf(msg.chatJid, json.optString("altChatJid"))
                 .map { stripJidDevice(it) }
                 .firstOrNull { MetaAiJids.isFreshBotJid(it) }
-            if (liveBotJid != null) setActiveMetaAiJid(MetaAiJids.normalizeBot(liveBotJid))
+            if (liveBotJid != null) {
+                // Only a bot that calls itself "Meta AI" may take over; other bots never do.
+                val names = listOf(
+                    dao.getChat(liveBotJid)?.name,
+                    dao.getContact(liveBotJid)?.name,
+                    msg.senderName,
+                    pushnameCache[liveBotJid]
+                )
+                if (MetaAiJids.canPromote(liveBotJid, names)) {
+                    setActiveMetaAiJid(MetaAiJids.normalizeBot(liveBotJid))
+                }
+            }
         }
         val canonicalChat = canonicalizeAndMergeAlias(msg.chatJid, json.optString("altChatJid"))
         if (canonicalChat != msg.chatJid) {
