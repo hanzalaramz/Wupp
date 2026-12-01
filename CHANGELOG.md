@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.1] - 2026-12-01
+
 ### ✨ Features
 - Three new themes — **Crimson Ember**, **Deep Sea** and **Lavender** — each with its own full color palette across chats, bars and buttons. Pick them under Themes.
 - New **Gradient** background option under Home appearance → Surface: a subtle gradient tinted to your current theme, instead of a flat color.
