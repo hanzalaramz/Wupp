@@ -93,10 +93,6 @@ import androidx.compose.material.icons.automirrored.rounded.Forward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.outlined.Call
-import androidx.compose.material.icons.outlined.Mic
-import androidx.compose.material.icons.outlined.PhotoCamera
-import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material.icons.rounded.Add
 import androidx.compose.material.icons.rounded.AddReaction
 import androidx.compose.material.icons.rounded.AlternateEmail
@@ -1914,7 +1910,7 @@ fun ChatScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Videocam,
+                                        imageVector = Icons.Rounded.Videocam,
                                         contentDescription = "Video call",
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(24.dp)
@@ -1934,7 +1930,7 @@ fun ChatScreen(
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Icon(
-                                        imageVector = Icons.Outlined.Call,
+                                        imageVector = Icons.Rounded.Call,
                                         contentDescription = "Voice call",
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(22.dp)
@@ -4123,7 +4119,7 @@ fun ChatScreen(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.PhotoCamera,
+                                                    imageVector = Icons.Rounded.PhotoCamera,
                                                     contentDescription = "Take photo",
                                                     tint = colors.textPrimary,
                                                     modifier = Modifier.size(24.dp)
@@ -4164,7 +4160,7 @@ fun ChatScreen(
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
-                                                    imageVector = Icons.Outlined.Mic,
+                                                    imageVector = Icons.Rounded.Mic,
                                                     contentDescription = "Record Voice Note",
                                                     tint = if (canSendOutbound) colors.textPrimary else colors.textSecondary,
                                                     modifier = Modifier.size(24.dp)

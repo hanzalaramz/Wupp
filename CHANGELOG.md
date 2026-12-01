@@ -10,6 +10,7 @@
 - React to any message with any emoji: the expanded reaction menu now scrolls, holds more emoji, and has a **+** button to type or paste your own (#321).
 - Cleaner call list: call-back buttons now sit in tidy circular tints, and missed calls read in red.
 - Voice messages: the play button now lines up with the waveform instead of sitting low.
+- The chat call, camera and mic icons now match the app's rounded icon style for a consistent look.
 
 ### 🛠️ Fixes
 - Removed the duplicate **Settings** row in the home menu (#324).
