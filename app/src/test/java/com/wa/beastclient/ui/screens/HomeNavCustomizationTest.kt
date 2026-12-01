@@ -110,8 +110,7 @@ class HomeNavCustomizationTest {
 
     @Test
     fun configsSavedBeforeReorderingUseDefaultOrder() {
-        val legacy = "layoutPreset=ios_inspired
-hiddenNavTabs=2"
+        val legacy = "layoutPreset=ios_inspired\nhiddenNavTabs=2"
         val restored = deserializeHomeAppearance(legacy)
         assertEquals(DEFAULT_NAV_TAB_ORDER, restored.navTabOrder)
         assertEquals(setOf(2), restored.hiddenNavTabs)

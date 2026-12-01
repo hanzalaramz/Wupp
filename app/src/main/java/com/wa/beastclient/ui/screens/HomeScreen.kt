@@ -5268,7 +5268,9 @@ private fun CommunitiesTab(
     onOpenGroup: (ChatEntity) -> Unit
 ) {
     val colors = LocalWaColors.current
+    val context = LocalContext.current
     var expandedCommunities by remember { mutableStateOf(setOf<String>()) }
+    var showNewCommunityDialog by remember { mutableStateOf(false) }
 
     val groups = remember(allChats) { allChats.filter { it.isGroup } }
     val parentByJid = remember(groups) {
@@ -5300,6 +5302,43 @@ private fun CommunitiesTab(
             )
     }
 
+    if (showNewCommunityDialog) {
+        val whatsappLaunchIntent = remember(context) {
+            context.packageManager.getLaunchIntentForPackage("com.whatsapp")
+        }
+        AlertDialog(
+            onDismissRequest = { showNewCommunityDialog = false },
+            containerColor = colors.elevatedBar,
+            title = {
+                Text("New community", color = colors.textPrimary, fontWeight = FontWeight.Bold)
+            },
+            text = {
+                Text(
+                    text = "WhatsApp only allows creating new Communities from your primary WhatsApp app. Create the community there and it will sync into Wupp automatically.",
+                    color = colors.textSecondary,
+                    fontSize = 13.5.sp
+                )
+            },
+            dismissButton = {
+                TextButton(onClick = { showNewCommunityDialog = false }) {
+                    Text("Close", color = colors.textSecondary)
+                }
+            },
+            confirmButton = {
+                if (whatsappLaunchIntent != null) {
+                    TextButton(
+                        onClick = {
+                            showNewCommunityDialog = false
+                            runCatching { context.startActivity(whatsappLaunchIntent) }
+                        }
+                    ) {
+                        Text("Open WhatsApp", color = colors.accentGreen)
+                    }
+                }
+            }
+        )
+    }
+
     LazyColumn(
         state = listState,
         modifier = Modifier
@@ -5319,6 +5358,7 @@ private fun CommunitiesTab(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
+                    .clickable { showNewCommunityDialog = true }
                     .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {

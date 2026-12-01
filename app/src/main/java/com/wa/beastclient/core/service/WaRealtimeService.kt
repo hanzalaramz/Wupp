@@ -283,7 +283,11 @@ class WaRealtimeService : Service() {
         metaAiPrefs().edit().putString(MetaAiJids.PREFS_KEY_ACTIVE, jid).apply()
     }
 
-    private suspend fun canonicalizeAndMergeAlias(rawJid: String, rawAltJid: String): String {
+    private suspend fun canonicalizeAndMergeAlias(
+        rawJid: String,
+        rawAltJid: String,
+        nameHint: String? = null
+    ): String {
         val jid = stripJidDevice(rawJid)
         val alt = stripJidDevice(rawAltJid)
         if (jid.isBlank()) return jid
@@ -291,8 +295,15 @@ class WaRealtimeService : Service() {
             return jid
         }
         val activeMeta = savedActiveMetaAiJid()
-        val isMetaAiJid = MetaAiJids.isMetaAi(jid, pushnameCache[jid], activeMeta) ||
-            (alt.isNotBlank() && MetaAiJids.isMetaAi(alt, pushnameCache[alt], activeMeta))
+        val effectiveName = nameHint?.takeIf { it.isNotBlank() } ?: pushnameCache[jid] ?: pushnameCache[alt]
+        if (MetaAiJids.isFreshBotJid(jid) &&
+            MetaAiJids.canPromote(jid, listOf(effectiveName, dao.getChat(jid)?.name, dao.getContact(jid)?.name))
+        ) {
+            setActiveMetaAiJid(MetaAiJids.normalizeBot(jid))
+        }
+        val currentMeta = savedActiveMetaAiJid()
+        val isMetaAiJid = MetaAiJids.isMetaAi(jid, effectiveName, currentMeta) ||
+            (alt.isNotBlank() && MetaAiJids.isMetaAi(alt, effectiveName, currentMeta))
         if (isMetaAiJid) {
             var target = getActiveMetaAiJid()
             // Legacy Meta AI is a dead endpoint. If a working @bot id is in play, adopt it as the
@@ -1252,7 +1263,8 @@ class WaRealtimeService : Service() {
                     val rawJid = c.optString("jid")
                     if (rawJid.isBlank() || rawJid == "status@broadcast" || rawJid.endsWith("@broadcast")) continue
                     val altJid = c.optString("altJid")
-                    val jid = canonicalizeAndMergeAlias(rawJid, altJid)
+                    val rawChatName = c.optString("name").trim()
+                    val jid = canonicalizeAndMergeAlias(rawJid, altJid, nameHint = rawChatName)
                     if (jid == "status@broadcast" || jid.endsWith("@broadcast")) continue
                     val hasUnread = c.has("unreadCount") && !c.isNull("unreadCount")
                     val unread = if (hasUnread) c.optInt("unreadCount", 0).coerceAtLeast(0) else -1
@@ -1736,26 +1748,25 @@ class WaRealtimeService : Service() {
             return
         }
         val isSync = json.optBoolean("isSync", false)
-        // Strong evidence only: a live message in a Meta AI bot chat (sent by this phone or
-        // received now). History sync, receipts, presence and group senders never promote.
-        if (!isSync) {
-            val liveBotJid = listOf(msg.chatJid, json.optString("altChatJid"))
-                .map { stripJidDevice(it) }
-                .firstOrNull { MetaAiJids.isFreshBotJid(it) }
-            if (liveBotJid != null) {
-                // Only a bot that calls itself "Meta AI" may take over; other bots never do.
-                val names = listOf(
-                    dao.getChat(liveBotJid)?.name,
-                    dao.getContact(liveBotJid)?.name,
-                    msg.senderName,
-                    pushnameCache[liveBotJid]
-                )
-                if (MetaAiJids.canPromote(liveBotJid, names)) {
-                    setActiveMetaAiJid(MetaAiJids.normalizeBot(liveBotJid))
-                }
+        // Promote a working @bot JID from either live messages or Official WhatsApp history sync
+        // whenever it is named "Meta AI" OR we are still stuck on the deprecated legacy bot ID.
+        val liveBotJid = listOf(msg.chatJid, json.optString("altChatJid"))
+            .map { stripJidDevice(it) }
+            .firstOrNull { MetaAiJids.isFreshBotJid(it) }
+        if (liveBotJid != null) {
+            val names = listOf(
+                dao.getChat(liveBotJid)?.name,
+                dao.getContact(liveBotJid)?.name,
+                msg.senderName,
+                pushnameCache[liveBotJid]
+            )
+            val isStuckOnLegacy = MetaAiJids.isLegacy(getActiveMetaAiJid()) &&
+                !msg.body.contains("no longer available", ignoreCase = true)
+            if (MetaAiJids.canPromote(liveBotJid, names) || isStuckOnLegacy) {
+                setActiveMetaAiJid(MetaAiJids.normalizeBot(liveBotJid))
             }
         }
-        val canonicalChat = canonicalizeAndMergeAlias(msg.chatJid, json.optString("altChatJid"))
+        val canonicalChat = canonicalizeAndMergeAlias(msg.chatJid, json.optString("altChatJid"), nameHint = msg.senderName)
         if (canonicalChat != msg.chatJid) {
             msg = msg.copy(chatJid = canonicalChat)
         }
