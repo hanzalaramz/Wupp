@@ -46,7 +46,7 @@
     <string name="home_filter_groups">Gruplar</string>
     <string name="home_filter_contacts">Kişiler</string>
     <string name="home_filter_channels">Kanallar</string>
-    <string name="home_filter_pinned">Sabitlenen</string>
+    <string name="home_filter_favorites">Favoriler</string>
     <string name="home_filter_locked">Kilitli</string>
     <string name="home_empty_chats">Henüz sohbet yok</string>
     <string name="home_empty_archived">Arşivlenmiş sohbet yok</string>

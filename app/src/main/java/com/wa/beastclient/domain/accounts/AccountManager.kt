@@ -47,7 +47,8 @@ object AccountManager {
         "wupp_gallery_exported",
         "wupp_jid_aliases",
         "wupp_group_locks",
-        "wupp_settings_backup_pending"
+        "wupp_settings_backup_pending",
+        "wupp_chat_pin_sync"
     )
 
     private val _accounts = MutableStateFlow(listOf(defaultAccount()))

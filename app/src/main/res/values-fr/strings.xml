@@ -45,7 +45,7 @@
     <string name="home_filter_groups">Groupes</string>
     <string name="home_filter_contacts">Contacts</string>
     <string name="home_filter_channels">Chaînes</string>
-    <string name="home_filter_pinned">Épinglées</string>
+    <string name="home_filter_favorites">Favoris</string>
     <string name="home_filter_locked">Verrouillées</string>
     <string name="home_empty_chats">Aucune discussion pour le moment</string>
     <string name="home_empty_archived">Aucune discussion archivée</string>

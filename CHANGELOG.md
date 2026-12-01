@@ -5,6 +5,9 @@
 ### ✨ Features
 - Added Spanish, French and Italian. Pick one under **App Language**.
 
+### 🛠️ Fixes
+- Pinned chats now stay in sync with Official WhatsApp both ways, and the home filter that shows starred chats is now called **Favorites**.
+
 ## [0.4.4-pre.3] - 2026-12-01
 
 ### ✨ Features

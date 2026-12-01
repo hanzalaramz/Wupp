@@ -45,7 +45,7 @@
     <string name="home_filter_groups">Gruppi</string>
     <string name="home_filter_contacts">Contatti</string>
     <string name="home_filter_channels">Canali</string>
-    <string name="home_filter_pinned">Fissate</string>
+    <string name="home_filter_favorites">Preferiti</string>
     <string name="home_filter_locked">Bloccate</string>
     <string name="home_empty_chats">Ancora nessuna chat</string>
     <string name="home_empty_archived">Nessuna chat archiviata</string>

@@ -1271,7 +1271,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 return@launch
             }
             dao.updatePinned(chat.jid, targetPinned, if (targetPinned) System.currentTimeMillis() else 0L)
-            WaRealtimeService.syncChatPin(chat.jid, targetPinned)
+            WaRealtimeService.syncChatPin(getApplication(), chat.jid, targetPinned)
         }
     }
 
@@ -1296,7 +1296,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val order = if (pinned) System.currentTimeMillis() else 0L
             distinctJids.forEach { jid ->
                 dao.updatePinned(jid, pinned, order)
-                WaRealtimeService.syncChatPin(jid, pinned)
+                WaRealtimeService.syncChatPin(getApplication(), jid, pinned)
             }
         }
     }

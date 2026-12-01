@@ -46,7 +46,7 @@
     <string name="home_filter_groups">Groups</string>
     <string name="home_filter_contacts">Contacts</string>
     <string name="home_filter_channels">Channels</string>
-    <string name="home_filter_pinned">Pinned</string>
+    <string name="home_filter_favorites">Favorites</string>
     <string name="home_filter_locked">Locked</string>
     <string name="home_empty_chats">No chats yet</string>
     <string name="home_empty_archived">No archived chats</string>

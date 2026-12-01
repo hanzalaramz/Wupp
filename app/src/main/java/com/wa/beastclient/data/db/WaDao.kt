@@ -1518,15 +1518,18 @@ interface WaDao {
                     -1 -> false
                     else -> chat.isArchived
                 }
-                val mergedPinOrder = if (chat.isPinned) {
-                    maxOf(chat.pinOrder, if (existing.isPinned) existing.pinOrder else 0L)
+                // History sync is an old snapshot: it may add a pin but never clears one.
+                // Unpins come from live pin updates (see WaRealtimeService PIN handling).
+                val mergedPinned = chat.isPinned || existing.isPinned
+                val mergedPinOrder = if (mergedPinned) {
+                    maxOf(if (chat.isPinned) chat.pinOrder else 0L, if (existing.isPinned) existing.pinOrder else 0L)
                 } else {
                     0L
                 }
                 upsertChat(
                     existing.copy(
                         name = resolvedName,
-                        isPinned = chat.isPinned,
+                        isPinned = mergedPinned,
                         pinOrder = mergedPinOrder,
                         isMuted = chat.isMuted || existing.isMuted,
                         isArchived = resolvedArchived,

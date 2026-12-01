@@ -3521,7 +3521,7 @@ private fun ChatsTabContent(
                                         val baseLabel = when (chip) {
                                             HomeFilterChip.ALL -> stringResource(R.string.home_filter_all)
                                             HomeFilterChip.UNREAD -> stringResource(R.string.home_filter_unread)
-                                            HomeFilterChip.FAVORITES -> stringResource(R.string.home_filter_pinned)
+                                            HomeFilterChip.FAVORITES -> stringResource(R.string.home_filter_favorites)
                                             HomeFilterChip.GROUPS -> stringResource(R.string.home_filter_groups)
                                             HomeFilterChip.LOCKED -> stringResource(R.string.home_filter_locked)
                                             HomeFilterChip.DELETED -> chip.label

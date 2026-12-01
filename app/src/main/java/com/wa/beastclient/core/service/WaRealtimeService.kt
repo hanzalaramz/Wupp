@@ -1134,15 +1134,29 @@ class WaRealtimeService : Service() {
                         if (!runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) return@launch
                         triggerContactsAndAvatarsSync("")
                         scheduleMissingAvatarSync()
+                        applyPendingPinsIfAny()
+                        flushPendingPinUploads(applicationContext)
                     }
                 }
             }
             "LID_PN_MAPPINGS" -> handleLidPnMappings(json)
-            "HISTORY_SYNC_BATCH" -> handleHistorySyncBatch(json)
+            "HISTORY_SYNC_BATCH" -> {
+                handleHistorySyncBatch(json)
+                applyPendingPinsIfAny()
+            }
             "CONTACTS_SYNC_BATCH" -> handleContactsSyncBatch(json)
-            "GROUPS_SYNC_BATCH" -> handleGroupsSyncBatch(json)
-            "NEWSLETTERS_SYNC_BATCH" -> handleNewslettersSyncBatch(json)
-            "MESSAGE_UPSERT" -> handleMessageUpsert(json)
+            "GROUPS_SYNC_BATCH" -> {
+                handleGroupsSyncBatch(json)
+                applyPendingPinsIfAny()
+            }
+            "NEWSLETTERS_SYNC_BATCH" -> {
+                handleNewslettersSyncBatch(json)
+                applyPendingPinsIfAny()
+            }
+            "MESSAGE_UPSERT" -> {
+                handleMessageUpsert(json)
+                applyPendingPinsIfAny()
+            }
             "STATUS_UPSERT" -> handleStatusUpsert(json)
             "MESSAGE_REVOKE" -> handleMessageRevoke(json)
             "MESSAGE_EDIT" -> handleMessageEdit(json)
@@ -1389,6 +1403,7 @@ class WaRealtimeService : Service() {
             }
 
             dao.insertHistorySyncBatch(chatsList, msgList)
+            reconcileHistoryPins(chatsList)
             val statusSnap = _bridgeStatus.value
             if (unreadByChat.isNotEmpty()) {
                 val syncedMsgsByGroup = msgList
@@ -2808,6 +2823,47 @@ class WaRealtimeService : Service() {
         }
     }
 
+    /** Writes a pin record to the chat row (and its alias), if the chat exists yet. */
+    private suspend fun applyPinRecordIfChatExists(jid: String, rec: PinRecord, extraJid: String = ""): Boolean {
+        val targets = listOf(jid, extraJid, chatAliasToCanonical[jid].orEmpty())
+            .filter { it.isNotBlank() }
+            .distinct()
+        var applied = false
+        for (target in targets) {
+            if (dao.getChat(target) != null) {
+                dao.updatePinned(target, rec.pinned, ChatPinRules.pinOrderFor(rec))
+                applied = true
+            }
+        }
+        return applied
+    }
+
+    /** Applies phone pin changes that arrived before their chat existed. Cheap when nothing waits. */
+    private suspend fun applyPendingPinsIfAny() {
+        val pending = ChatPinSync.pendingApply(applicationContext)
+        if (pending.isEmpty()) return
+        val now = System.currentTimeMillis()
+        for ((jid, rec) in pending) {
+            if (applyPinRecordIfChatExists(jid, rec) || ChatPinRules.applyExpired(rec, now)) {
+                ChatPinSync.markApplied(applicationContext, jid)
+            }
+        }
+    }
+
+    /**
+     * History sync is an old snapshot. It may only add pins; a newer pin choice we already
+     * know (from the phone or from Wupp) always wins over it.
+     */
+    private suspend fun reconcileHistoryPins(chats: List<ChatEntity>) {
+        for (ch in chats) {
+            val rec = ChatPinSync.get(applicationContext, ch.jid) ?: continue
+            val keep = ChatPinRules.overrideHistory(rec, if (ch.isPinned) ch.pinOrder else 0L) ?: continue
+            if (applyPinRecordIfChatExists(ch.jid, keep)) {
+                ChatPinSync.markApplied(applicationContext, ch.jid)
+            }
+        }
+    }
+
     private suspend fun handleChatMetaUpdate(json: JSONObject) {
         val kind = json.optString("kind")
         val rawJid = json.optString("jid")
@@ -2875,11 +2931,16 @@ class WaRealtimeService : Service() {
             }
             "PIN" -> {
                 val pinned = json.optBoolean("pinned")
-                val ts = json.optLong("timestamp")
-                val pinOrder = if (pinned) ts else 0L
-                dao.updatePinned(jid, pinned, pinOrder)
-                if (altJid.isNotBlank() && altJid != jid) {
-                    dao.updatePinned(altJid, pinned, pinOrder)
+                val ts = json.optLong("timestamp").takeIf { it > 0L } ?: System.currentTimeMillis()
+                if (ChatPinSync.recordRemote(applicationContext, jid, pinned, ts)) {
+                    val rec = PinRecord(pinned = pinned, at = ts)
+                    // The chat may not exist yet (pins often arrive before history sync).
+                    // Then the record waits and is applied when the chat shows up.
+                    if (applyPinRecordIfChatExists(jid, rec, extraJid = altJid)) {
+                        ChatPinSync.markApplied(applicationContext, jid)
+                    }
+                } else {
+                    Log.i(TAG, "PIN: keeping a newer Wupp pin change for $jid that is still waiting to be sent")
                 }
             }
             "ARCHIVE" -> {
@@ -5244,18 +5305,44 @@ class WaRealtimeService : Service() {
             }
         }
 
-        suspend fun syncChatPin(chatJid: String, pinned: Boolean) = withContext(Dispatchers.IO) {
-            runCatching {
-                if (StealthMatrixManager.config.value.offlineMode) return@runCatching
-                if (pinned && !chatJid.endsWith("@newsletter")) {
-                    val inst = instance
-                    if (inst != null && WaUiDatabase.getInstance(inst.applicationContext).waDao().countPinnedChats() > 3) {
-                        Log.w(TAG, "Refusing pin_chat App State sync beyond WhatsApp 3-chat limit for $chatJid")
-                        return@runCatching
-                    }
+        /**
+         * Sends a Wupp pin/unpin to WhatsApp so the phone shows it too. If it can't be sent now
+         * (offline mode, not connected, or the send failed) it is kept and retried on reconnect.
+         */
+        suspend fun syncChatPin(context: Context, chatJid: String, pinned: Boolean) = withContext(Dispatchers.IO) {
+            val appContext = context.applicationContext
+            if (pinned && !chatJid.endsWith("@newsletter") &&
+                WaUiDatabase.getInstance(appContext).waDao().countPinnedChats() > 3
+            ) {
+                Log.w(TAG, "Refusing pin_chat App State sync beyond WhatsApp 3-chat limit for $chatJid")
+                return@withContext
+            }
+            ChatPinSync.recordLocal(appContext, chatJid, pinned)
+            sendPinChange(appContext, chatJid, pinned)
+        }
+
+        /** One send attempt. Returns true once WhatsApp accepted it. */
+        private fun sendPinChange(context: Context, chatJid: String, pinned: Boolean): Boolean {
+            if (StealthMatrixManager.config.value.offlineMode) return false
+            if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) return false
+            return runCatching { Whatsbridge.pinChat(chatJid, pinned) }
+                .onSuccess { ChatPinSync.markUploaded(context, chatJid) }
+                .onFailure {
+                    val keep = ChatPinSync.markUploadFailed(context, chatJid)
+                    Log.w(TAG, "pin_chat sync failed for $chatJid (will retry=$keep): ${it.message}")
                 }
-                if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) return@runCatching
-                Whatsbridge.pinChat(chatJid, pinned)
+                .isSuccess
+        }
+
+        /** Re-sends Wupp pin changes that didn't reach WhatsApp yet, one at a time. */
+        internal suspend fun flushPendingPinUploads(context: Context) = withContext(Dispatchers.IO) {
+            val pending = ChatPinSync.pendingUpload(context)
+            if (pending.isEmpty()) return@withContext
+            for ((jid, rec) in pending.entries.sortedBy { it.value.at }) {
+                if (StealthMatrixManager.config.value.offlineMode) return@withContext
+                if (!runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) return@withContext
+                sendPinChange(context, jid, rec.pinned)
+                delay(1_500L)
             }
         }
 
