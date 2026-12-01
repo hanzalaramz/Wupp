@@ -800,78 +800,12 @@ fun WuppTheme(
         )
     }
 
-    val m3Scheme = when {
-        dynamicScheme != null -> dynamicScheme.copy(
-            primary = waColors.accentGreen,
-            onPrimary = waColors.accentGreen.contrastingContentColor(),
-            primaryContainer = waColors.pillActiveBg,
-            onPrimaryContainer = waColors.pillActiveText,
-            secondary = waColors.brightGreen,
-            onSecondary = waColors.brightGreen.contrastingContentColor(),
-            secondaryContainer = waColors.elevatedBar,
-            onSecondaryContainer = waColors.textPrimary,
-            tertiary = waColors.blueTick,
-            background = waColors.appSurface,
-            surface = waColors.appSurface,
-            surfaceVariant = waColors.elevatedBar,
-            surfaceContainerLow = waColors.appSurface,
-            surfaceContainer = waColors.pillInactiveBg,
-            surfaceContainerHigh = waColors.elevatedBar,
-            surfaceContainerHighest = waColors.pillInactiveBg,
-            outline = waColors.divider,
-            outlineVariant = waColors.divider.copy(alpha = 0.7f),
-            onBackground = waColors.textPrimary,
-            onSurface = waColors.textPrimary,
-            onSurfaceVariant = waColors.textSecondary,
-            error = waColors.antiDeleteRed
-        )
-        waColors.isDark -> darkColorScheme(
-            primary = waColors.accentGreen,
-            onPrimary = waColors.accentGreen.contrastingContentColor(),
-            primaryContainer = waColors.pillActiveBg,
-            onPrimaryContainer = waColors.pillActiveText,
-            secondary = waColors.brightGreen,
-            onSecondary = waColors.brightGreen.contrastingContentColor(),
-            secondaryContainer = waColors.elevatedBar,
-            onSecondaryContainer = waColors.textPrimary,
-            tertiary = waColors.blueTick,
-            background = waColors.appSurface,
-            surface = waColors.appSurface,
-            surfaceVariant = waColors.elevatedBar,
-            surfaceContainerLow = waColors.appSurface,
-            surfaceContainer = waColors.elevatedBar,
-            surfaceContainerHigh = waColors.incomingBubble,
-            surfaceContainerHighest = waColors.pillInactiveBg,
-            outline = waColors.divider,
-            outlineVariant = waColors.divider.copy(alpha = 0.65f),
-            onBackground = waColors.textPrimary,
-            onSurface = waColors.textPrimary,
-            onSurfaceVariant = waColors.textSecondary,
-            error = waColors.antiDeleteRed
-        )
-        else -> lightColorScheme(
-            primary = waColors.accentGreen,
-            onPrimary = waColors.accentGreen.contrastingContentColor(),
-            primaryContainer = waColors.pillActiveBg,
-            onPrimaryContainer = waColors.pillActiveText,
-            secondary = waColors.brightGreen,
-            onSecondary = waColors.brightGreen.contrastingContentColor(),
-            secondaryContainer = waColors.elevatedBar,
-            onSecondaryContainer = waColors.textPrimary,
-            tertiary = waColors.blueTick,
-            background = waColors.appSurface,
-            surface = waColors.appSurface,
-            surfaceVariant = waColors.elevatedBar,
-            surfaceContainerLow = waColors.appSurface,
-            surfaceContainer = waColors.elevatedBar,
-            surfaceContainerHigh = Color(0xFFE7ECEF),
-            surfaceContainerHighest = waColors.pillInactiveBg,
-            outline = waColors.divider,
-            outlineVariant = waColors.divider.copy(alpha = 0.7f),
-            onBackground = waColors.textPrimary,
-            onSurface = waColors.textPrimary,
-            onSurfaceVariant = waColors.textSecondary,
-            error = waColors.antiDeleteRed
+    val m3Scheme = remember(waColors, themeMode, pureBlackOled, dynamicScheme) {
+        buildWuppMaterialColorScheme(
+            waColors = waColors,
+            themeMode = themeMode,
+            pureBlackOled = pureBlackOled,
+            dynamicScheme = dynamicScheme
         )
     }
 
@@ -893,3 +827,61 @@ fun WuppTheme(
         )
     }
 }
+
+internal fun resolvePaletteStyleForTheme(themeMode: WuppThemeMode): com.materialkolor.PaletteStyle {
+    return when (themeMode) {
+        WuppThemeMode.SYNTHWAVE,
+        WuppThemeMode.AURORA,
+        WuppThemeMode.EMBER,
+        WuppThemeMode.SAKURA -> com.materialkolor.PaletteStyle.Vibrant
+
+        WuppThemeMode.PAPER_INK,
+        WuppThemeMode.NOIR_GOLD,
+        WuppThemeMode.IOS -> com.materialkolor.PaletteStyle.Neutral
+
+        else -> com.materialkolor.PaletteStyle.Expressive
+    }
+}
+
+internal fun buildWuppMaterialColorScheme(
+    waColors: WaColors,
+    themeMode: WuppThemeMode,
+    pureBlackOled: Boolean,
+    dynamicScheme: ColorScheme?
+): ColorScheme {
+    val base = dynamicScheme ?: com.materialkolor.material3.dynamicColorScheme(
+        seedColor = waColors.accentGreen,
+        isDark = waColors.isDark,
+        isAmoled = waColors.isDark && (pureBlackOled || themeMode == WuppThemeMode.AMOLED),
+        style = resolvePaletteStyleForTheme(themeMode)
+    )
+    return base.copy(
+        primary = waColors.accentGreen,
+        onPrimary = waColors.accentGreen.contrastingContentColor(),
+        primaryContainer = waColors.pillActiveBg,
+        onPrimaryContainer = waColors.pillActiveText,
+        secondary = waColors.brightGreen,
+        onSecondary = waColors.brightGreen.contrastingContentColor(),
+        secondaryContainer = waColors.elevatedBar,
+        onSecondaryContainer = waColors.textPrimary,
+        tertiary = waColors.blueTick,
+        background = waColors.appSurface,
+        surface = waColors.appSurface,
+        surfaceVariant = waColors.elevatedBar,
+        surfaceContainerLow = waColors.appSurface,
+        surfaceContainer = if (dynamicScheme != null) waColors.pillInactiveBg else waColors.elevatedBar,
+        surfaceContainerHigh = when {
+            dynamicScheme != null -> waColors.elevatedBar
+            waColors.isDark -> waColors.incomingBubble
+            else -> Color(0xFFE7ECEF)
+        },
+        surfaceContainerHighest = waColors.pillInactiveBg,
+        outline = waColors.divider,
+        outlineVariant = waColors.divider.copy(alpha = if (waColors.isDark && dynamicScheme == null) 0.65f else 0.7f),
+        onBackground = waColors.textPrimary,
+        onSurface = waColors.textPrimary,
+        onSurfaceVariant = waColors.textSecondary,
+        error = waColors.antiDeleteRed
+    )
+}
+
