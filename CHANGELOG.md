@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.8] - 2026-12-01
+
+### ✨ Features
+- Added Android App Shortcuts: long-press the Wupp icon for **New chat**, **Settings**, and your top chats, or pin any chat to your Home screen from Contact Info.
+- Added Android 11+ Conversation Notifications and floating Chat Bubbles so messages appear in the Conversations section with contact avatars (skipped when previews are hidden or App Lock is on).
+- Integrated AndroidX Core-Telecom for VoIP calls, giving smoother earpiece, speaker, and Bluetooth routing plus answer/hang-up support from Bluetooth headsets, Wear OS, and Android Auto.
+- Upgraded app theming with MaterialKolor and expressive Material 3 shape morphs on selected chat avatars, the send button, and the voice-recording button.
+- Upgraded top-level navigation to Navigation 3 with smoother Android predictive back gestures.
+
+### ⚡ Improvements
+- Upgraded image loading to Coil 3.6.3, video playback and compression to Media3 1.11.1, and networking to a shared OkHttp 5.5.1 client for faster media and lower memory use.
+
 ### 🛠️ Fixes
 - Smoother wording in the Spanish, French and Italian translations.
 - Almost all of Wupp is now translated: Settings, chats, calls, notifications and pop-up messages no longer show English in Turkish, Spanish, French or Italian (#362).
