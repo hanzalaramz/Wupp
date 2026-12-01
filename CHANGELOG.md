@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.2] - 2026-12-01
+
 ### ✨ Features
 - Added **Blue Ticks After Reply** under Privacy & Stealth so opening a chat keeps messages unread until you send a reply or reaction.
 - Refined the Settings screen with color-coded section icons, category subtitles, and a clean back header instead of the top section-switcher bar.
