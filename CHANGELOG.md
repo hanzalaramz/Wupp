@@ -1,5 +1,10 @@
 # Changelog
 
+## [Unreleased]
+
+### 🛠️ Fixes
+- Smoother wording in the Spanish, French and Italian translations.
+
 ## [0.4.4-pre.7] - 2026-12-01
 
 ### 🛠️ Fixes
