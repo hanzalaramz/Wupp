@@ -146,7 +146,7 @@ class TelecomCallCoordinator(
                     }
                 ) {
                     if (activeSessionId != mySessionId) {
-                        runCatching { disconnect(DisconnectCause(DisconnectCause.LOCAL)) }
+                        launch { runCatching { disconnect(DisconnectCause(DisconnectCause.LOCAL)) } }
                         return@addCall
                     }
 
@@ -170,28 +170,30 @@ class TelecomCallCoordinator(
                         }
                     }
 
-                    val queuedDisconnect = pendingDisconnectCause
-                    if (queuedDisconnect != null) {
-                        signal.complete(queuedDisconnect)
-                    } else {
-                        pendingAnswerCallType?.let { callType ->
-                            pendingAnswerCallType = null
-                            runCatching { answer(callType) }
+                    launch {
+                        val queuedDisconnect = pendingDisconnectCause
+                        if (queuedDisconnect != null) {
+                            signal.complete(queuedDisconnect)
+                        } else {
+                            pendingAnswerCallType?.let { callType ->
+                                pendingAnswerCallType = null
+                                runCatching { answer(callType) }
+                            }
+                            if (pendingSetActive) {
+                                pendingSetActive = false
+                                runCatching { setActive() }
+                            }
                         }
-                        if (pendingSetActive) {
-                            pendingSetActive = false
-                            runCatching { setActive() }
+
+                        val causeCode = try {
+                            signal.await()
+                        } finally {
+                            availJob.cancel()
+                            currentJob.cancel()
                         }
-                    }
 
-                    val causeCode = try {
-                        signal.await()
-                    } finally {
-                        availJob.cancel()
-                        currentJob.cancel()
+                        runCatching { disconnect(DisconnectCause(causeCode)) }
                     }
-
-                    runCatching { disconnect(DisconnectCause(causeCode)) }
                 }
             }.onFailure { err ->
                 Log.w(TAG, "Core-Telecom addCall fallback: ${err.message}")
