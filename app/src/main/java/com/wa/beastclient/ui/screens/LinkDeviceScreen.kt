@@ -347,6 +347,60 @@ fun LinkDeviceScreen(
                                     contentDescription = "WhatsApp Link QR Code",
                                     modifier = Modifier.fillMaxSize()
                                 )
+                            } else if (bridgeStatus.connectionState == "QR_EXPIRED") {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Refresh,
+                                        contentDescription = null,
+                                        tint = Color(0xFF0FA58A),
+                                        modifier = Modifier.size(36.dp)
+                                    )
+                                    Text(
+                                        text = "QR code expired",
+                                        color = Color(0xFF111B21),
+                                        fontSize = WuppTextSize.Body,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = "Tap Reload QR below to generate a new code.",
+                                        color = Color(0xFF54656F),
+                                        fontSize = WuppTextSize.Label,
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 16.sp
+                                    )
+                                }
+                            } else if (!bridgeStatus.lastError.isNullOrBlank()) {
+                                Column(
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                                    modifier = Modifier.padding(horizontal = 10.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.Info,
+                                        contentDescription = null,
+                                        tint = Color(0xFFD93025),
+                                        modifier = Modifier.size(34.dp)
+                                    )
+                                    Text(
+                                        text = "Couldn't load QR code",
+                                        color = Color(0xFF111B21),
+                                        fontSize = WuppTextSize.Body,
+                                        fontWeight = FontWeight.SemiBold,
+                                        textAlign = TextAlign.Center
+                                    )
+                                    Text(
+                                        text = bridgeStatus.lastError,
+                                        color = Color(0xFF54656F),
+                                        fontSize = WuppTextSize.Label,
+                                        textAlign = TextAlign.Center,
+                                        lineHeight = 16.sp
+                                    )
+                                }
                             } else {
                                 Column(
                                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -571,7 +625,7 @@ fun LinkDeviceScreen(
             Spacer(modifier = Modifier.height(14.dp))
 
             var showLinkDiagnostics by remember { mutableStateOf(false) }
-            if (isAndroidMode || !bridgeStatus.lastError.isNullOrBlank()) {
+            if (isAndroidMode || !bridgeStatus.lastError.isNullOrBlank() || bridgeStatus.connectionState == "QR_EXPIRED") {
                 TextButton(onClick = { showLinkDiagnostics = true }) {
                     Text(
                         text = "View Diagnostics",

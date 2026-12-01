@@ -46,6 +46,21 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                 }),
             );
         }
+        Event::PairingQrCodesExhausted(ex) => {
+            runtime.connected.store(false, Ordering::SeqCst);
+            runtime.emit_log(format!(
+                "[DIAG] QR_EXPIRED disconnected={}",
+                ex.disconnected
+            ));
+            runtime.emit_json(
+                "CONNECTION_STATE",
+                json!({
+                    "state": "QR_EXPIRED",
+                    "disconnected": ex.disconnected,
+                    "isLoggedIn": false,
+                }),
+            );
+        }
         Event::PairingCode(pc) => {
             runtime.emit_log("[DIAG] PAIR_CODE_ISSUED");
             runtime.emit_json(
@@ -201,6 +216,15 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         Event::ClientOutdated(_) => {
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
+            if !runtime.is_android_companion() {
+                if let Some(shared) = runtime.shared_db_arc() {
+                    if let Ok(true) =
+                        crate::meta_db::reset_stale_web_version_cache(&shared, true).await
+                    {
+                        runtime.emit_log("[DIAG] WEB_VERSION_CACHE_INVALIDATED reason=405");
+                    }
+                }
+            }
             runtime.emit_log("[DIAG] CLIENT_OUTDATED code=405");
             runtime.emit_json(
                 "CONNECTION_STATE",

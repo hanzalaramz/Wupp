@@ -35,6 +35,8 @@ pub struct BridgeRuntime {
     pub bot_abort: RwLock<Option<tokio::task::AbortHandle>>,
 
     pub shutting_down: AtomicBool,
+    pub runner_alive: AtomicBool,
+    pub last_init_ms: AtomicI64,
     pub connected: AtomicBool,
     pub logged_in: AtomicBool,
     pub terminal_stop: AtomicBool,
@@ -94,6 +96,8 @@ impl BridgeRuntime {
             shared_db: RwLock::new(None),
             bot_abort: RwLock::new(None),
             shutting_down: AtomicBool::new(false),
+            runner_alive: AtomicBool::new(false),
+            last_init_ms: AtomicI64::new(0),
             connected: AtomicBool::new(false),
             logged_in: AtomicBool::new(false),
             terminal_stop: AtomicBool::new(false),

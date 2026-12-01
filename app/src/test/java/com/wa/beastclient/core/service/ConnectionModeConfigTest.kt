@@ -37,4 +37,18 @@ class ConnectionModeConfigTest {
         assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc("1234"))
         assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc("31026a"))
     }
+
+    @Test
+    fun shouldReinitForUnlinkedReloadCoversTerminalAndExpiredStates() {
+        assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("QR_EXPIRED"))
+        assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("CLIENT_OUTDATED"))
+        assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("CONNECT_FAILURE"))
+        assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("LOGGED_OUT"))
+        assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("DISCONNECTED"))
+        assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("OFFLINE_READY"))
+        assertFalse(WaRealtimeService.shouldReinitForUnlinkedReload("QR_READY"))
+        assertFalse(WaRealtimeService.shouldReinitForUnlinkedReload("CONNECTED"))
+        assertFalse(WaRealtimeService.shouldReinitForUnlinkedReload("INITIALIZING"))
+    }
 }
+

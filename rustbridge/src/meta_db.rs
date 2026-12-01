@@ -589,3 +589,137 @@ pub fn write_atomic(target: &Path, bytes: &[u8]) -> Result<(), String> {
     fs::rename(&tmp, target).map_err(|e| format!("rename media file failed: {e}"))?;
     Ok(())
 }
+
+/// Clears cached `app_version_last_fetched_ms` in the `device` table so Standard Web mode
+/// immediately fetches a fresh WhatsApp Web version from `web.whatsapp.com/sw.js`.
+///
+/// - When `force == false` (startup guard): heals rows poisoned with a non-Web version
+///   (e.g., Android `2.26.47` stamped during View Once mode with `app_version_secondary < 3000`).
+/// - When `force == true` (after `405 ClientOutdated`): invalidates the 24-hour cache so the
+///   next reconnect fetches the latest Web revision right away.
+pub async fn reset_stale_web_version_cache(
+    shared: &SharedSqlite,
+    force: bool,
+) -> Result<bool, String> {
+    let sql = if force {
+        "UPDATE device SET app_version_last_fetched_ms = 0 WHERE app_version_last_fetched_ms != 0"
+    } else {
+        "UPDATE device SET app_version_primary = 2, app_version_secondary = 3000, app_version_tertiary = 0, app_version_last_fetched_ms = 0 WHERE app_version_secondary < 3000"
+    };
+    let affected = shared
+        .run(move |conn| {
+            diesel::sql_query(sql)
+                .execute(conn)
+                .map_err(|e| StoreError::Database(Box::new(e)))
+        })
+        .await
+        .map_err(|e| format!("failed to reset stale web version cache: {e}"))?;
+    Ok(affected > 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::reset_stale_web_version_cache;
+    use diesel::prelude::*;
+    use diesel::sql_types::{BigInt, Integer};
+    use whatsapp_rust::store::{SqliteDatabase, SqliteDatabaseConfig};
+    use whatsapp_rust::wacore::store::error::StoreError;
+
+    #[derive(QueryableByName)]
+    struct DeviceVersionRow {
+        #[diesel(sql_type = Integer)]
+        app_version_primary: i32,
+        #[diesel(sql_type = Integer)]
+        app_version_secondary: i32,
+        #[diesel(sql_type = Integer)]
+        app_version_tertiary: i32,
+        #[diesel(sql_type = BigInt)]
+        app_version_last_fetched_ms: i64,
+    }
+
+    #[tokio::test]
+    async fn reset_stale_web_version_cache_heals_android_version_and_preserves_valid_web() {
+        let dir = std::env::temp_dir().join(format!(
+            "wupp_web_ver_cache_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let db_path = dir.join("wa_rust.db");
+        let db = SqliteDatabase::open(
+            &db_path.to_string_lossy(),
+            SqliteDatabaseConfig::default().with_read_pool_size(1),
+        )
+        .await
+        .expect("open test sqlite db");
+        let store = db.store(1);
+        let shared = store.shared();
+
+        // Seed a real Device row poisoned with an Android companion version (2.26.47) and fresh timestamp.
+        use whatsapp_rust::wacore::store::traits::DeviceStore;
+        let mut device = whatsapp_rust::wacore::store::Device::new();
+        device.app_version_primary = 2;
+        device.app_version_secondary = 26;
+        device.app_version_tertiary = 47;
+        device.app_version_last_fetched_ms = 1_796_145_000_000;
+        store.save(&device).await.expect("save poisoned android device row");
+
+        let healed = reset_stale_web_version_cache(&shared, false)
+            .await
+            .expect("heal poisoned row");
+        assert!(healed, "expected poisoned Android version to be healed");
+
+        let row = shared
+            .run(|conn| {
+                diesel::sql_query(
+                    "SELECT app_version_primary, app_version_secondary, app_version_tertiary, app_version_last_fetched_ms FROM device WHERE id = 1",
+                )
+                .get_result::<DeviceVersionRow>(conn)
+                .map_err(|e| StoreError::Database(Box::new(e)))
+            })
+            .await
+            .expect("read healed row");
+        assert_eq!(row.app_version_primary, 2);
+        assert_eq!(row.app_version_secondary, 3000);
+        assert_eq!(row.app_version_tertiary, 0);
+        assert_eq!(row.app_version_last_fetched_ms, 0);
+
+        // Simulate a valid cached Web version (2.3000.1056699981): startup guard must leave it alone.
+        shared
+            .run(|conn| {
+                diesel::sql_query(
+                    "UPDATE device SET app_version_primary = 2, app_version_secondary = 3000, app_version_tertiary = 1056699981, app_version_last_fetched_ms = 1796145000000 WHERE id = 1",
+                )
+                .execute(conn)
+                .map_err(|e| StoreError::Database(Box::new(e)))
+            })
+            .await
+            .expect("update valid web version");
+
+        let healed_again = reset_stale_web_version_cache(&shared, false)
+            .await
+            .expect("startup check on valid web row");
+        assert!(!healed_again, "valid Web version must not be cleared on startup");
+
+        // Forced invalidation (e.g. after 405 ClientOutdated) must clear the 24h timestamp.
+        let forced = reset_stale_web_version_cache(&shared, true)
+            .await
+            .expect("forced reset on 405");
+        assert!(forced, "forced reset should clear cached timestamp");
+
+        let row_after = shared
+            .run(|conn| {
+                diesel::sql_query(
+                    "SELECT app_version_primary, app_version_secondary, app_version_tertiary, app_version_last_fetched_ms FROM device WHERE id = 1",
+                )
+                .get_result::<DeviceVersionRow>(conn)
+                .map_err(|e| StoreError::Database(Box::new(e)))
+            })
+            .await
+            .expect("read row after forced reset");
+        assert_eq!(row_after.app_version_last_fetched_ms, 0);
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+}
+

@@ -69,6 +69,8 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -694,21 +696,27 @@ class WaRealtimeService : Service() {
 
     internal fun reinitBridgeForConfigChange() {
         serviceScope.launch(Dispatchers.IO) {
-            terminalSyncHalted = false
-            rateLimitedUntilElapsedMs = 0L
-            runCatching { Whatsbridge.shutdownClient() }
-                .onFailure { runCatching { Whatsbridge.disconnectClient() } }
-            val androidMode = isAndroidCompanionEnabled(applicationContext)
-            _bridgeStatus.value = _bridgeStatus.value.copy(
-                engineReady = false,
-                connectionState = "REINITIALIZING",
-                latestQrCode = null,
-                latestPairCode = null,
-                lastError = null,
-                isAndroidCompanion = androidMode
-            )
-            initializeGoBridge()
+            bridgeLifecycleMutex.withLock {
+                reinitBridgeLocked()
+            }
         }
+    }
+
+    private suspend fun reinitBridgeLocked() {
+        terminalSyncHalted = false
+        rateLimitedUntilElapsedMs = 0L
+        runCatching { Whatsbridge.shutdownClient() }
+            .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+        val androidMode = isAndroidCompanionEnabled(applicationContext)
+        _bridgeStatus.value = _bridgeStatus.value.copy(
+            engineReady = false,
+            connectionState = "REINITIALIZING",
+            latestQrCode = null,
+            latestPairCode = null,
+            lastError = null,
+            isAndroidCompanion = androidMode
+        )
+        initializeGoBridgeLocked()
     }
 
     internal fun startFreshBridgeAfterRelink() {
@@ -718,7 +726,7 @@ class WaRealtimeService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            ACTION_RECONNECT -> serviceScope.launch {
+            ACTION_RECONNECT -> serviceScope.launch(Dispatchers.IO) {
                 StealthMatrixManager.init(applicationContext)
                 val curState = _bridgeStatus.value.connectionState
                 val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
@@ -729,18 +737,39 @@ class WaRealtimeService : Service() {
                     return@launch
                 }
                 if (!hasValidatedInternet()) {
+                    if (!loggedIn) {
+                        _bridgeStatus.value = _bridgeStatus.value.copy(
+                            latestQrCode = null,
+                            lastError = "No internet connection — check Wi-Fi or mobile data and tap Reload QR"
+                        )
+                    }
                     return@launch
                 }
                 if (!loggedIn) {
                     terminalSyncHalted = false
-                    runCatching { Whatsbridge.connectClient() }
-                        .onFailure { reinitBridgeForConfigChange() }
+                    _bridgeStatus.value = _bridgeStatus.value.copy(
+                        latestQrCode = null,
+                        lastError = null,
+                        connectionState = "RECONNECTING"
+                    )
+                    if (shouldReinitForUnlinkedReload(curState)) {
+                        bridgeLifecycleMutex.withLock {
+                            reinitBridgeLocked()
+                        }
+                    } else {
+                        runCatching { Whatsbridge.connectClient() }
+                            .onFailure {
+                                bridgeLifecycleMutex.withLock {
+                                    reinitBridgeLocked()
+                                }
+                            }
+                    }
                 } else if (!StealthMatrixManager.config.value.offlineMode) {
                     terminalSyncHalted = false
                     runCatching { Whatsbridge.connectClient() }
                 }
             }
-            ACTION_DISCONNECT -> serviceScope.launch {
+            ACTION_DISCONNECT -> serviceScope.launch(Dispatchers.IO) {
                 runCatching { Whatsbridge.disconnectClient() }
             }
         }
@@ -942,65 +971,73 @@ class WaRealtimeService : Service() {
     }
 
     private fun initializeGoBridge() {
-        serviceScope.launch {
-            runCatching {
-                val callback = NativeBridgeCallback { eventType, payloadJson ->
-                    if (eventType == "BRIDGE_LOG") {
-                        runCatching {
-                            val json = JSONObject(payloadJson)
-                            val lvl = json.optString("level", "INFO")
-                            val mod = json.optString("module", "Rust")
-                            val msg = json.optString("msg")
-                            if (lvl == "ERROR" || lvl == "WARN") {
-                                Log.w("WaBridgeRs", "[$lvl/$mod] $msg")
-                            } else {
-                                Log.i("WaBridgeRs", "[$mod] $msg")
-                            }
-                            com.wa.beastclient.core.logging.AppLogManager.log(lvl, "Bridge/$mod", msg)
-                        }
-                        return@NativeBridgeCallback
-                    }
-                    val target = when (resolveEventChannelRoute(eventType)) {
-                        RealtimeEventRoute.CALL -> callChannel
-                        RealtimeEventRoute.SYNC -> syncChannel
-                        RealtimeEventRoute.MEDIA -> mediaChannel
-                        RealtimeEventRoute.REALTIME -> realtimeChannel
-                    }
-                    target.trySend(eventType to payloadJson)
-                }
-                terminalSyncHalted = false
-                rateLimitedUntilElapsedMs = 0L
-                val dataRoot = AccountManager.dataDir(applicationContext)
-                val androidMode = refreshAndroidCompanionConfigIfEnabled(dataRoot)
-                Whatsbridge.initClient(dataRoot.absolutePath, callback)
-                Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
-                syncAutoDownloadPolicy(applicationContext)
-                val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
-                val own = if (loggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
-                if (loggedIn && StealthMatrixManager.config.value.offlineMode) {
-                    _bridgeStatus.value = resolveEngineReadyBridgeStatus(
-                        current = _bridgeStatus.value,
-                        eventLoggedIn = true,
-                        eventOwnJid = own,
-                        nativeLoggedIn = true,
-                        nativeOwnJid = own,
-                        offlineMode = true
-                    ).copy(isAndroidCompanion = androidMode)
-                    promoteForeground("Offline mode (sync paused)")
-                } else {
-                    _bridgeStatus.value = _bridgeStatus.value.copy(isAndroidCompanion = androidMode)
-                    // Always connect cleanly so paired sessions sync immediately and fresh installs stream QR right away.
-                    Whatsbridge.connectClient()
-                }
-            }.onFailure { err ->
-                Log.e(TAG, "Rust bridge init failed", err)
-                _bridgeStatus.value = _bridgeStatus.value.copy(
-                    engineReady = true,
-                    connectionState = "OFFLINE_READY",
-                    lastError = err.message,
-                    isAndroidCompanion = isAndroidCompanionEnabled(applicationContext)
-                )
+        serviceScope.launch(Dispatchers.IO) {
+            bridgeLifecycleMutex.withLock {
+                initializeGoBridgeLocked()
             }
+        }
+    }
+
+    internal suspend fun initializeGoBridgeLocked() {
+        runCatching {
+            val callback = NativeBridgeCallback { eventType, payloadJson ->
+                if (eventType == "BRIDGE_LOG") {
+                    runCatching {
+                        val json = JSONObject(payloadJson)
+                        val lvl = json.optString("level", "INFO")
+                        val mod = json.optString("module", "Rust")
+                        val msg = json.optString("msg")
+                        if (lvl == "ERROR" || lvl == "WARN") {
+                            Log.w("WaBridgeRs", "[$lvl/$mod] $msg")
+                        } else {
+                            Log.i("WaBridgeRs", "[$mod] $msg")
+                        }
+                        com.wa.beastclient.core.logging.AppLogManager.log(lvl, "Bridge/$mod", msg)
+                    }
+                    return@NativeBridgeCallback
+                }
+                val target = when (resolveEventChannelRoute(eventType)) {
+                    RealtimeEventRoute.CALL -> callChannel
+                    RealtimeEventRoute.SYNC -> syncChannel
+                    RealtimeEventRoute.MEDIA -> mediaChannel
+                    RealtimeEventRoute.REALTIME -> realtimeChannel
+                }
+                target.trySend(eventType to payloadJson)
+            }
+            terminalSyncHalted = false
+            rateLimitedUntilElapsedMs = 0L
+            val dataRoot = AccountManager.dataDir(applicationContext)
+            val androidMode = refreshAndroidCompanionConfigIfEnabled(dataRoot)
+            Whatsbridge.initClient(dataRoot.absolutePath, callback)
+            Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
+            syncAutoDownloadPolicy(applicationContext)
+            val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+            val own = if (loggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
+            if (loggedIn && StealthMatrixManager.config.value.offlineMode) {
+                runCatching { Whatsbridge.disconnectClient() }
+                _bridgeStatus.value = resolveEngineReadyBridgeStatus(
+                    current = _bridgeStatus.value,
+                    eventLoggedIn = true,
+                    eventOwnJid = own,
+                    nativeLoggedIn = true,
+                    nativeOwnJid = own,
+                    offlineMode = true
+                ).copy(isAndroidCompanion = androidMode)
+                promoteForeground("Offline mode (sync paused)")
+            } else {
+                // `initClient` already spawns the whatsapp-rust bot runner which connects cleanly
+                // on its own — do not call `connectClient()` right after init or it forces an
+                // immediate disconnect in the middle of the initial Noise handshake.
+                _bridgeStatus.value = _bridgeStatus.value.copy(isAndroidCompanion = androidMode)
+            }
+        }.onFailure { err ->
+            Log.e(TAG, "Rust bridge init failed", err)
+            _bridgeStatus.value = _bridgeStatus.value.copy(
+                engineReady = true,
+                connectionState = "OFFLINE_READY",
+                lastError = err.message,
+                isAndroidCompanion = isAndroidCompanionEnabled(applicationContext)
+            )
         }
     }
 
@@ -1126,7 +1163,8 @@ class WaRealtimeService : Service() {
                 _bridgeStatus.value = _bridgeStatus.value.copy(
                     latestQrCode = json.optString("code"),
                     isLoggedIn = false,
-                    connectionState = "QR_READY"
+                    connectionState = "QR_READY",
+                    lastError = null
                 )
             }
             "PAIR_CODE" -> {
@@ -1134,7 +1172,8 @@ class WaRealtimeService : Service() {
                 rateLimitedUntilElapsedMs = 0L
                 _bridgeStatus.value = _bridgeStatus.value.copy(
                     latestPairCode = json.optString("code"),
-                    connectionState = "PAIR_CODE_READY"
+                    connectionState = "PAIR_CODE_READY",
+                    lastError = null
                 )
             }
             "CONNECTION_STATE" -> {
@@ -1159,6 +1198,19 @@ class WaRealtimeService : Service() {
                             serviceScope.launch(Dispatchers.IO) {
                                 fetchLatestExpAndroidVersionAndReconnectIfNewer(applicationContext, force = false)
                             }
+                        } else {
+                            val now = SystemClock.elapsedRealtime()
+                            if (lastWebOutdatedRetryElapsedMs == 0L ||
+                                (now - lastWebOutdatedRetryElapsedMs) >= WEB_OUTDATED_RETRY_COOLDOWN_MS
+                            ) {
+                                lastWebOutdatedRetryElapsedMs = now
+                                com.wa.beastclient.core.logging.AppLogManager.log(
+                                    "INFO",
+                                    "ConnectionMode",
+                                    "[DIAG] Standard Web 405 ClientOutdated — retrying once with fresh web version fetch"
+                                )
+                                reinitBridgeForConfigChange()
+                            }
                         }
                     }
                     "CONNECT_FAILURE" -> {
@@ -1172,7 +1224,7 @@ class WaRealtimeService : Service() {
                     }
                 }
                 val nextLoggedIn = when (st) {
-                    "LOGGED_OUT" -> false
+                    "LOGGED_OUT", "QR_EXPIRED" -> false
                     "PAIRED", "CONNECTED" -> true
                     else -> _bridgeStatus.value.isLoggedIn || runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
                 }
@@ -1196,9 +1248,9 @@ class WaRealtimeService : Service() {
                     connectionState = effectiveState,
                     ownJid = if (st == "LOGGED_OUT") "" else own,
                     ownLid = if (st == "LOGGED_OUT") "" else ownLid,
-                    latestQrCode = if (nextLoggedIn) null else _bridgeStatus.value.latestQrCode,
+                    latestQrCode = if (nextLoggedIn || st == "QR_EXPIRED" || st == "CLIENT_OUTDATED") null else _bridgeStatus.value.latestQrCode,
                     latestPairCode = if (nextLoggedIn) null else _bridgeStatus.value.latestPairCode,
-                    lastError = errSummary ?: if (st == "CONNECTED") null else _bridgeStatus.value.lastError
+                    lastError = errSummary ?: if (st == "CONNECTED" || st == "QR_EXPIRED") null else _bridgeStatus.value.lastError
                 )
                 if (st == "LOGGED_OUT") {
                     AccountManager.clearActiveIdentity(applicationContext)
@@ -3344,8 +3396,32 @@ class WaRealtimeService : Service() {
         private const val EXP_VERSION_JSON_URL =
             "https://raw.githubusercontent.com/hanzalaramz/Wupp/main/exp_android_version.json"
         private const val EXP_VERSION_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L
+        private const val WEB_OUTDATED_RETRY_COOLDOWN_MS = 10L * 60L * 1000L
+        private val bridgeLifecycleMutex = Mutex()
         @Volatile
         private var lastExpVersionAutoCheckElapsedMs: Long = 0L
+        @Volatile
+        private var lastWebOutdatedRetryElapsedMs: Long = 0L
+
+        internal fun shouldReinitForUnlinkedReload(connectionState: String): Boolean {
+            return connectionState in setOf(
+                "QR_EXPIRED",
+                "CLIENT_OUTDATED",
+                "CONNECT_FAILURE",
+                "LOGGED_OUT",
+                "DISCONNECTED",
+                "OFFLINE_READY"
+            )
+        }
+
+        private fun deleteRustSessionFiles(dataRoot: File) {
+            listOf("wa_rust.db", "wa_rust.db-wal", "wa_rust.db-shm").forEach { name ->
+                runCatching {
+                    val f = File(dataRoot, name)
+                    if (f.exists()) f.delete()
+                }
+            }
+        }
 
         internal fun parseAndroidVersionParts(rawVersion: String): List<Int>? {
             val parts = rawVersion.trim().split(".")
@@ -3389,58 +3465,88 @@ class WaRealtimeService : Service() {
 
         /**
          * Switches the active unlinked account between Standard Web (default) and Native Android
-         * Companion mode, then cleanly tears down and rebuilds the Rust client.
+         * Companion mode, cleanly shutting down the Rust client and wiping `wa_rust.db*` first
+         * so cached Android/Web versions and ephemeral keys never leak across modes.
          * Locked once an account is paired so Web and Android sessions can never mix.
          */
-        fun setAccountConnectionMode(context: Context, androidCompanion: Boolean): Result<Boolean> {
-            return runCatching {
-                val alreadyLoggedIn = _bridgeStatus.value.isLoggedIn ||
-                    runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
-                check(!alreadyLoggedIn) {
-                    "Unlink this account or add another account to change connection mode"
-                }
-                val dataRoot = AccountManager.dataDir(context)
-                dataRoot.mkdirs()
-                val cfgFile = File(dataRoot, "android_companion_mode.json")
-                if (androidCompanion) {
-                    val (liveMcc, liveMnc) = readSimMccMnc(context)
-                    val locale = java.util.Locale.getDefault()
-                    val existing = if (cfgFile.exists() && cfgFile.length() > 0L) {
-                        runCatching { JSONObject(cfgFile.readText()) }.getOrNull()
-                    } else null
-                    val phoneId = existing?.optString("phoneId")?.takeIf { it.isNotBlank() }
-                        ?: UUID.randomUUID().toString()
-                    val json = JSONObject().apply {
-                        put("enabled", true)
-                        put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
-                        put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
-                        put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
-                        put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
-                        put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
-                        put("phoneId", phoneId)
-                        put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
-                        put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
-                        put("mcc", liveMcc)
-                        put("mnc", liveMnc)
+        suspend fun setAccountConnectionMode(
+            context: Context,
+            androidCompanion: Boolean
+        ): Result<Boolean> = withContext(Dispatchers.IO) {
+            runCatching {
+                val appCtx = context.applicationContext
+                bridgeLifecycleMutex.withLock {
+                    val alreadyLoggedIn = _bridgeStatus.value.isLoggedIn ||
+                        runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                    check(!alreadyLoggedIn) {
+                        "Unlink this account or add another account to change connection mode"
                     }
-                    cfgFile.writeText(json.toString(2))
-                    com.wa.beastclient.core.logging.AppLogManager.log(
-                        "INFO",
-                        "ConnectionMode",
-                        "[DIAG] Switched unlinked account to Android Companion mode"
-                    )
-                } else {
-                    if (cfgFile.exists()) {
-                        cfgFile.delete()
+                    terminalSyncHalted = false
+                    rateLimitedUntilElapsedMs = 0L
+                    runCatching { Whatsbridge.shutdownClient() }
+                        .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+
+                    val dataRoot = AccountManager.dataDir(appCtx)
+                    dataRoot.mkdirs()
+                    // Unlinked session only: wipe Rust SQLite store so a 24h-cached Android version
+                    // (e.g. 2.26.47) can never poison Standard Web with 405 ClientOutdated.
+                    deleteRustSessionFiles(dataRoot)
+
+                    val cfgFile = File(dataRoot, "android_companion_mode.json")
+                    if (androidCompanion) {
+                        val (liveMcc, liveMnc) = readSimMccMnc(appCtx)
+                        val locale = java.util.Locale.getDefault()
+                        val existing = if (cfgFile.exists() && cfgFile.length() > 0L) {
+                            runCatching { JSONObject(cfgFile.readText()) }.getOrNull()
+                        } else null
+                        val phoneId = existing?.optString("phoneId")?.takeIf { it.isNotBlank() }
+                            ?: UUID.randomUUID().toString()
+                        val json = JSONObject().apply {
+                            put("enabled", true)
+                            put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
+                            put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
+                            put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
+                            put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
+                            put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+                            put("phoneId", phoneId)
+                            put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
+                            put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
+                            put("mcc", liveMcc)
+                            put("mnc", liveMnc)
+                        }
+                        cfgFile.writeText(json.toString(2))
+                        com.wa.beastclient.core.logging.AppLogManager.log(
+                            "INFO",
+                            "ConnectionMode",
+                            "[DIAG] Switched unlinked account to View Once (Android) mode"
+                        )
+                    } else {
+                        if (cfgFile.exists()) {
+                            cfgFile.delete()
+                        }
+                        com.wa.beastclient.core.logging.AppLogManager.log(
+                            "INFO",
+                            "ConnectionMode",
+                            "[DIAG] Switched unlinked account to Standard Web mode"
+                        )
                     }
-                    com.wa.beastclient.core.logging.AppLogManager.log(
-                        "INFO",
-                        "ConnectionMode",
-                        "[DIAG] Switched unlinked account to Standard Web mode"
+                    _bridgeStatus.value = _bridgeStatus.value.copy(
+                        engineReady = false,
+                        isLoggedIn = false,
+                        connectionState = "REINITIALIZING",
+                        latestQrCode = null,
+                        latestPairCode = null,
+                        lastError = null,
+                        isAndroidCompanion = androidCompanion
                     )
+                    val svc = instance
+                    if (svc != null) {
+                        svc.initializeGoBridgeLocked()
+                    } else {
+                        ensureStarted(appCtx)
+                    }
+                    androidCompanion
                 }
-                instance?.reinitBridgeForConfigChange()
-                androidCompanion
             }
         }
 
@@ -3458,80 +3564,78 @@ class WaRealtimeService : Service() {
                 return@withContext Result.failure(IllegalStateException("Another session change is already in progress"))
             }
             try {
-                try {
-                    Whatsbridge.logoutClient()
-                } catch (_: UnsatisfiedLinkError) {
-                    runCatching { Whatsbridge.shutdownClient() }
-                        .onFailure { runCatching { Whatsbridge.disconnectClient() } }
-                } catch (err: Throwable) {
-                    Log.w(TAG, "logoutClient warning during View Once relink: ${err.message}")
-                    runCatching { Whatsbridge.shutdownClient() }
-                }
-
-                instance?.clearSessionCachesBeforeSwitch()
-                terminalSyncHalted = false
-                rateLimitedUntilElapsedMs = 0L
-                _downloadingMediaIds.value = emptySet()
-                _failedMediaIds.value = emptyMap()
-                AccountManager.clearActiveIdentity(appCtx)
-
-                val dataRoot = AccountManager.dataDir(appCtx)
-                dataRoot.mkdirs()
-                listOf("wa_rust.db", "wa_rust.db-wal", "wa_rust.db-shm").forEach { name ->
-                    runCatching {
-                        val f = File(dataRoot, name)
-                        if (f.exists()) f.delete()
+                bridgeLifecycleMutex.withLock {
+                    try {
+                        Whatsbridge.logoutClient()
+                    } catch (_: UnsatisfiedLinkError) {
+                        runCatching { Whatsbridge.shutdownClient() }
+                            .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+                    } catch (err: Throwable) {
+                        Log.w(TAG, "logoutClient warning during View Once relink: ${err.message}")
+                        runCatching { Whatsbridge.shutdownClient() }
                     }
-                }
 
-                val cfgFile = File(dataRoot, "android_companion_mode.json")
-                if (enableViewOnce) {
-                    val (liveMcc, liveMnc) = readSimMccMnc(appCtx)
-                    val locale = java.util.Locale.getDefault()
-                    val json = JSONObject().apply {
-                        put("enabled", true)
-                        put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
-                        put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
-                        put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
-                        put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
-                        put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
-                        put("phoneId", UUID.randomUUID().toString())
-                        put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
-                        put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
-                        put("mcc", liveMcc)
-                        put("mnc", liveMnc)
+                    instance?.clearSessionCachesBeforeSwitch()
+                    terminalSyncHalted = false
+                    rateLimitedUntilElapsedMs = 0L
+                    _downloadingMediaIds.value = emptySet()
+                    _failedMediaIds.value = emptyMap()
+                    AccountManager.clearActiveIdentity(appCtx)
+
+                    val dataRoot = AccountManager.dataDir(appCtx)
+                    dataRoot.mkdirs()
+                    deleteRustSessionFiles(dataRoot)
+
+                    val cfgFile = File(dataRoot, "android_companion_mode.json")
+                    if (enableViewOnce) {
+                        val (liveMcc, liveMnc) = readSimMccMnc(appCtx)
+                        val locale = java.util.Locale.getDefault()
+                        val json = JSONObject().apply {
+                            put("enabled", true)
+                            put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
+                            put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
+                            put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
+                            put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
+                            put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+                            put("phoneId", UUID.randomUUID().toString())
+                            put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
+                            put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
+                            put("mcc", liveMcc)
+                            put("mnc", liveMnc)
+                        }
+                        cfgFile.writeText(json.toString(2))
+                        com.wa.beastclient.core.logging.AppLogManager.log(
+                            "INFO",
+                            "ViewOnceMode",
+                            "[DIAG] Enabled View Once mode — cleared session for Android QR re-link"
+                        )
+                    } else {
+                        if (cfgFile.exists()) {
+                            cfgFile.delete()
+                        }
+                        com.wa.beastclient.core.logging.AppLogManager.log(
+                            "INFO",
+                            "ViewOnceMode",
+                            "[DIAG] Disabled View Once mode — cleared session for standard re-link"
+                        )
                     }
-                    cfgFile.writeText(json.toString(2))
-                    com.wa.beastclient.core.logging.AppLogManager.log(
-                        "INFO",
-                        "ViewOnceMode",
-                        "[DIAG] Enabled View Once mode — cleared session for Android QR re-link"
+
+                    _bridgeStatus.value = BridgeStatus(
+                        engineReady = false,
+                        isLoggedIn = false,
+                        connectionState = "INITIALIZING",
+                        isAndroidCompanion = enableViewOnce
                     )
-                } else {
-                    if (cfgFile.exists()) {
-                        cfgFile.delete()
+
+                    val svc = instance
+                    if (svc != null) {
+                        svc.promoteForeground("Waiting to link WhatsApp")
+                        svc.initializeGoBridgeLocked()
+                    } else {
+                        ensureStarted(appCtx)
                     }
-                    com.wa.beastclient.core.logging.AppLogManager.log(
-                        "INFO",
-                        "ViewOnceMode",
-                        "[DIAG] Disabled View Once mode — cleared session for standard re-link"
-                    )
+                    Result.success(enableViewOnce)
                 }
-
-                _bridgeStatus.value = BridgeStatus(
-                    engineReady = false,
-                    isLoggedIn = false,
-                    connectionState = "INITIALIZING",
-                    isAndroidCompanion = enableViewOnce
-                )
-
-                val svc = instance
-                if (svc != null) {
-                    svc.startFreshBridgeAfterRelink()
-                } else {
-                    ensureStarted(appCtx)
-                }
-                Result.success(enableViewOnce)
             } catch (t: Throwable) {
                 Log.e(TAG, "relinkForViewOnceMode failed", t)
                 Result.failure(t)

@@ -17,8 +17,8 @@ use whatsapp_rust::AndroidCompanionConfig;
 use crate::android_http::AndroidNativeHttpClient;
 use crate::events::handle_sdk_event;
 use crate::jid_helpers::canonical_jid_str;
-use crate::meta_db::init_storage;
-use crate::runtime::{now_secs, BridgeRuntime, ConnectionMode};
+use crate::meta_db::{init_storage, reset_stale_web_version_cache};
+use crate::runtime::{now_millis, now_secs, BridgeRuntime, ConnectionMode};
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -86,7 +86,10 @@ fn load_android_companion_config(files_dir: &str) -> Option<AndroidCompanionConf
 /// `filesDir/android_companion_mode.json` has `"enabled": true`), and spawns the event/socket loop.
 pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Result<(), String> {
     if runtime.client_arc().is_some() {
-        return Ok(());
+        if runtime.runner_alive.load(Ordering::Acquire) {
+            return Ok(());
+        }
+        shutdown_client(&runtime).await;
     }
 
     *runtime.files_dir.write().unwrap_or_else(|e| e.into_inner()) = files_dir.clone();
@@ -104,6 +107,13 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
     *runtime.shared_db.write().unwrap_or_else(|e| e.into_inner()) = Some(shared);
 
     let android_companion = load_android_companion_config(&files_dir);
+    if android_companion.is_none() {
+        if let Some(shared_arc) = runtime.shared_db_arc() {
+            if let Ok(true) = reset_stale_web_version_cache(&shared_arc, false).await {
+                runtime.emit_log("[DIAG] WEB_VERSION_CACHE_HEALED reason=non_web_version_in_store");
+            }
+        }
+    }
     let use_android_http = android_companion.is_some() && runtime.has_http_bridge_class();
     let rt_events = Arc::clone(&runtime);
     let bot = if let Some(ref cfg) = android_companion {
@@ -227,14 +237,20 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
     runtime.terminal_stop.store(false, Ordering::SeqCst);
     runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
     runtime.shutting_down.store(false, Ordering::SeqCst);
+    runtime.runner_alive.store(true, Ordering::SeqCst);
+    runtime.last_init_ms.store(now_millis(), Ordering::SeqCst);
     *runtime.client.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&client));
 
     let handle = bot.spawn();
 
     let rt_watch = Arc::clone(&runtime);
+    let client_watch = Arc::clone(&client);
     let join_handle = runtime.rt.spawn(async move {
         let reason = handle.await;
-        rt_watch.connected.store(false, Ordering::SeqCst);
+        if rt_watch.is_current_client(&client_watch) {
+            rt_watch.runner_alive.store(false, Ordering::SeqCst);
+            rt_watch.connected.store(false, Ordering::SeqCst);
+        }
         rt_watch.emit_log(&format!("Bot runner exited: {reason:?}"));
     });
 
@@ -260,11 +276,15 @@ pub async fn connect_client(runtime: &BridgeRuntime) -> Result<(), String> {
     if until > 0 && now_secs() < until {
         return Err("rate limited — waiting out server backoff".into());
     }
+    if !runtime.runner_alive.load(Ordering::Acquire) {
+        return Err("bot runner exited — reinitialize required".into());
+    }
     let client = runtime
         .client_arc()
         .ok_or_else(|| "client not initialized".to_string())?;
     client.resume();
-    if !client.is_socket_connected() {
+    let elapsed_since_init = now_millis().saturating_sub(runtime.last_init_ms.load(Ordering::Acquire));
+    if !client.is_socket_connected() && elapsed_since_init >= 4_000 {
         client.reconnect_immediately().await;
     }
     Ok(())
@@ -293,6 +313,8 @@ pub async fn logout_client(runtime: &BridgeRuntime) {
 /// account directory or connection mode can be opened cleanly inside the same process.
 pub async fn shutdown_client(runtime: &BridgeRuntime) {
     runtime.shutting_down.store(true, Ordering::SeqCst);
+    runtime.runner_alive.store(false, Ordering::SeqCst);
+    runtime.last_init_ms.store(0, Ordering::SeqCst);
     if let Some(abort) = runtime
         .bot_abort
         .write()
@@ -359,11 +381,17 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
 }
 
 pub async fn reset_socket(runtime: &BridgeRuntime) {
-    if runtime.terminal_stop.load(Ordering::Acquire) {
+    if runtime.terminal_stop.load(Ordering::Acquire)
+        || !runtime.runner_alive.load(Ordering::Acquire)
+    {
         return;
     }
     let until = runtime.rate_limit_until_unix.load(Ordering::Acquire);
     if until > 0 && now_secs() < until {
+        return;
+    }
+    let elapsed_since_init = now_millis().saturating_sub(runtime.last_init_ms.load(Ordering::Acquire));
+    if elapsed_since_init < 4_000 {
         return;
     }
     if let Some(client) = runtime.client_arc() {
