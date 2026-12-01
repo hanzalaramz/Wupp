@@ -5670,7 +5670,7 @@ private fun ToolsVaultTab(
     }
     LaunchedEffect(pendingTelegramFlash) {
         if (pendingTelegramFlash) {
-            selectedCategory = SettingsCategory.ALL
+            selectedCategory = SettingsCategory.UPDATES
             settingsSearchQuery = ""
             kotlinx.coroutines.delay(180L)
             val targetIdx = (listState.layoutInfo.totalItemsCount - 1).coerceAtLeast(0)
@@ -5760,7 +5760,7 @@ private fun ToolsVaultTab(
         return fields.any { it.lowercase().contains(normalizedQuery) }
     }
     fun showCategory(cat: SettingsCategory): Boolean =
-        isSearching || selectedCategory == SettingsCategory.ALL || selectedCategory == cat
+        isSearching || selectedCategory == cat
 
     val privacyDotActive = stealth.offlineMode || stealth.ghostPresence || stealth.hideReadReceipts ||
         stealth.hideChatContactNames || stealth.hideChatProfilePictures
@@ -5848,7 +5848,7 @@ private fun ToolsVaultTab(
                 }
             }
 
-            if (!isSearching) {
+            if (!isSearching && selectedCategory != SettingsCategory.ALL) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                     contentPadding = PaddingValues(end = 4.dp)
@@ -6031,6 +6031,84 @@ private fun ToolsVaultTab(
                                         color = dividerColor,
                                         thickness = 0.6.dp,
                                         modifier = Modifier.padding(start = 51.dp)
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if (!isSearching && selectedCategory == SettingsCategory.ALL) {
+                item(key = "settings_landing_categories") {
+                    val cardBg = if (colors.isDark) Color(0xFF1A1B1E) else colors.elevatedBar
+                    val dividerColor = if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.divider
+                    val landingCategories = SettingsCategory.entries.filter { it != SettingsCategory.ALL }
+                    Surface(
+                        shape = RoundedCornerShape(WuppRadius.XLarge),
+                        color = cardBg,
+                        modifier = Modifier.fillMaxWidth()
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth()) {
+                            landingCategories.forEachIndexed { idx, category ->
+                                val showDot = when (category) {
+                                    SettingsCategory.PRIVACY -> privacyDotActive
+                                    SettingsCategory.UPDATES -> updatesDotActive
+                                    else -> false
+                                }
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable {
+                                            selectedCategory = category
+                                            tabScope.launch { listState.scrollToItem(0) }
+                                        }
+                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Box(
+                                        modifier = Modifier
+                                            .size(34.dp)
+                                            .clip(RoundedCornerShape(WuppRadius.Medium))
+                                            .background(colors.accentGreen.copy(alpha = 0.14f)),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        Icon(
+                                            imageVector = category.icon,
+                                            contentDescription = null,
+                                            tint = colors.accentGreen,
+                                            modifier = Modifier.size(19.dp)
+                                        )
+                                    }
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Text(
+                                        text = category.label,
+                                        color = colors.textPrimary,
+                                        fontSize = WuppTextSize.Title,
+                                        fontWeight = FontWeight.Medium,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                    if (showDot) {
+                                        Box(
+                                            modifier = Modifier
+                                                .size(8.dp)
+                                                .clip(CircleShape)
+                                                .background(colors.accentGreen)
+                                        )
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                    }
+                                    Icon(
+                                        imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                                        contentDescription = null,
+                                        tint = colors.textSecondary.copy(alpha = 0.7f),
+                                        modifier = Modifier.size(20.dp)
+                                    )
+                                }
+                                if (idx < landingCategories.lastIndex) {
+                                    HorizontalDivider(
+                                        color = dividerColor,
+                                        thickness = 0.6.dp,
+                                        modifier = Modifier.padding(start = 64.dp)
                                     )
                                 }
                             }

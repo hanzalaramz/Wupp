@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### ⚡ Improvements
+- Settings now open on a clean sectioned landing — tap a category (Account, Privacy, Calls, Media, Appearance, Notifications, Help & updates) to see just those settings, instead of one long scrolling page. Search still looks across everything.
+
 ## [0.4.3] - 2026-12-01
 
 ### ✨ Features
