@@ -1715,8 +1715,6 @@
     <string name="wupp_updater_tap_to_review_changelog_and_download">Tocca per vedere le novità e scaricare l’aggiornamento.</string>
     <string name="wupp_updater_notifies_when_a_new_wupp_release">Avvisa quando su GitHub esce una nuova versione di Wupp</string>
     <string name="wupp_updater_wupp_updates">Aggiornamenti di Wupp</string>
-    <string name="wupp_updater_too_many_redirects_while_downloading_update">Troppi reindirizzamenti durante il download dell’aggiornamento</string>
-    <string name="wupp_updater_redirect_missing_location_header">Intestazione Location mancante nel reindirizzamento</string>
     <string name="wupp_updater_github_api_returned_http">L’API di GitHub ha restituito HTTP %1$s</string>
     <string name="wupp_updater_github_api">API di GitHub (%1$s): %2$s</string>
     <string name="wupp_updater_invalid_github_repository">Repository GitHub non valido: %1$s</string>

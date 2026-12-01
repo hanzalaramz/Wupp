@@ -1361,8 +1361,6 @@
     <string name="wupp_updater_tap_to_review_changelog_and_download">Değişiklikleri incelemek ve güncellemeyi indirmek için dokunun.</string>
     <string name="wupp_updater_notifies_when_a_new_wupp_release">GitHub\'da yeni bir Wupp sürümü yayınlandığında bildirir</string>
     <string name="wupp_updater_wupp_updates">Wupp güncellemeleri</string>
-    <string name="wupp_updater_too_many_redirects_while_downloading_update">Güncelleme indirilirken çok fazla yönlendirme oldu</string>
-    <string name="wupp_updater_redirect_missing_location_header">Yönlendirmede Location başlığı eksik</string>
     <string name="wupp_updater_github_api_returned_http">GitHub API HTTP %1$s döndürdü</string>
     <string name="wupp_updater_github_api">GitHub API (%1$s): %2$s</string>
     <string name="wupp_updater_invalid_github_repository">Geçersiz GitHub deposu: %1$s</string>
