@@ -288,6 +288,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
         HomeSurfaceTone.OLED_PURE -> if (colors.isDark) Color(0xFF000000) else colors.appSurface
         HomeSurfaceTone.ELEVATED_CARDS -> if (colors.isDark) Color(0xFF14181F) else Color(0xFFF6F7FA)
         HomeSurfaceTone.ADAPTIVE -> colors.appSurface
+        HomeSurfaceTone.GRADIENT -> colors.appSurface
     }
     val rowBg = if (cfg.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) {
         if (colors.isDark) Color(0xFF1C222B) else Color.White

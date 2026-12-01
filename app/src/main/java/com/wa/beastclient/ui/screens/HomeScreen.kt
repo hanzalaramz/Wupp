@@ -204,6 +204,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
@@ -755,6 +756,20 @@ fun HomeScreen(
         HomeSurfaceTone.OLED_PURE -> if (colors.isDark) Color(0xFF000000) else colors.appSurface
         HomeSurfaceTone.ELEVATED_CARDS -> if (colors.isDark) Color(0xFF101318) else Color(0xFFF6F7FA)
         HomeSurfaceTone.ADAPTIVE -> colors.appSurface
+        HomeSurfaceTone.GRADIENT -> colors.appSurface
+    }
+    val useSurfaceGradient = homeAppearance.surfaceTone == HomeSurfaceTone.GRADIENT
+    // Subtle, theme-derived vertical gradient for the Home background: a light accent wash at the
+    // top, the flat surface through the middle, and a touch deeper at the base on dark themes.
+    val surfaceGradientBrush = remember(effectiveAppSurface, colors.accentGreen, colors.isDark) {
+        Brush.verticalGradient(
+            listOf(
+                lerp(effectiveAppSurface, colors.accentGreen, if (colors.isDark) 0.09f else 0.05f),
+                effectiveAppSurface,
+                if (colors.isDark) lerp(effectiveAppSurface, Color.Black, 0.22f)
+                else lerp(effectiveAppSurface, colors.accentGreen, 0.03f)
+            )
+        )
     }
     var showHomeAppearanceSheet by remember { mutableStateOf(false) }
 
@@ -1517,7 +1532,10 @@ fun HomeScreen(
                 modifier = Modifier
                     .fillMaxSize()
                     .then(if (!stealth.classicFlatLook) Modifier.wuppBackdropSource(backdropState) else Modifier)
-                    .background(effectiveAppSurface)
+                    .then(
+                        if (useSurfaceGradient) Modifier.background(surfaceGradientBrush)
+                        else Modifier.background(effectiveAppSurface)
+                    )
             ) {
                 val tabOrder = activeTabOrder
                 val pagerState = rememberPagerState(

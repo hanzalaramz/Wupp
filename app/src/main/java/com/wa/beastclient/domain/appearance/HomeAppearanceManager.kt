@@ -48,7 +48,8 @@ enum class HomeBadgeStyle(val key: String, val label: String) {
 enum class HomeSurfaceTone(val key: String, val label: String) {
     ADAPTIVE("adaptive", "Theme default"),
     OLED_PURE("oled_pure", "Pure black"),
-    ELEVATED_CARDS("elevated_cards", "Soft cards");
+    ELEVATED_CARDS("elevated_cards", "Soft cards"),
+    GRADIENT("gradient", "Gradient");
 
     companion object {
         fun fromKey(raw: String?): HomeSurfaceTone =
