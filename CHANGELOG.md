@@ -1,9 +1,13 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.4-pre.4] - 2026-12-01
 
 ### ✨ Features
+- Added an opt-in **View Once Media** toggle under Settings → Privacy & Stealth that prompts you to re-link as an Android device to receive and save View Once photos, videos, and voice notes (Standard Web stays the default).
 - Added Spanish, French and Italian. Pick one under **App Language**.
+
+### ⚡ Improvements
+- Diagnostics Logs now include redacted Rust connection logs and local call quality stats when calls end.
 
 ### 🛠️ Fixes
 - Pinned chats now stay in sync with Official WhatsApp both ways, and the home filter that shows starred chats is now called **Favorites**.
