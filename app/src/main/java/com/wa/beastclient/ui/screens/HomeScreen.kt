@@ -2960,7 +2960,7 @@ private fun CallsTab(
                                 )
                                 Text(
                                     text = "$callSubtitle · $formattedTime",
-                                    color = colors.textSecondary,
+                                    color = if (isMissed) colors.antiDeleteRed.copy(alpha = 0.85f) else colors.textSecondary,
                                     fontSize = WuppTextSize.BodySmall,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
@@ -2970,20 +2970,44 @@ private fun CallsTab(
                         IconButton(
                             onClick = { onStartCall(log.chatJid, displayName, avatarPath, false) }
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Call,
-                                contentDescription = "Voice call",
-                                tint = if (isVideoCall) colors.textSecondary else colors.brightGreen
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isVideoCall) colors.textSecondary.copy(alpha = 0.12f)
+                                        else colors.brightGreen.copy(alpha = 0.14f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Call,
+                                    contentDescription = "Voice call",
+                                    tint = if (isVideoCall) colors.textSecondary else colors.brightGreen,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                         IconButton(
                             onClick = { onStartCall(log.chatJid, displayName, avatarPath, true) }
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Videocam,
-                                contentDescription = "Video call",
-                                tint = if (isVideoCall) colors.brightGreen else colors.textSecondary
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(
+                                        if (isVideoCall) colors.brightGreen.copy(alpha = 0.14f)
+                                        else colors.textSecondary.copy(alpha = 0.12f)
+                                    ),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Videocam,
+                                    contentDescription = "Video call",
+                                    tint = if (isVideoCall) colors.brightGreen else colors.textSecondary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }
@@ -3046,20 +3070,38 @@ private fun CallsTab(
                         IconButton(
                             onClick = { onStartCall(peer.jid, displayName, peer.avatarPath, false) }
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Call,
-                                contentDescription = "Voice call",
-                                tint = colors.brightGreen
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.brightGreen.copy(alpha = 0.14f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Call,
+                                    contentDescription = "Voice call",
+                                    tint = colors.brightGreen,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                         IconButton(
                             onClick = { onStartCall(peer.jid, displayName, peer.avatarPath, true) }
                         ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Videocam,
-                                contentDescription = "Video call",
-                                tint = colors.textSecondary
-                            )
+                            Box(
+                                modifier = Modifier
+                                    .size(34.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.textSecondary.copy(alpha = 0.12f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.Videocam,
+                                    contentDescription = "Video call",
+                                    tint = colors.textSecondary,
+                                    modifier = Modifier.size(19.dp)
+                                )
+                            }
                         }
                     }
                 }

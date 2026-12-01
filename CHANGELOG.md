@@ -8,6 +8,8 @@
 
 ### ⚡ Improvements
 - React to any message with any emoji: the expanded reaction menu now scrolls, holds more emoji, and has a **+** button to type or paste your own (#321).
+- Cleaner call list: call-back buttons now sit in tidy circular tints, and missed calls read in red.
+- Voice messages: the play button now lines up with the waveform instead of sitting low.
 
 ### 🛠️ Fixes
 - Removed the duplicate **Settings** row in the home menu (#324).

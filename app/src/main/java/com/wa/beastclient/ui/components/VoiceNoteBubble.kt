@@ -633,48 +633,55 @@ fun VoiceNoteBubble(
                     )
                 }
 
-                Spacer(modifier = Modifier.height(2.dp))
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(start = 2.dp),
-                    horizontalArrangement = Arrangement.spacedBy(6.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    val shownSec = if (isPlaying || isScrubbing || currentSec > 0) currentSec else totalDurationSec
-                    val durationText = "%d:%02d".format(shownSec / 60, shownSec % 60)
-                    Text(
-                        text = durationText,
-                        fontSize = WuppTextSize.BodySmall,
-                        color = if (isScrubbing) {
-                            colors.brightGreen
-                        } else if (msg.isFromMe && colors.isDark) {
-                            Color.White.copy(alpha = 0.78f)
-                        } else {
-                            colors.textSecondary
-                        },
-                        fontWeight = if (isScrubbing) FontWeight.SemiBold else FontWeight.Normal,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f)
-                    )
-                    MessageMetaCluster(
-                        timeText = formatMessageClock(
-                            msg.timestamp,
-                            includeSeconds = showSeconds,
-                            use24Hour = LocalWuppUse24Hour.current
-                        ),
-                        isEdited = msg.isEdited,
-                        isEphemeral = msg.isEphemeral,
-                        isFromMe = msg.isFromMe,
-                        deliveryStatus = msg.deliveryStatus
-                    )
-                }
             }
 
             if (!msg.isFromMe) {
                 Spacer(modifier = Modifier.width(8.dp))
                 avatarOrSpeedSlot()
             }
+        }
+
+        // Duration + delivery meta sit on their own row, lined up under the waveform so the
+        // play button and the waveform bar stay centered on the same line.
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(
+                    start = if (msg.isFromMe) 95.dp else 41.dp,
+                    end = if (msg.isFromMe) 0.dp else 56.dp,
+                    top = 1.dp
+                ),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            val shownSec = if (isPlaying || isScrubbing || currentSec > 0) currentSec else totalDurationSec
+            val durationText = "%d:%02d".format(shownSec / 60, shownSec % 60)
+            Text(
+                text = durationText,
+                fontSize = WuppTextSize.BodySmall,
+                color = if (isScrubbing) {
+                    colors.brightGreen
+                } else if (msg.isFromMe && colors.isDark) {
+                    Color.White.copy(alpha = 0.78f)
+                } else {
+                    colors.textSecondary
+                },
+                fontWeight = if (isScrubbing) FontWeight.SemiBold else FontWeight.Normal,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f)
+            )
+            MessageMetaCluster(
+                timeText = formatMessageClock(
+                    msg.timestamp,
+                    includeSeconds = showSeconds,
+                    use24Hour = LocalWuppUse24Hour.current
+                ),
+                isEdited = msg.isEdited,
+                isEphemeral = msg.isEphemeral,
+                isFromMe = msg.isFromMe,
+                deliveryStatus = msg.deliveryStatus
+            )
         }
     }
 }
