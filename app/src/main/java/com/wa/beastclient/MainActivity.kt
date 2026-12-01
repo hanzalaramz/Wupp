@@ -294,7 +294,8 @@ class MainActivity : FragmentActivity() {
                 AppLockManager.applyWindowSecureFlag(this@MainActivity, appLockConfig)
             }
 
-            LaunchedEffect(allChats, bridgeStatus.isLoggedIn, appLockConfig.enabled, activeAccountId) {
+            val appLockActive = appLockConfig.mode != com.wa.beastclient.domain.security.AppLockMode.OFF
+            LaunchedEffect(allChats, bridgeStatus.isLoggedIn, appLockActive, activeAccountId) {
                 kotlinx.coroutines.delay(250L)
                 withContext(Dispatchers.IO) {
                     AppShortcutManager.syncDynamicShortcuts(
@@ -302,7 +303,7 @@ class MainActivity : FragmentActivity() {
                         accountId = activeAccountId,
                         chats = allChats,
                         isLoggedIn = bridgeStatus.isLoggedIn,
-                        appLockEnabled = appLockConfig.enabled
+                        appLockEnabled = appLockActive
                     )
                 }
             }

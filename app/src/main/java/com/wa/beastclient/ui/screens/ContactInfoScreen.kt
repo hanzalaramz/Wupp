@@ -515,7 +515,8 @@ fun ContactInfoScreen(
                                     showGhostPrivacySheet = true
                                 }
                             )
-                            if (chat != null && !chat.isLocked && !chat.jid.endsWith("@newsletter") &&
+                            val pinMenuChat = chat
+                            if (pinMenuChat != null && !pinMenuChat.isLocked && !pinMenuChat.jid.endsWith("@newsletter") &&
                                 com.wa.beastclient.core.shortcuts.AppShortcutManager.isPinShortcutSupported(context)
                             ) {
                                 DropdownMenuItem(
@@ -526,7 +527,7 @@ fun ContactInfoScreen(
                                         val pinned = com.wa.beastclient.core.shortcuts.AppShortcutManager.requestPinChatShortcut(
                                             context = context,
                                             accountId = viewModel.activeAccountId.value,
-                                            chat = chat
+                                            chat = pinMenuChat
                                         )
                                         if (!pinned) {
                                             Toast.makeText(context, "Unable to pin shortcut", Toast.LENGTH_SHORT).show()
@@ -1535,7 +1536,8 @@ fun ContactInfoScreen(
                     }
 
                     // Pin chat shortcut to Home screen
-                    if (chat != null && !chat.isLocked && !chat.jid.endsWith("@newsletter") &&
+                    val pinCardChat = chat
+                    if (pinCardChat != null && !pinCardChat.isLocked && !pinCardChat.jid.endsWith("@newsletter") &&
                         com.wa.beastclient.core.shortcuts.AppShortcutManager.isPinShortcutSupported(context)
                     ) {
                         item(key = "settings_add_home_shortcut") {
@@ -1548,7 +1550,7 @@ fun ContactInfoScreen(
                                     val pinned = com.wa.beastclient.core.shortcuts.AppShortcutManager.requestPinChatShortcut(
                                         context = context,
                                         accountId = viewModel.activeAccountId.value,
-                                        chat = chat
+                                        chat = pinCardChat
                                     )
                                     if (!pinned) {
                                         Toast.makeText(context, "Unable to pin shortcut", Toast.LENGTH_SHORT).show()
