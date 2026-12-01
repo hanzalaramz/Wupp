@@ -31,7 +31,7 @@ class ConnectionModeConfigTest {
     @Test
     fun parseOperatorMccMncHandlesFiveAndSixDigitOperatorsAndFallbacks() {
         assertEquals("310" to "260", WaRealtimeService.parseOperatorMccMnc("310260"))
-        assertEquals("410" to "01", WaRealtimeService.parseOperatorMccMnc("41001"))
+        assertEquals("410" to "001", WaRealtimeService.parseOperatorMccMnc("41001"))
         assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc(""))
         assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc(null))
         assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc("1234"))

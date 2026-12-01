@@ -74,7 +74,8 @@ fn load_android_companion_config(files_dir: &str) -> Option<AndroidCompanionConf
             && mcc.bytes().all(|b| b.is_ascii_digit())
             && mnc.bytes().all(|b| b.is_ascii_digit())
         {
-            cfg = cfg.with_mcc_mnc(mcc, mnc);
+            let mnc_padded = format!("{mnc:0>3}");
+            cfg = cfg.with_mcc_mnc(mcc, mnc_padded);
         }
     }
     Some(cfg)
@@ -223,6 +224,8 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
         .or_else(|| snap.lid.as_ref().map(|j| canonical_jid_str(&j.to_string())))
         .unwrap_or_default();
 
+    runtime.terminal_stop.store(false, Ordering::SeqCst);
+    runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
     runtime.shutting_down.store(false, Ordering::SeqCst);
     *runtime.client.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&client));
 
@@ -276,7 +279,10 @@ pub async fn disconnect_client(runtime: &BridgeRuntime) {
 
 /// Cleanly logs out the current linked session on WhatsApp servers (bounded by a short timeout)
 /// and shuts down the active Bot so the account can re-link cleanly.
+/// Marks `shutting_down = true` BEFORE calling `client.logout()` so the voluntary `Event::LoggedOut`
+/// cannot race and poison `terminal_stop` for the incoming re-link session.
 pub async fn logout_client(runtime: &BridgeRuntime) {
+    runtime.shutting_down.store(true, Ordering::SeqCst);
     if let Some(client) = runtime.client_arc() {
         let _ = tokio::time::timeout(Duration::from_secs(3), client.logout()).await;
     }
@@ -464,13 +470,13 @@ mod tests {
 
         std::fs::write(
             dir.join("android_companion_mode.json"),
-            r#"{"enabled":true,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123","mcc":"310","mnc":"260"}"#,
+            r#"{"enabled":true,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123","mcc":"410","mnc":"01"}"#,
         )
         .unwrap();
         let cfg = load_android_companion_config(&dir_str).expect("expected Android config");
         assert_eq!(cfg.app_version, (2, 26, 47, 72));
-        assert_eq!(cfg.mcc.as_deref(), Some("310"));
-        assert_eq!(cfg.mnc.as_deref(), Some("260"));
+        assert_eq!(cfg.mcc.as_deref(), Some("410"));
+        assert_eq!(cfg.mnc.as_deref(), Some("001"));
 
         std::fs::write(
             dir.join("android_companion_mode.json"),

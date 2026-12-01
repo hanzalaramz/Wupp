@@ -721,16 +721,21 @@ class WaRealtimeService : Service() {
             ACTION_RECONNECT -> serviceScope.launch {
                 StealthMatrixManager.init(applicationContext)
                 val curState = _bridgeStatus.value.connectionState
-                if (terminalSyncHalted && curState != "STREAM_REPLACED") {
+                val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                if (loggedIn && terminalSyncHalted && curState != "STREAM_REPLACED") {
                     return@launch
                 }
                 if (SystemClock.elapsedRealtime() < rateLimitedUntilElapsedMs) {
                     return@launch
                 }
-                if (!StealthMatrixManager.config.value.offlineMode &&
-                    hasValidatedInternet() &&
-                    runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
-                ) {
+                if (!hasValidatedInternet()) {
+                    return@launch
+                }
+                if (!loggedIn) {
+                    terminalSyncHalted = false
+                    runCatching { Whatsbridge.connectClient() }
+                        .onFailure { reinitBridgeForConfigChange() }
+                } else if (!StealthMatrixManager.config.value.offlineMode) {
                     terminalSyncHalted = false
                     runCatching { Whatsbridge.connectClient() }
                 }
@@ -963,6 +968,8 @@ class WaRealtimeService : Service() {
                     }
                     target.trySend(eventType to payloadJson)
                 }
+                terminalSyncHalted = false
+                rateLimitedUntilElapsedMs = 0L
                 val dataRoot = AccountManager.dataDir(applicationContext)
                 val androidMode = refreshAndroidCompanionConfigIfEnabled(dataRoot)
                 Whatsbridge.initClient(dataRoot.absolutePath, callback)
@@ -3357,7 +3364,7 @@ class WaRealtimeService : Service() {
         internal fun parseOperatorMccMnc(operator: String?): Pair<String, String> {
             val clean = operator?.trim().orEmpty()
             return if (clean.length in 5..6 && clean.all(Char::isDigit)) {
-                clean.substring(0, 3) to clean.substring(3)
+                clean.substring(0, 3) to clean.substring(3).padStart(3, '0')
             } else {
                 "000" to "000"
             }

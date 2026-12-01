@@ -247,6 +247,14 @@ impl BridgeRuntime {
             .clone()
     }
 
+    pub fn is_current_client(&self, client: &Arc<Client>) -> bool {
+        self.client
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .is_some_and(|cur| Arc::ptr_eq(cur, client))
+    }
+
     pub fn shared_db_arc(&self) -> Option<SharedSqlite> {
         self.shared_db
             .read()

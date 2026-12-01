@@ -30,8 +30,15 @@ async fn resolve_chat_alt_jid(client: &Client, jid: &Jid) -> String {
 
 /// Translates `whatsapp-rust` SDK events into Wupp's JSON event stream.
 pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, client: Arc<Client>) {
+    if runtime.shutting_down.load(Ordering::Acquire) || !runtime.is_current_client(&client) {
+        return;
+    }
     match &*event {
         Event::PairingQrCode(qr) => {
+            runtime.emit_log(format!(
+                "[DIAG] QR_ISSUED timeoutSecs={}",
+                qr.timeout.as_secs()
+            ));
             runtime.emit_json(
                 "QR",
                 json!({
@@ -40,6 +47,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             );
         }
         Event::PairingCode(pc) => {
+            runtime.emit_log("[DIAG] PAIR_CODE_ISSUED");
             runtime.emit_json(
                 "PAIR_CODE",
                 json!({
@@ -52,6 +60,10 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         }
         Event::PairSuccess(ok) => {
             runtime.logged_in.store(true, Ordering::SeqCst);
+            runtime.emit_log(format!(
+                "[DIAG] PAIR_SUCCESS platform={} deviceSlot={}",
+                ok.platform, ok.id.device
+            ));
             let own_jid = canonical_jid_str(&ok.id.to_string());
             runtime.emit_json(
                 "CONNECTION_STATE",
@@ -62,13 +74,23 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                 }),
             );
         }
-        Event::Connected(_) => {
+        Event::Connected(conn) => {
             runtime.connected.store(true, Ordering::SeqCst);
             runtime.terminal_stop.store(false, Ordering::SeqCst);
             runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
             let snap = client.persistence_manager().get_device_snapshot();
             let logged = snap.pn.is_some() || snap.lid.is_some();
             runtime.logged_in.store(logged, Ordering::SeqCst);
+            let device_slot = snap.pn.as_ref().map(|j| j.device).unwrap_or(0);
+            runtime.emit_log(format!(
+                "[DIAG] CONNECTED loggedIn={logged} deviceSlot={device_slot} version={}.{}.{} fallback={:?}",
+                snap.app_version_primary,
+                snap.app_version_secondary,
+                snap.app_version_tertiary,
+                conn.app_version_fallback
+                    .as_ref()
+                    .map(|f| format!("{:?}", f.reason)),
+            ));
             let own_pn = snap
                 .pn
                 .as_ref()

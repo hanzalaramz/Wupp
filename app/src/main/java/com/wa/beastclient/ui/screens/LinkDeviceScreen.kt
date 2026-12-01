@@ -398,16 +398,18 @@ fun LinkDeviceScreen(
                             )
                         )
 
-                        Spacer(modifier = Modifier.height(10.dp))
+                        if (!isAndroidMode) {
+                            Spacer(modifier = Modifier.height(10.dp))
 
-                        TextButton(onClick = { selectedMode = 1 }) {
-                            Text(
-                                text = stringResource(R.string.ui_link_device_on_this_same_phone_link),
-                                color = colors.brightGreen,
-                                fontSize = WuppTextSize.BodySmall,
-                                fontWeight = FontWeight.Medium,
-                                textAlign = TextAlign.Center
-                            )
+                            TextButton(onClick = { selectedMode = 1 }) {
+                                Text(
+                                    text = stringResource(R.string.ui_link_device_on_this_same_phone_link),
+                                    color = colors.brightGreen,
+                                    fontSize = WuppTextSize.BodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    textAlign = TextAlign.Center
+                                )
+                            }
                         }
                     }
                 } else {
@@ -565,7 +567,24 @@ fun LinkDeviceScreen(
             }
 
             Spacer(modifier = Modifier.weight(1f, fill = true))
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            var showLinkDiagnostics by remember { mutableStateOf(false) }
+            if (isAndroidMode || !bridgeStatus.lastError.isNullOrBlank()) {
+                TextButton(onClick = { showLinkDiagnostics = true }) {
+                    Text(
+                        text = "View Diagnostics",
+                        color = colors.textSecondary,
+                        fontSize = WuppTextSize.Label
+                    )
+                }
+                Spacer(modifier = Modifier.height(4.dp))
+            }
+            if (showLinkDiagnostics) {
+                com.wa.beastclient.ui.components.DiagnosticsLogsDialog(
+                    onDismiss = { showLinkDiagnostics = false }
+                )
+            }
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
