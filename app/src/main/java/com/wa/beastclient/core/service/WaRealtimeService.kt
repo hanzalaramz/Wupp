@@ -691,6 +691,15 @@ class WaRealtimeService : Service() {
         initializeGoBridge()
     }
 
+    internal fun reinitBridgeForConfigChange() {
+        serviceScope.launch {
+            terminalSyncHalted = false
+            rateLimitedUntilElapsedMs = 0L
+            runCatching { Whatsbridge.disconnectClient() }
+            initializeGoBridge()
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RECONNECT -> serviceScope.launch {
@@ -926,6 +935,7 @@ class WaRealtimeService : Service() {
                             } else {
                                 Log.i("WaBridgeRs", "[$mod] $msg")
                             }
+                            com.wa.beastclient.core.logging.AppLogManager.log(lvl, "Bridge/$mod", msg)
                         }
                         return@NativeBridgeCallback
                     }
@@ -938,6 +948,7 @@ class WaRealtimeService : Service() {
                     target.trySend(eventType to payloadJson)
                 }
                 val dataRoot = AccountManager.dataDir(applicationContext)
+                ensureAndroidCompanionConfig(dataRoot)
                 Whatsbridge.initClient(dataRoot.absolutePath, callback)
                 Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
                 syncAutoDownloadPolicy(applicationContext)
@@ -965,6 +976,75 @@ class WaRealtimeService : Service() {
                     lastError = err.message
                 )
             }
+        }
+    }
+
+    private fun ensureAndroidCompanionConfig(dataRoot: File) {
+        val currentVersion = DEFAULT_ANDROID_COMPANION_VERSION
+        val (liveMcc, liveMnc) = readSimMccMnc(applicationContext)
+        val cfgFile = File(dataRoot, "android_companion_mode.json")
+        if (cfgFile.exists() && cfgFile.length() > 0L) {
+            runCatching {
+                val existing = JSONObject(cfgFile.readText())
+                val arr = existing.optJSONArray("appVersion")
+                val saved = if (arr != null && arr.length() == 4) {
+                    (0 until 4).map { arr.optInt(it, 0) }
+                } else {
+                    emptyList()
+                }
+                val isManual = existing.optBoolean("manualVersionOverride", false)
+                val isOlder = saved.size != 4 || saved.zip(currentVersion).firstOrNull { (a, b) -> a != b }?.let { (a, b) -> a < b } == true
+                val liveOs = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14"
+                val liveBuild = Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007"
+                var dirty = false
+                if (!isManual && isOlder) {
+                    existing.put("appVersion", org.json.JSONArray(currentVersion))
+                    dirty = true
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "ExpAndroid",
+                        "Upgraded android_companion_mode.json appVersion from $saved to $currentVersion"
+                    )
+                }
+                if (existing.optString("osVersion") != liveOs || existing.optString("osBuildNumber") != liveBuild) {
+                    existing.put("osVersion", liveOs)
+                    existing.put("osBuildNumber", liveBuild)
+                    dirty = true
+                }
+                if (existing.optString("mcc") != liveMcc || existing.optString("mnc") != liveMnc) {
+                    existing.put("mcc", liveMcc)
+                    existing.put("mnc", liveMnc)
+                    dirty = true
+                }
+                if (dirty) {
+                    cfgFile.writeText(existing.toString(2))
+                }
+            }.onFailure { err ->
+                Log.w(TAG, "Failed to refresh android_companion_mode.json: ${err.message}")
+            }
+            return
+        }
+        val locale = java.util.Locale.getDefault()
+        val lang = locale.language.takeIf { it.length == 2 } ?: "en"
+        val country = locale.country.takeIf { it.length == 2 } ?: "US"
+        val json = JSONObject().apply {
+            put("enabled", true)
+            put("appVersion", org.json.JSONArray(currentVersion))
+            put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
+            put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
+            put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
+            put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+            put("phoneId", java.util.UUID.randomUUID().toString())
+            put("localeLanguage", lang)
+            put("localeCountry", country)
+            put("mcc", liveMcc)
+            put("mnc", liveMnc)
+        }
+        runCatching {
+            dataRoot.mkdirs()
+            cfgFile.writeText(json.toString(2))
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to write android_companion_mode.json: ${err.message}")
         }
     }
 
@@ -1055,8 +1135,14 @@ class WaRealtimeService : Service() {
                         terminalSyncHalted = false
                         rateLimitedUntilElapsedMs = 0L
                     }
-                    "LOGGED_OUT", "TEMPORARY_BAN", "CLIENT_OUTDATED", "STREAM_REPLACED" -> {
+                    "LOGGED_OUT", "TEMPORARY_BAN", "STREAM_REPLACED" -> {
                         terminalSyncHalted = true
+                    }
+                    "CLIENT_OUTDATED" -> {
+                        terminalSyncHalted = true
+                        serviceScope.launch(Dispatchers.IO) {
+                            fetchLatestExpAndroidVersionAndReconnectIfNewer(applicationContext, force = false)
+                        }
                     }
                     "CONNECT_FAILURE" -> {
                         if (!json.optBoolean("shouldReconnect", false)) {
@@ -3237,6 +3323,137 @@ class WaRealtimeService : Service() {
         const val OFFLINE_OUTBOUND_ERROR = "Wupp is in Offline mode — tap Offline to go Live"
         const val MAX_FORWARD_RECIPIENTS = 5
         const val META_AI_BOT_JID = "13135550002@bot"
+        internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 47, 72)
+        private const val EXP_VERSION_JSON_URL =
+            "https://raw.githubusercontent.com/hanzalaramz/Wupp/exp/android-companion-mode/exp_android_version.json"
+        private const val EXP_VERSION_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L
+        @Volatile
+        private var lastExpVersionAutoCheckElapsedMs: Long = 0L
+
+        internal fun readSimMccMnc(context: Context): Pair<String, String> {
+            return runCatching {
+                val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+                val op = tm?.networkOperator?.takeIf { it.length in 5..6 && it.all(Char::isDigit) }
+                    ?: tm?.simOperator?.takeIf { it.length in 5..6 && it.all(Char::isDigit) }
+                if (op != null) {
+                    op.substring(0, 3) to op.substring(3)
+                } else {
+                    "000" to "000"
+                }
+            }.getOrDefault("000" to "000")
+        }
+
+        fun fetchLatestExpAndroidVersionAndReconnectIfNewer(
+            context: Context,
+            force: Boolean = false
+        ): Result<String?> {
+            return runCatching {
+                val now = SystemClock.elapsedRealtime()
+                if (!force && lastExpVersionAutoCheckElapsedMs > 0L &&
+                    (now - lastExpVersionAutoCheckElapsedMs) < EXP_VERSION_CHECK_COOLDOWN_MS
+                ) {
+                    return@runCatching null
+                }
+                lastExpVersionAutoCheckElapsedMs = now
+                val conn = (java.net.URL(EXP_VERSION_JSON_URL).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 5_000
+                    readTimeout = 5_000
+                    requestMethod = "GET"
+                    useCaches = false
+                    setRequestProperty("Accept", "application/json")
+                }
+                val body = try {
+                    if (conn.responseCode !in 200..299) {
+                        error("Version manifest HTTP ${conn.responseCode}")
+                    }
+                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                } finally {
+                    runCatching { conn.disconnect() }
+                }
+                val arr = JSONObject(body).optJSONArray("androidVersion")
+                    ?: error("Missing androidVersion array")
+                require(arr.length() == 4) { "Invalid androidVersion length" }
+                val remote = (0 until 4).map { arr.optInt(it, -1) }
+                require(remote.all { it in 0..9999 }) { "Invalid androidVersion numbers" }
+
+                val current = readAndroidCompanionVersion(context)
+                    .split(".")
+                    .mapNotNull { it.toIntOrNull() }
+                val remoteIsNewer = current.size != 4 ||
+                    remote.zip(current).firstOrNull { (r, c) -> r != c }?.let { (r, c) -> r > c } == true
+                if (!remoteIsNewer) {
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "ExpAndroid",
+                        "[EXP-DIAG] Version check: local ${current.joinToString(".")} is already up to date (remote ${remote.joinToString(".")})"
+                    )
+                    return@runCatching null
+                }
+                val formatted = remote.joinToString(".")
+                updateAndroidCompanionVersionAndReconnect(context, formatted).getOrThrow()
+                formatted
+            }
+        }
+
+        fun readAndroidCompanionVersion(context: Context): String {
+            return runCatching {
+                val cfgFile = File(AccountManager.dataDir(context), "android_companion_mode.json")
+                if (!cfgFile.exists() || cfgFile.length() == 0L) {
+                    return DEFAULT_ANDROID_COMPANION_VERSION.joinToString(".")
+                }
+                val arr = JSONObject(cfgFile.readText()).optJSONArray("appVersion")
+                if (arr != null && arr.length() == 4) {
+                    (0 until 4).joinToString(".") { arr.optInt(it, 0).toString() }
+                } else {
+                    DEFAULT_ANDROID_COMPANION_VERSION.joinToString(".")
+                }
+            }.getOrDefault(DEFAULT_ANDROID_COMPANION_VERSION.joinToString("."))
+        }
+
+        fun updateAndroidCompanionVersionAndReconnect(context: Context, rawVersion: String): Result<String> {
+            return runCatching {
+                val parts = rawVersion.trim().split(".")
+                require(parts.size == 4) { "Use 4 numbers like 2.26.47.72" }
+                val nums = parts.map { token ->
+                    val v = token.toIntOrNull()
+                    require(v != null && v in 0..9999) { "Each version part must be 0..9999" }
+                    v
+                }
+                val dataRoot = AccountManager.dataDir(context)
+                dataRoot.mkdirs()
+                val cfgFile = File(dataRoot, "android_companion_mode.json")
+                val (liveMcc, liveMnc) = readSimMccMnc(context)
+                val json = if (cfgFile.exists() && cfgFile.length() > 0L) {
+                    runCatching { JSONObject(cfgFile.readText()) }.getOrElse { JSONObject() }
+                } else {
+                    val locale = java.util.Locale.getDefault()
+                    JSONObject().apply {
+                        put("enabled", true)
+                        put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
+                        put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
+                        put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
+                        put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+                        put("phoneId", java.util.UUID.randomUUID().toString())
+                        put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
+                        put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
+                        put("mcc", liveMcc)
+                        put("mnc", liveMnc)
+                    }
+                }
+                json.put("enabled", true)
+                json.put("appVersion", org.json.JSONArray(nums))
+                json.put("manualVersionOverride", true)
+                cfgFile.writeText(json.toString(2))
+                val formatted = nums.joinToString(".")
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "INFO",
+                    "ExpAndroid",
+                    "[EXP-DIAG] Android version set -> $formatted (reconnecting)"
+                )
+                instance?.reinitBridgeForConfigChange()
+                formatted
+            }
+        }
 
         internal fun canonicalMetaAiJid(rawJid: String): String {
             val clean = rawJid.trim().substringBefore(":")

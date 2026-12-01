@@ -89,11 +89,14 @@ android {
             isEnable = true
             reset()
             include("arm64-v8a")
-            isUniversalApk = true
+            isUniversalApk = false
         }
     }
 
     buildTypes {
+        debug {
+            applicationIdSuffix = ".exp"
+        }
         release {
             isMinifyEnabled = true
             isShrinkResources = true

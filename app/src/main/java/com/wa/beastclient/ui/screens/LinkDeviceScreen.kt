@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
@@ -510,7 +511,160 @@ fun LinkDeviceScreen(
             }
 
             Spacer(modifier = Modifier.weight(1f, fill = true))
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(14.dp))
+
+            var showExpDiagDialog by remember { mutableStateOf(false) }
+            var expDiagText by remember { mutableStateOf("") }
+            var expVersionInput by remember { mutableStateOf("") }
+
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(100))
+                    .background(colors.elevatedBar)
+                    .border(1.dp, colors.divider, RoundedCornerShape(100))
+                    .clickable {
+                        expDiagText = com.wa.beastclient.core.logging.AppLogManager.readLogPreview(context, maxLines = 150)
+                        expVersionInput = com.wa.beastclient.core.service.WaRealtimeService.readAndroidCompanionVersion(context)
+                        showExpDiagDialog = true
+                    }
+                    .padding(horizontal = 14.dp, vertical = 7.dp)
+            ) {
+                Text(
+                    text = "Exp Diagnostics",
+                    color = colors.accentGreen,
+                    fontSize = WuppTextSize.BodySmall,
+                    fontWeight = FontWeight.Medium
+                )
+            }
+
+            if (showExpDiagDialog) {
+                androidx.compose.material3.AlertDialog(
+                    onDismissRequest = { showExpDiagDialog = false },
+                    containerColor = colors.elevatedBar,
+                    title = {
+                        Text(
+                            text = "Wupp Exp Diagnostics",
+                            color = colors.textPrimary,
+                            fontSize = WuppTextSize.Title,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    text = {
+                        Column(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                OutlinedTextField(
+                                    value = expVersionInput,
+                                    onValueChange = { expVersionInput = it },
+                                    singleLine = true,
+                                    label = {
+                                        Text(
+                                            text = "Android version",
+                                            fontSize = WuppTextSize.Caption
+                                        )
+                                    },
+                                    placeholder = { Text("2.26.47.72", fontSize = WuppTextSize.BodySmall) },
+                                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                                    colors = OutlinedTextFieldDefaults.colors(
+                                        focusedTextColor = colors.textPrimary,
+                                        unfocusedTextColor = colors.textPrimary,
+                                        focusedBorderColor = colors.accentGreen,
+                                        unfocusedBorderColor = colors.divider,
+                                        focusedLabelColor = colors.accentGreen,
+                                        unfocusedLabelColor = colors.textSecondary
+                                    ),
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Button(
+                                    onClick = {
+                                        com.wa.beastclient.core.service.WaRealtimeService
+                                            .updateAndroidCompanionVersionAndReconnect(context, expVersionInput)
+                                            .onSuccess { ver ->
+                                                expVersionInput = ver
+                                                Toast.makeText(context, "Version set to $ver — reconnecting", Toast.LENGTH_SHORT).show()
+                                                expDiagText = com.wa.beastclient.core.logging.AppLogManager.readLogPreview(context, maxLines = 150)
+                                            }
+                                            .onFailure { err ->
+                                                Toast.makeText(context, err.message ?: "Invalid version", Toast.LENGTH_SHORT).show()
+                                            }
+                                    },
+                                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
+                                    shape = RoundedCornerShape(WuppRadius.Medium)
+                                ) {
+                                    Text("Apply", fontSize = WuppTextSize.BodySmall, fontWeight = FontWeight.SemiBold)
+                                }
+                            }
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .heightIn(max = 300.dp)
+                                    .verticalScroll(rememberScrollState())
+                                    .clip(RoundedCornerShape(WuppRadius.Medium))
+                                    .background(colors.appSurface)
+                                    .padding(10.dp)
+                            ) {
+                                Text(
+                                    text = expDiagText.ifBlank { "No logs yet." },
+                                    color = colors.textPrimary,
+                                    fontFamily = mono,
+                                    fontSize = WuppTextSize.Label,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+                    },
+                    confirmButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    expDiagText = com.wa.beastclient.core.logging.AppLogManager.readLogPreview(context, maxLines = 150)
+                                }
+                            ) {
+                                Text("Refresh", color = colors.textSecondary)
+                            }
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    val full = com.wa.beastclient.core.logging.AppLogManager.buildCombinedReportText(context, maxSessionLines = 400)
+                                    clipboard.setText(AnnotatedString(full))
+                                    Toast.makeText(context, "Diagnostics copied to clipboard", Toast.LENGTH_SHORT).show()
+                                }
+                            ) {
+                                Text("Copy", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                    },
+                    dismissButton = {
+                        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                            androidx.compose.material3.TextButton(
+                                onClick = {
+                                    com.wa.beastclient.core.logging.AppLogManager.saveLogsToDownloads(context)
+                                        .onSuccess { path ->
+                                            Toast.makeText(context, "Saved: $path", Toast.LENGTH_LONG).show()
+                                        }
+                                        .onFailure { err ->
+                                            Toast.makeText(context, "Save failed: ${err.message}", Toast.LENGTH_SHORT).show()
+                                        }
+                                }
+                            ) {
+                                Text("Save", color = colors.textSecondary)
+                            }
+                            androidx.compose.material3.TextButton(
+                                onClick = { showExpDiagDialog = false }
+                            ) {
+                                Text("Close", color = colors.textSecondary)
+                            }
+                        }
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
 
             Row(
                 verticalAlignment = Alignment.CenterVertically,
