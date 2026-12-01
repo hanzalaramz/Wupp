@@ -27,6 +27,8 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.Person
 import androidx.core.app.RemoteInput
 import androidx.core.content.ContextCompat
+import androidx.core.content.LocusIdCompat
+import com.wa.beastclient.BubbleChatActivity
 import com.wa.beastclient.MainActivity
 import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallPhase
@@ -34,6 +36,7 @@ import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.linkpreview.LinkPreviewData
 import com.wa.beastclient.core.linkpreview.LinkPreviewStore
 import com.wa.beastclient.core.linkpreview.withLinkPreview
+import com.wa.beastclient.core.shortcuts.AppShortcutManager
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.ContactEntity
 import com.wa.beastclient.data.db.GroupReceiptEntity
@@ -56,6 +59,7 @@ import com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
 import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
 import com.wa.beastclient.domain.mentions.UnreadMentionManager
 import com.wa.beastclient.domain.security.AppLockManager
+import com.wa.beastclient.domain.security.AppLockMode
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.components.isOwnStatusSender
 import com.wa.bridge.whatsbridge.NativeBridgeCallback
@@ -4361,6 +4365,9 @@ class WaRealtimeService : Service() {
                     description = appString(R.string.wa_realtime_incoming_whatsapp_chat_and_group_message)
                     enableVibration(true)
                     setShowBadge(true)
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                        setAllowBubbles(true)
+                    }
                 }
                 mgr.createNotificationChannel(msgCh)
             }
@@ -4376,7 +4383,8 @@ class WaRealtimeService : Service() {
         ) {
             val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val dao = WaUiDatabase.getInstance(appCtx).waDao()
-            if (AppLockManager.shouldSuppressAlertsForChat(dao.getChat(chatJid)?.isLocked == true)) {
+            val chatEntity = dao.getChat(chatJid)
+            if (AppLockManager.shouldSuppressAlertsForChat(chatEntity?.isLocked == true)) {
                 notificationThreads.remove(chatJid)
                 runCatching { mgr.cancel(notificationIdForChat(chatJid)) }
                 return
@@ -4395,10 +4403,31 @@ class WaRealtimeService : Service() {
             val entriesSnapshot = state.entries
             val latest = entriesSnapshot.lastOrNull()
             val notifId = notificationIdForChat(chatJid)
+            val activeAccountId = AccountManager.activeAccountId.value
+            val appLockEnabled = AppLockManager.config.value.mode != AppLockMode.OFF
+            val conversationHandle = if (
+                AppShortcutManager.shouldPublishConversationNotification(
+                    showPreview = showPreview,
+                    isPrivateConversation = privateConversation,
+                    isAppLockEnabled = appLockEnabled,
+                    chatJid = chatJid
+                )
+            ) {
+                AppShortcutManager.pushConversationShortcut(
+                    context = appCtx,
+                    accountId = activeAccountId,
+                    chatJid = chatJid,
+                    chatTitle = state.chatTitle,
+                    avatarPath = chatEntity?.avatarPath
+                )
+            } else {
+                null
+            }
 
             val openIntent = Intent(appCtx, MainActivity::class.java).apply {
                 flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
                 putExtra("open_chat_jid", chatJid)
+                putExtra(AppShortcutManager.EXTRA_SHORTCUT_ACCOUNT_ID, activeAccountId)
             }
             val contentPendingIntent = PendingIntent.getActivity(
                 appCtx,
@@ -4430,6 +4459,37 @@ class WaRealtimeService : Service() {
                 .setGroup("wupp_messages")
                 .setContentIntent(contentPendingIntent)
 
+            if (conversationHandle != null) {
+                builder
+                    .setShortcutId(conversationHandle.shortcutId)
+                    .setLocusId(LocusIdCompat(conversationHandle.shortcutId))
+                    .addPerson(conversationHandle.person)
+
+                val bubbleIntent = Intent(appCtx, BubbleChatActivity::class.java).apply {
+                    action = AppShortcutManager.ACTION_SHORTCUT_OPEN_CHAT
+                    data = android.net.Uri.parse("wupp://bubble/$notifId")
+                    putExtra("open_chat_jid", chatJid)
+                    putExtra(AppShortcutManager.EXTRA_SHORTCUT_ACCOUNT_ID, activeAccountId)
+                }
+                val bubbleFlags = PendingIntent.FLAG_UPDATE_CURRENT or
+                    (if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0)
+                val bubblePendingIntent = PendingIntent.getActivity(
+                    appCtx,
+                    notifId,
+                    bubbleIntent,
+                    bubbleFlags
+                )
+                val bubbleMetadata = NotificationCompat.BubbleMetadata.Builder(
+                    bubblePendingIntent,
+                    conversationHandle.icon
+                )
+                    .setDesiredHeight(600)
+                    .setAutoExpandBubble(false)
+                    .setSuppressNotification(false)
+                    .build()
+                builder.setBubbleMetadata(bubbleMetadata)
+            }
+
             if (showPreview && entriesSnapshot.isNotEmpty()) {
                 val mePerson = Person.Builder().setName("You").build()
                 val style = NotificationCompat.MessagingStyle(mePerson)
@@ -4440,6 +4500,8 @@ class WaRealtimeService : Service() {
                 entriesSnapshot.forEach { item ->
                     val sender = if (item.isSelf) {
                         null
+                    } else if (!state.isGroup && conversationHandle != null) {
+                        conversationHandle.person
                     } else {
                         Person.Builder().setName(item.senderName.ifBlank { state.chatTitle }).build()
                     }

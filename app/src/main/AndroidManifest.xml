@@ -83,6 +83,15 @@
                 android:resource="@xml/shortcuts" />
         </activity>
 
+        <activity
+            android:name=".BubbleChatActivity"
+            android:exported="false"
+            android:allowEmbedded="true"
+            android:documentLaunchMode="always"
+            android:resizeableActivity="true"
+            android:windowSoftInputMode="adjustResize"
+            android:theme="@style/Theme.WaBeastClient" />
+
         <service
             android:name=".core.service.WaRealtimeService"
             android:enabled="true"

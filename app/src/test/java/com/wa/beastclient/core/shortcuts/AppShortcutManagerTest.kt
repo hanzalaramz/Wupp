@@ -71,4 +71,64 @@ class AppShortcutManagerTest {
         assertFalse(id1 == idOther)
         assertTrue(id1.startsWith("chat_acc-1_"))
     }
+
+    @Test
+    fun shouldPublishConversationNotificationRespectsPrivacyAndThreadTypes() {
+        assertTrue(
+            AppShortcutManager.shouldPublishConversationNotification(
+                showPreview = true,
+                isPrivateConversation = false,
+                isAppLockEnabled = false,
+                chatJid = "15551234567@s.whatsapp.net"
+            )
+        )
+        assertTrue(
+            AppShortcutManager.shouldPublishConversationNotification(
+                showPreview = true,
+                isPrivateConversation = false,
+                isAppLockEnabled = false,
+                chatJid = "120363012345678901@g.us"
+            )
+        )
+        assertFalse(
+            AppShortcutManager.shouldPublishConversationNotification(
+                showPreview = false,
+                isPrivateConversation = false,
+                isAppLockEnabled = false,
+                chatJid = "15551234567@s.whatsapp.net"
+            )
+        )
+        assertFalse(
+            AppShortcutManager.shouldPublishConversationNotification(
+                showPreview = true,
+                isPrivateConversation = true,
+                isAppLockEnabled = false,
+                chatJid = "15551234567@s.whatsapp.net"
+            )
+        )
+        assertFalse(
+            AppShortcutManager.shouldPublishConversationNotification(
+                showPreview = true,
+                isPrivateConversation = false,
+                isAppLockEnabled = true,
+                chatJid = "15551234567@s.whatsapp.net"
+            )
+        )
+        assertFalse(
+            AppShortcutManager.shouldPublishConversationNotification(
+                showPreview = true,
+                isPrivateConversation = false,
+                isAppLockEnabled = false,
+                chatJid = "120363000000000000@newsletter"
+            )
+        )
+        assertFalse(
+            AppShortcutManager.shouldPublishConversationNotification(
+                showPreview = true,
+                isPrivateConversation = false,
+                isAppLockEnabled = false,
+                chatJid = "status@broadcast"
+            )
+        )
+    }
 }

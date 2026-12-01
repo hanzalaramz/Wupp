@@ -101,7 +101,7 @@ data class IncomingShareData(
     val mimeType: String? = null
 )
 
-class MainActivity : FragmentActivity() {
+open class MainActivity : FragmentActivity() {
     private val pendingOpenChatJid = MutableStateFlow<String?>(null)
     private val pendingOpenChatAccountId = MutableStateFlow<String?>(null)
     private val pendingShortcutAction = MutableStateFlow<AppShortcutManager.StaticShortcutAction?>(null)

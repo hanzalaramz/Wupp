@@ -13,6 +13,8 @@ import android.graphics.Rect
 import android.graphics.RectF
 import android.graphics.Typeface
 import android.util.Log
+import androidx.core.app.Person
+import androidx.core.content.LocusIdCompat
 import androidx.core.content.pm.ShortcutInfoCompat
 import androidx.core.content.pm.ShortcutManagerCompat
 import androidx.core.graphics.drawable.IconCompat
@@ -278,6 +280,73 @@ object AppShortcutManager {
         }
     }
 
+    data class ConversationShortcutHandle(
+        val shortcutId: String,
+        val person: Person,
+        val icon: IconCompat
+    )
+
+    internal fun shouldPublishConversationNotification(
+        showPreview: Boolean,
+        isPrivateConversation: Boolean,
+        isAppLockEnabled: Boolean,
+        chatJid: String
+    ): Boolean {
+        if (!showPreview || isPrivateConversation || isAppLockEnabled) return false
+        val cleanJid = chatJid.trim()
+        if (cleanJid.isEmpty()) return false
+        if (cleanJid.endsWith("@newsletter") || cleanJid.endsWith("@broadcast") || cleanJid == "status@broadcast") {
+            return false
+        }
+        return true
+    }
+
+    /**
+     * Pushes a long-lived conversation shortcut for [chatJid] via [ShortcutManagerCompat.pushDynamicShortcut]
+     * so Android 11+ promotes the notification into the Conversations section and supports Bubbles.
+     */
+    fun pushConversationShortcut(
+        context: Context,
+        accountId: String,
+        chatJid: String,
+        chatTitle: String,
+        avatarPath: String?
+    ): ConversationShortcutHandle? {
+        val cleanJid = chatJid.trim()
+        if (cleanJid.isEmpty()) return null
+        val appCtx = context.applicationContext
+        return runCatching {
+            val shortcutId = buildChatShortcutId(accountId, cleanJid)
+            val displayName = chatTitle.trim().ifBlank { cleanJid.substringBefore("@").ifBlank { "Chat" } }
+            val icon = buildChatShortcutIcon(displayName, cleanJid, avatarPath)
+            val person = Person.Builder()
+                .setName(displayName)
+                .setKey(cleanJid)
+                .setIcon(icon)
+                .setImportant(true)
+                .build()
+            val launchIntent = Intent(appCtx, MainActivity::class.java).apply {
+                action = ACTION_SHORTCUT_OPEN_CHAT
+                putExtra("open_chat_jid", cleanJid)
+                putExtra(EXTRA_SHORTCUT_ACCOUNT_ID, accountId)
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+            }
+            val shortcut = ShortcutInfoCompat.Builder(appCtx, shortcutId)
+                .setShortLabel(formatShortLabel(displayName))
+                .setLongLabel(formatLongLabel(displayName))
+                .setIcon(icon)
+                .setPerson(person)
+                .setLocusId(LocusIdCompat(shortcutId))
+                .setIntent(launchIntent)
+                .setLongLived(true)
+                .build()
+            ShortcutManagerCompat.pushDynamicShortcut(appCtx, shortcut)
+            ConversationShortcutHandle(shortcutId = shortcutId, person = person, icon = icon)
+        }.onFailure { err ->
+            Log.w(TAG, "Failed to push conversation shortcut for $cleanJid: ${err.message}")
+        }.getOrNull()
+    }
+
     private fun buildChatShortcutInfo(
         context: Context,
         accountId: String,
@@ -293,21 +362,29 @@ object AppShortcutManager {
         }
         val shortLabel = formatShortLabel(chat.name)
         val longLabel = formatLongLabel(chat.name)
-        val icon = buildChatShortcutIcon(chat)
+        val icon = buildChatShortcutIcon(chat.name, chat.jid, chat.avatarPath)
+        val person = Person.Builder()
+            .setName(chat.name.trim().ifBlank { shortLabel })
+            .setKey(chat.jid)
+            .setIcon(icon)
+            .setImportant(true)
+            .build()
 
         return ShortcutInfoCompat.Builder(context, shortcutId)
             .setShortLabel(shortLabel)
             .setLongLabel(longLabel)
             .setIcon(icon)
+            .setPerson(person)
+            .setLocusId(LocusIdCompat(shortcutId))
             .setIntent(launchIntent)
             .setRank(rank)
             .setLongLived(true)
             .build()
     }
 
-    private fun buildChatShortcutIcon(chat: ChatEntity): IconCompat {
-        val loaded = decodeCircularAvatarBitmap(chat.avatarPath)
-        val bitmap = loaded ?: createMonogramBitmap(chat.name, chat.jid)
+    private fun buildChatShortcutIcon(name: String, jid: String, avatarPath: String?): IconCompat {
+        val loaded = decodeCircularAvatarBitmap(avatarPath)
+        val bitmap = loaded ?: createMonogramBitmap(name, jid)
         return IconCompat.createWithBitmap(bitmap)
     }
 
