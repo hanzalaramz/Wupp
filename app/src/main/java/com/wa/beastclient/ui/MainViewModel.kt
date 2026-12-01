@@ -1485,12 +1485,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.setAccountConnectionMode(appContext, androidCompanion)
                 .onSuccess { enabled ->
                     showToast(
-                        if (enabled) "Switched to Android Companion mode (QR only)"
-                        else "Switched to Standard Web mode"
+                        if (enabled) "View Once mode ready — scan QR to link"
+                        else "Switched back to standard linking"
                     )
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Unable to switch connection mode")
+                    showToast(err.message ?: "Unable to switch linking mode")
+                }
+        }
+    }
+
+    fun relinkForViewOnceMode(enableViewOnce: Boolean) {
+        viewModelScope.launch {
+            WaRealtimeService.relinkForViewOnceMode(appContext, enableViewOnce)
+                .onSuccess { enabled ->
+                    showToast(
+                        if (enabled) "Scan QR code to link as Android for View Once"
+                        else "Re-link your account in standard mode"
+                    )
+                }
+                .onFailure { err ->
+                    showToast(err.message ?: "Unable to switch View Once mode")
                 }
         }
     }

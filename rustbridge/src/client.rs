@@ -274,6 +274,15 @@ pub async fn disconnect_client(runtime: &BridgeRuntime) {
     runtime.connected.store(false, Ordering::SeqCst);
 }
 
+/// Cleanly logs out the current linked session on WhatsApp servers (bounded by a short timeout)
+/// and shuts down the active Bot so the account can re-link cleanly.
+pub async fn logout_client(runtime: &BridgeRuntime) {
+    if let Some(client) = runtime.client_arc() {
+        let _ = tokio::time::timeout(Duration::from_secs(3), client.logout()).await;
+    }
+    shutdown_client(runtime).await;
+}
+
 /// Cleanly halts the active account's Bot loop and releases SQLite handles + mode state so another
 /// account directory or connection mode can be opened cleanly inside the same process.
 pub async fn shutdown_client(runtime: &BridgeRuntime) {
@@ -405,7 +414,7 @@ pub fn get_own_jid(runtime: &BridgeRuntime) -> String {
 pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Result<String, String> {
     if runtime.is_android_companion() {
         return Err(
-            "Phone number pairing is unavailable in Android Companion mode — link with QR code"
+            "Phone number pairing is unavailable in View Once mode — link with QR code"
                 .to_string(),
         );
     }

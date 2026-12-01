@@ -34,7 +34,6 @@ import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -106,7 +105,6 @@ fun LinkDeviceScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var showAccountSwitcherSheet by remember { mutableStateOf(false) }
-    var showAndroidModeWarning by remember { mutableStateOf(false) }
 
     // 0 = QR code, 1 = Phone number (Web mode only)
     var selectedMode by rememberSaveable { mutableIntStateOf(0) }
@@ -228,99 +226,10 @@ fun LinkDeviceScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(12.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-            // Per-account connection mode selector (locked once paired)
+            // Clean segmented pill control (QR code vs Phone number — standard linking by default)
             val segBorder = if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.divider
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(WuppRadius.Large))
-                    .background(colors.elevatedBar)
-                    .border(0.65.dp, segBorder, RoundedCornerShape(WuppRadius.Large))
-                    .padding(4.dp),
-                horizontalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                val connModes = listOf(
-                    false to "Standard (Web)",
-                    true to "Android (Exp)"
-                )
-                connModes.forEach { (wantAndroid, label) ->
-                    val active = isAndroidMode == wantAndroid
-                    Row(
-                        modifier = Modifier
-                            .weight(1f)
-                            .clip(RoundedCornerShape(WuppRadius.Medium))
-                            .background(
-                                if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
-                                else Color.Transparent
-                            )
-                            .clickable(enabled = !isSwitchingAccount) {
-                                if (wantAndroid && !isAndroidMode) {
-                                    showAndroidModeWarning = true
-                                } else if (!wantAndroid && isAndroidMode) {
-                                    onSelectAndroidCompanion(false)
-                                }
-                            }
-                            .padding(vertical = 8.dp),
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Text(
-                            text = label,
-                            color = if (active) colors.accentGreen else colors.textSecondary,
-                            fontSize = WuppTextSize.BodySmall,
-                            fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
-                            maxLines = 1
-                        )
-                    }
-                }
-            }
-
-            if (showAndroidModeWarning) {
-                AlertDialog(
-                    onDismissRequest = { showAndroidModeWarning = false },
-                    containerColor = colors.elevatedBar,
-                    title = {
-                        Text(
-                            text = "Switch to Android Mode (Experimental)?",
-                            color = colors.textPrimary,
-                            fontSize = WuppTextSize.Title,
-                            fontWeight = FontWeight.SemiBold
-                        )
-                    },
-                    text = {
-                        Text(
-                            text = "Android Companion connects directly like a linked Android device and receives View Once media natively.\n\n" +
-                                "• QR-code linking only (phone-number linking is disabled).\n" +
-                                "• Locked to this account once linked (unlink or add another account to switch back).\n" +
-                                "• Experimental mode can carry higher WhatsApp account-flag risk than Standard Web.",
-                            color = colors.textSecondary,
-                            fontSize = WuppTextSize.BodySmall,
-                            lineHeight = 19.sp
-                        )
-                    },
-                    confirmButton = {
-                        TextButton(
-                            onClick = {
-                                showAndroidModeWarning = false
-                                onSelectAndroidCompanion(true)
-                            }
-                        ) {
-                            Text("Use Android Mode", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showAndroidModeWarning = false }) {
-                            Text("Keep Standard Web", color = colors.textSecondary)
-                        }
-                    }
-                )
-            }
-
-            Spacer(modifier = Modifier.height(12.dp))
-
-            // Clean segmented pill control (QR code vs Phone number — Web mode only)
             if (!isAndroidMode) {
                 Row(
                     modifier = Modifier
@@ -368,30 +277,46 @@ fun LinkDeviceScreen(
                     }
                 }
             } else {
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(RoundedCornerShape(WuppRadius.Large))
-                        .background(colors.elevatedBar)
-                        .border(0.65.dp, segBorder, RoundedCornerShape(WuppRadius.Large))
-                        .padding(vertical = 10.dp),
-                    horizontalArrangement = Arrangement.Center,
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.QrCode2,
-                        contentDescription = null,
-                        tint = colors.accentGreen,
-                        modifier = Modifier.size(17.dp)
-                    )
-                    Spacer(modifier = Modifier.width(6.dp))
-                    Text(
-                        text = "${stringResource(R.string.link_mode_qr)} · Android Companion",
-                        color = colors.accentGreen,
-                        fontSize = WuppTextSize.Body,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(WuppRadius.Large))
+                            .background(colors.elevatedBar)
+                            .border(0.65.dp, segBorder, RoundedCornerShape(WuppRadius.Large))
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.QrCode2,
+                            contentDescription = null,
+                            tint = colors.accentGreen,
+                            modifier = Modifier.size(17.dp)
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = "View Once Mode · Scan QR to link as Android",
+                            color = colors.accentGreen,
+                            fontSize = WuppTextSize.BodySmall,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                    TextButton(
+                        enabled = !isSwitchingAccount,
+                        onClick = { onSelectAndroidCompanion(false) }
+                    ) {
+                        Text(
+                            text = "Cancel and use standard linking",
+                            color = colors.textSecondary,
+                            fontSize = WuppTextSize.Label
+                        )
+                    }
                 }
             }
 

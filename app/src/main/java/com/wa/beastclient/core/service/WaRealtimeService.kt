@@ -711,6 +711,11 @@ class WaRealtimeService : Service() {
         }
     }
 
+    internal fun startFreshBridgeAfterRelink() {
+        promoteForeground("Waiting to link WhatsApp")
+        initializeGoBridge()
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RECONNECT -> serviceScope.launch {
@@ -3429,6 +3434,102 @@ class WaRealtimeService : Service() {
                 }
                 instance?.reinitBridgeForConfigChange()
                 androidCompanion
+            }
+        }
+
+        /**
+         * Cleanly logs out the current linked session, clears only the Rust protocol session DB
+         * (preserving local chats and Media Vault), toggles View Once (Android) vs. Standard mode,
+         * and starts a fresh bridge session so the Link QR screen opens immediately.
+         */
+        suspend fun relinkForViewOnceMode(
+            context: Context,
+            enableViewOnce: Boolean
+        ): Result<Boolean> = withContext(Dispatchers.IO) {
+            val appCtx = context.applicationContext
+            if (!accountSwitchInFlight.compareAndSet(false, true)) {
+                return@withContext Result.failure(IllegalStateException("Another session change is already in progress"))
+            }
+            try {
+                try {
+                    Whatsbridge.logoutClient()
+                } catch (_: UnsatisfiedLinkError) {
+                    runCatching { Whatsbridge.shutdownClient() }
+                        .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+                } catch (err: Throwable) {
+                    Log.w(TAG, "logoutClient warning during View Once relink: ${err.message}")
+                    runCatching { Whatsbridge.shutdownClient() }
+                }
+
+                instance?.clearSessionCachesBeforeSwitch()
+                terminalSyncHalted = false
+                rateLimitedUntilElapsedMs = 0L
+                _downloadingMediaIds.value = emptySet()
+                _failedMediaIds.value = emptyMap()
+                AccountManager.clearActiveIdentity(appCtx)
+
+                val dataRoot = AccountManager.dataDir(appCtx)
+                dataRoot.mkdirs()
+                listOf("wa_rust.db", "wa_rust.db-wal", "wa_rust.db-shm").forEach { name ->
+                    runCatching {
+                        val f = File(dataRoot, name)
+                        if (f.exists()) f.delete()
+                    }
+                }
+
+                val cfgFile = File(dataRoot, "android_companion_mode.json")
+                if (enableViewOnce) {
+                    val (liveMcc, liveMnc) = readSimMccMnc(appCtx)
+                    val locale = java.util.Locale.getDefault()
+                    val json = JSONObject().apply {
+                        put("enabled", true)
+                        put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
+                        put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
+                        put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
+                        put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
+                        put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+                        put("phoneId", UUID.randomUUID().toString())
+                        put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
+                        put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
+                        put("mcc", liveMcc)
+                        put("mnc", liveMnc)
+                    }
+                    cfgFile.writeText(json.toString(2))
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "ViewOnceMode",
+                        "[DIAG] Enabled View Once mode — cleared session for Android QR re-link"
+                    )
+                } else {
+                    if (cfgFile.exists()) {
+                        cfgFile.delete()
+                    }
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "ViewOnceMode",
+                        "[DIAG] Disabled View Once mode — cleared session for standard re-link"
+                    )
+                }
+
+                _bridgeStatus.value = BridgeStatus(
+                    engineReady = false,
+                    isLoggedIn = false,
+                    connectionState = "INITIALIZING",
+                    isAndroidCompanion = enableViewOnce
+                )
+
+                val svc = instance
+                if (svc != null) {
+                    svc.startFreshBridgeAfterRelink()
+                } else {
+                    ensureStarted(appCtx)
+                }
+                Result.success(enableViewOnce)
+            } catch (t: Throwable) {
+                Log.e(TAG, "relinkForViewOnceMode failed", t)
+                Result.failure(t)
+            } finally {
+                accountSwitchInFlight.set(false)
             }
         }
 

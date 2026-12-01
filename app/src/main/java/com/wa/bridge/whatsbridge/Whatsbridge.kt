@@ -132,6 +132,9 @@ object Whatsbridge {
     fun shutdownClient() = nativeShutdownClient()
 
     @JvmStatic
+    fun logoutClient() = nativeLogoutClient()
+
+    @JvmStatic
     fun resetSocket() = nativeResetSocket()
 
     @JvmStatic
@@ -476,6 +479,7 @@ object Whatsbridge {
     private external fun nativeConnectClient()
     private external fun nativeDisconnectClient()
     private external fun nativeShutdownClient()
+    private external fun nativeLogoutClient()
     private external fun nativeResetSocket()
     private external fun nativeIsLoggedIn(): Boolean
     private external fun nativeIsConnected(): Boolean

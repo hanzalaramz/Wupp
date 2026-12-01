@@ -5859,6 +5859,7 @@ private fun ToolsVaultTab(
     var showAccountSwitcherSheet by remember { mutableStateOf(false) }
     var showProfileEditorDialog by remember { mutableStateOf(false) }
     var showDiagnosticsLogsDialog by rememberSaveable { mutableStateOf(false) }
+    var pendingViewOnceModeToggle by remember { mutableStateOf<Boolean?>(null) }
     var settingsBackupMode by rememberSaveable { mutableStateOf<SettingsBackupMode?>(null) }
     LaunchedEffect(editProfileRequestNonce) {
         if (editProfileRequestNonce > 0) {
@@ -6488,6 +6489,21 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(antiDeleteEnabled = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = Icons.Rounded.Visibility,
+                            title = "View Once Media",
+                            checked = bridgeStatus.isAndroidCompanion,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = "View Once Media" to
+                                    "Receives, opens, and saves View Once photos, videos, and voice notes. Turning this on or off requires re-linking your account."
+                            },
+                            onCheckedChange = { wantEnabled ->
+                                if (wantEnabled != bridgeStatus.isAndroidCompanion) {
+                                    pendingViewOnceModeToggle = wantEnabled
+                                }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
@@ -7393,13 +7409,13 @@ private fun ToolsVaultTab(
                             subtitle = if (hasPendingCrash) {
                                 "Crash report available — save or share with developers"
                             } else if (bridgeStatus.isAndroidCompanion) {
-                                "Linked in Android Companion mode · Save logs or adjust version"
+                                "View Once mode active · Save logs or adjust version"
                             } else {
                                 "Save or share app and runtime log files"
                             },
                             badgeText = when {
                                 hasPendingCrash -> "Crash Log"
-                                bridgeStatus.isAndroidCompanion -> "Android Mode"
+                                bridgeStatus.isAndroidCompanion -> "View Once"
                                 else -> null
                             },
                             position = ExpressiveSegmentPosition.MIDDLE,
@@ -7621,6 +7637,57 @@ private fun ToolsVaultTab(
     if (showDiagnosticsLogsDialog) {
         DiagnosticsLogsDialog(
             onDismiss = { showDiagnosticsLogsDialog = false }
+        )
+    }
+
+    pendingViewOnceModeToggle?.let { enableViewOnce ->
+        AlertDialog(
+            onDismissRequest = { pendingViewOnceModeToggle = null },
+            containerColor = colors.elevatedBar,
+            title = {
+                Text(
+                    text = if (enableViewOnce) "Enable View Once Media?" else "Turn Off View Once Media?",
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Text(
+                    text = if (enableViewOnce) {
+                        "To receive and save View Once photos, videos, and voice notes, you need to re-link your account as an Android device.\n\n" +
+                            "• Wupp will sign out this session and take you straight to the QR code screen.\n" +
+                            "• Re-linking uses QR code only (phone number linking is off in this mode).\n" +
+                            "• Your local chats and saved media stay on this phone.\n" +
+                            "• Experimental: linking as Android can carry higher WhatsApp account-flag risk than standard linking."
+                    } else {
+                        "Turning off View Once Media switches Wupp back to standard linking.\n\n" +
+                            "• Wupp will sign out this session and take you to the Link screen to re-link.\n" +
+                            "• Both QR code and phone number linking will work again."
+                    },
+                    color = colors.textSecondary,
+                    fontSize = WuppTextSize.BodySmall,
+                    lineHeight = 19.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingViewOnceModeToggle = null
+                        viewModel.relinkForViewOnceMode(enableViewOnce)
+                    }
+                ) {
+                    Text(
+                        text = if (enableViewOnce) "Re-link as Android" else "Re-link as Standard",
+                        color = colors.brightGreen,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingViewOnceModeToggle = null }) {
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
+                }
+            }
         )
     }
 

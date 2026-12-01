@@ -179,7 +179,7 @@ fun DiagnosticsLogsDialog(
                             value = expVersionInput,
                             onValueChange = { expVersionInput = it },
                             singleLine = true,
-                            label = { Text("Android version (Exp)", fontSize = WuppTextSize.Caption) },
+                            label = { Text("View Once app version", fontSize = WuppTextSize.Caption) },
                             placeholder = { Text("2.26.47.72", fontSize = WuppTextSize.BodySmall) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             colors = OutlinedTextFieldDefaults.colors(
