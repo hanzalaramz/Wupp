@@ -123,6 +123,7 @@ data class GlobalStealthConfig(
     val ghostPresence: Boolean = true,
     val ghostOutboundGuardPrompt: Boolean = false,
     val hideReadReceipts: Boolean = false,
+    val blueTicksAfterReply: Boolean = false,
     val hidePlayedReceipts: Boolean = true,
     val hideTypingRecording: Boolean = true,
     val antiDeleteEnabled: Boolean = true,
@@ -223,6 +224,7 @@ object StealthMatrixManager {
     private const val PREFS_NAME = "wa_stealth_prefs"
     private const val KEY_GHOST_PRESENCE = "ghost_presence"
     private const val KEY_HIDE_READ = "hide_read_receipts"
+    private const val KEY_BLUE_TICKS_AFTER_REPLY = "blue_ticks_after_reply"
     private const val KEY_HIDE_PLAYED = "hide_played_receipts"
     private const val KEY_HIDE_TYPING = "hide_typing_recording"
     private const val KEY_ANTI_DELETE = "anti_delete_enabled"
@@ -355,6 +357,7 @@ object StealthMatrixManager {
         GlobalStealthConfig(
             ghostPresence = prefs.getBoolean(KEY_GHOST_PRESENCE, true),
             hideReadReceipts = prefs.getBoolean(KEY_HIDE_READ, false),
+            blueTicksAfterReply = prefs.getBoolean(KEY_BLUE_TICKS_AFTER_REPLY, false),
             hidePlayedReceipts = prefs.getBoolean(KEY_HIDE_PLAYED, true),
             hideTypingRecording = prefs.getBoolean(KEY_HIDE_TYPING, true),
             antiDeleteEnabled = prefs.getBoolean(KEY_ANTI_DELETE, true),
@@ -443,6 +446,7 @@ object StealthMatrixManager {
             editor
                 .putBoolean(KEY_GHOST_PRESENCE, updated.ghostPresence)
                 .putBoolean(KEY_HIDE_READ, updated.hideReadReceipts)
+                .putBoolean(KEY_BLUE_TICKS_AFTER_REPLY, updated.blueTicksAfterReply)
                 .putBoolean(KEY_HIDE_PLAYED, updated.hidePlayedReceipts)
                 .putBoolean(KEY_HIDE_TYPING, updated.hideTypingRecording)
                 .putBoolean(KEY_ANTI_DELETE, updated.antiDeleteEnabled)
@@ -1043,11 +1047,28 @@ object StealthMatrixManager {
             )
         }
         return EffectiveChatPrivacy(
-            sendReadReceipts = !cfg.hideReadReceipts,
+            sendReadReceipts = !cfg.hideReadReceipts && !cfg.blueTicksAfterReply,
             sendPlayedReceipts = !cfg.hidePlayedReceipts,
             sendChatPresence = !cfg.hideTypingRecording,
             hasCustomOverride = false
         )
+    }
+
+    /**
+     * Returns true when an outbound reply/message should first flush unread incoming
+     * read receipts ("blue ticks after reply") for [chatJid].
+     */
+    fun shouldSendBlueTicksOnReply(
+        blueTicksAfterReply: Boolean,
+        offlineMode: Boolean,
+        chatJid: String,
+        ownJid: String,
+        effectiveSendReadReceipts: Boolean
+    ): Boolean {
+        if (!blueTicksAfterReply || offlineMode) return false
+        if (chatJid.isBlank() || chatJid.endsWith("@newsletter") || chatJid == "status@broadcast") return false
+        if (isSelfChatJid(chatJid, ownJid)) return false
+        return !effectiveSendReadReceipts
     }
 
     /** Normalizes the account's own JID into a direct-message chat JID (`<phone>@s.whatsapp.net`). */

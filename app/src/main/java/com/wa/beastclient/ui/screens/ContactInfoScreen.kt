@@ -430,7 +430,7 @@ fun ContactInfoScreen(
     val effectivePrivacy by viewModel.observeEffectivePrivacy(chatJid)
         .collectAsState(
             initial = com.wa.beastclient.domain.stealth.EffectiveChatPrivacy(
-                sendReadReceipts = !stealthConfig.hideReadReceipts,
+                sendReadReceipts = !stealthConfig.hideReadReceipts && !stealthConfig.blueTicksAfterReply,
                 sendPlayedReceipts = !stealthConfig.hidePlayedReceipts,
                 sendChatPresence = !stealthConfig.hideTypingRecording,
                 hasCustomOverride = false

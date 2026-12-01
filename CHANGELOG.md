@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Added **Blue Ticks After Reply** under Privacy & Stealth so opening a chat keeps messages unread until you send a reply or reaction.
+- Refined the Settings screen with color-coded section icons, category subtitles, and a clean back header instead of the top section-switcher bar.
+
 ### 🛠️ Fixes
 - The emoji and sticker panel opens at your keyboard's height again instead of shrinking to a short strip, and Recent stickers now show only stickers you sent, each one once.
 - Hiding the **You** tab now sticks: opening Settings from the home menu shows Settings on its own screen instead of turning the tab back on (#335).

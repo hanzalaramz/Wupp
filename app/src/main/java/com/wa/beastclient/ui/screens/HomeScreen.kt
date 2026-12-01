@@ -97,6 +97,7 @@ import androidx.compose.material.icons.rounded.Collections
 import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material.icons.rounded.Dialpad
+import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.EmojiEmotions
 import androidx.compose.material.icons.rounded.ExpandLess
@@ -5741,16 +5742,18 @@ private fun CommunityAvatarBox(
 
 private enum class SettingsCategory(
     val label: String,
-    val icon: ImageVector
+    val subtitle: String,
+    val icon: ImageVector,
+    val tintColor: Color? = null
 ) {
-    ALL("All settings", Icons.Rounded.Tune),
-    ACCOUNT("Account", Icons.Rounded.ManageAccounts),
-    PRIVACY("Privacy", Icons.Rounded.VisibilityOff),
-    CALLS("Calls", Icons.Rounded.Call),
-    MEDIA("Media & storage", Icons.Rounded.CloudDownload),
-    APPEARANCE("Appearance", Icons.Rounded.Palette),
-    ALERTS("Notifications", Icons.Rounded.Notifications),
-    UPDATES("Help & updates", Icons.Rounded.SystemUpdate)
+    ALL("All settings", "", Icons.Rounded.Tune),
+    ACCOUNT("Account", "Profile, linked device, WhatsApp privacy", Icons.Rounded.ManageAccounts),
+    PRIVACY("Privacy", "Ghost mode, blue ticks, app lock", Icons.Rounded.Shield, Color(0xFF38BDF8)),
+    CALLS("Calls", "VoIP backend, anti-call, recording", Icons.Rounded.Call, Color(0xFF10B981)),
+    MEDIA("Media & storage", "Auto-download, vaults, stickers", Icons.Rounded.Collections, Color(0xFFF59E0B)),
+    APPEARANCE("Appearance", "Themes, wallpaper, navigation bar", Icons.Rounded.Palette, Color(0xFFA855F7)),
+    ALERTS("Notifications", "Alerts, previews, vibration", Icons.Rounded.Notifications, Color(0xFFEC4899)),
+    UPDATES("Help & updates", "App updates, feedback, diagnostics", Icons.Rounded.SystemUpdate, Color(0xFF06B6D4))
 }
 
 @Composable
@@ -5889,8 +5892,13 @@ private fun ToolsVaultTab(
         isSearching || selectedCategory == cat
 
     val privacyDotActive = stealth.offlineMode || stealth.ghostPresence || stealth.hideReadReceipts ||
-        stealth.hideChatContactNames || stealth.hideChatProfilePictures
+        stealth.blueTicksAfterReply || stealth.hideChatContactNames || stealth.hideChatProfilePictures
     val updatesDotActive = updateState is UpdateUiState.UpdateAvailable || updateState is UpdateUiState.ReadyToInstall
+
+    BackHandler(enabled = isTabActive && selectedCategory != SettingsCategory.ALL && !isSearching) {
+        selectedCategory = SettingsCategory.ALL
+        tabScope.launch { listState.scrollToItem(0) }
+    }
 
     Column(modifier = Modifier.fillMaxSize()) {
         Column(
@@ -5899,13 +5907,62 @@ private fun ToolsVaultTab(
                 .padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 6.dp),
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
-            Text(
-                text = stringResource(R.string.nav_settings),
-                color = colors.textPrimary,
-                fontSize = WuppTextSize.DisplayLarge,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = (-0.6).sp
-            )
+            if (!isSearching && selectedCategory != SettingsCategory.ALL) {
+                val sectionTint = selectedCategory.tintColor ?: colors.accentGreen
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .size(36.dp)
+                            .clip(CircleShape)
+                            .background(colors.elevatedBar.copy(alpha = if (colors.isDark) 0.9f else 0.98f))
+                            .clickable {
+                                selectedCategory = SettingsCategory.ALL
+                                tabScope.launch { listState.scrollToItem(0) }
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                            contentDescription = "Back to all settings",
+                            tint = colors.textPrimary,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(34.dp)
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
+                            .background(sectionTint.copy(alpha = 0.16f)),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = selectedCategory.icon,
+                            contentDescription = null,
+                            tint = sectionTint,
+                            modifier = Modifier.size(19.dp)
+                        )
+                    }
+                    Text(
+                        text = selectedCategory.label,
+                        color = colors.textPrimary,
+                        fontSize = WuppTextSize.Display,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = (-0.4).sp
+                    )
+                }
+            } else {
+                Text(
+                    text = stringResource(R.string.nav_settings),
+                    color = colors.textPrimary,
+                    fontSize = WuppTextSize.DisplayLarge,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.6).sp
+                )
+            }
             val searchShape = CircleShape
             Surface(
                 shape = searchShape,
@@ -5974,65 +6031,6 @@ private fun ToolsVaultTab(
                 }
             }
 
-            if (!isSearching && selectedCategory != SettingsCategory.ALL) {
-                LazyRow(
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(end = 4.dp)
-                ) {
-                    items(SettingsCategory.entries) { category ->
-                        val selected = selectedCategory == category
-                        val showDot = when (category) {
-                            SettingsCategory.PRIVACY -> privacyDotActive
-                            SettingsCategory.UPDATES -> updatesDotActive
-                            else -> false
-                        }
-                        val pillShape = CircleShape
-                        Row(
-                            modifier = Modifier
-                                .clip(pillShape)
-                                .height(36.dp)
-                                .background(
-                                    if (selected) colors.accentGreen.copy(alpha = 0.18f)
-                                    else colors.elevatedBar.copy(alpha = if (colors.isDark) 0.90f else 0.97f)
-                                )
-                                .border(
-                                    width = if (selected) 1.dp else 0.6.dp,
-                                    color = if (selected) colors.accentGreen.copy(alpha = 0.65f)
-                                    else if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.divider,
-                                    shape = pillShape
-                                )
-                                .clickable {
-                                    selectedCategory = category
-                                    tabScope.launch { listState.scrollToItem(0) }
-                                }
-                                .padding(horizontal = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(
-                                imageVector = category.icon,
-                                contentDescription = null,
-                                tint = if (selected) colors.accentGreen else colors.textSecondary,
-                                modifier = Modifier.size(15.dp)
-                            )
-                            Text(
-                                text = category.label,
-                                color = if (selected) colors.textPrimary else colors.textSecondary,
-                                fontSize = WuppTextSize.BodySmall,
-                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
-                            )
-                            if (showDot) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(6.dp)
-                                        .clip(CircleShape)
-                                        .background(colors.accentGreen)
-                                )
-                            }
-                        }
-                    }
-                }
-            }
         }
 
         val showAccountSection = showCategory(SettingsCategory.ACCOUNT) && (
@@ -6044,7 +6042,7 @@ private fun ToolsVaultTab(
         val showPrivacySection = showCategory(SettingsCategory.PRIVACY) && (
             matchesSearch("offline mode", "pause sync", "disconnect") ||
                 matchesSearch("ghost mode", "freeze last seen", "online", "outbound") ||
-                matchesSearch("hide read receipts", "blue ticks", "seen") ||
+                matchesSearch("hide read receipts", "blue ticks", "blue ticks after reply", "after reply", "seen") ||
                 matchesSearch("hide played receipts", "voice notes", "audio") ||
                 matchesSearch("hide typing", "recording") ||
                 matchesSearch("anti-delete", "deleted messages", "statuses") ||
@@ -6182,6 +6180,7 @@ private fun ToolsVaultTab(
                                     SettingsCategory.UPDATES -> updatesDotActive
                                     else -> false
                                 }
+                                val itemTint = category.tintColor ?: colors.accentGreen
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -6189,37 +6188,47 @@ private fun ToolsVaultTab(
                                             selectedCategory = category
                                             tabScope.launch { listState.scrollToItem(0) }
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                                        .padding(horizontal = 16.dp, vertical = 13.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Box(
                                         modifier = Modifier
-                                            .size(34.dp)
+                                            .size(40.dp)
                                             .clip(RoundedCornerShape(WuppRadius.Medium))
-                                            .background(colors.accentGreen.copy(alpha = 0.14f)),
+                                            .background(itemTint.copy(alpha = 0.15f)),
                                         contentAlignment = Alignment.Center
                                     ) {
                                         Icon(
                                             imageVector = category.icon,
                                             contentDescription = null,
-                                            tint = colors.accentGreen,
-                                            modifier = Modifier.size(19.dp)
+                                            tint = itemTint,
+                                            modifier = Modifier.size(21.dp)
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(14.dp))
-                                    Text(
-                                        text = category.label,
-                                        color = colors.textPrimary,
-                                        fontSize = WuppTextSize.Title,
-                                        fontWeight = FontWeight.Medium,
-                                        modifier = Modifier.weight(1f)
-                                    )
+                                    Column(modifier = Modifier.weight(1f)) {
+                                        Text(
+                                            text = category.label,
+                                            color = colors.textPrimary,
+                                            fontSize = WuppTextSize.Title,
+                                            fontWeight = FontWeight.SemiBold
+                                        )
+                                        if (category.subtitle.isNotBlank()) {
+                                            Text(
+                                                text = category.subtitle,
+                                                color = colors.textSecondary,
+                                                fontSize = WuppTextSize.BodySmall,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
+                                        }
+                                    }
                                     if (showDot) {
                                         Box(
                                             modifier = Modifier
                                                 .size(8.dp)
                                                 .clip(CircleShape)
-                                                .background(colors.accentGreen)
+                                                .background(itemTint)
                                         )
                                         Spacer(modifier = Modifier.width(8.dp))
                                     }
@@ -6234,7 +6243,7 @@ private fun ToolsVaultTab(
                                     HorizontalDivider(
                                         color = dividerColor,
                                         thickness = 0.6.dp,
-                                        modifier = Modifier.padding(start = 64.dp)
+                                        modifier = Modifier.padding(start = 70.dp)
                                     )
                                 }
                             }
@@ -6387,6 +6396,19 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hideReadReceipts = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = Icons.Rounded.DoneAll,
+                            title = "Blue Ticks After Reply",
+                            checked = stealth.blueTicksAfterReply,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = "Blue Ticks After Reply" to
+                                    "Keep received messages unread when opening a chat, and automatically send blue ticks right when you reply."
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(blueTicksAfterReply = it) }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(

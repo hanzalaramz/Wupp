@@ -4405,6 +4405,7 @@ class WaRealtimeService : Service() {
                 val mentionsCsv = mentionSet.joinToString(",")
 
                 val ownJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" }
+                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
                 val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
                     Whatsbridge.sendTextMessage(
                         effectiveChatJid,
@@ -4475,6 +4476,7 @@ class WaRealtimeService : Service() {
                     error("ERROR_463_GUARD: First message to unsaved contact blocked to protect companion Error 463 ban. Confirm cold-start send first.")
                 }
                 val ownJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" }
+                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
                 val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
                     Whatsbridge.sendContactMessage(
                         effectiveChatJid,
@@ -4548,6 +4550,7 @@ class WaRealtimeService : Service() {
                 val ownJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" }
                 val cleanName = name.trim()
                 val cleanAddr = address.trim()
+                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
                 val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
                     Whatsbridge.sendLocationMessage(
                         effectiveChatJid,
@@ -4922,6 +4925,7 @@ class WaRealtimeService : Service() {
                     prepared.mimeType
                 }
 
+                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
                 val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
                     Whatsbridge.sendMediaMessage(
                         effectiveChatJid,
@@ -5110,6 +5114,38 @@ class WaRealtimeService : Service() {
             isOwnOrSystemSender: Boolean,
             isLoggedIn: Boolean
         ): Boolean = !isAlreadyViewed && !offlineMode && !isOwnOrSystemSender && isLoggedIn
+
+        private suspend fun markChatReadBeforeOutboundReplyIfNeeded(
+            dao: WaDao,
+            chatJid: String
+        ) {
+            val cfg = StealthMatrixManager.config.value
+            val privacy = StealthMatrixManager.getEffectivePrivacy(dao, chatJid)
+            if (!StealthMatrixManager.shouldSendBlueTicksOnReply(
+                    blueTicksAfterReply = cfg.blueTicksAfterReply,
+                    offlineMode = cfg.offlineMode,
+                    chatJid = chatJid,
+                    ownJid = _bridgeStatus.value.ownJid,
+                    effectiveSendReadReceipts = privacy.sendReadReceipts
+                )
+            ) {
+                return
+            }
+            val unreadTuples = dao.getUnreadIncomingTuples(chatJid)
+            if (unreadTuples.isEmpty()) return
+            dao.markIncomingLocallyRead(chatJid)
+            dao.clearLocalUnread(chatJid)
+            UnreadMentionManager.clearChatMentions(chatJid)
+            if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                val isGroup = chatJid.endsWith("@g.us")
+                unreadTuples.groupBy { if (isGroup) it.senderJid else "" }.forEach { (sender, list) ->
+                    val idsCsv = list.joinToString(",") { it.id }
+                    Log.i(TAG, "blueTicksAfterReply($chatJid): sending MarkRead for ${list.size} msgs before reply (sender=$sender)")
+                    runCatching { Whatsbridge.markReadManual(chatJid, sender, idsCsv) }
+                        .onFailure { Log.w(TAG, "blueTicksAfterReply markReadManual failed for $chatJid: ${it.message}") }
+                }
+            }
+        }
 
         suspend fun markChatReadExplicitly(
             context: Context,
@@ -5342,6 +5378,7 @@ class WaRealtimeService : Service() {
                     )
                 }
                 if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false) && !isChannel) {
+                    markChatReadBeforeOutboundReplyIfNeeded(dao, chatJid)
                     Whatsbridge::class.java
                         .getMethod(
                             "sendReaction",
