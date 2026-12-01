@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### 🛠️ Fixes
+- If WhatsApp won't let your account start group calls from a linked device, Wupp now says so clearly and waits 4 hours before trying again (#307).
+
 ## [0.4.4-pre.2] - 2026-12-01
 
 ### ✨ Features

@@ -142,6 +142,31 @@ fun isColdCallBlocked(
     isGroup: Boolean
 ): Boolean = !isGroup && !isSavedContact && messageCount <= 0
 
+/** How long Wupp waits before asking WhatsApp to start a group call again after error 427 (#307). */
+internal const val GROUP_CALL_REFUSED_COOLDOWN_MS = 4L * 60 * 60 * 1000
+
+internal const val GROUP_CALL_NOT_ALLOWED_MESSAGE =
+    "WhatsApp doesn't let this account start group calls from a linked device yet. Start the call from your phone."
+
+/**
+ * True when WhatsApp refused a group call offer with error 427, which it sends when group
+ * calling from a linked device is not enabled for the account.
+ */
+internal fun isGroupCallNotAllowedError(message: String?): Boolean =
+    message != null && GROUP_CALL_427_PATTERN.containsMatchIn(message)
+
+private val GROUP_CALL_427_PATTERN = Regex("""rejected with error 427\b""", RegexOption.IGNORE_CASE)
+
+/**
+ * True while a 427 refusal at [refusedAtMs] is recent enough that Wupp should not send another
+ * group call offer. A clock that moved backwards ends the wait instead of stretching it.
+ */
+internal fun isGroupCallCooldownActive(refusedAtMs: Long, nowMs: Long): Boolean {
+    if (refusedAtMs <= 0L) return false
+    val elapsed = nowMs - refusedAtMs
+    return elapsed in 0 until GROUP_CALL_REFUSED_COOLDOWN_MS
+}
+
 /**
  * Returns true for non-callable system/AI endpoints (Meta AI bot, newsletters, status).
  */

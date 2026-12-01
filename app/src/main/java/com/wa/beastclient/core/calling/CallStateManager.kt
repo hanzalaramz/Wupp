@@ -12,6 +12,7 @@ import androidx.core.content.ContextCompat
 import com.wa.beastclient.core.logging.AppLogManager
 import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.data.media.EagerMediaVault
+import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.stealth.CallBackendMode
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
@@ -36,6 +37,8 @@ import kotlinx.coroutines.launch
  */
 object CallStateManager {
     private const val TAG = "CallStateManager"
+    private const val CALL_PREFS_NAME = "wupp_call_state"
+    private const val KEY_GROUP_CALL_REFUSED_AT = "group_call_refused_at"
 
     private val mainScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val ioScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -120,6 +123,13 @@ object CallStateManager {
 
         if (!isCallStartAllowed(_uiState.value.phase)) {
             launchCallActivity(ctx)
+            return
+        }
+
+        val groupCall = isGroup || peerJid.trim().endsWith("@g.us")
+        // After WhatsApp refuses a group call with 427, don't ask again for a while (#307).
+        if (groupCall && isGroupCallCooldownActive(groupCallRefusedAt(ctx), System.currentTimeMillis())) {
+            Toast.makeText(ctx, GROUP_CALL_NOT_ALLOWED_MESSAGE, Toast.LENGTH_LONG).show()
             return
         }
 
@@ -223,8 +233,13 @@ object CallStateManager {
             }.onFailure { err ->
                 Log.w(TAG, "startOutgoingCall failed: ${err.message}", err)
                 AppLogManager.log("WARN", TAG, "startOutgoingCall failed: ${err.message}", err)
+                val notAllowed = groupCall && isGroupCallNotAllowedError(err.message)
+                if (notAllowed) markGroupCallRefused(ctx, System.currentTimeMillis())
                 mainScope.launch {
-                    failCall(err.message?.ifBlank { null } ?: "Couldn't place call")
+                    failCall(
+                        if (notAllowed) GROUP_CALL_NOT_ALLOWED_MESSAGE
+                        else err.message?.ifBlank { null } ?: "Couldn't place call"
+                    )
                 }
             }
         }
@@ -1010,6 +1025,15 @@ object CallStateManager {
         runCatching { videoPipeline?.stop() }
         videoPipeline = null
         lastCaptureBuffer = null
+    }
+
+    private fun callPrefs(ctx: Context) = AccountManager.getScopedPreferences(ctx, CALL_PREFS_NAME)
+
+    private fun groupCallRefusedAt(ctx: Context): Long =
+        callPrefs(ctx).getLong(KEY_GROUP_CALL_REFUSED_AT, 0L)
+
+    private fun markGroupCallRefused(ctx: Context, nowMs: Long) {
+        callPrefs(ctx).edit().putLong(KEY_GROUP_CALL_REFUSED_AT, nowMs).apply()
     }
 
     private fun failCall(reason: String) {
