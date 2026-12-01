@@ -1,5 +1,7 @@
 package com.wa.beastclient
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
@@ -201,16 +203,16 @@ class MainActivity : FragmentActivity() {
                         AlertDialog(
                             onDismissRequest = { finish() },
                             containerColor = colors.elevatedBar,
-                            title = { Text("Unsupported Architecture", color = colors.textPrimary) },
+                            title = { Text(appString(R.string.main_unsupported_architecture), color = colors.textPrimary) },
                             text = {
                                 Text(
-                                    "This device runs a 32-bit CPU (armeabi-v7a). Wupp requires a 64-bit device (arm64-v8a) to load its native engine.",
+                                    appString(R.string.main_this_device_runs_a_32_bit),
                                     color = colors.textSecondary
                                 )
                             },
                             confirmButton = {
                                 TextButton(onClick = { finish() }) {
-                                    Text("Exit", color = colors.accentGreen)
+                                    Text(appString(R.string.main_exit), color = colors.accentGreen)
                                 }
                             }
                         )
@@ -361,7 +363,7 @@ class MainActivity : FragmentActivity() {
                     if (hidden) {
                         android.widget.Toast.makeText(
                             this@MainActivity,
-                            "Unlock locked chats to open this conversation",
+                            appString(R.string.main_unlock_locked_chats_to_open_this),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
                     }

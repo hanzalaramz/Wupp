@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.EaseOut
@@ -629,12 +631,12 @@ fun WuppGlassNavBar(
     separateGroupsAndChats: Boolean = false,
     unreadGroupsCount: Int = 0,
     separateChannelsTab: Boolean = false,
-    chatsLabel: String = "Chats",
-    groupsLabel: String = "Groups",
-    updatesLabel: String = "Updates",
-    channelsLabel: String = "Channels",
-    communitiesLabel: String = "Community",
-    callsLabel: String = "Calls",
+    chatsLabel: String = appString(R.string.nav_chats),
+    groupsLabel: String = appString(R.string.nav_groups),
+    updatesLabel: String = appString(R.string.nav_updates),
+    channelsLabel: String = appString(R.string.nav_channels),
+    communitiesLabel: String = appString(R.string.glass_chrome_community),
+    callsLabel: String = appString(R.string.nav_calls),
     youLabel: String = "You",
     trailingActionIcon: ImageVector? = null,
     trailingActionDrawableRes: Int? = null,
@@ -1194,7 +1196,7 @@ fun WuppGlassNavBar(
         if (hasTrailingOrb) {
             WuppGlassCircleButton(
                 onClick = { onTrailingActionClick?.invoke() },
-                contentDescription = trailingActionDescription.ifBlank { "Quick action" },
+                contentDescription = trailingActionDescription.ifBlank { appString(R.string.glass_chrome_quick_action) },
                 imageVector = trailingActionIcon,
                 drawableRes = trailingActionDrawableRes,
                 size = 56.dp,

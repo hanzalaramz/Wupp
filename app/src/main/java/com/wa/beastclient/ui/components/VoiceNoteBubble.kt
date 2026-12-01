@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import androidx.compose.animation.AnimatedContent
@@ -374,7 +376,7 @@ fun VoiceNoteBubble(
                             ) {
                                 VoiceNotePlaybackManager.cycleSpeed()
                             }
-                            .semantics { contentDescription = "Playback speed. Tap to change." },
+                            .semantics { contentDescription = appString(R.string.voice_note_bubble_playback_speed_tap_to_change) },
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
@@ -474,10 +476,10 @@ fun VoiceNoteBubble(
                 }
                 .semantics {
                     contentDescription = when {
-                        effectiveDownloading -> "Downloading voice message"
-                        isPlaying -> "Pause voice message"
-                        !mediaFileExists -> "Download voice message"
-                        else -> "Play voice message"
+                        effectiveDownloading -> appString(R.string.voice_note_bubble_downloading_voice_message)
+                        isPlaying -> appString(R.string.voice_note_bubble_pause_voice_message)
+                        !mediaFileExists -> appString(R.string.voice_note_bubble_download_voice_message)
+                        else -> appString(R.string.voice_note_bubble_play_voice_message)
                     }
                 },
             contentAlignment = Alignment.Center
@@ -551,7 +553,7 @@ fun VoiceNoteBubble(
                         .fillMaxWidth()
                         .height(31.dp)
                         .semantics {
-                            contentDescription = "Voice message playback position"
+                            contentDescription = appString(R.string.voice_note_bubble_voice_message_playback_position)
                             progressBarRangeInfo = ProgressBarRangeInfo(playbackFraction, 0f..1f)
                             setProgress { target ->
                                 if (mediaFileExists) {

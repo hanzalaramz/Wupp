@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -49,30 +53,31 @@ import kotlin.math.sin
 
 data class ChatWallpaperPreset(
     val id: String,
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val topColor: Color,
     val bottomColor: Color
 ) {
     val storageUri: String get() = "preset:$id"
+    val label: String get() = appString(labelRes)
 }
 
 val ChatWallpaperPresets: List<ChatWallpaperPreset> = listOf(
-    ChatWallpaperPreset("midnight_slate", "Midnight", Color(0xFF0D1520), Color(0xFF172638)),
-    ChatWallpaperPreset("deep_emerald", "Emerald", Color(0xFF071B15), Color(0xFF0F3126)),
-    ChatWallpaperPreset("obsidian", "Obsidian", Color(0xFF050507), Color(0xFF111218)),
-    ChatWallpaperPreset("ocean_teal", "Ocean", Color(0xFF081D24), Color(0xFF103744)),
-    ChatWallpaperPreset("lavender_dusk", "Dusk", Color(0xFF1A1427), Color(0xFF2B2040)),
-    ChatWallpaperPreset("warm_sand", "Sand", Color(0xFFEDE4D7), Color(0xFFDCD0BE))
+    ChatWallpaperPreset("midnight_slate", R.string.doodle_background_preset_midnight_slate, Color(0xFF0D1520), Color(0xFF172638)),
+    ChatWallpaperPreset("deep_emerald", R.string.theme_picker_emerald, Color(0xFF071B15), Color(0xFF0F3126)),
+    ChatWallpaperPreset("obsidian", R.string.doodle_background_preset_obsidian, Color(0xFF050507), Color(0xFF111218)),
+    ChatWallpaperPreset("ocean_teal", R.string.home_accent_style_ocean_label, Color(0xFF081D24), Color(0xFF103744)),
+    ChatWallpaperPreset("lavender_dusk", R.string.doodle_background_preset_lavender_dusk, Color(0xFF1A1427), Color(0xFF2B2040)),
+    ChatWallpaperPreset("warm_sand", R.string.doodle_background_preset_warm_sand, Color(0xFFEDE4D7), Color(0xFFDCD0BE))
 )
 
 fun describeChatWallpaper(uri: String): String = when {
-    uri.isBlank() -> "Default doodle"
-    uri.startsWith("file:") -> "Custom photo"
+    uri.isBlank() -> appString(R.string.doodle_background_default_doodle)
+    uri.startsWith("file:") -> appString(R.string.doodle_background_custom_photo)
     uri.startsWith("preset:") -> {
         val id = uri.removePrefix("preset:")
-        ChatWallpaperPresets.firstOrNull { it.id == id }?.label ?: "Preset"
+        ChatWallpaperPresets.firstOrNull { it.id == id }?.label ?: appString(R.string.doodle_background_preset)
     }
-    else -> "Default doodle"
+    else -> appString(R.string.doodle_background_default_doodle)
 }
 
 fun copyCustomWallpaperImage(

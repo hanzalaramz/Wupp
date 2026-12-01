@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
@@ -103,7 +107,7 @@ fun SwipeToReplyBox(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Reply,
-                    contentDescription = "Reply",
+                    contentDescription = appString(R.string.ui_full_screen_media_viewer_reply),
                     tint = Color.White,
                     modifier = Modifier.size(18.dp)
                 )

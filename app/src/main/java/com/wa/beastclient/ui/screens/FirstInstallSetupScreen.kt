@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -223,7 +225,7 @@ fun FirstInstallSetupScreen(
 
                 Image(
                     painter = painterResource(R.drawable.wupp_logo),
-                    contentDescription = "Wupp Logo",
+                    contentDescription = appString(R.string.first_install_setup_wupp_logo),
                     modifier = Modifier.size(88.dp)
                 )
 
@@ -297,10 +299,10 @@ fun FirstInstallSetupScreen(
                     Column(modifier = Modifier.fillMaxWidth()) {
                         SetupChecklistRow(
                             icon = Icons.Rounded.Notifications,
-                            title = "Notifications",
-                            subtitle = "Show new message alerts (you can hide the sync banner anytime in Settings)",
+                            title = appString(R.string.first_install_setup_notifications),
+                            subtitle = appString(R.string.first_install_setup_show_new_message_alerts_you_can),
                             granted = snapshot.notificationsGranted,
-                            actionLabel = "Allow",
+                            actionLabel = appString(R.string.ui_calling_setup_allow),
                             onActionClick = {
                                 if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                                     permissionLauncher.launch(arrayOf(Manifest.permission.POST_NOTIFICATIONS))
@@ -312,19 +314,19 @@ fun FirstInstallSetupScreen(
                         HorizontalDivider(color = colors.divider)
                         SetupChecklistRow(
                             icon = Icons.Rounded.PermMedia,
-                            title = "Photos, Videos & Audio",
-                            subtitle = "View, send, and save media and status updates locally",
+                            title = appString(R.string.first_install_setup_photos_videos_amp_audio),
+                            subtitle = appString(R.string.first_install_setup_view_send_and_save_media_and),
                             granted = snapshot.mediaGranted,
-                            actionLabel = "Allow",
+                            actionLabel = appString(R.string.ui_calling_setup_allow),
                             onActionClick = { permissionLauncher.launch(mediaPermissions) }
                         )
                         HorizontalDivider(color = colors.divider)
                         SetupChecklistRow(
                             icon = Icons.Rounded.Mic,
-                            title = "Microphone",
-                            subtitle = "Record and send voice notes in chats and groups",
+                            title = appString(R.string.first_install_setup_microphone),
+                            subtitle = appString(R.string.first_install_setup_record_and_send_voice_notes_in),
                             granted = snapshot.micGranted,
-                            actionLabel = "Allow",
+                            actionLabel = appString(R.string.ui_calling_setup_allow),
                             onActionClick = {
                                 permissionLauncher.launch(arrayOf(Manifest.permission.RECORD_AUDIO))
                             }
@@ -332,10 +334,10 @@ fun FirstInstallSetupScreen(
                         HorizontalDivider(color = colors.divider)
                         SetupChecklistRow(
                             icon = Icons.Rounded.BatteryChargingFull,
-                            title = "Background Running",
-                            subtitle = "Disable battery restrictions so messages sync instantaneously even when locked",
+                            title = appString(R.string.first_install_setup_background_running),
+                            subtitle = appString(R.string.first_install_setup_disable_battery_restrictions_so_messages_sync),
                             granted = snapshot.batteryUnrestricted,
-                            actionLabel = "Enable",
+                            actionLabel = appString(R.string.first_install_setup_enable),
                             onActionClick = { openBatteryOptimizationPrompt(context) }
                         )
                     }
@@ -373,9 +375,9 @@ fun FirstInstallSetupScreen(
             ) {
                 val missing = missingRuntimePermissions(snapshot)
                 val primaryLabel = when {
-                    missing.isNotEmpty() -> "Grant Permissions (${missing.size})"
-                    !snapshot.batteryUnrestricted -> "Allow Background Running"
-                    else -> "Continue to Wupp"
+                    missing.isNotEmpty() -> appString(R.string.first_install_setup_grant_permissions, missing.size)
+                    !snapshot.batteryUnrestricted -> appString(R.string.first_install_setup_allow_background_running)
+                    else -> appString(R.string.first_install_setup_continue_to_wupp)
                 }
 
                 Button(
@@ -406,7 +408,7 @@ fun FirstInstallSetupScreen(
 
                 TextButton(onClick = onCompleteSetup) {
                     Text(
-                        text = if (snapshot.allReady) "Enter Wupp" else "Continue anyway",
+                        text = if (snapshot.allReady) appString(R.string.first_install_setup_enter_wupp) else appString(R.string.first_install_setup_continue_anyway),
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Body
                     )
@@ -471,7 +473,7 @@ private fun SetupChecklistRow(
         if (granted) {
             Icon(
                 imageVector = Icons.Rounded.CheckCircle,
-                contentDescription = "Granted",
+                contentDescription = appString(R.string.first_install_setup_granted),
                 tint = colors.brightGreen,
                 modifier = Modifier.size(24.dp)
             )

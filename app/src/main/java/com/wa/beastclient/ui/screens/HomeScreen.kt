@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -568,7 +570,7 @@ fun HomeScreen(
                 }
             }
             if (stealth.offlineMode) {
-                Toast.makeText(context, "Disable Offline Mode to place calls", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
                 return@launch
             }
             if (stealth.callBackendMode == CallBackendMode.OFF) {
@@ -576,7 +578,7 @@ fun HomeScreen(
                 return@launch
             }
             if (!isGroup && digits.isEmpty()) {
-                Toast.makeText(context, "Unable to resolve contact phone number for calling", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, appString(R.string.chat_unable_to_resolve_contact_phone_number), Toast.LENGTH_SHORT).show()
                 return@launch
             }
             CallStateManager.startOutgoingCall(
@@ -605,8 +607,8 @@ fun HomeScreen(
         } else {
             Toast.makeText(
                 context,
-                if (req.isVideo) "Microphone & camera permissions are required for video calls"
-                else "Microphone permission is required for voice calls",
+                if (req.isVideo) appString(R.string.chat_microphone_amp_camera_permissions_are_required)
+                else appString(R.string.chat_microphone_permission_is_required_for_voice),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -614,9 +616,9 @@ fun HomeScreen(
 
     val launchHomeCall: (String, String, String?, Boolean) -> Unit = { peerJid, peerName, avatarPath, isVideo ->
         if (com.wa.beastclient.core.calling.isMetaAiCallBlocked(peerJid)) {
-            Toast.makeText(context, "This chat doesn't support WhatsApp calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.chat_this_chat_doesn_t_support_whatsapp), Toast.LENGTH_SHORT).show()
         } else if (stealth.offlineMode) {
-            Toast.makeText(context, "Disable Offline Mode to place calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
         } else if (stealth.callBackendMode == CallBackendMode.OFF) {
             showHomeCallingSetupDialog = true
         } else {
@@ -845,7 +847,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = appString(R.string.full_screen_status_viewer_back),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(23.dp)
                                 )
@@ -874,7 +876,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Back",
+                                    contentDescription = appString(R.string.full_screen_status_viewer_back),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(23.dp)
                                 )
@@ -918,14 +920,14 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Clear selection",
+                                    contentDescription = appString(R.string.chat_clear_selection),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(23.dp)
                                 )
                             }
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = "$selCount selected",
+                                text = appString(R.string.chat_selected, selCount),
                                 fontSize = WuppTextSize.TitleLarge,
                                 fontWeight = FontWeight.Medium,
                                 color = colors.textPrimary,
@@ -942,7 +944,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PushPin,
-                                    contentDescription = if (allPinned) "Unpin" else "Pin",
+                                    contentDescription = if (allPinned) appString(R.string.unpin_message) else appString(R.string.pin_message),
                                     tint = if (allPinned) colors.brightGreen else colors.textPrimary,
                                     modifier = Modifier.size(21.dp)
                                 )
@@ -956,7 +958,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = if (allMuted) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
-                                    contentDescription = if (allMuted) "Unmute notifications" else "Mute notifications",
+                                    contentDescription = if (allMuted) appString(R.string.chat_action_unmute) else appString(R.string.chat_action_mute),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(21.dp)
                                 )
@@ -970,7 +972,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = if (allArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
-                                    contentDescription = if (allArchived) "Unarchive" else "Archive",
+                                    contentDescription = if (allArchived) appString(R.string.home_unarchive) else appString(R.string.home_archive),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(21.dp)
                                 )
@@ -981,7 +983,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Delete,
-                                    contentDescription = "Delete locally",
+                                    contentDescription = appString(R.string.home_delete_locally),
                                     tint = colors.antiDeleteRed,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -993,7 +995,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreVert,
-                                        contentDescription = "More actions",
+                                        contentDescription = appString(R.string.home_more_actions),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(21.dp)
                                     )
@@ -1003,7 +1005,7 @@ fun HomeScreen(
                                     onDismissRequest = { selectionOverflowExpanded = false }
                                 ) {
                                     DropdownMenuItem(
-                                        text = { Text(if (anyUnread) "Mark as read" else "Mark as unread") },
+                                        text = { Text(if (anyUnread) appString(R.string.chat_peek_mark_read) else appString(R.string.chat_peek_mark_unread)) },
                                         onClick = {
                                             selectionOverflowExpanded = false
                                             viewModel.setChatsUnreadLocal(targetJids, !anyUnread)
@@ -1011,7 +1013,7 @@ fun HomeScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(if (allFavorite) "Remove from Favorites" else "Add to Favorites") },
+                                        text = { Text(if (allFavorite) appString(R.string.chat_peek_remove_favorite) else appString(R.string.chat_peek_add_favorite)) },
                                         onClick = {
                                             selectionOverflowExpanded = false
                                             viewModel.favoriteChats(targetJids, !allFavorite)
@@ -1021,7 +1023,7 @@ fun HomeScreen(
                                     if (selectedChats.size == 1) {
                                         val only = selectedChats.first()
                                         DropdownMenuItem(
-                                            text = { Text(if (only.jid.endsWith("@newsletter", ignoreCase = true)) "Channel info" else "View contact") },
+                                            text = { Text(if (only.jid.endsWith("@newsletter", ignoreCase = true)) appString(R.string.home_channel_info) else appString(R.string.home_view_contact)) },
                                             onClick = {
                                                 selectionOverflowExpanded = false
                                                 chatSelectionState = ChatSelectionState()
@@ -1074,7 +1076,7 @@ fun HomeScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Clear selection",
+                                    contentDescription = appString(R.string.chat_clear_selection),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -1125,7 +1127,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Palette,
-                                        contentDescription = "Theme",
+                                        contentDescription = appString(R.string.theme_picker_theme),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -1141,7 +1143,7 @@ fun HomeScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreHoriz,
-                                        contentDescription = "Menu",
+                                        contentDescription = appString(R.string.home_menu),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -1229,7 +1231,7 @@ fun HomeScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Home appearance · ${homeAppearance.layoutPreset.label}") },
+                                        text = { Text(appString(R.string.home_home_appearance, homeAppearance.layoutPreset.label)) },
                                         leadingIcon = { Icon(Icons.Rounded.Tune, null) },
                                         onClick = {
                                             overflowExpanded = false
@@ -1237,7 +1239,7 @@ fun HomeScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text("Theme · ${stealth.themeMode.label}") },
+                                        text = { Text(appString(R.string.home_theme, stealth.themeMode.label)) },
                                         leadingIcon = { Icon(Icons.Rounded.Palette, null) },
                                         onClick = {
                                             overflowExpanded = false
@@ -1311,7 +1313,7 @@ fun HomeScreen(
                                         ) {
                                             Icon(
                                                 painter = painterResource(R.drawable.ic_camera_reply),
-                                                contentDescription = "Camera",
+                                                contentDescription = appString(R.string.chat_camera),
                                                 tint = colors.textPrimary,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -1328,7 +1330,7 @@ fun HomeScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Add,
-                                                contentDescription = "New Chat",
+                                                contentDescription = appString(R.string.home_new_chat),
                                                 tint = homeAccent.contrastingContentColor(),
                                                 modifier = Modifier.size(22.dp)
                                             )
@@ -1346,7 +1348,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Add,
-                                            contentDescription = "New Call",
+                                            contentDescription = appString(R.string.home_new_call),
                                             tint = colors.textPrimary,
                                             modifier = Modifier.size(21.dp)
                                         )
@@ -1363,7 +1365,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Add,
-                                            contentDescription = "Switch account",
+                                            contentDescription = appString(R.string.ui_home_switch_account),
                                             tint = colors.textPrimary,
                                             modifier = Modifier.size(20.dp)
                                         )
@@ -1378,7 +1380,7 @@ fun HomeScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Edit,
-                                            contentDescription = "Edit profile",
+                                            contentDescription = appString(R.string.home_edit_profile),
                                             tint = colors.textPrimary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -1454,7 +1456,7 @@ fun HomeScreen(
                                         if (badge.tone == TopBarStatusTone.OFFLINE) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Flight,
-                                                contentDescription = "Offline mode",
+                                                contentDescription = appString(R.string.home_offline_mode),
                                                 tint = statusColor,
                                                 modifier = Modifier.size(11.dp)
                                             )
@@ -1499,7 +1501,7 @@ fun HomeScreen(
                         containerColor = homeAccent,
                         contentColor = homeAccent.contrastingContentColor(),
                         shape = RoundedCornerShape(WuppRadius.XLarge),
-                        icon = { Icon(Icons.Rounded.Edit, contentDescription = "New chat") },
+                        icon = { Icon(Icons.Rounded.Edit, contentDescription = appString(R.string.ui_home_appearance_new_chat)) },
                         text = { Text(stringResource(R.string.ui_home_appearance_new_chat), fontWeight = FontWeight.SemiBold) }
                     )
                 } else {
@@ -1509,7 +1511,7 @@ fun HomeScreen(
                         contentColor = homeAccent.contrastingContentColor(),
                         shape = RoundedCornerShape(WuppRadius.XLarge)
                     ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = "New chat")
+                        Icon(Icons.Rounded.Edit, contentDescription = appString(R.string.ui_home_appearance_new_chat))
                     }
                 }
             }
@@ -2495,14 +2497,14 @@ fun HomeScreen(
         var alsoDeleteOnWhatsApp by remember(pendingDeleteJids) { mutableStateOf(hasSyncableChats) }
         AlertDialog(
             onDismissRequest = { pendingDeleteJids = emptyList() },
-            title = { Text(if (count == 1) "Delete this chat?" else "Delete $count chats?") },
+            title = { Text(if (count == 1) appString(R.string.home_delete_this_chat) else appString(R.string.home_delete_chats, count)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text(
                         if (alsoDeleteOnWhatsApp && hasSyncableChats) {
-                            "Deletes ${if (count == 1) "this chat" else "these chats"} from Wupp and syncs deletion to WhatsApp on your primary phone."
+                            if (count == 1) appString(R.string.home_delete_chat_sync_one) else appString(R.string.home_delete_chat_sync_many)
                         } else {
-                            "Messages for ${if (count == 1) "this conversation" else "these conversations"} will be removed from Wupp's local cache only."
+                            if (count == 1) appString(R.string.home_delete_chat_local_one) else appString(R.string.home_delete_chat_local_many)
                         }
                     )
                     if (hasSyncableChats) {
@@ -2608,7 +2610,7 @@ private data class PendingHomeCallRequest(
 private fun IosInlineSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
-    placeholder: String = "Search",
+    placeholder: String = appString(R.string.ui_home_appearance_search),
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
@@ -2625,7 +2627,7 @@ private fun IosInlineSearchBar(
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_search),
-            contentDescription = "Search",
+            contentDescription = appString(R.string.ui_home_appearance_search),
             tint = colors.textSecondary,
             modifier = Modifier.size(18.dp)
         )
@@ -2659,7 +2661,7 @@ private fun IosInlineSearchBar(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Clear search",
+                    contentDescription = appString(R.string.ui_home_clear_search),
                     tint = colors.appSurface,
                     modifier = Modifier.size(13.dp)
                 )
@@ -2887,7 +2889,7 @@ private fun CallsTab(
                 IosInlineSearchBar(
                     query = searchQuery,
                     onQueryChange = onSearchChange,
-                    placeholder = "Search"
+                    placeholder = appString(R.string.ui_home_appearance_search)
                 )
             }
 
@@ -2901,17 +2903,17 @@ private fun CallsTab(
                 ) {
                     IosQuickActionCircle(
                         icon = Icons.Rounded.Call,
-                        label = "Call",
+                        label = appString(R.string.call_call),
                         onClick = onNewCallClick
                     )
                     IosQuickActionCircle(
                         icon = Icons.Rounded.Tune,
-                        label = "Setup",
+                        label = appString(R.string.home_setup),
                         onClick = onOpenCallingSettings
                     )
                     IosQuickActionCircle(
                         icon = Icons.Rounded.Dialpad,
-                        label = "Contacts",
+                        label = appString(R.string.home_filter_contacts),
                         onClick = {
                             callsScope.launch {
                                 val targetIdx = (displayedLogs.size + 4).coerceAtLeast(3)
@@ -2921,7 +2923,7 @@ private fun CallsTab(
                     )
                     IosQuickActionCircle(
                         icon = if (favoritesOnly) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        label = "Favorites",
+                        label = appString(R.string.home_filter_favorites),
                         active = favoritesOnly,
                         onClick = { favoritesOnly = !favoritesOnly }
                     )
@@ -2967,7 +2969,7 @@ private fun CallsTab(
 
             item(key = "calls_recent_header") {
                 Text(
-                    text = if (favoritesOnly) "Recent Favorites" else "Recent",
+                    text = if (favoritesOnly) appString(R.string.home_recent_favorites) else appString(R.string.chat_sticker_recent_title),
                     color = colors.textPrimary,
                     fontSize = WuppTextSize.Headline,
                     fontWeight = FontWeight.Bold,
@@ -2979,9 +2981,9 @@ private fun CallsTab(
                 item(key = "calls_recent_empty") {
                     Text(
                         text = if (normalizedQuery.isNotEmpty() || favoritesOnly) {
-                            "No matching call history"
+                            appString(R.string.home_no_matching_call_history)
                         } else {
-                            "No recent calls yet — tap any contact below to start a call."
+                            appString(R.string.home_no_recent_calls_yet_tap_any)
                         },
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.BodySmall,
@@ -3000,11 +3002,11 @@ private fun CallsTab(
                     val isGroup = log.chatJid.endsWith("@g.us")
 
                     val parts = log.body.split("|", limit = 2)
-                    val callTitle = parts.getOrNull(0)?.ifBlank { "Voice call" } ?: "Voice call"
+                    val callTitle = parts.getOrNull(0)?.ifBlank { appString(R.string.chat_voice_call) } ?: appString(R.string.chat_voice_call)
                     val callSubtitle = parts.getOrNull(1)?.ifBlank {
                         when {
-                            log.durationSec in 1..59 -> "${log.durationSec} sec"
-                            log.durationSec >= 60 -> "${(log.durationSec + 30) / 60} min"
+                            log.durationSec in 1..59 -> appString(R.string.chat_sec, log.durationSec)
+                            log.durationSec >= 60 -> appString(R.string.chat_min, (log.durationSec + 30) / 60)
                             else -> "No answer"
                         }
                     } ?: "No answer"
@@ -3087,7 +3089,7 @@ private fun CallsTab(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Call,
-                                    contentDescription = "Voice call",
+                                    contentDescription = appString(R.string.chat_voice_call),
                                     tint = if (isVideoCall) colors.textSecondary else colors.brightGreen,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -3108,7 +3110,7 @@ private fun CallsTab(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Videocam,
-                                    contentDescription = "Video call",
+                                    contentDescription = appString(R.string.chat_video_call),
                                     tint = if (isVideoCall) colors.brightGreen else colors.textSecondary,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -3184,7 +3186,7 @@ private fun CallsTab(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Call,
-                                    contentDescription = "Voice call",
+                                    contentDescription = appString(R.string.chat_voice_call),
                                     tint = colors.brightGreen,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -3202,7 +3204,7 @@ private fun CallsTab(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.Videocam,
-                                    contentDescription = "Video call",
+                                    contentDescription = appString(R.string.chat_video_call),
                                     tint = colors.textSecondary,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -3450,7 +3452,7 @@ private fun ChatsTabContent(
                                 fontSize = WuppTextSize.Body
                             )
                             Text(
-                                text = "${heartbeat.elapsedDays}d elapsed · ${heartbeat.remainingDays}d (${heartbeat.remainingHours}h) before Meta unlinks companions. Open official WhatsApp on primary device.",
+                                text = appString(R.string.home_d_elapsed_d_h_before_meta, heartbeat.elapsedDays, heartbeat.remainingDays, heartbeat.remainingHours),
                                 color = colors.textSecondary,
                                 fontSize = WuppTextSize.Label
                             )
@@ -3580,7 +3582,7 @@ private fun ChatsTabContent(
                                     ) {
                                         Icon(
                                             imageVector = if (showExtraFilters) Icons.Rounded.Close else Icons.Rounded.Add,
-                                            contentDescription = "More filters",
+                                            contentDescription = appString(R.string.home_more_filters),
                                             tint = if (showExtraFilters) chipAccent else colors.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -3711,7 +3713,7 @@ private fun ChatsTabContent(
         if (searchQuery.trim().length >= 2 && ftsHits.isNotEmpty()) {
             item(key = "fts_header") {
                 Text(
-                    text = "Message matches (${ftsHits.size})",
+                    text = appString(R.string.home_message_matches, ftsHits.size),
                     fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.Bold,
                     color = colors.accentGreen,
@@ -3797,9 +3799,9 @@ private fun ChatsTabContent(
                         Spacer(modifier = Modifier.height(16.dp))
                         Text(
                             text = when {
-                                syncingNow -> "Syncing your conversations..."
-                                bridgeStatus.connectionState == "CONNECTED" -> "No chats yet"
-                                else -> "Your chats will appear here"
+                                syncingNow -> appString(R.string.home_syncing_your_conversations)
+                                bridgeStatus.connectionState == "CONNECTED" -> appString(R.string.home_empty_chats)
+                                else -> appString(R.string.home_your_chats_will_appear_here)
                             },
                             color = colors.textPrimary,
                             fontWeight = FontWeight.Bold,
@@ -3847,12 +3849,12 @@ internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
         chat.lastMessagePreview.startsWith("View once")
 
     val fallbackPreview = when (chat.lastMessageType) {
-        "PTT" -> "🎤 Voice message"
-        "AUDIO" -> "🎵 Audio"
-        "IMAGE" -> "📷 Photo"
-        "VIDEO" -> "🎥 Video"
-        "STICKER" -> "💟 Sticker"
-        "DOCUMENT" -> "📄 Document"
+        "PTT" -> appString(R.string.home_voice_message)
+        "AUDIO" -> appString(R.string.home_audio)
+        "IMAGE" -> appString(R.string.home_photo)
+        "VIDEO" -> appString(R.string.home_video)
+        "STICKER" -> appString(R.string.home_sticker)
+        "DOCUMENT" -> appString(R.string.home_document)
         else -> ""
     }
     val baseSubtitle = when {
@@ -3860,8 +3862,8 @@ internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
         isViewOncePreview && !chat.lastMessageIsDeleted -> when {
             chat.lastMessagePreview.startsWith("Opened") -> chat.lastMessagePreview
             chat.lastMessageType.endsWith("VIDEO") -> "Video"
-            chat.lastMessageType.endsWith("AUDIO") || chat.lastMessageType.endsWith("PTT") -> "Voice message"
-            else -> "Photo"
+            chat.lastMessageType.endsWith("AUDIO") || chat.lastMessageType.endsWith("PTT") -> appString(R.string.full_screen_media_viewer_voice_message)
+            else -> appString(R.string.chat_photo)
         }
         chat.lastMessagePreview.isNotBlank() -> chat.lastMessagePreview
         else -> fallbackPreview
@@ -4065,7 +4067,7 @@ private fun ChatListRow(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "Selected",
+                        contentDescription = appString(R.string.home_appearance_selected),
                         tint = colors.brightGreen.contrastingContentColor(),
                         modifier = Modifier.size(13.dp)
                     )
@@ -4152,7 +4154,7 @@ private fun ChatListRow(
                     Text(
                         text = buildAnnotatedString {
                             withStyle(SpanStyle(color = homeAccent, fontWeight = FontWeight.Medium)) {
-                                append("Draft: ")
+                                append(appString(R.string.home_draft))
                             }
                             append(draftText.replace('\n', ' ').trim())
                         },
@@ -4185,7 +4187,7 @@ private fun ChatListRow(
                     if (chat.isLocked) {
                         Icon(
                             imageVector = Icons.Rounded.Lock,
-                            contentDescription = "Locked",
+                            contentDescription = appString(R.string.home_filter_locked),
                             tint = colors.accentGreen,
                             modifier = Modifier.size(14.dp)
                         )
@@ -4193,7 +4195,7 @@ private fun ChatListRow(
                     if (chat.isArchived) {
                         Icon(
                             imageVector = Icons.Rounded.Archive,
-                            contentDescription = "Archived",
+                            contentDescription = appString(R.string.home_archived_chats),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(14.dp)
                         )
@@ -4201,7 +4203,7 @@ private fun ChatListRow(
                     if (chat.isMuted) {
                         Icon(
                             painter = painterResource(R.drawable.ic_notifications_off),
-                            contentDescription = "Muted",
+                            contentDescription = appString(R.string.per_chat_quick_controls_muted),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -4209,7 +4211,7 @@ private fun ChatListRow(
                     if (chat.isPinned) {
                         Icon(
                             painter = painterResource(R.drawable.ic_pin),
-                            contentDescription = "Pinned",
+                            contentDescription = appString(R.string.message_info_pinned),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -4217,7 +4219,7 @@ private fun ChatListRow(
                     if (hasUnreadMention) {
                         Icon(
                             imageVector = Icons.Rounded.AlternateEmail,
-                            contentDescription = "Unread mention",
+                            contentDescription = appString(R.string.home_unread_mention),
                             tint = homeAccent,
                             modifier = Modifier.size(18.dp)
                         )
@@ -4322,9 +4324,9 @@ private fun ChannelsTabContent(
             item(key = "channels_tab_empty") {
                 Text(
                     text = if (searchQuery.isBlank()) {
-                        "Subscribed channels will appear here once synced."
+                        appString(R.string.ui_home_subscribed_channels_will_appear_here)
                     } else {
-                        "No channels matching \"${searchQuery.trim()}\"."
+                        appString(R.string.home_no_channels_matching, searchQuery.trim())
                     },
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Body,
@@ -4434,7 +4436,7 @@ private fun UpdatesStatusTab(
             IosInlineSearchBar(
                 query = searchQuery,
                 onQueryChange = onSearchChange,
-                placeholder = "Search"
+                placeholder = appString(R.string.ui_home_appearance_search)
             )
         }
 
@@ -4463,7 +4465,7 @@ private fun UpdatesStatusTab(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_camera_reply),
-                            contentDescription = "Camera status",
+                            contentDescription = appString(R.string.home_camera_status),
                             tint = colors.textPrimary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -4478,7 +4480,7 @@ private fun UpdatesStatusTab(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Edit,
-                            contentDescription = "Text status",
+                            contentDescription = appString(R.string.home_text_status),
                             tint = colors.textPrimary,
                             modifier = Modifier.size(18.dp)
                         )
@@ -4547,7 +4549,7 @@ private fun UpdatesStatusTab(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Add,
-                                contentDescription = "Add status",
+                                contentDescription = appString(R.string.home_add_status),
                                 tint = colors.brightGreen.contrastingContentColor(),
                                 modifier = Modifier.size(12.dp)
                             )
@@ -4865,7 +4867,7 @@ private fun AddStatusStoryCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Add,
-                    contentDescription = "Add status",
+                    contentDescription = appString(R.string.home_add_status),
                     tint = colors.brightGreen.contrastingContentColor(),
                     modifier = Modifier.size(if (latestOwnStatus != null) 11.dp else 14.dp)
                 )
@@ -4898,7 +4900,7 @@ private fun AddStatusStoryCard(
                 )
             }
             Text(
-                text = if (latestOwnStatus != null) stringResource(R.string.status_my_status) else "Add status",
+                text = if (latestOwnStatus != null) stringResource(R.string.status_my_status) else appString(R.string.home_add_status),
                 color = if (latestOwnStatus != null) Color.White else colors.textPrimary,
                 fontSize = WuppTextSize.BodySmall,
                 fontWeight = FontWeight.Medium
@@ -5193,7 +5195,7 @@ private fun ChannelListRow(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "Selected",
+                        contentDescription = appString(R.string.home_appearance_selected),
                         tint = colors.brightGreen.contrastingContentColor(),
                         modifier = Modifier.size(13.dp)
                     )
@@ -5236,7 +5238,7 @@ private fun ChannelListRow(
             ) {
                 Text(
                     text = channel.lastMessagePreview.ifBlank {
-                        channel.aboutText.ifBlank { "Channel updates" }
+                        channel.aboutText.ifBlank { appString(R.string.home_channel_updates) }
                     },
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Body,
@@ -5251,7 +5253,7 @@ private fun ChannelListRow(
                     if (channel.isPinned) {
                         Icon(
                             painter = painterResource(R.drawable.ic_pin),
-                            contentDescription = "Pinned",
+                            contentDescription = appString(R.string.message_info_pinned),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(15.dp)
                         )
@@ -5334,18 +5336,18 @@ private fun CommunitiesTab(
             onDismissRequest = { showNewCommunityDialog = false },
             containerColor = colors.elevatedBar,
             title = {
-                Text("New community", color = colors.textPrimary, fontWeight = FontWeight.Bold)
+                Text(appString(R.string.ui_home_new_community), color = colors.textPrimary, fontWeight = FontWeight.Bold)
             },
             text = {
                 Text(
-                    text = "WhatsApp only allows creating new Communities from your primary WhatsApp app. Create the community there and it will sync into Wupp automatically.",
+                    text = appString(R.string.home_whatsapp_only_allows_creating_new_communities),
                     color = colors.textSecondary,
                     fontSize = 13.5.sp
                 )
             },
             dismissButton = {
                 TextButton(onClick = { showNewCommunityDialog = false }) {
-                    Text("Close", color = colors.textSecondary)
+                    Text(appString(R.string.common_close), color = colors.textSecondary)
                 }
             },
             confirmButton = {
@@ -5356,7 +5358,7 @@ private fun CommunitiesTab(
                             runCatching { context.startActivity(whatsappLaunchIntent) }
                         }
                     ) {
-                        Text("Open WhatsApp", color = colors.accentGreen)
+                        Text(appString(R.string.home_open_whatsapp), color = colors.accentGreen)
                     }
                 }
             }
@@ -5396,7 +5398,7 @@ private fun CommunitiesTab(
                     ) {
                         Icon(
                             painter = painterResource(R.drawable.ic_avatar_community),
-                            contentDescription = "New community",
+                            contentDescription = appString(R.string.ui_home_new_community),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(26.dp)
                         )
@@ -5480,7 +5482,7 @@ private fun CommunitiesTab(
             val visibleChildren = if (isExpanded || children.size <= 3) children else children.take(3)
             val communityTitle = parentChat?.name?.takeIf {
                 it.isNotBlank() && it != parentJid && it != parentJid.substringBefore("@")
-            } ?: "Community"
+            } ?: appString(R.string.glass_chrome_community)
 
             item(key = "comm_header_$parentJid") {
                 Row(
@@ -5570,7 +5572,7 @@ private fun CommunitiesTab(
                         }
                         Spacer(modifier = Modifier.width(14.dp))
                         Text(
-                            text = if (isExpanded) "Show less" else "View all (${children.size})",
+                            text = if (isExpanded) appString(R.string.home_show_less) else appString(R.string.home_view_all, children.size),
                             color = colors.textSecondary,
                             fontWeight = FontWeight.Medium,
                             fontSize = WuppTextSize.BodyLarge
@@ -5628,12 +5630,12 @@ private fun CommunityGroupRow(
     val unreadMentionsByChat by UnreadMentionManager.unreadMentionsByChat.collectAsState()
     val hasUnreadMention = chat.isGroup && !unreadMentionsByChat[chat.jid].isNullOrEmpty()
     val title = if (chat.isDefaultSubgroup && (chat.name.isBlank() || chat.name == chat.jid.substringBefore("@"))) {
-        "Announcements"
+        appString(R.string.home_announcements)
     } else {
         chat.name.ifBlank { chat.jid.substringBefore("@") }
     }
     val subtitle = resolveChatSubtitlePreview(chat).ifBlank {
-        chat.aboutText.ifBlank { if (chat.isDefaultSubgroup) "Announcements" else "" }
+        chat.aboutText.ifBlank { if (chat.isDefaultSubgroup) appString(R.string.home_announcements) else "" }
     }
 
     Row(
@@ -5678,7 +5680,7 @@ private fun CommunityGroupRow(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Check,
-                        contentDescription = "Selected",
+                        contentDescription = appString(R.string.home_appearance_selected),
                         tint = colors.brightGreen.contrastingContentColor(),
                         modifier = Modifier.size(12.dp)
                     )
@@ -5728,7 +5730,7 @@ private fun CommunityGroupRow(
                         Spacer(modifier = Modifier.width(6.dp))
                         Icon(
                             imageVector = Icons.Rounded.AlternateEmail,
-                            contentDescription = "Unread mention",
+                            contentDescription = appString(R.string.home_unread_mention),
                             tint = homeAccent,
                             modifier = Modifier.size(18.dp)
                         )
@@ -5804,19 +5806,23 @@ private fun CommunityAvatarBox(
 }
 
 private enum class SettingsCategory(
-    val label: String,
-    val subtitle: String,
+    @androidx.annotation.StringRes val labelRes: Int,
+    @androidx.annotation.StringRes val subtitleRes: Int,
     val icon: ImageVector,
     val tintColor: Color? = null
 ) {
-    ALL("All settings", "", Icons.Rounded.Tune),
-    ACCOUNT("Account", "Profile, linked device, WhatsApp privacy", Icons.Rounded.ManageAccounts),
-    PRIVACY("Privacy", "Ghost mode, blue ticks, app lock", Icons.Rounded.Shield, Color(0xFF38BDF8)),
-    CALLS("Calls", "VoIP backend, anti-call, recording", Icons.Rounded.Call, Color(0xFF10B981)),
-    MEDIA("Media & storage", "Auto-download, vaults, stickers", Icons.Rounded.Collections, Color(0xFFF59E0B)),
-    APPEARANCE("Appearance", "Themes, wallpaper, navigation bar", Icons.Rounded.Palette, Color(0xFFA855F7)),
-    ALERTS("Notifications", "Alerts, previews, vibration", Icons.Rounded.Notifications, Color(0xFFEC4899)),
-    UPDATES("Help & updates", "App updates, feedback, diagnostics", Icons.Rounded.SystemUpdate, Color(0xFF06B6D4))
+    ALL(R.string.settings_category_all_label, R.string.settings_category_all_subtitle, Icons.Rounded.Tune),
+    ACCOUNT(R.string.settings_category_account_label, R.string.settings_category_account_subtitle, Icons.Rounded.ManageAccounts),
+    PRIVACY(R.string.chat_privacy, R.string.settings_category_privacy_subtitle, Icons.Rounded.Shield, Color(0xFF38BDF8)),
+    CALLS(R.string.nav_calls, R.string.settings_category_calls_subtitle, Icons.Rounded.Call, Color(0xFF10B981)),
+    MEDIA(R.string.settings_category_media_label, R.string.settings_category_media_subtitle, Icons.Rounded.Collections, Color(0xFFF59E0B)),
+    APPEARANCE(R.string.settings_category_appearance_label, R.string.settings_category_appearance_subtitle, Icons.Rounded.Palette, Color(0xFFA855F7)),
+    ALERTS(R.string.first_install_setup_notifications, R.string.settings_category_alerts_subtitle, Icons.Rounded.Notifications, Color(0xFFEC4899)),
+    UPDATES(R.string.settings_category_updates_label, R.string.settings_category_updates_subtitle, Icons.Rounded.SystemUpdate, Color(0xFF06B6D4));
+
+    val label: String get() = appString(labelRes)
+
+    val subtitle: String get() = appString(subtitleRes)
 }
 
 @Composable
@@ -5923,7 +5929,7 @@ private fun ToolsVaultTab(
             viewModel.setLocalContactFallbackEnabled(false)
             Toast.makeText(
                 context,
-                "Contacts permission not granted — showing server names and numbers only",
+                appString(R.string.home_contacts_permission_not_granted_showing_server),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -5991,7 +5997,7 @@ private fun ToolsVaultTab(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back to all settings",
+                            contentDescription = appString(R.string.home_back_to_all_settings),
                             tint = colors.textPrimary,
                             modifier = Modifier.size(20.dp)
                         )
@@ -6048,7 +6054,7 @@ private fun ToolsVaultTab(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search settings",
+                        contentDescription = appString(R.string.ui_home_search_settings),
                         tint = if (isSearching) colors.accentGreen else colors.textSecondary,
                         modifier = Modifier.size(19.dp)
                     )
@@ -6086,7 +6092,7 @@ private fun ToolsVaultTab(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Clear search",
+                                contentDescription = appString(R.string.ui_home_clear_search),
                                 tint = colors.textPrimary,
                                 modifier = Modifier.size(14.dp)
                             )
@@ -6179,11 +6185,11 @@ private fun ToolsVaultTab(
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             val quickRows = listOf(
-                                Triple(Icons.Rounded.StarOutline, "Starred messages", onOpenStarredChats),
-                                Triple(Icons.Rounded.History, if (savedHistoryCount > 0) "Message history ($savedHistoryCount)" else "Message history", onOpenMessageHistory),
-                                Triple(Icons.Rounded.Shield, "Media vault", onOpenMediaVault),
-                                Triple(Icons.Rounded.AutoFixHigh, if (customStickerCount > 0) "Sticker studio ($customStickerCount)" else "Sticker studio", onOpenStickerStudio),
-                                Triple(Icons.Rounded.QrCode2, "My QR code & scan", onOpenContactQr)
+                                Triple(Icons.Rounded.StarOutline, appString(R.string.ui_home_starred_messages), onOpenStarredChats),
+                                Triple(Icons.Rounded.History, if (savedHistoryCount > 0) appString(R.string.home_message_history, savedHistoryCount) else appString(R.string.ui_home_message_history), onOpenMessageHistory),
+                                Triple(Icons.Rounded.Shield, appString(R.string.ui_home_media_vault), onOpenMediaVault),
+                                Triple(Icons.Rounded.AutoFixHigh, if (customStickerCount > 0) appString(R.string.home_sticker_studio, customStickerCount) else appString(R.string.ui_home_sticker_studio), onOpenStickerStudio),
+                                Triple(Icons.Rounded.QrCode2, appString(R.string.home_my_qr_code_amp_scan), onOpenContactQr)
                             )
                             quickRows.forEachIndexed { idx, (icon, label, action) ->
                                 Row(
@@ -6333,7 +6339,7 @@ private fun ToolsVaultTab(
                                 modifier = Modifier.size(32.dp)
                             )
                             Text(
-                                text = "No settings match \"$settingsSearchQuery\"",
+                                text = appString(R.string.home_no_settings_match, settingsSearchQuery),
                                 color = colors.textPrimary,
                                 fontSize = WuppTextSize.BodyLarge,
                                 fontWeight = FontWeight.SemiBold
@@ -6367,12 +6373,12 @@ private fun ToolsVaultTab(
                             }
                             append(" · ")
                         }
-                        append(if (accounts.size == 1) "1 account · Tap to add" else "${accounts.size} accounts")
+                        append(if (accounts.size == 1) appString(R.string.home_1_account_tap_to_add) else appString(R.string.home_accounts, accounts.size))
                     }
                     ExpressiveSegmentedGroup(title = stringResource(R.string.settings_section_account_privacy)) {
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.ManageAccounts,
-                            title = "Switch or add WhatsApp account",
+                            title = appString(R.string.home_switch_or_add_whatsapp_account),
                             subtitle = acctSubtitle,
                             position = ExpressiveSegmentPosition.TOP,
                             onClick = { showAccountSwitcherSheet = true }
@@ -6410,26 +6416,26 @@ private fun ToolsVaultTab(
                         appLockConfig.hasSecretCode -> stringResource(R.string.settings_applock_row_subtitle_secret)
                         else -> stringResource(R.string.settings_applock_row_subtitle_off)
                     }
-                    ExpressiveSegmentedGroup(title = "Privacy, Stealth & Security") {
+                    ExpressiveSegmentedGroup(title = appString(R.string.home_privacy_stealth_amp_security)) {
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Flight,
-                            title = "Offline Mode (Pause Sync)",
+                            title = appString(R.string.home_offline_mode_pause_sync),
                             checked = stealth.offlineMode,
                             position = ExpressiveSegmentPosition.TOP,
                             onInfoClick = {
-                                infoDialogContent = "Offline Mode (Pause Sync)" to
-                                    "Disconnects WhatsApp sync while keeping internet active for other apps on your phone."
+                                infoDialogContent = appString(R.string.home_offline_mode_pause_sync) to
+                                    appString(R.string.home_disconnects_whatsapp_sync_while_keeping_internet)
                             },
                             onCheckedChange = { viewModel.setOfflineMode(it) }
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.VisibilityOff,
-                            title = "Ghost Mode (Freeze Last Seen)",
+                            title = appString(R.string.home_ghost_mode_freeze_last_seen),
                             checked = stealth.ghostPresence,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Ghost Mode (Freeze Last Seen)" to
-                                    "Keeps your online status, typing indicator, and last seen hidden even when you send messages. Because Wupp stays passive in the background, senders may see a single tick if your official WhatsApp app is offline."
+                                infoDialogContent = appString(R.string.home_ghost_mode_freeze_last_seen) to
+                                    appString(R.string.home_keeps_your_online_status_typing_indicator)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(ghostPresence = it) }
@@ -6437,13 +6443,13 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Shield,
-                            title = "Outbound Activity Confirmation",
+                            title = appString(R.string.home_outbound_activity_confirmation),
                             checked = stealth.ghostOutboundGuardPrompt,
                             enabled = stealth.ghostPresence,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Outbound Activity Confirmation" to
-                                    "Asks for confirmation before sending messages, media, or reactions while Ghost Mode is active."
+                                infoDialogContent = appString(R.string.home_outbound_activity_confirmation) to
+                                    appString(R.string.home_asks_for_confirmation_before_sending_messages)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(ghostOutboundGuardPrompt = it) }
@@ -6451,12 +6457,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.CheckCircle,
-                            title = "Hide Read Receipts",
+                            title = appString(R.string.home_hide_read_receipts),
                             checked = stealth.hideReadReceipts,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Hide Read Receipts" to
-                                    "Read incoming messages privately without sending blue ticks to the sender."
+                                infoDialogContent = appString(R.string.home_hide_read_receipts) to
+                                    appString(R.string.home_read_incoming_messages_privately_without_sending)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hideReadReceipts = it) }
@@ -6464,12 +6470,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.DoneAll,
-                            title = "Blue Ticks After Reply",
+                            title = appString(R.string.home_blue_ticks_after_reply),
                             checked = stealth.blueTicksAfterReply,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Blue Ticks After Reply" to
-                                    "Keep received messages unread when opening a chat, and automatically send blue ticks right when you reply."
+                                infoDialogContent = appString(R.string.home_blue_ticks_after_reply) to
+                                    appString(R.string.home_keep_received_messages_unread_when_opening)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(blueTicksAfterReply = it) }
@@ -6477,12 +6483,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Campaign,
-                            title = "Hide Played Receipts",
+                            title = appString(R.string.home_hide_played_receipts),
                             checked = stealth.hidePlayedReceipts,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Hide Played Receipts" to
-                                    "Play voice notes and audio messages without marking them as played."
+                                infoDialogContent = appString(R.string.home_hide_played_receipts) to
+                                    appString(R.string.home_play_voice_notes_and_audio_messages)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hidePlayedReceipts = it) }
@@ -6490,12 +6496,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Shield,
-                            title = "Hide Typing & Recording",
+                            title = appString(R.string.home_hide_typing_amp_recording),
                             checked = stealth.hideTypingRecording,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Hide Typing & Recording" to
-                                    "Suppresses typing and recording audio indicators in chats."
+                                infoDialogContent = appString(R.string.home_hide_typing_amp_recording) to
+                                    appString(R.string.home_suppresses_typing_and_recording_audio_indicators)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hideTypingRecording = it) }
@@ -6503,12 +6509,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.DeleteSweep,
-                            title = "Anti-Delete Messages & Statuses",
+                            title = appString(R.string.home_anti_delete_messages_amp_statuses),
                             checked = stealth.antiDeleteEnabled,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Anti-Delete Messages & Statuses" to
-                                    "Keeps messages, media, and statuses even after the sender deletes them for everyone."
+                                infoDialogContent = appString(R.string.home_anti_delete_messages_amp_statuses) to
+                                    appString(R.string.home_keeps_messages_media_and_statuses_even)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(antiDeleteEnabled = it) }
@@ -6516,12 +6522,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Visibility,
-                            title = "View Once Media",
+                            title = appString(R.string.home_view_once_media),
                             checked = bridgeStatus.isAndroidCompanion,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "View Once Media" to
-                                    "Receives, opens, and saves View Once photos, videos, and voice notes. Turning this on or off requires re-linking your account."
+                                infoDialogContent = appString(R.string.home_view_once_media) to
+                                    appString(R.string.home_receives_opens_and_saves_view_once)
                             },
                             onCheckedChange = { wantEnabled ->
                                 if (wantEnabled != bridgeStatus.isAndroidCompanion) {
@@ -6531,12 +6537,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Lock,
-                            title = "Disappearing Message Immunity",
+                            title = appString(R.string.home_disappearing_message_immunity),
                             checked = stealth.disappearingImmunity,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Disappearing Message Immunity" to
-                                    "Prevents ephemeral timers from expiring messages in your local chats."
+                                infoDialogContent = appString(R.string.home_disappearing_message_immunity) to
+                                    appString(R.string.home_prevents_ephemeral_timers_from_expiring_messages)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(disappearingImmunity = it) }
@@ -6544,12 +6550,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.VisibilityOff,
-                            title = "Hide Names & DPs in Chats",
+                            title = appString(R.string.ui_per_chat_quick_controls_hide_names_dps_in_chats),
                             checked = stealth.hideChatContactNames && stealth.hideChatProfilePictures,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Hide Names & DPs in Chats" to
-                                    "Turns on both contact name masking and profile picture hiding inside chat conversations."
+                                infoDialogContent = appString(R.string.ui_per_chat_quick_controls_hide_names_dps_in_chats) to
+                                    appString(R.string.home_turns_on_both_contact_name_masking)
                             },
                             onCheckedChange = { enabled ->
                                 viewModel.updateGlobalStealth { c ->
@@ -6562,12 +6568,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Person,
-                            title = "Hide Contact Names in Chats",
+                            title = appString(R.string.home_hide_contact_names_in_chats),
                             checked = stealth.hideChatContactNames,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Hide Contact Names in Chats" to
-                                    "Replaces contact, group, and sender names with neutral labels inside open chat screens."
+                                infoDialogContent = appString(R.string.home_hide_contact_names_in_chats) to
+                                    appString(R.string.home_replaces_contact_group_and_sender_names)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hideChatContactNames = it) }
@@ -6575,12 +6581,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Image,
-                            title = "Hide Profile Pictures (DPs) in Chats",
+                            title = appString(R.string.home_hide_profile_pictures_dps_in_chats),
                             checked = stealth.hideChatProfilePictures,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Hide Profile Pictures (DPs) in Chats" to
-                                    "Hides contact and participant profile photos in the chat header and group message bubbles."
+                                infoDialogContent = appString(R.string.home_hide_profile_pictures_dps_in_chats) to
+                                    appString(R.string.home_hides_contact_and_participant_profile_photos)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hideChatProfilePictures = it) }
@@ -6626,17 +6632,17 @@ private fun ToolsVaultTab(
 
             if (showCallingSection) {
                 item(key = "patch_section_calling") {
-                    ExpressiveSegmentedGroup(title = "Calls") {
+                    ExpressiveSegmentedGroup(title = appString(R.string.nav_calls)) {
                         val nativeActive = stealth.callBackendMode != CallBackendMode.OFF
-                        val linkBadge = if (nativeActive) "Native VoIP" else "Official App"
+                        val linkBadge = if (nativeActive) appString(R.string.home_native_voip) else appString(R.string.home_official_app)
                         val statusSummary = when {
-                            stealth.offlineMode -> "Paused while Offline Mode is enabled"
-                            !nativeActive -> "Handing off calls to Official WhatsApp"
-                            else -> "Active backend: ${stealth.callBackendMode.title}"
+                            stealth.offlineMode -> appString(R.string.home_paused_while_offline_mode_is_enabled)
+                            !nativeActive -> appString(R.string.calling_setup_handing_off_calls_to_official_whatsapp)
+                            else -> appString(R.string.home_active_backend, stealth.callBackendMode.title)
                         }
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Call,
-                            title = "In-App Calling Setup & Mode",
+                            title = appString(R.string.home_in_app_calling_setup_amp_mode),
                             subtitle = statusSummary,
                             badgeText = linkBadge,
                             position = ExpressiveSegmentPosition.TOP,
@@ -6662,12 +6668,12 @@ private fun ToolsVaultTab(
                         }
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.NotificationsOff,
-                            title = "Let Official WhatsApp Ring Instead",
+                            title = appString(R.string.home_let_official_whatsapp_ring_instead),
                             checked = stealth.suppressIncomingRingWhenOfficialInstalled,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Let Official WhatsApp Ring Instead" to
-                                    "Silences Wupp's incoming ringtone and popup when Official WhatsApp is installed on this phone."
+                                infoDialogContent = appString(R.string.home_let_official_whatsapp_ring_instead) to
+                                    appString(R.string.home_silences_wupp_s_incoming_ringtone_and)
                             },
                             onCheckedChange = { enabled ->
                                 viewModel.updateGlobalStealth { c ->
@@ -6683,13 +6689,13 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.NotificationsOff,
-                            title = "Silence Unknown Callers",
-                            subtitle = "Quietly silence unsaved numbers without declining; saved contacts ring normally",
+                            title = appString(R.string.ui_whats_app_settings_silence_unknown_callers),
+                            subtitle = appString(R.string.home_quietly_silence_unsaved_numbers_without_declining),
                             checked = stealth.antiCallMode == AntiCallMode.SILENCE_UNSAVED,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Silence Unknown Callers" to
-                                    "Enables WhatsApp's official Silence Unknown Callers setting across your account together with Wupp's local filter. Unsaved callers never ring or pop up and are never declined or shown as unavailable; saved contacts ring normally."
+                                infoDialogContent = appString(R.string.ui_whats_app_settings_silence_unknown_callers) to
+                                    appString(R.string.home_enables_whatsapp_s_official_silence_unknown)
                             },
                             onCheckedChange = { enabled ->
                                 viewModel.setSilenceUnknownCallers(enabled)
@@ -6697,7 +6703,7 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Block,
-                            title = "Anti-Call Protection",
+                            title = appString(R.string.ui_home_anti_call_protection),
                             subtitle = stealth.antiCallMode.subtitle,
                             badgeText = stealth.antiCallMode.badgeLabel.ifBlank { null },
                             position = ExpressiveSegmentPosition.MIDDLE,
@@ -6705,9 +6711,9 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Videocam,
-                            title = "Video Preview Tap Action",
+                            title = appString(R.string.home_video_preview_tap_action),
                             subtitle = stealth.callPipTapAction.title,
-                            badgeText = if (stealth.callPipTapAction == CallPipTapAction.SWAP_LAYOUT) "Swap" else "Flip",
+                            badgeText = if (stealth.callPipTapAction == CallPipTapAction.SWAP_LAYOUT) appString(R.string.home_swap) else appString(R.string.home_flip),
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = {
                                 val next = if (stealth.callPipTapAction == CallPipTapAction.SWAP_LAYOUT) {
@@ -6720,12 +6726,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.FiberManualRecord,
-                            title = "Auto-Record In-App Calls",
+                            title = appString(R.string.home_auto_record_in_app_calls),
                             checked = stealth.autoRecordCalls,
                             position = ExpressiveSegmentPosition.BOTTOM,
                             onInfoClick = {
-                                infoDialogContent = "Auto-Record In-App Calls" to
-                                    "Automatically saves dual-sided call audio locally into your Media Vault."
+                                infoDialogContent = appString(R.string.home_auto_record_in_app_calls) to
+                                    appString(R.string.home_automatically_saves_dual_sided_call_audio)
                             },
                             onCheckedChange = { viewModel.setAutoRecordCalls(it) }
                         )
@@ -6735,27 +6741,27 @@ private fun ToolsVaultTab(
 
             if (showVaultsSection) {
                 item(key = "patch_section_vaults_studios") {
-                    ExpressiveSegmentedGroup(title = "Saved items") {
+                    ExpressiveSegmentedGroup(title = appString(R.string.home_saved_items)) {
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.History,
-                            title = "Deleted & Edited Message History",
-                            subtitle = "Recovered deleted messages and edit timelines",
+                            title = appString(R.string.home_deleted_amp_edited_message_history),
+                            subtitle = appString(R.string.home_recovered_deleted_messages_and_edit_timelines),
                             badgeText = if (savedHistoryCount > 0) "$savedHistoryCount" else null,
                             position = ExpressiveSegmentPosition.TOP,
                             onClick = onOpenMessageHistory
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Shield,
-                            title = "Media Vault & Call Recordings",
-                            subtitle = "Private folders for View Once, Statuses & Calls",
+                            title = appString(R.string.home_media_vault_amp_call_recordings),
+                            subtitle = appString(R.string.home_private_folders_for_view_once_statuses),
                             badgeText = if (stealth.vaultLockEnabled) "LOCKED" else "OPEN",
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = onOpenMediaVault
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.AutoFixHigh,
-                            title = "Sticker Studio",
-                            subtitle = "Create transparent WebP stickers",
+                            title = appString(R.string.ui_sticker_studio_sticker_studio),
+                            subtitle = appString(R.string.home_create_transparent_webp_stickers),
                             badgeText = if (customStickerCount > 0) "$customStickerCount" else null,
                             position = ExpressiveSegmentPosition.BOTTOM,
                             onClick = onOpenStickerStudio
@@ -6766,7 +6772,7 @@ private fun ToolsVaultTab(
 
             if (showMediaSection) {
                 item(key = "patch_section_storage_media") {
-                    ExpressiveSegmentedGroup(title = "Storage & media") {
+                    ExpressiveSegmentedGroup(title = appString(R.string.home_storage_amp_media)) {
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.CleaningServices,
                             title = stringResource(R.string.settings_manage_storage_title),
@@ -6776,22 +6782,22 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.CloudDownload,
-                            title = "Media auto-download",
+                            title = appString(R.string.ui_contact_info_media_auto_download),
                             checked = stealth.autoDownloadEnabled,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Media auto-download" to
-                                    "Automatically downloads incoming photos, audio, videos, and files according to the network rules below."
+                                infoDialogContent = appString(R.string.ui_contact_info_media_auto_download) to
+                                    appString(R.string.home_automatically_downloads_incoming_photos_audio_videos)
                             },
                             onCheckedChange = { viewModel.setAutoDownloadEnabled(it) }
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.SignalCellularAlt,
-                            title = "When using mobile data",
+                            title = appString(R.string.home_when_using_mobile_data),
                             subtitle = if (stealth.autoDownloadEnabled) {
                                 StealthMatrixManager.formatAutoDownloadSummary(stealth.autoDownloadMobileMask)
                             } else {
-                                "Turn on Media auto-download to configure"
+                                appString(R.string.home_turn_on_media_auto_download_to)
                             },
                             enabled = stealth.autoDownloadEnabled,
                             position = ExpressiveSegmentPosition.MIDDLE,
@@ -6799,11 +6805,11 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Wifi,
-                            title = "When connected on Wi-Fi",
+                            title = appString(R.string.home_when_connected_on_wi_fi),
                             subtitle = if (stealth.autoDownloadEnabled) {
                                 StealthMatrixManager.formatAutoDownloadSummary(stealth.autoDownloadWifiMask)
                             } else {
-                                "Turn on Media auto-download to configure"
+                                appString(R.string.home_turn_on_media_auto_download_to)
                             },
                             enabled = stealth.autoDownloadEnabled,
                             position = ExpressiveSegmentPosition.MIDDLE,
@@ -6811,11 +6817,11 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Flight,
-                            title = "When roaming",
+                            title = appString(R.string.home_when_roaming),
                             subtitle = if (stealth.autoDownloadEnabled) {
                                 StealthMatrixManager.formatAutoDownloadSummary(stealth.autoDownloadRoamingMask)
                             } else {
-                                "Turn on Media auto-download to configure"
+                                appString(R.string.home_turn_on_media_auto_download_to)
                             },
                             enabled = stealth.autoDownloadEnabled,
                             position = ExpressiveSegmentPosition.MIDDLE,
@@ -6823,24 +6829,24 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Collections,
-                            title = "Media visibility",
+                            title = appString(R.string.ui_contact_info_media_visibility),
                             checked = stealth.mediaVisibilityInGallery,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Media visibility" to
-                                    "Shows newly downloaded media in your device's gallery app."
+                                infoDialogContent = appString(R.string.ui_contact_info_media_visibility) to
+                                    appString(R.string.home_shows_newly_downloaded_media_in_your)
                             },
                             onCheckedChange = { viewModel.setMediaVisibilityInGallery(it) }
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.VisibilityOff,
-                            title = "Hide contact media from gallery",
+                            title = appString(R.string.home_hide_contact_media_from_gallery),
                             subtitle = if (!stealth.mediaVisibilityInGallery) {
-                                "All media is already hidden from gallery"
+                                appString(R.string.home_all_media_is_already_hidden_from)
                             } else if (stealth.hiddenGalleryJids.isEmpty()) {
-                                "Keep specific contacts or groups out of gallery"
+                                appString(R.string.home_keep_specific_contacts_or_groups_out)
                             } else {
-                                "${stealth.hiddenGalleryJids.size} ${if (stealth.hiddenGalleryJids.size == 1) "chat" else "chats"} hidden"
+                                if (stealth.hiddenGalleryJids.size == 1) appString(R.string.home_one_chat_hidden) else appString(R.string.home_chats_hidden, stealth.hiddenGalleryJids.size)
                             },
                             enabled = stealth.mediaVisibilityInGallery,
                             position = ExpressiveSegmentPosition.BOTTOM,
@@ -7043,12 +7049,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Visibility,
-                            title = "Chat Preview on Long Press",
+                            title = appString(R.string.home_chat_preview_on_long_press),
                             checked = stealth.chatPreviewOnLongPress,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Chat Preview on Long Press" to
-                                    "Long-pressing a chat opens a floating preview popup with quick actions instead of starting multi-select directly. Only reads local messages with no read receipts or online status."
+                                infoDialogContent = appString(R.string.home_chat_preview_on_long_press) to
+                                    appString(R.string.home_long_pressing_a_chat_opens_a)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(chatPreviewOnLongPress = it) }
@@ -7081,13 +7087,13 @@ private fun ToolsVaultTab(
                             }
                         )
                         val clockFormatSubtitle = when (stealth.clockFormat) {
-                            WuppClockFormat.SYSTEM -> "Follow device (${if (LocalWuppUse24Hour.current) "24-hour" else "12-hour"})"
-                            WuppClockFormat.HOUR_24 -> "24-hour (14:30)"
-                            WuppClockFormat.HOUR_12 -> "12-hour (2:30 PM)"
+                            WuppClockFormat.SYSTEM -> appString(R.string.home_follow_device_clock, if (LocalWuppUse24Hour.current) WuppClockFormat.HOUR_24.label else WuppClockFormat.HOUR_12.label)
+                            WuppClockFormat.HOUR_24 -> appString(R.string.home_24_hour_14_30)
+                            WuppClockFormat.HOUR_12 -> appString(R.string.home_12_hour_2_30_pm)
                         }
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Schedule,
-                            title = "Time format",
+                            title = appString(R.string.ui_home_time_format),
                             subtitle = clockFormatSubtitle,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { showClockFormatDialog = true }
@@ -7152,12 +7158,12 @@ private fun ToolsVaultTab(
                         val fallbackActive = stealth.localContactFallbackEnabled && hasContactsPermission
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Person,
-                            title = "Local Contact Names Fallback",
+                            title = appString(R.string.home_local_contact_names_fallback),
                             checked = fallbackActive,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Local Contact Names Fallback" to
-                                    "Reads your phone's Contacts locally (never uploaded) to show names when WhatsApp only provides numbers. Turn off anytime to use server names only."
+                                infoDialogContent = appString(R.string.home_local_contact_names_fallback) to
+                                    appString(R.string.home_reads_your_phone_s_contacts_locally)
                             },
                             onCheckedChange = { enabled ->
                                 if (enabled) {
@@ -7174,13 +7180,13 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Person,
-                            title = "Prefer Phonebook Contact Names",
+                            title = appString(R.string.home_prefer_phonebook_contact_names),
                             checked = stealth.preferPhonebookContactNames,
                             enabled = fallbackActive,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Prefer Phonebook Contact Names" to
-                                    "Shows the saved name from your phone's Contacts instead of WhatsApp's server push or contact name."
+                                infoDialogContent = appString(R.string.home_prefer_phonebook_contact_names) to
+                                    appString(R.string.home_shows_the_saved_name_from_your)
                             },
                             onCheckedChange = { prefer ->
                                 viewModel.setPreferPhonebookContactNames(prefer)
@@ -7188,11 +7194,11 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Person,
-                            title = "Refresh Phonebook Contacts",
+                            title = appString(R.string.home_refresh_phonebook_contacts),
                             subtitle = if (fallbackActive) {
-                                "Re-scan your device contacts and update chat names"
+                                appString(R.string.home_re_scan_your_device_contacts_and)
                             } else {
-                                "Turn on Local Contact Names Fallback to sync phonebook"
+                                appString(R.string.home_turn_on_local_contact_names_fallback)
                             },
                             enabled = fallbackActive,
                             position = ExpressiveSegmentPosition.MIDDLE,
@@ -7226,8 +7232,8 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Tune,
-                            title = "Customize Navigation Bar",
-                            subtitle = "${navOrderVisible.size} of ${navOrderAll.size} tabs visible",
+                            title = appString(R.string.nav_edit_title),
+                            subtitle = appString(R.string.home_of_tabs_visible, navOrderVisible.size, navOrderAll.size),
                             position = ExpressiveSegmentPosition.BOTTOM,
                             onClick = { onOpenNavBarEditor() }
                         )
@@ -7237,7 +7243,7 @@ private fun ToolsVaultTab(
 
             if (showAlertsSection) {
                 item(key = "patch_section_notifications_sync") {
-                    ExpressiveSegmentedGroup(title = "Notifications & Background Sync") {
+                    ExpressiveSegmentedGroup(title = appString(R.string.home_notifications_amp_background_sync)) {
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.Notifications,
                             title = stringResource(R.string.settings_notify_dm_title),
@@ -7292,13 +7298,13 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.VolumeUp,
-                            title = "Conversation Sounds",
-                            subtitle = "Play audio effects for incoming and outgoing chat messages",
+                            title = appString(R.string.home_conversation_sounds),
+                            subtitle = appString(R.string.home_play_audio_effects_for_incoming_and_2),
                             checked = stealth.chatSoundsEnabled,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Conversation Sounds" to
-                                    "Play audio effects for incoming and outgoing chat messages."
+                                infoDialogContent = appString(R.string.home_conversation_sounds) to
+                                    appString(R.string.home_play_audio_effects_for_incoming_and)
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(chatSoundsEnabled = it) }
@@ -7306,13 +7312,13 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = if (isSyncNotifHidden) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications,
-                            title = if (isSyncNotifHidden) "Persistent Sync Banner" else "Hide Persistent Sync Banner",
+                            title = if (isSyncNotifHidden) appString(R.string.home_persistent_sync_banner) else appString(R.string.home_hide_persistent_sync_banner),
                             subtitle = if (isSyncNotifHidden) {
-                                "Hidden · 24/7 sync & alerts active"
+                                appString(R.string.home_hidden_24_7_sync_amp_alerts)
                             } else {
-                                "Hide constant notification without breaking sync"
+                                appString(R.string.home_hide_constant_notification_without_breaking_sync)
                             },
-                            badgeText = if (isSyncNotifHidden) "HIDDEN" else "1-TAP GUIDE",
+                            badgeText = if (isSyncNotifHidden) "HIDDEN" else appString(R.string.home_1_tap_guide),
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = {
                                 if (isSyncNotifHidden) {
@@ -7327,11 +7333,11 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.BatteryChargingFull,
-                            title = "Unrestricted Battery (24/7 Sync)",
+                            title = appString(R.string.home_unrestricted_battery_24_7_sync),
                             subtitle = if (isBatteryUnrestricted) {
-                                "Allowed · Android won't kill background sync"
+                                appString(R.string.home_allowed_android_won_t_kill_background)
                             } else {
-                                "Allow unrestricted background use"
+                                appString(R.string.home_allow_unrestricted_background_use)
                             },
                             badgeText = if (isBatteryUnrestricted) "ACTIVE" else "ALLOW",
                             position = ExpressiveSegmentPosition.BOTTOM,
@@ -7346,16 +7352,16 @@ private fun ToolsVaultTab(
             if (showUpdatesSection) {
                 item(key = "patch_section_updates_support") {
                     val updateSubtitle = when (val st = updateState) {
-                        is UpdateUiState.Checking -> "Checking GitHub Releases..."
-                        is UpdateUiState.UpToDate -> "Up to date (v${st.currentVersion})"
-                        is UpdateUiState.UpdateAvailable -> "New update available: ${st.release.tagName}"
+                        is UpdateUiState.Checking -> appString(R.string.home_checking_github_releases)
+                        is UpdateUiState.UpToDate -> appString(R.string.home_up_to_date_v, st.currentVersion)
+                        is UpdateUiState.UpdateAvailable -> appString(R.string.home_new_update_available, st.release.tagName)
                         is UpdateUiState.Downloading -> {
-                            if (st.progressPercent >= 0) "Downloading ${st.release.tagName} (${st.progressPercent}%)"
-                            else "Downloading ${st.release.tagName}..."
+                            if (st.progressPercent >= 0) appString(R.string.home_downloading_2, st.release.tagName, st.progressPercent)
+                            else appString(R.string.home_downloading, st.release.tagName)
                         }
-                        is UpdateUiState.ReadyToInstall -> "${st.release.tagName} ready — tap to install"
-                        is UpdateUiState.Error -> if (!st.silent) st.message else "Installed v${BuildConfig.VERSION_NAME}"
-                        UpdateUiState.Idle -> "Installed v${BuildConfig.VERSION_NAME}"
+                        is UpdateUiState.ReadyToInstall -> appString(R.string.home_ready_tap_to_install, st.release.tagName)
+                        is UpdateUiState.Error -> if (!st.silent) st.message else appString(R.string.home_installed_v, BuildConfig.VERSION_NAME)
+                        UpdateUiState.Idle -> appString(R.string.home_installed_v, BuildConfig.VERSION_NAME)
                     }
                     val updateBadge = when (updateState) {
                         is UpdateUiState.UpdateAvailable -> "NEW"
@@ -7363,10 +7369,10 @@ private fun ToolsVaultTab(
                         else -> null
                     }
 
-                    ExpressiveSegmentedGroup(title = "Updates & GitHub Support") {
+                    ExpressiveSegmentedGroup(title = appString(R.string.home_updates_amp_github_support)) {
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.SystemUpdate,
-                            title = "Check for Updates",
+                            title = appString(R.string.home_check_for_updates),
                             subtitle = updateSubtitle,
                             badgeText = updateBadge,
                             position = ExpressiveSegmentPosition.TOP,
@@ -7381,12 +7387,12 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedSwitchRow(
                             icon = Icons.Rounded.SystemUpdate,
-                            title = "Receive Pre-release Updates",
+                            title = appString(R.string.home_receive_pre_release_updates),
                             checked = includePreReleases,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
-                                infoDialogContent = "Receive Pre-release Updates" to
-                                    "Tester channel — fetches GitHub pre-releases before public rollout."
+                                infoDialogContent = appString(R.string.home_receive_pre_release_updates) to
+                                    appString(R.string.home_tester_channel_fetches_github_pre_releases)
                             },
                             onCheckedChange = { viewModel.setIncludePreReleases(it) }
                         )
@@ -7406,39 +7412,39 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.BugReport,
-                            title = "Report a Bug / Issue",
-                            subtitle = "Open a pre-filled bug report on GitHub",
+                            title = appString(R.string.home_report_a_bug_issue),
+                            subtitle = appString(R.string.home_open_a_pre_filled_bug_report),
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { onOpenFeedback(GitHubFeedbackType.BUG) }
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Lightbulb,
-                            title = "Request a Feature",
-                            subtitle = "Suggest improvements on GitHub",
+                            title = appString(R.string.home_request_a_feature),
+                            subtitle = appString(R.string.home_suggest_improvements_on_github),
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { onOpenFeedback(GitHubFeedbackType.FEATURE) }
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.ChatBubbleOutline,
-                            title = "Give Feedback",
-                            subtitle = "Share thoughts on GitHub",
+                            title = appString(R.string.home_give_feedback),
+                            subtitle = appString(R.string.home_share_thoughts_on_github),
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { onOpenFeedback(GitHubFeedbackType.FEEDBACK) }
                         )
                         val hasPendingCrash = AppLogManager.hasCrashLog(context)
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.BugReport,
-                            title = "Diagnostics & Crash Logs",
+                            title = appString(R.string.ui_diagnostics_logs_diagnostics_crash_logs),
                             subtitle = if (hasPendingCrash) {
-                                "Crash report available — save or share with developers"
+                                appString(R.string.home_crash_report_available_save_or_share)
                             } else if (bridgeStatus.isAndroidCompanion) {
-                                "View Once mode active · Save logs or adjust version"
+                                appString(R.string.home_view_once_mode_active_save_logs)
                             } else {
-                                "Save or share app and runtime log files"
+                                appString(R.string.home_save_or_share_app_and_runtime)
                             },
                             badgeText = when {
-                                hasPendingCrash -> "Crash Log"
-                                bridgeStatus.isAndroidCompanion -> "View Once"
+                                hasPendingCrash -> appString(R.string.home_crash_log)
+                                bridgeStatus.isAndroidCompanion -> appString(R.string.ui_full_screen_media_viewer_view_once)
                                 else -> null
                             },
                             position = ExpressiveSegmentPosition.MIDDLE,
@@ -7446,15 +7452,15 @@ private fun ToolsVaultTab(
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Groups,
-                            title = "Join Telegram Community",
-                            subtitle = "Chat with users, share ideas, and get release news",
+                            title = appString(R.string.home_join_telegram_community),
+                            subtitle = appString(R.string.home_chat_with_users_share_ideas_and),
                             position = ExpressiveSegmentPosition.MIDDLE,
                             flashHighlightAlpha = telegramFlashAlpha.value,
                             onClick = { com.wa.beastclient.ui.components.openTelegramCommunity(context) }
                         )
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.Code,
-                            title = "GitHub Repository",
+                            title = appString(R.string.home_github_repository),
                             subtitle = "${BuildConfig.GITHUB_REPO} · v${BuildConfig.VERSION_NAME}",
                             position = ExpressiveSegmentPosition.BOTTOM,
                             onClick = {
@@ -7669,7 +7675,7 @@ private fun ToolsVaultTab(
             containerColor = colors.elevatedBar,
             title = {
                 Text(
-                    text = if (enableViewOnce) "Enable View Once Media?" else "Turn Off View Once Media?",
+                    text = if (enableViewOnce) appString(R.string.home_enable_view_once_media) else appString(R.string.home_turn_off_view_once_media),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
                 )
@@ -7677,15 +7683,15 @@ private fun ToolsVaultTab(
             text = {
                 Text(
                     text = if (enableViewOnce) {
-                        "To receive and save View Once photos, videos, and voice notes, you need to re-link your account as an Android device.\n\n" +
-                            "• Wupp will sign out this session and take you straight to the QR code screen.\n" +
-                            "• Re-linking uses QR code only (phone number linking is off in this mode).\n" +
-                            "• Your local chats and saved media stay on this phone.\n" +
-                            "• Experimental: linking as Android can carry higher WhatsApp account-flag risk than standard linking."
+                        appString(R.string.home_to_receive_and_save_view_once) +
+                            appString(R.string.home_wupp_will_sign_out_this_session_2) +
+                            appString(R.string.home_re_linking_uses_qr_code_only) +
+                            appString(R.string.home_your_local_chats_and_saved_media) +
+                            appString(R.string.home_experimental_linking_as_android_can_carry)
                     } else {
-                        "Turning off View Once Media switches Wupp back to standard linking.\n\n" +
-                            "• Wupp will sign out this session and take you to the Link screen to re-link.\n" +
-                            "• Both QR code and phone number linking will work again."
+                        appString(R.string.home_turning_off_view_once_media_switches) +
+                            appString(R.string.home_wupp_will_sign_out_this_session) +
+                            appString(R.string.home_both_qr_code_and_phone_number)
                     },
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.BodySmall,
@@ -7700,7 +7706,7 @@ private fun ToolsVaultTab(
                     }
                 ) {
                     Text(
-                        text = if (enableViewOnce) "Re-link as Android" else "Re-link as Standard",
+                        text = if (enableViewOnce) appString(R.string.home_re_link_as_android) else appString(R.string.home_re_link_as_standard),
                         color = colors.brightGreen,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -7835,7 +7841,7 @@ private fun ToolsVaultTab(
                             if (selected) {
                                 Icon(
                                     imageVector = Icons.Rounded.Check,
-                                    contentDescription = "Selected",
+                                    contentDescription = appString(R.string.home_appearance_selected),
                                     tint = colors.accentGreen,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -7978,7 +7984,7 @@ private fun NewChatPickerDialog(
                 jid = existingChat?.jid?.takeIf { it.isNotBlank() } ?: selfChatJid,
                 name = formattedTitle,
                 avatarPath = existingChat?.avatarPath?.takeIf { it.isNotBlank() } ?: existingContact?.avatarPath,
-                aboutText = "Message yourself"
+                aboutText = appString(R.string.home_message_yourself)
             )
         }
     }
@@ -8066,7 +8072,7 @@ private fun NewChatPickerDialog(
                                         type = ContactsContract.RawContacts.CONTENT_TYPE
                                     }
                                     runCatching { pickerContext.startActivity(insertIntent) }.onFailure {
-                                        Toast.makeText(pickerContext, "No Contacts app available", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(pickerContext, appString(R.string.chat_no_contacts_app_available), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                                 .padding(vertical = 8.dp),
@@ -8081,7 +8087,7 @@ private fun NewChatPickerDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.PersonAdd,
-                                    contentDescription = "New contact",
+                                    contentDescription = appString(R.string.ui_home_new_contact),
                                     tint = colors.accentGreen.contrastingContentColor(),
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -8102,7 +8108,7 @@ private fun NewChatPickerDialog(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.QrCode2,
-                                    contentDescription = "Scan or show QR code",
+                                    contentDescription = appString(R.string.home_scan_or_show_qr_code),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(22.dp)
                                 )
@@ -8173,7 +8179,7 @@ private fun NewChatPickerDialog(
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
                                 Text(
-                                    text = "Start chat with +$digitsQuery",
+                                    text = appString(R.string.home_start_chat_with, digitsQuery),
                                     color = colors.accentGreen,
                                     fontWeight = FontWeight.SemiBold,
                                     maxLines = 1,
@@ -8262,7 +8268,7 @@ private fun LinkCompanionDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 Text(
-                    text = "Engine: ${bridgeStatus.connectionState}" +
+                    text = appString(R.string.home_engine, bridgeStatus.connectionState) +
                         if (bridgeStatus.ownJid.isNotBlank()) " (${bridgeStatus.ownJid})" else "",
                     color = colors.accentGreen,
                     fontFamily = mono,
@@ -8289,7 +8295,7 @@ private fun LinkCompanionDialog(
                         contentAlignment = Alignment.Center
                     ) {
                         Text(
-                            text = "Pair Code: $generatedCode",
+                            text = appString(R.string.home_pair_code, generatedCode),
                             fontFamily = mono,
                             fontSize = WuppTextSize.TitleLarge,
                             fontWeight = FontWeight.Bold,
@@ -8299,7 +8305,7 @@ private fun LinkCompanionDialog(
                 }
                 if (!bridgeStatus.latestQrCode.isNullOrBlank()) {
                     Text(
-                        text = "QR Token ready (${bridgeStatus.latestQrCode.take(28)}...)",
+                        text = appString(R.string.home_qr_token_ready, bridgeStatus.latestQrCode.take(28)),
                         fontFamily = mono,
                         fontSize = WuppTextSize.Caption,
                         color = colors.textSecondary
@@ -8400,12 +8406,12 @@ internal fun resolveTopBarConnectionBadge(
     offlineMode: Boolean
 ): TopBarConnectionBadge {
     if (offlineMode || connectionState == "OFFLINE_PAUSED") {
-        return TopBarConnectionBadge(label = "Offline", tone = TopBarStatusTone.OFFLINE)
+        return TopBarConnectionBadge(label = appString(R.string.home_offline), tone = TopBarStatusTone.OFFLINE)
     }
     return when (connectionState) {
-        "CONNECTED" -> TopBarConnectionBadge(label = "Live", tone = TopBarStatusTone.LIVE)
-        "SYNCING" -> TopBarConnectionBadge(label = "Syncing", tone = TopBarStatusTone.SYNCING)
-        "CONNECTING", "PAIRING" -> TopBarConnectionBadge(label = "Linking", tone = TopBarStatusTone.SYNCING)
-        else -> TopBarConnectionBadge(label = "Idle", tone = TopBarStatusTone.IDLE)
+        "CONNECTED" -> TopBarConnectionBadge(label = appString(R.string.home_live), tone = TopBarStatusTone.LIVE)
+        "SYNCING" -> TopBarConnectionBadge(label = appString(R.string.home_syncing), tone = TopBarStatusTone.SYNCING)
+        "CONNECTING", "PAIRING" -> TopBarConnectionBadge(label = appString(R.string.home_linking), tone = TopBarStatusTone.SYNCING)
+        else -> TopBarConnectionBadge(label = appString(R.string.home_idle), tone = TopBarStatusTone.IDLE)
     }
 }

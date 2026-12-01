@@ -1,5 +1,9 @@
 package com.wa.beastclient.domain.stealth
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.net.ConnectivityManager
@@ -25,24 +29,30 @@ import java.text.BreakIterator
 import java.util.concurrent.TimeUnit
 import kotlin.math.max
 
-enum class AutoDownloadNetwork(val label: String) {
-    MOBILE("When using mobile data"),
-    WIFI("When connected on Wi-Fi"),
-    ROAMING("When roaming")
+enum class AutoDownloadNetwork(@androidx.annotation.StringRes val labelRes: Int) {
+    MOBILE(R.string.home_when_using_mobile_data),
+    WIFI(R.string.home_when_connected_on_wi_fi),
+    ROAMING(R.string.home_when_roaming);
+
+    val label: String get() = appString(labelRes)
 }
 
-enum class CallBackendMode(val storageKey: String, val title: String, val subtitle: String) {
-    OFF("OFF", "Official WhatsApp App", "Hand off incoming and outgoing calls to the official WhatsApp app"),
+enum class CallBackendMode(val storageKey: String, @androidx.annotation.StringRes val titleRes: Int, @androidx.annotation.StringRes val subtitleRes: Int) {
+    OFF("OFF", R.string.call_backend_mode_off_title, R.string.call_backend_mode_off_subtitle),
     SMART_WARM(
         "SMART_WARM",
-        "In-app Native VoIP (Battery Balanced)",
-        "Answer and place E2EE voice & video calls directly inside Wupp"
+        R.string.call_backend_mode_smart_warm_title,
+        R.string.call_backend_mode_smart_warm_subtitle
     ),
     ALWAYS_READY(
         "ALWAYS_READY",
-        "In-app Native VoIP (Recommended)",
-        "Instant native Rust voice & video calling on your single Wupp linked device"
+        R.string.call_backend_mode_always_ready_title,
+        R.string.call_backend_mode_always_ready_subtitle
     );
+
+    val title: String get() = appString(titleRes)
+
+    val subtitle: String get() = appString(subtitleRes)
 
     companion object {
         fun fromStorageKey(raw: String?): CallBackendMode =
@@ -52,35 +62,41 @@ enum class CallBackendMode(val storageKey: String, val title: String, val subtit
 
 enum class AntiCallMode(
     val storageKey: String,
-    val title: String,
-    val subtitle: String,
-    val badgeLabel: String
+    @androidx.annotation.StringRes val titleRes: Int,
+    @androidx.annotation.StringRes val subtitleRes: Int,
+    @androidx.annotation.StringRes val badgeLabelRes: Int
 ) {
-    OFF("OFF", "Anti-Call Off", "Receive incoming WhatsApp calls normally", ""),
+    OFF("OFF", R.string.anti_call_mode_off_title, R.string.anti_call_mode_off_subtitle, R.string.anti_call_mode_off_badgelabel),
     SILENCE_UNSAVED(
         "SILENCE_UNSAVED",
-        "Silence Unknown Callers",
-        "Quietly silence calls from unsaved numbers without declining; saved contacts ring normally",
-        "SILENCE UNKNOWN"
+        R.string.ui_whats_app_settings_silence_unknown_callers,
+        R.string.anti_call_mode_silence_unsaved_subtitle,
+        R.string.anti_call_mode_silence_unsaved_badgelabel
     ),
     SILENCE_ALL(
         "SILENCE_ALL",
-        "Silence All Calls",
-        "Suppress ringtone and popup in Wupp without sending a decline to the caller",
-        "SILENCE"
+        R.string.anti_call_mode_silence_all_title,
+        R.string.anti_call_mode_silence_all_subtitle,
+        R.string.anti_call_mode_silence_all_badgelabel
     ),
     REJECT_ALL(
         "REJECT_ALL",
-        "Auto-Decline All Calls",
-        "Automatically decline every incoming WhatsApp call",
-        "DECLINE ALL"
+        R.string.anti_call_mode_reject_all_title,
+        R.string.anti_call_mode_reject_all_subtitle,
+        R.string.anti_call_mode_reject_all_badgelabel
     ),
     REJECT_UNSAVED(
         "REJECT_UNSAVED",
-        "Auto-Decline Unknown Callers",
-        "Automatically decline calls from unsaved numbers; saved contacts ring normally",
-        "DECLINE UNKNOWN"
+        R.string.anti_call_mode_reject_unsaved_title,
+        R.string.anti_call_mode_reject_unsaved_subtitle,
+        R.string.anti_call_mode_reject_unsaved_badgelabel
     );
+
+    val title: String get() = appString(titleRes)
+
+    val subtitle: String get() = appString(subtitleRes)
+
+    val badgeLabel: String get() = appString(badgeLabelRes)
 
     companion object {
         fun fromStorageKey(raw: String?): AntiCallMode =
@@ -90,19 +106,23 @@ enum class AntiCallMode(
 
 enum class CallPipTapAction(
     val storageKey: String,
-    val title: String,
-    val subtitle: String
+    @androidx.annotation.StringRes val titleRes: Int,
+    @androidx.annotation.StringRes val subtitleRes: Int
 ) {
     SWAP_LAYOUT(
         "SWAP_LAYOUT",
-        "Swap Video Layout",
-        "Switch main screen and self-preview window like WhatsApp"
+        R.string.call_pip_tap_action_swap_layout_title,
+        R.string.call_pip_tap_action_swap_layout_subtitle
     ),
     FLIP_CAMERA(
         "FLIP_CAMERA",
-        "Flip Camera",
-        "Switch between front and rear cameras when tapping preview"
+        R.string.call_pip_tap_action_flip_camera_title,
+        R.string.call_pip_tap_action_flip_camera_subtitle
     );
+
+    val title: String get() = appString(titleRes)
+
+    val subtitle: String get() = appString(subtitleRes)
 
     companion object {
         fun fromStorageKey(raw: String?): CallPipTapAction =
@@ -618,14 +638,14 @@ object StealthMatrixManager {
     ): String {
         if (!hideNames) return rawTitle
         return when {
-            isChannel -> "Private Channel"
-            isGroup -> "Private Group"
-            else -> "Private Chat"
+            isChannel -> appString(R.string.stealth_matrix_private_channel)
+            isGroup -> appString(R.string.stealth_matrix_private_group)
+            else -> appString(R.string.stealth_matrix_private_chat)
         }
     }
 
     fun maskGroupSenderIfHidden(rawName: String, hideNames: Boolean): String =
-        if (hideNames) "Member" else rawName
+        if (hideNames) appString(R.string.chat_member) else rawName
 
     fun currentAutoDownloadNetwork(context: Context): AutoDownloadNetwork {
         val cm = context.applicationContext.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
@@ -689,14 +709,14 @@ object StealthMatrixManager {
     }
 
     fun formatAutoDownloadSummary(mask: Int): String {
-        if (mask == MEDIA_NONE) return "No media"
-        if ((mask and MEDIA_ALL) == MEDIA_ALL) return "All media"
+        if (mask == MEDIA_NONE) return appString(R.string.stealth_matrix_no_media)
+        if ((mask and MEDIA_ALL) == MEDIA_ALL) return appString(R.string.stealth_matrix_all_media)
         val parts = mutableListOf<String>()
-        if ((mask and MEDIA_PHOTO) != 0) parts += "Photos"
-        if ((mask and MEDIA_AUDIO) != 0) parts += "Audio"
-        if ((mask and MEDIA_VIDEO) != 0) parts += "Videos"
-        if ((mask and MEDIA_DOCUMENT) != 0) parts += "Documents"
-        return if (parts.isEmpty()) "No media" else parts.joinToString(", ")
+        if ((mask and MEDIA_PHOTO) != 0) parts += appString(R.string.ui_contact_info_photos)
+        if ((mask and MEDIA_AUDIO) != 0) parts += appString(R.string.ui_contact_info_audio)
+        if ((mask and MEDIA_VIDEO) != 0) parts += appString(R.string.ui_contact_info_videos)
+        if ((mask and MEDIA_DOCUMENT) != 0) parts += appString(R.string.ui_contact_info_documents)
+        return if (parts.isEmpty()) appString(R.string.stealth_matrix_no_media) else parts.joinToString(", ")
     }
 
     fun getChatGalleryOverride(chatJid: String, cfg: GlobalStealthConfig = _config.value): Boolean? = when (chatJid) {

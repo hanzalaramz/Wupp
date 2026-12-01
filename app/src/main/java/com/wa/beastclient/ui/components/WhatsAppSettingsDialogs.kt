@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -83,28 +85,28 @@ internal fun formatBytesCompact(bytes: Long): String {
 }
 
 internal fun formatPrivacyValueLabel(raw: String): String = when (raw.lowercase(Locale.ROOT)) {
-    "all" -> "Everyone"
-    "contacts" -> "My contacts"
-    "contact_blacklist" -> "My contacts except…"
-    "contact_allowlist" -> "Only share with…"
-    "match_last_seen" -> "Same as last seen"
-    "known" -> "Silence unknown callers"
-    "none" -> "Nobody"
-    else -> raw.ifBlank { "My contacts" }
+    "all" -> appString(R.string.whats_app_settings_everyone)
+    "contacts" -> appString(R.string.whats_app_settings_my_contacts)
+    "contact_blacklist" -> appString(R.string.whats_app_settings_my_contacts_except)
+    "contact_allowlist" -> appString(R.string.whats_app_settings_only_share_with)
+    "match_last_seen" -> appString(R.string.whats_app_settings_same_as_last_seen)
+    "known" -> appString(R.string.whats_app_settings_silence_unknown_callers)
+    "none" -> appString(R.string.whats_app_settings_nobody)
+    else -> raw.ifBlank { appString(R.string.whats_app_settings_my_contacts) }
 }
 
 internal fun formatDisappearingTimerLabel(seconds: Int): String = when (seconds) {
-    0 -> "Off"
-    86_400 -> "24 hours"
-    604_800 -> "7 days"
-    7_776_000 -> "90 days"
-    else -> if (seconds > 0) "${seconds / 3600}h" else "Off"
+    0 -> appString(R.string.applock_mode_off)
+    86_400 -> appString(R.string.pin_duration_24h)
+    604_800 -> appString(R.string.pin_duration_7d)
+    7_776_000 -> appString(R.string.whats_app_settings_90_days)
+    else -> if (seconds > 0) "${seconds / 3600}h" else appString(R.string.applock_mode_off)
 }
 
 internal fun formatFontScaleLabel(scale: Float): String = when {
-    scale <= 0.90f -> "Small"
-    scale >= 1.10f -> "Large"
-    else -> "Medium"
+    scale <= 0.90f -> appString(R.string.whats_app_settings_small)
+    scale >= 1.10f -> appString(R.string.whats_app_settings_large)
+    else -> appString(R.string.whats_app_settings_medium)
 }
 
 @Composable
@@ -117,9 +119,9 @@ fun SettingsProfileHeaderCard(
     val colors = LocalWaColors.current
     val pillBg = if (colors.isDark) Color(0xFF1F2227) else Color(0xFFE9E9EE)
     val displayName = profile.pushName.ifBlank {
-        profile.phone.ifBlank { "My Account" }
+        profile.phone.ifBlank { appString(R.string.whats_app_settings_my_account) }
     }
-    val aboutLabel = profile.about.ifBlank { "What's new?" }
+    val aboutLabel = profile.about.ifBlank { appString(R.string.whats_app_settings_what_s_new) }
 
     Column(
         modifier = Modifier
@@ -203,7 +205,7 @@ fun ProfileEditorDialog(
     var saving by remember { mutableStateOf(false) }
 
     val quickAbouts = remember {
-        listOf("Available", "Busy", "At work", "In a meeting", "Urgent calls only")
+        listOf(appString(R.string.whats_app_settings_available), appString(R.string.whats_app_settings_busy), appString(R.string.whats_app_settings_at_work), appString(R.string.whats_app_settings_in_a_meeting), appString(R.string.whats_app_settings_urgent_calls_only))
     }
 
     AlertDialog(
@@ -219,7 +221,7 @@ fun ProfileEditorDialog(
             ) {
                 if (initialProfile.phone.isNotBlank()) {
                     Text(
-                        text = "Phone: ${initialProfile.phone}",
+                        text = appString(R.string.whats_app_settings_phone, initialProfile.phone),
                         color = colors.accentGreen,
                         fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.SemiBold
@@ -317,7 +319,7 @@ fun ProfileEditorDialog(
                     contentColor = Color(0xFF072B17)
                 )
             ) {
-                Text(if (saving) "Saving…" else "Save", fontWeight = FontWeight.Bold)
+                Text(if (saving) appString(R.string.whats_app_settings_saving) else appString(R.string.common_save), fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -397,9 +399,9 @@ fun WhatsAppAccountPrivacyDialog(
                         )
                         Text(
                             text = if (state.syncSupported) {
-                                "Synced directly with your WhatsApp account."
+                                appString(R.string.whats_app_settings_synced_directly_with_your_whatsapp_account)
                             } else {
-                                "Server privacy controls activate once connected to WhatsApp."
+                                appString(R.string.whats_app_settings_server_privacy_controls_activate_once_connected)
                             },
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.Label
@@ -414,28 +416,28 @@ fun WhatsAppAccountPrivacyDialog(
                     }
 
                     PrivacyRowItem(
-                        title = "Last seen",
+                        title = appString(R.string.whats_app_settings_last_seen),
                         valueLabel = formatPrivacyValueLabel(state.lastSeen),
                         enabled = state.syncSupported,
-                        onClick = { editingCategory = "last" to "Last seen" }
+                        onClick = { editingCategory = "last" to appString(R.string.whats_app_settings_last_seen) }
                     )
                     PrivacyRowItem(
-                        title = "Who can see when I'm online",
+                        title = appString(R.string.whats_app_settings_who_can_see_when_i_m),
                         valueLabel = formatPrivacyValueLabel(state.online),
                         enabled = state.syncSupported,
-                        onClick = { editingCategory = "online" to "Online visibility" }
+                        onClick = { editingCategory = "online" to appString(R.string.whats_app_settings_online_visibility) }
                     )
                     PrivacyRowItem(
-                        title = "Profile photo",
+                        title = appString(R.string.whats_app_settings_profile_photo),
                         valueLabel = formatPrivacyValueLabel(state.profile),
                         enabled = state.syncSupported,
-                        onClick = { editingCategory = "profile" to "Profile photo" }
+                        onClick = { editingCategory = "profile" to appString(R.string.whats_app_settings_profile_photo) }
                     )
                     PrivacyRowItem(
-                        title = "Groups (who can add me)",
+                        title = appString(R.string.whats_app_settings_groups_who_can_add_me),
                         valueLabel = formatPrivacyValueLabel(state.groupAdd),
                         enabled = state.syncSupported,
-                        onClick = { editingCategory = "groupadd" to "Groups" }
+                        onClick = { editingCategory = "groupadd" to appString(R.string.nav_groups) }
                     )
                     Row(
                         modifier = Modifier
@@ -480,15 +482,15 @@ fun WhatsAppAccountPrivacyDialog(
                         )
                     }
                     PrivacyRowItem(
-                        title = "Default message timer",
+                        title = appString(R.string.ui_whats_app_settings_default_message_timer),
                         valueLabel = formatDisappearingTimerLabel(state.defaultDisappearingSec),
                         enabled = true,
                         onClick = { editingTimer = true }
                     )
                     HorizontalDivider(color = colors.divider.copy(alpha = 0.5f))
                     PrivacyRowItem(
-                        title = "Blocked contacts",
-                        valueLabel = "View & manage",
+                        title = appString(R.string.whats_app_settings_blocked_contacts_2),
+                        valueLabel = appString(R.string.whats_app_settings_view_amp_manage),
                         enabled = true,
                         onClick = {
                             onDismiss()
@@ -507,8 +509,8 @@ fun WhatsAppAccountPrivacyDialog(
 
     editingCategory?.let { (cat, label) ->
         val options = when (cat) {
-            "online" -> listOf("all" to "Everyone", "match_last_seen" to "Same as last seen")
-            else -> listOf("all" to "Everyone", "contacts" to "My contacts", "none" to "Nobody")
+            "online" -> listOf("all" to appString(R.string.whats_app_settings_everyone), "match_last_seen" to appString(R.string.whats_app_settings_same_as_last_seen))
+            else -> listOf("all" to appString(R.string.whats_app_settings_everyone), "contacts" to appString(R.string.whats_app_settings_my_contacts), "none" to appString(R.string.whats_app_settings_nobody))
         }
         val currentVal = when (cat) {
             "last" -> state.lastSeen
@@ -663,7 +665,7 @@ fun BlockedContactsDialog(
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = colors.elevatedBar,
-        title = { Text("Blocked contacts (${blockedList.size})", color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+        title = { Text(appString(R.string.whats_app_settings_blocked_contacts, blockedList.size), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (!syncSupported) {
@@ -833,9 +835,9 @@ fun StorageUsageDialog(
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    StorageStatRow("Saved media vault", formatBytesCompact(stats.vaultBytes))
-                    StorageStatRow("Local chat database", formatBytesCompact(stats.dbBytes))
-                    StorageStatRow("Temporary previews & cache", formatBytesCompact(stats.tempCacheBytes))
+                    StorageStatRow(appString(R.string.whats_app_settings_saved_media_vault), formatBytesCompact(stats.vaultBytes))
+                    StorageStatRow(appString(R.string.whats_app_settings_local_chat_database), formatBytesCompact(stats.dbBytes))
+                    StorageStatRow(appString(R.string.whats_app_settings_temporary_previews_amp_cache), formatBytesCompact(stats.tempCacheBytes))
                     HorizontalDivider(color = colors.divider.copy(alpha = 0.5f))
                     Text(
                         text = stringResource(R.string.ui_whats_app_settings_clearing_temp_cache_frees_temporary),
@@ -853,7 +855,7 @@ fun StorageUsageDialog(
                         stats = onLoadStats()
                         Toast.makeText(
                             context,
-                            "Cleared ${formatBytesCompact(freed)} cache",
+                            appString(R.string.whats_app_settings_cleared_cache, formatBytesCompact(freed)),
                             Toast.LENGTH_SHORT
                         ).show()
                     }
@@ -897,9 +899,9 @@ fun ChatFontSizeDialog(
 ) {
     val colors = LocalWaColors.current
     val presets = listOf(
-        0.85f to "Small",
-        1.0f to "Medium (Default)",
-        1.15f to "Large"
+        0.85f to appString(R.string.whats_app_settings_small),
+        1.0f to appString(R.string.whats_app_settings_medium_default),
+        1.15f to appString(R.string.whats_app_settings_large)
     )
     AlertDialog(
         onDismissRequest = onDismiss,

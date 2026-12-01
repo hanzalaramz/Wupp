@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import android.view.ContextThemeWrapper
 import android.view.ViewGroup
@@ -286,7 +288,7 @@ fun ChatEmojiPickerDock(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = appString(R.string.full_screen_status_viewer_back),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(20.dp)
                     )
@@ -309,7 +311,7 @@ fun ChatEmojiPickerDock(
                                 Text(
                                     text = when (selectedTab) {
                                         DockTab.EMOJI -> stringResource(R.string.chat_emoji_search_hint)
-                                        DockTab.GIF -> "Search GIFs…"
+                                        DockTab.GIF -> appString(R.string.chat_emoji_picker_dock_search_gifs_2)
                                         DockTab.STICKER -> stringResource(R.string.chat_sticker_search_hint)
                                     },
                                     color = colors.textSecondary.copy(alpha = 0.6f),
@@ -327,7 +329,7 @@ fun ChatEmojiPickerDock(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Clear",
+                            contentDescription = appString(R.string.ui_diagnostics_logs_clear),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(19.dp)
                         )
@@ -341,7 +343,7 @@ fun ChatEmojiPickerDock(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Search,
-                        contentDescription = "Search",
+                        contentDescription = appString(R.string.ui_home_appearance_search),
                         tint = colors.textSecondary,
                         modifier = Modifier.size(21.dp)
                     )
@@ -373,7 +375,7 @@ fun ChatEmojiPickerDock(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.SentimentSatisfiedAlt,
-                                contentDescription = "Emoji",
+                                contentDescription = appString(R.string.chat_switch_to_emoji),
                                 tint = if (isEmojiSelected) {
                                     if (colors.isDark) Color.White else greenAccent
                                 } else colors.textSecondary,
@@ -415,7 +417,7 @@ fun ChatEmojiPickerDock(
                         ) {
                             Icon(
                                 painter = painterResource(R.drawable.ic_tab_sticker),
-                                contentDescription = "Stickers",
+                                contentDescription = appString(R.string.chat_sticker_panel_title),
                                 tint = if (isStickerSelected) {
                                     if (colors.isDark) Color.White else greenAccent
                                 } else colors.textSecondary,
@@ -436,7 +438,7 @@ fun ChatEmojiPickerDock(
                                 .size(38.dp)
                                 .clip(RoundedCornerShape(WuppRadius.Medium))
                                 .semantics {
-                                    contentDescription = "Backspace"
+                                    contentDescription = appString(R.string.chat_emoji_backspace)
                                     role = Role.Button
                                 }
                                 .pointerInput(Unit) {
@@ -490,7 +492,7 @@ fun ChatEmojiPickerDock(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
-                                contentDescription = "Search GIFs",
+                                contentDescription = appString(R.string.chat_emoji_picker_dock_search_gifs),
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -607,7 +609,7 @@ fun ChatEmojiPickerDock(
                                 }
                                 Spacer(modifier = Modifier.height(12.dp))
                                 Text(
-                                    text = "GIFs for \"$activeTag\"",
+                                    text = appString(R.string.chat_emoji_picker_dock_gifs_for, activeTag),
                                     color = colors.textPrimary,
                                     fontSize = WuppTextSize.BodyLarge,
                                     fontWeight = FontWeight.SemiBold
@@ -1170,7 +1172,7 @@ private fun StickerPickerGridItem(
         if (localFile != null) {
             AnimatedStickerImage(
                 file = localFile,
-                contentDescription = "Sticker",
+                contentDescription = appString(R.string.ui_chat_sticker),
                 maxDecodeDimPx = 220,
                 modifier = Modifier.fillMaxSize(),
                 placeholder = {
@@ -1203,7 +1205,7 @@ private fun StickerPickerGridItem(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Star,
-                    contentDescription = "Favorite",
+                    contentDescription = appString(R.string.chat_emoji_picker_dock_favorite),
                     tint = Color(0xFFFFB300),
                     modifier = Modifier.size(11.dp)
                 )

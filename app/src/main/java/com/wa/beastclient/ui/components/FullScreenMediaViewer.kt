@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
@@ -258,7 +260,7 @@ fun FullScreenMediaViewer(
                     ) {
                         Icon(
                             imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                            contentDescription = "Back",
+                            contentDescription = appString(R.string.full_screen_status_viewer_back),
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -339,7 +341,7 @@ fun FullScreenMediaViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Download,
-                                contentDescription = "Save to Gallery",
+                                contentDescription = appString(R.string.ui_media_vault_save_to_gallery),
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -356,7 +358,7 @@ fun FullScreenMediaViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Reply,
-                                contentDescription = "Reply",
+                                contentDescription = appString(R.string.ui_full_screen_media_viewer_reply),
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -370,7 +372,7 @@ fun FullScreenMediaViewer(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MoreVert,
-                                contentDescription = "More",
+                                contentDescription = appString(R.string.full_screen_status_viewer_more),
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -537,7 +539,7 @@ private fun MediaLightboxPage(
                 AudioLightboxStage(
                     file = mediaFile,
                     durationSec = msg.durationSec,
-                    label = if (msg.msgType.equals("PTT", ignoreCase = true)) "Voice message" else "Audio message",
+                    label = if (msg.msgType.equals("PTT", ignoreCase = true)) appString(R.string.full_screen_media_viewer_voice_message) else appString(R.string.full_screen_media_viewer_audio_message),
                     onToggleChrome = onToggleChrome
                 )
             } else {
@@ -670,7 +672,7 @@ private fun LightboxMessagePlaceholder(
             modifier = Modifier.padding(24.dp)
         ) {
             Text(
-                text = if (msg.localMediaPath.isNullOrBlank()) "Downloading media..." else "Unable to open media file",
+                text = if (msg.localMediaPath.isNullOrBlank()) appString(R.string.full_screen_media_viewer_downloading_media) else appString(R.string.full_screen_media_viewer_unable_to_open_media_file),
                 color = Color.White,
                 fontSize = WuppTextSize.BodyLarge,
                 fontWeight = FontWeight.Medium
@@ -783,9 +785,9 @@ private fun VideoLightboxStage(
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = when {
-                        playbackFailed -> "Retry playback"
-                        isPlaying -> "Pause"
-                        else -> "Play"
+                        playbackFailed -> appString(R.string.full_screen_media_viewer_retry_playback)
+                        isPlaying -> appString(R.string.full_screen_media_viewer_pause)
+                        else -> appString(R.string.full_screen_media_viewer_play)
                     },
                     tint = Color.White,
                     modifier = Modifier.size(34.dp)
@@ -909,13 +911,13 @@ private fun AudioLightboxStage(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.GraphicEq,
-                    contentDescription = "Voice message",
+                    contentDescription = appString(R.string.full_screen_media_viewer_voice_message),
                     tint = Color(0xFF2BC46D),
                     modifier = Modifier.size(56.dp)
                 )
             }
             Text(
-                text = if (playbackFailed) "Audio couldn't play. Tap play to retry." else label,
+                text = if (playbackFailed) appString(R.string.full_screen_media_viewer_audio_couldn_t_play_tap_play) else label,
                 color = Color.White,
                 fontSize = WuppTextSize.Title,
                 fontWeight = FontWeight.Medium
@@ -944,9 +946,9 @@ private fun AudioLightboxStage(
                 Icon(
                     imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = when {
-                        playbackFailed -> "Retry playback"
-                        isPlaying -> "Pause"
-                        else -> "Play"
+                        playbackFailed -> appString(R.string.full_screen_media_viewer_retry_playback)
+                        isPlaying -> appString(R.string.full_screen_media_viewer_pause)
+                        else -> appString(R.string.full_screen_media_viewer_play)
                     },
                     tint = Color(0xFF0C1317),
                     modifier = Modifier.size(36.dp)

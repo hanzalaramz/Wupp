@@ -1,5 +1,9 @@
 package com.wa.beastclient.data.media
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
@@ -33,12 +37,14 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlin.math.sqrt
 
-enum class OutboundQualityMode(val wireValue: String, val label: String) {
-    STANDARD("standard", "Standard (Fast)"),
-    HD("hd", "HD (2560px)"),
-    ORIGINAL("original", "Original (Max Quality)"),
-    STICKER("sticker", "Sticker"),
-    GIF("gif", "GIF")
+enum class OutboundQualityMode(val wireValue: String, @androidx.annotation.StringRes val labelRes: Int) {
+    STANDARD("standard", R.string.outbound_quality_mode_standard_label),
+    HD("hd", R.string.outbound_quality_mode_hd_label),
+    ORIGINAL("original", R.string.outbound_quality_mode_original_label),
+    STICKER("sticker", R.string.ui_chat_sticker),
+    GIF("gif", R.string.outbound_quality_mode_gif_label);
+
+    val label: String get() = appString(labelRes)
 }
 
 data class PreparedMedia(
@@ -91,7 +97,7 @@ object EagerMediaVault {
             .replace(Regex("_+"), "_")
             .trim('.', '_')
             .take(40)
-        return cleaned.ifBlank { "Private Folder" }
+        return cleaned.ifBlank { appString(R.string.eager_media_vault_private_folder) }
     }
 
     fun listCustomVaultFolders(context: Context): List<File> =

@@ -1,5 +1,9 @@
 package com.wa.beastclient.domain.scheduling
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.app.AlarmManager
 import android.app.PendingIntent
 import android.content.Context
@@ -232,9 +236,9 @@ object ScheduledMessageManager {
                         }
                     } else {
                         val errMsg = when {
-                            sentEntity?.id?.startsWith("LOCAL_") == true -> "Offline — message not sent to WhatsApp"
-                            result.isFailure -> result.exceptionOrNull()?.message ?: "Failed to send message"
-                            else -> "Companion not connected"
+                            sentEntity?.id?.startsWith("LOCAL_") == true -> appString(R.string.scheduled_message_offline_message_not_sent_to_whatsapp)
+                            result.isFailure -> result.exceptionOrNull()?.message ?: appString(R.string.scheduled_message_failed_to_send_message)
+                            else -> appString(R.string.scheduled_message_companion_not_connected)
                         }
                         item.copy(
                             status = ScheduledStatus.FAILED,

@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.calling
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.content.pm.PackageManager
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -165,9 +167,9 @@ fun CallingSetupCard(
                         )
                         Text(
                             text = if (nativeEnabled) {
-                                "Calls ready · One linked device"
+                                appString(R.string.calling_setup_calls_ready_one_linked_device)
                             } else {
-                                "Handing off calls to Official WhatsApp"
+                                appString(R.string.calling_setup_handing_off_calls_to_official_whatsapp)
                             },
                             color = if (nativeEnabled) colors.brightGreen else colors.textSecondary,
                             fontSize = WuppTextSize.Label,
@@ -180,7 +182,7 @@ fun CallingSetupCard(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
+                            contentDescription = appString(R.string.common_close),
                             tint = colors.textSecondary
                         )
                     }
@@ -274,7 +276,7 @@ fun CallingSetupCard(
                                 fontWeight = FontWeight.Medium
                             )
                             Text(
-                                text = "Mic: ${if (hasMic) "Granted" else "Needed"} · Camera: ${if (hasCam) "Granted" else "Needed"}",
+                                text = appString(R.string.calling_setup_mic_camera_status, if (hasMic) appString(R.string.first_install_setup_granted) else appString(R.string.calling_setup_needed), if (hasCam) appString(R.string.first_install_setup_granted) else appString(R.string.calling_setup_needed)),
                                 color = colors.textSecondary,
                                 fontSize = WuppTextSize.Label
                             )
@@ -381,7 +383,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
                         fontWeight = FontWeight.SemiBold
                     )
                     Text(
-                        text = "$appLabel is also installed, so incoming calls alert both apps.",
+                        text = appString(R.string.calling_setup_is_also_installed_so_incoming_calls, appLabel),
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Label,
                         lineHeight = 16.sp
@@ -409,7 +411,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = "Open $appLabel Notifications",
+                    text = appString(R.string.calling_setup_open_notifications, appLabel),
                     color = colors.brightGreen,
                     fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold
@@ -440,7 +442,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
                         }
                 ) {
                     Text(
-                        text = if (mutedOfficialSelected) "✓ Official Muted" else "I Muted Official",
+                        text = if (mutedOfficialSelected) appString(R.string.calling_setup_official_muted) else appString(R.string.calling_setup_i_muted_official),
                         color = if (mutedOfficialSelected) colors.brightGreen else colors.textPrimary,
                         fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold,
@@ -468,7 +470,7 @@ fun OfficialWhatsAppCallCoexistenceSection(
                         }
                 ) {
                     Text(
-                        text = if (officialRingsSelected) "✓ Official Rings" else "Let Official Ring",
+                        text = if (officialRingsSelected) appString(R.string.calling_setup_official_rings) else appString(R.string.calling_setup_let_official_ring),
                         color = if (officialRingsSelected) colors.brightGreen else colors.textPrimary,
                         fontSize = WuppTextSize.Label,
                         fontWeight = FontWeight.SemiBold,
@@ -520,7 +522,7 @@ fun OfficialWhatsAppCoexistenceDialog(
                     IconButton(onClick = onDismiss) {
                         Icon(
                             imageVector = Icons.Rounded.Close,
-                            contentDescription = "Close",
+                            contentDescription = appString(R.string.common_close),
                             tint = colors.textSecondary
                         )
                     }

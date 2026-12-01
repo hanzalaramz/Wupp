@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.theme
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.app.Activity
 import android.content.Context
 import android.content.res.AssetManager
@@ -35,23 +39,27 @@ import androidx.core.view.WindowCompat
 
 enum class WuppThemeMode(
     val storageKey: String,
-    val label: String,
-    val tagline: String
+    @androidx.annotation.StringRes val labelRes: Int,
+    @androidx.annotation.StringRes val taglineRes: Int
 ) {
-    LIGHT("light", "Light", "Crisp daylight white & emerald"),
-    DARK("dark", "Dark", "Classic slate charcoal"),
-    AMOLED("amoled", "AMOLED", "True #000000 OLED pitch black"),
-    AURORA("aurora", "Velvet Aurora", "Midnight indigo & glowing mint"),
-    SYNTHWAVE("synthwave", "Synthwave", "Retro neon sunset & magenta"),
-    SAKURA("sakura", "Sakura", "Soft cherry blossom daylight"),
-    NOIR_GOLD("noir_gold", "Noir & Gold", "Obsidian black & warm 24k gold"),
-    PAPER_INK("paper_ink", "Paper & Ink", "Warm editorial cream & forest"),
-    MATCHA("matcha", "Matcha", "Botanical sage green daylight"),
-    GLACIER("glacier", "Glacier", "Arctic frost slate & ice cyan"),
-    IOS("ios", "iOS Style", "Apple iOS blue accents & clean light layout"),
-    EMBER("ember", "Crimson Ember", "Warm charcoal & glowing ember orange"),
-    DEEP_SEA("deep_sea", "Deep Sea", "Midnight teal depths & bright aqua"),
-    LAVENDER("lavender", "Lavender", "Soft daylight lilac & royal violet");
+    LIGHT("light", R.string.wupp_theme_mode_light_label, R.string.wupp_theme_mode_light_tagline),
+    DARK("dark", R.string.wupp_theme_mode_dark_label, R.string.wupp_theme_mode_dark_tagline),
+    AMOLED("amoled", R.string.wupp_theme_mode_amoled_label, R.string.wupp_theme_mode_amoled_tagline),
+    AURORA("aurora", R.string.wupp_theme_mode_aurora_label, R.string.wupp_theme_mode_aurora_tagline),
+    SYNTHWAVE("synthwave", R.string.wupp_theme_mode_synthwave_label, R.string.wupp_theme_mode_synthwave_tagline),
+    SAKURA("sakura", R.string.wupp_theme_mode_sakura_label, R.string.wupp_theme_mode_sakura_tagline),
+    NOIR_GOLD("noir_gold", R.string.wupp_theme_mode_noir_gold_label, R.string.wupp_theme_mode_noir_gold_tagline),
+    PAPER_INK("paper_ink", R.string.wupp_theme_mode_paper_ink_label, R.string.wupp_theme_mode_paper_ink_tagline),
+    MATCHA("matcha", R.string.wupp_theme_mode_matcha_label, R.string.wupp_theme_mode_matcha_tagline),
+    GLACIER("glacier", R.string.wupp_theme_mode_glacier_label, R.string.wupp_theme_mode_glacier_tagline),
+    IOS("ios", R.string.wupp_theme_mode_ios_label, R.string.wupp_theme_mode_ios_tagline),
+    EMBER("ember", R.string.wupp_theme_mode_ember_label, R.string.wupp_theme_mode_ember_tagline),
+    DEEP_SEA("deep_sea", R.string.wupp_theme_mode_deep_sea_label, R.string.wupp_theme_mode_deep_sea_tagline),
+    LAVENDER("lavender", R.string.wupp_theme_mode_lavender_label, R.string.wupp_theme_mode_lavender_tagline);
+
+    val label: String get() = appString(labelRes)
+
+    val tagline: String get() = appString(taglineRes)
 
     companion object {
         fun fromStorageKey(key: String?, legacyDarkFallback: Boolean): WuppThemeMode {
@@ -63,14 +71,18 @@ enum class WuppThemeMode(
 
 enum class WuppFontStyle(
     val storageKey: String,
-    val label: String,
-    val subtitle: String
+    @androidx.annotation.StringRes val labelRes: Int,
+    @androidx.annotation.StringRes val subtitleRes: Int
 ) {
-    ROBO_CLEAN("roboto", "Clean Sans", "Balanced modern typeface"),
-    SYSTEM("system", "Device System", "Follow your Android phone font"),
-    SERIF_EDITORIAL("serif", "Editorial Serif", "Crisp literary serif"),
-    MONO_TECH("mono", "Tech Mono", "Fixed-width developer style"),
-    CUSTOM("custom", "Imported Font", "Your own .ttf or .otf file");
+    ROBO_CLEAN("roboto", R.string.wupp_font_style_robo_clean_label, R.string.wupp_font_style_robo_clean_subtitle),
+    SYSTEM("system", R.string.wupp_font_style_system_label, R.string.wupp_font_style_system_subtitle),
+    SERIF_EDITORIAL("serif", R.string.wupp_font_style_serif_editorial_label, R.string.wupp_font_style_serif_editorial_subtitle),
+    MONO_TECH("mono", R.string.wupp_font_style_mono_tech_label, R.string.wupp_font_style_mono_tech_subtitle),
+    CUSTOM("custom", R.string.wupp_font_style_custom_label, R.string.wupp_font_style_custom_subtitle);
+
+    val label: String get() = appString(labelRes)
+
+    val subtitle: String get() = appString(subtitleRes)
 
     companion object {
         fun fromStorageKey(key: String?, legacyUseSystemFont: Boolean = false): WuppFontStyle {
@@ -82,12 +94,16 @@ enum class WuppFontStyle(
 
 enum class WuppClockFormat(
     val storageKey: String,
-    val label: String,
-    val subtitle: String
+    @androidx.annotation.StringRes val labelRes: Int,
+    @androidx.annotation.StringRes val subtitleRes: Int
 ) {
-    SYSTEM("system", "Follow device setting", "Match your phone's 12-hour or 24-hour clock"),
-    HOUR_24("24h", "24-hour", "14:30"),
-    HOUR_12("12h", "12-hour", "2:30 PM");
+    SYSTEM("system", R.string.wupp_clock_format_system_label, R.string.wupp_clock_format_system_subtitle),
+    HOUR_24("24h", R.string.wupp_clock_format_hour_24_label, R.string.wupp_clock_format_hour_24_subtitle),
+    HOUR_12("12h", R.string.wupp_clock_format_hour_12_label, R.string.wupp_clock_format_hour_12_subtitle);
+
+    val label: String get() = appString(labelRes)
+
+    val subtitle: String get() = appString(subtitleRes)
 
     companion object {
         fun fromStorageKey(key: String?): WuppClockFormat =
@@ -97,18 +113,20 @@ enum class WuppClockFormat(
 
 enum class WuppAccentColor(
     val storageKey: String,
-    val label: String,
+    @androidx.annotation.StringRes val labelRes: Int,
     val accentArgb: Long,
     val brightArgb: Long
 ) {
-    DEFAULT("default", "Theme Default", 0L, 0L),
-    EMERALD("emerald", "Emerald", 0xFF0FA58AL, 0xFF2BC46DL),
-    OCEAN("ocean", "Ocean Blue", 0xFF2563EBL, 0xFF3B82F6L),
-    VIOLET("violet", "Royal Violet", 0xFF7C3AEDL, 0xFFA855F7L),
-    ROSE("rose", "Crimson Rose", 0xFFE11D48L, 0xFFF43F5EL),
-    AMBER("amber", "Sunset Gold", 0xFFD97706L, 0xFFF59E0BL),
-    CYAN("cyan", "Cyber Cyan", 0xFF0891B2L, 0xFF06B6D4L),
-    PINK("pink", "Neon Pink", 0xFFDB2777L, 0xFFEC4899L);
+    DEFAULT("default", R.string.wupp_accent_color_default_label, 0L, 0L),
+    EMERALD("emerald", R.string.theme_picker_emerald, 0xFF0FA58AL, 0xFF2BC46DL),
+    OCEAN("ocean", R.string.wupp_accent_color_ocean_label, 0xFF2563EBL, 0xFF3B82F6L),
+    VIOLET("violet", R.string.wupp_accent_color_violet_label, 0xFF7C3AEDL, 0xFFA855F7L),
+    ROSE("rose", R.string.wupp_accent_color_rose_label, 0xFFE11D48L, 0xFFF43F5EL),
+    AMBER("amber", R.string.wupp_accent_color_amber_label, 0xFFD97706L, 0xFFF59E0BL),
+    CYAN("cyan", R.string.wupp_accent_color_cyan_label, 0xFF0891B2L, 0xFF06B6D4L),
+    PINK("pink", R.string.wupp_accent_color_pink_label, 0xFFDB2777L, 0xFFEC4899L);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromStorageKey(key: String?): WuppAccentColor =

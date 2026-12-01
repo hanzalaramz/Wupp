@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -58,10 +60,10 @@ fun AutoDownloadNetworkDialog(
     var mask by remember(network, initialMask) { mutableIntStateOf(initialMask) }
 
     val options = listOf(
-        StealthMatrixManager.MEDIA_PHOTO to "Photos",
-        StealthMatrixManager.MEDIA_AUDIO to "Audio",
-        StealthMatrixManager.MEDIA_VIDEO to "Videos",
-        StealthMatrixManager.MEDIA_DOCUMENT to "Documents"
+        StealthMatrixManager.MEDIA_PHOTO to appString(R.string.ui_contact_info_photos),
+        StealthMatrixManager.MEDIA_AUDIO to appString(R.string.ui_contact_info_audio),
+        StealthMatrixManager.MEDIA_VIDEO to appString(R.string.ui_contact_info_videos),
+        StealthMatrixManager.MEDIA_DOCUMENT to appString(R.string.ui_contact_info_documents)
     )
 
     AlertDialog(
@@ -209,7 +211,7 @@ fun GalleryVisibilityContactsDialog(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (isHidden) "Hidden from device gallery" else "Follows global visibility",
+                                    text = if (isHidden) appString(R.string.media_policy_hidden_from_device_gallery) else appString(R.string.media_policy_follows_global_visibility),
                                     color = if (isHidden) colors.warningAmber else colors.textSecondary,
                                     fontSize = WuppTextSize.Label
                                 )
@@ -239,9 +241,9 @@ fun ChatMediaVisibilitySelector(
 ) {
     val colors = LocalWaColors.current
     val options: List<Pair<Boolean?, String>> = listOf(
-        null to "Default (${if (globalDefaultVisible) "Yes" else "No"})",
-        true to "Yes (Show)",
-        false to "No (Hide)"
+        null to appString(R.string.media_policy_default_value, if (globalDefaultVisible) appString(R.string.contact_info_yes) else appString(R.string.contact_info_no)),
+        true to appString(R.string.media_policy_yes_show),
+        false to appString(R.string.media_policy_no_hide)
     )
 
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {

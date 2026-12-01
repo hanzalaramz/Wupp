@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -653,7 +655,7 @@ private fun ChatPeekActionMenu(
         if (onQuickControls != null) {
             add(
                 PeekActionSpec(
-                    label = "Quick controls & privacy",
+                    label = appString(R.string.ui_chat_quick_controls_privacy),
                     icon = Icons.Rounded.Shield,
                     tint = colors.accentGreen,
                     onClick = {

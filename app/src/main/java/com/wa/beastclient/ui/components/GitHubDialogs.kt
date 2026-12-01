@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
@@ -87,25 +89,25 @@ enum class GitHubFeedbackType(
     val placeholder: String
 ) {
     BUG(
-        label = "Bug",
+        label = appString(R.string.git_hub_bug),
         templateFile = "bug_report.yml",
         githubLabel = "bug",
         defaultTitlePrefix = "[Bug] ",
-        placeholder = "What broke, and what did you expect to happen? Steps to reproduce help a lot."
+        placeholder = appString(R.string.git_hub_what_broke_and_what_did_you)
     ),
     FEATURE(
-        label = "Feature",
+        label = appString(R.string.git_hub_feature),
         templateFile = "feature_request.yml",
         githubLabel = "enhancement",
         defaultTitlePrefix = "[Feature] ",
-        placeholder = "Describe the feature, how it should behave, or which WhatsApp feature it improves."
+        placeholder = appString(R.string.git_hub_describe_the_feature_how_it_should)
     ),
     FEEDBACK(
-        label = "Feedback",
+        label = appString(R.string.git_hub_feedback),
         templateFile = "feedback.yml",
         githubLabel = "feedback",
         defaultTitlePrefix = "[Feedback] ",
-        placeholder = "Share UI/UX thoughts, performance feedback, or suggestions for Wupp."
+        placeholder = appString(R.string.git_hub_share_ui_ux_thoughts_performance_feedback)
     )
 }
 
@@ -192,7 +194,7 @@ fun GitHubFeedbackDialog(
                     value = titleText,
                     onValueChange = { titleText = it },
                     label = { Text(stringResource(R.string.ui_git_hub_summary)) },
-                    placeholder = { Text("Short title for ${selectedType.label.lowercase()}") },
+                    placeholder = { Text(appString(R.string.git_hub_short_title_for, selectedType.label.lowercase())) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth()
                 )
@@ -259,7 +261,7 @@ fun GitHubFeedbackDialog(
                         context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(issueUrl)))
                         onDismiss()
                     }.onFailure {
-                        Toast.makeText(context, "Could not open browser", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, appString(R.string.git_hub_could_not_open_browser), Toast.LENGTH_SHORT).show()
                     }
                 },
                 colors = ButtonDefaults.buttonColors(
@@ -282,7 +284,7 @@ fun GitHubFeedbackDialog(
                             appendLine(buildFullBody())
                         }
                         clipboard.setText(AnnotatedString(markdown))
-                        Toast.makeText(context, "Copied report to clipboard", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, appString(R.string.git_hub_copied_report_to_clipboard), Toast.LENGTH_SHORT).show()
                     }
                 ) {
                     Icon(Icons.Rounded.ContentCopy, contentDescription = null, modifier = Modifier.size(15.dp))
@@ -380,7 +382,7 @@ fun AppUpdateDialog(
             Spacer(modifier = Modifier.height(14.dp))
 
             Text(
-                text = if (isReady) "Update ready to install!" else "Update available!",
+                text = if (isReady) appString(R.string.git_hub_update_ready_to_install) else appString(R.string.git_hub_update_available),
                 color = colors.textPrimary,
                 fontSize = WuppTextSize.Headline,
                 fontWeight = FontWeight.Bold
@@ -398,7 +400,7 @@ fun AppUpdateDialog(
                     .padding(18.dp)
             ) {
                 Text(
-                    text = "What changed on ${release.versionName}",
+                    text = appString(R.string.git_hub_what_changed_on, release.versionName),
                     color = colors.textPrimary,
                     fontSize = WuppTextSize.Headline,
                     fontWeight = FontWeight.Bold
@@ -556,7 +558,7 @@ fun AppUpdateDialog(
                         )
                     }
                     val dlText = buildString {
-                        append("Downloading update")
+                        append(appString(R.string.git_hub_downloading_update))
                         if (state.progressPercent >= 0) append(" ${state.progressPercent}%")
                         val done = WuppUpdater.formatByteSize(state.downloadedBytes)
                         val tot = WuppUpdater.formatByteSize(state.totalBytes)
@@ -709,7 +711,7 @@ fun AppUpdateDialog(
                             .height(50.dp)
                     ) {
                         Text(
-                            text = if (!release.apkDownloadUrl.isNullOrBlank()) "Install here" else "View release",
+                            text = if (!release.apkDownloadUrl.isNullOrBlank()) appString(R.string.git_hub_install_here) else appString(R.string.git_hub_view_release),
                             fontSize = WuppTextSize.BodyLarge,
                             fontWeight = FontWeight.SemiBold
                         )

@@ -1,5 +1,9 @@
 package com.wa.beastclient.core.calling
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import java.util.Locale
 
 enum class CallDirection {
@@ -17,11 +21,13 @@ enum class CallPhase {
     FAILED
 }
 
-enum class CallAudioRoute(val label: String) {
-    EARPIECE("Earpiece"),
-    SPEAKER("Speaker"),
-    BLUETOOTH("Bluetooth"),
-    WIRED_HEADSET("Headset")
+enum class CallAudioRoute(@androidx.annotation.StringRes val labelRes: Int) {
+    EARPIECE(R.string.call_audio_route_earpiece_label),
+    SPEAKER(R.string.call_audio_route_speaker_label),
+    BLUETOOTH(R.string.call_audio_route_bluetooth_label),
+    WIRED_HEADSET(R.string.call_audio_route_wired_headset_label);
+
+    val label: String get() = appString(labelRes)
 }
 
 data class CallUiState(
@@ -145,8 +151,8 @@ fun isColdCallBlocked(
 /** How long Wupp waits before asking WhatsApp to start a group call again after error 427 (#307). */
 internal const val GROUP_CALL_REFUSED_COOLDOWN_MS = 4L * 60 * 60 * 1000
 
-internal const val GROUP_CALL_NOT_ALLOWED_MESSAGE =
-    "WhatsApp doesn't let this account start group calls from a linked device yet. Start the call from your phone."
+internal val GROUP_CALL_NOT_ALLOWED_MESSAGE: String
+    get() = appString(R.string.call_models_whatsapp_doesn_t_let_this_account)
 
 /**
  * True when WhatsApp refused a group call offer with error 427, which it sends when group
@@ -260,7 +266,7 @@ internal fun resolveNativeCallStateUpdate(
                             callId = effectiveId,
                             phase = CallPhase.CONNECTING,
                             peerAccepted = true,
-                            statusText = "Connecting…"
+                            statusText = appString(R.string.call_connecting)
                         )
                     )
                 }
@@ -281,7 +287,7 @@ internal fun resolveNativeCallStateUpdate(
                     current.copy(
                         callId = effectiveId,
                         phase = CallPhase.CONNECTING,
-                        statusText = "Connecting…"
+                        statusText = appString(R.string.call_connecting)
                     )
                 )
             } else {

@@ -1,5 +1,7 @@
 package com.wa.beastclient.core.service
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -554,7 +556,7 @@ class WaRealtimeService : Service() {
 
         launchStartupMaintenance()
 
-        promoteForeground("Real-time sync starting…")
+        promoteForeground(appString(R.string.wa_realtime_real_time_sync_starting))
         startEventConsumer()
         registerNetworkWatcher()
         initializeGoBridge()
@@ -693,7 +695,7 @@ class WaRealtimeService : Service() {
     internal fun rebindAfterAccountSwitch() {
         dao = WaUiDatabase.getInstance(applicationContext).waDao()
         launchStartupMaintenance()
-        promoteForeground("Real-time sync starting…")
+        promoteForeground(appString(R.string.wa_realtime_real_time_sync_starting))
         initializeGoBridge()
     }
 
@@ -727,7 +729,7 @@ class WaRealtimeService : Service() {
     }
 
     internal fun startFreshBridgeAfterRelink() {
-        promoteForeground("Waiting to link WhatsApp")
+        promoteForeground(appString(R.string.wa_realtime_waiting_to_link_whatsapp))
         initializeGoBridge()
     }
 
@@ -753,7 +755,7 @@ class WaRealtimeService : Service() {
                     if (!loggedIn) {
                         _bridgeStatus.value = _bridgeStatus.value.copy(
                             latestQrCode = null,
-                            lastError = "No internet connection — check Wi-Fi or mobile data and tap Reload QR"
+                            lastError = appString(R.string.wa_realtime_no_internet_connection_check_wi_fi)
                         )
                     }
                     return@launch
@@ -818,10 +820,10 @@ class WaRealtimeService : Service() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
-                "Wupp Realtime Sync",
+                appString(R.string.channel_realtime_name),
                 NotificationManager.IMPORTANCE_MIN
             ).apply {
-                description = "Keeps WhatsApp syncing in real time. Turning off 'Show notifications' here hides the constant banner without stopping sync or chat alerts."
+                description = appString(R.string.wa_realtime_keeps_whatsapp_syncing_in_real_time)
                 setShowBadge(false)
             }
             mgr.createNotificationChannel(ch)
@@ -1036,7 +1038,7 @@ class WaRealtimeService : Service() {
                     nativeOwnJid = own,
                     offlineMode = true
                 ).copy(isAndroidCompanion = androidMode)
-                promoteForeground("Offline mode (sync paused)")
+                promoteForeground(appString(R.string.wa_realtime_offline_mode_sync_paused))
             } else {
                 // `initClient` already spawns the whatsapp-rust bot runner which connects cleanly
                 // on its own — do not call `connectClient()` right after init or it forces an
@@ -1256,11 +1258,11 @@ class WaRealtimeService : Service() {
                 }
                 val errSummary = when (st) {
                     "LOGGED_OUT" -> formatLoggedOutErrorSummary(code, reason)
-                    "TEMPORARY_BAN" -> "Temporary ban ($reason)"
-                    "CLIENT_OUTDATED" -> "Update required (405 ClientOutdated)"
-                    "RATE_LIMITED" -> "Rate limited ($reason) — cooling down"
+                    "TEMPORARY_BAN" -> appString(R.string.wa_realtime_temporary_ban, reason)
+                    "CLIENT_OUTDATED" -> appString(R.string.wa_realtime_update_required_405_clientoutdated)
+                    "RATE_LIMITED" -> appString(R.string.wa_realtime_rate_limited_cooling_down, reason)
                     "CONNECT_FAILURE" -> json.optString("message").ifBlank { reason }
-                    "STREAM_REPLACED" -> "Replaced by another active session"
+                    "STREAM_REPLACED" -> appString(R.string.wa_realtime_replaced_by_another_active_session)
                     else -> null
                 }
                 _bridgeStatus.value = _bridgeStatus.value.copy(
@@ -1297,16 +1299,16 @@ class WaRealtimeService : Service() {
                     AccountManager.updateActiveIdentity(applicationContext, ownJid = own)
                 }
                 val statusLine = when {
-                    effectiveState == "PAIRED" -> "Finishing WhatsApp link…"
-                    !nextLoggedIn -> "Waiting to link WhatsApp"
-                    effectiveState == "OFFLINE_PAUSED" -> "Offline mode (sync paused)"
-                    effectiveState == "TEMPORARY_BAN" -> "Account temp-banned — sync halted"
-                    effectiveState == "CLIENT_OUTDATED" -> "Client update needed — sync halted"
-                    effectiveState == "STREAM_REPLACED" -> "Session replaced elsewhere"
-                    effectiveState == "RATE_LIMITED" -> "Server cooldown active…"
-                    effectiveState == "CONNECTED" -> "Real-time sync active"
-                    effectiveState == "RECONNECTING" -> "Reconnecting real-time sync…"
-                    else -> "Real-time sync ($effectiveState)"
+                    effectiveState == "PAIRED" -> appString(R.string.wa_realtime_finishing_whatsapp_link)
+                    !nextLoggedIn -> appString(R.string.wa_realtime_waiting_to_link_whatsapp)
+                    effectiveState == "OFFLINE_PAUSED" -> appString(R.string.wa_realtime_offline_mode_sync_paused)
+                    effectiveState == "TEMPORARY_BAN" -> appString(R.string.wa_realtime_account_temp_banned_sync_halted)
+                    effectiveState == "CLIENT_OUTDATED" -> appString(R.string.wa_realtime_client_update_needed_sync_halted)
+                    effectiveState == "STREAM_REPLACED" -> appString(R.string.wa_realtime_session_replaced_elsewhere)
+                    effectiveState == "RATE_LIMITED" -> appString(R.string.wa_realtime_server_cooldown_active)
+                    effectiveState == "CONNECTED" -> appString(R.string.wa_realtime_real_time_sync_active)
+                    effectiveState == "RECONNECTING" -> appString(R.string.wa_realtime_reconnecting_real_time_sync)
+                    else -> appString(R.string.wa_realtime_real_time_sync, effectiveState)
                 }
                 promoteForeground(statusLine)
                 if (st == "CONNECTED") {
@@ -2205,17 +2207,17 @@ class WaRealtimeService : Service() {
 
         val bodyPreview = when {
             msg.isViewOnce -> when (msg.msgType.uppercase()) {
-                "VIDEO" -> "View-once video"
-                "PTT", "AUDIO" -> "View-once voice message"
-                else -> "View-once photo"
+                "VIDEO" -> appString(R.string.wa_realtime_view_once_video)
+                "PTT", "AUDIO" -> appString(R.string.wa_realtime_view_once_voice_message)
+                else -> appString(R.string.wa_realtime_view_once_photo)
             }
             msg.body.isNotBlank() -> msg.body
-            msg.msgType == "IMAGE" -> "Photo"
+            msg.msgType == "IMAGE" -> appString(R.string.chat_photo)
             msg.msgType == "VIDEO" -> "Video"
-            msg.msgType == "PTT" || msg.msgType == "AUDIO" -> "Voice message"
-            msg.msgType == "DOCUMENT" -> "Document"
-            msg.msgType == "STICKER" -> "Sticker"
-            else -> "New message"
+            msg.msgType == "PTT" || msg.msgType == "AUDIO" -> appString(R.string.full_screen_media_viewer_voice_message)
+            msg.msgType == "DOCUMENT" -> appString(R.string.contact_info_document)
+            msg.msgType == "STICKER" -> appString(R.string.ui_chat_sticker)
+            else -> appString(R.string.wa_realtime_new_message)
         }
 
         val senderLabel = if (isGroup) {
@@ -2573,9 +2575,9 @@ class WaRealtimeService : Service() {
 
         val unavailableType = json.optString("unavailableType")
         val stubBody = if (unavailableType == "bot") {
-            "Couldn't open this Meta AI reply."
+            appString(R.string.wa_realtime_couldn_t_open_this_meta_ai)
         } else {
-            "Waiting for this message. This may take a while."
+            appString(R.string.chat_waiting_for_this_message_this_may)
         }
         val msg = MessageEntity(
             id = id,
@@ -3464,11 +3466,11 @@ class WaRealtimeService : Service() {
 
         internal fun formatLoggedOutErrorSummary(code: String, reason: String): String {
             return when (code.trim()) {
-                "516" -> "WhatsApp rejected this link (516 device removed). Remove unused linked devices in Official WhatsApp, wait a minute, and tap Reload QR."
-                "401" -> "Session rejected (401 unauthorized) — tap Reload QR to link again."
+                "516" -> appString(R.string.wa_realtime_whatsapp_rejected_this_link_516_device)
+                "401" -> appString(R.string.wa_realtime_session_rejected_401_unauthorized_tap_reload)
                 else -> {
-                    val detail = reason.trim().ifBlank { "logged out" }
-                    "Session signed out ($detail) — tap Reload QR to link again."
+                    val detail = reason.trim().ifBlank { appString(R.string.wa_realtime_logged_out) }
+                    appString(R.string.wa_realtime_session_signed_out_tap_reload_qr, detail)
                 }
             }
         }
@@ -3546,7 +3548,7 @@ class WaRealtimeService : Service() {
                     val alreadyLoggedIn = _bridgeStatus.value.isLoggedIn ||
                         runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
                     check(!alreadyLoggedIn) {
-                        "Unlink this account or add another account to change connection mode"
+                        appString(R.string.wa_realtime_unlink_this_account_or_add_another)
                     }
                     terminalSyncHalted = false
                     rateLimitedUntilElapsedMs = 0L
@@ -3628,7 +3630,7 @@ class WaRealtimeService : Service() {
         ): Result<Boolean> = withContext(Dispatchers.IO) {
             val appCtx = context.applicationContext
             if (!accountSwitchInFlight.compareAndSet(false, true)) {
-                return@withContext Result.failure(IllegalStateException("Another session change is already in progress"))
+                return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_another_session_change_is_already_in)))
             }
             try {
                 bridgeLifecycleMutex.withLock {
@@ -3704,7 +3706,7 @@ class WaRealtimeService : Service() {
 
                     val svc = instance
                     if (svc != null) {
-                        svc.promoteForeground("Waiting to link WhatsApp")
+                        svc.promoteForeground(appString(R.string.wa_realtime_waiting_to_link_whatsapp))
                         svc.initializeGoBridgeLocked()
                     } else {
                         ensureStarted(appCtx)
@@ -3787,10 +3789,10 @@ class WaRealtimeService : Service() {
         fun updateAndroidCompanionVersionAndReconnect(context: Context, rawVersion: String): Result<String> {
             return runCatching {
                 check(isAndroidCompanionEnabled(context)) {
-                    "Android version override is only available for Android Companion accounts"
+                    appString(R.string.wa_realtime_android_version_override_is_only_available)
                 }
                 val nums = parseAndroidVersionParts(rawVersion)
-                    ?: throw IllegalArgumentException("Use 4 numbers like 2.26.47.72")
+                    ?: throw IllegalArgumentException(appString(R.string.wa_realtime_use_4_numbers_like_2_26))
                 val dataRoot = AccountManager.dataDir(context)
                 dataRoot.mkdirs()
                 val cfgFile = File(dataRoot, "android_companion_mode.json")
@@ -3852,7 +3854,7 @@ class WaRealtimeService : Service() {
 
         internal fun formatUnreadDividerLabel(unreadCount: Int): String {
             val count = unreadCount.coerceAtLeast(1)
-            return if (count == 1) "1 unread message" else "$count unread messages"
+            return if (count == 1) appString(R.string.wa_realtime_1_unread_message) else appString(R.string.wa_realtime_unread_messages, count)
         }
 
         fun clearUnreadDivider(chatJid: String? = null) {
@@ -4141,13 +4143,13 @@ class WaRealtimeService : Service() {
             companionScope.launch {
                 runCatching {
                     val dao = WaUiDatabase.getInstance(appCtx).waDao()
-                    val title = titleOverride ?: if (isVideo) "Video call" else "Voice call"
+                    val title = titleOverride ?: if (isVideo) appString(R.string.chat_video_call) else appString(R.string.chat_voice_call)
                     val sub = subtitleOverride ?: when {
-                        durationSec in 1..59 -> "$durationSec sec"
+                        durationSec in 1..59 -> appString(R.string.chat_sec, durationSec)
                         durationSec >= 60 -> {
                             val m = durationSec / 60
                             val s = durationSec % 60
-                            if (s == 0) "$m min" else "$m min $s sec"
+                            if (s == 0) appString(R.string.chat_min, m) else appString(R.string.wa_realtime_min_sec, m, s)
                         }
                         else -> "No answer"
                     }
@@ -4353,10 +4355,10 @@ class WaRealtimeService : Service() {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val msgCh = NotificationChannel(
                     MESSAGES_CHANNEL_ID,
-                    "Messages",
+                    appString(R.string.wa_realtime_messages),
                     NotificationManager.IMPORTANCE_HIGH
                 ).apply {
-                    description = "Incoming WhatsApp chat and group message alerts"
+                    description = appString(R.string.wa_realtime_incoming_whatsapp_chat_and_group_message)
                     enableVibration(true)
                     setShowBadge(true)
                 }
@@ -4406,8 +4408,8 @@ class WaRealtimeService : Service() {
             )
 
             val fallbackText = when {
-                !showPreview -> "New message"
-                latest == null -> "New message"
+                !showPreview -> appString(R.string.wa_realtime_new_message)
+                latest == null -> appString(R.string.wa_realtime_new_message)
                 state.isGroup && !latest.isSelf && latest.senderName.isNotBlank() ->
                     "${latest.senderName}: ${latest.text}"
                 else -> latest.text
@@ -4450,7 +4452,7 @@ class WaRealtimeService : Service() {
 
             if (policy.showReplyAction) {
                 val remoteInput = RemoteInput.Builder(NotificationActionReceiver.KEY_REPLY_TEXT)
-                    .setLabel("Reply")
+                    .setLabel(appString(R.string.ui_full_screen_media_viewer_reply))
                     .build()
                 val replyIntent = Intent(appCtx, NotificationActionReceiver::class.java).apply {
                     action = NotificationActionReceiver.ACTION_INLINE_REPLY
@@ -4470,7 +4472,7 @@ class WaRealtimeService : Service() {
                 )
                 val replyAction = NotificationCompat.Action.Builder(
                     R.drawable.ic_stat_wupp,
-                    "Reply",
+                    appString(R.string.ui_full_screen_media_viewer_reply),
                     replyPendingIntent
                 )
                     .addRemoteInput(remoteInput)
@@ -4495,7 +4497,7 @@ class WaRealtimeService : Service() {
                 )
                 val readAction = NotificationCompat.Action.Builder(
                     R.drawable.ic_stat_wupp,
-                    "Mark as read",
+                    appString(R.string.chat_peek_mark_read),
                     readPendingIntent
                 )
                     .setSemanticAction(NotificationCompat.Action.SEMANTIC_ACTION_MARK_AS_READ)
@@ -4570,7 +4572,7 @@ class WaRealtimeService : Service() {
                         connectionState = "OFFLINE_PAUSED"
                     )
                 }
-                svc?.promoteForeground("Offline mode (sync paused)")
+                svc?.promoteForeground(appString(R.string.wa_realtime_offline_mode_sync_paused))
                 if (svc != null) {
                     runCatching {
                         val intent = Intent(appCtx, WaRealtimeService::class.java).apply {
@@ -4590,7 +4592,7 @@ class WaRealtimeService : Service() {
                         connectionState = "CONNECTING"
                     )
                 }
-                svc?.promoteForeground("Reconnecting real-time sync…")
+                svc?.promoteForeground(appString(R.string.wa_realtime_reconnecting_real_time_sync))
                 runCatching {
                     val intent = Intent(appCtx, WaRealtimeService::class.java).apply {
                         action = ACTION_RECONNECT
@@ -4883,7 +4885,7 @@ class WaRealtimeService : Service() {
                     downloadingStartedAtMs.remove(msg.id)
                     _downloadingMediaIds.value = _downloadingMediaIds.value - msg.id
                     if (userInitiated) {
-                        _failedMediaIds.value = _failedMediaIds.value + (msg.id to "Offline — go Live to download")
+                        _failedMediaIds.value = _failedMediaIds.value + (msg.id to appString(R.string.wa_realtime_offline_go_live_to_download))
                     }
                     return@launch
                 }
@@ -4912,7 +4914,7 @@ class WaRealtimeService : Service() {
                         _downloadingMediaIds.value = _downloadingMediaIds.value - msg.id
                         if (refreshed?.viewOnceState != "STRIPPED") {
                             val failMsg = if (isViewOnceStubWithoutKeys(msg)) {
-                                "WhatsApp withheld keys on primary phone"
+                                appString(R.string.wa_realtime_whatsapp_withheld_keys_on_primary_phone)
                             } else {
                                 "Tap to retry"
                             }
@@ -4923,7 +4925,7 @@ class WaRealtimeService : Service() {
                     markOpenedAfterDownloadIds.remove(msg.id)
                     downloadingStartedAtMs.remove(msg.id)
                     _downloadingMediaIds.value = _downloadingMediaIds.value - msg.id
-                    _failedMediaIds.value = _failedMediaIds.value + (msg.id to (it.message ?: "Download failed"))
+                    _failedMediaIds.value = _failedMediaIds.value + (msg.id to (it.message ?: appString(R.string.wa_realtime_download_failed)))
                     Log.w(TAG, "requestMediaDownload failed for ${msg.id}: ${it.message}")
                 }
             }
@@ -4962,7 +4964,7 @@ class WaRealtimeService : Service() {
                     }
                 }.onFailure {
                     _downloadingMediaIds.value = _downloadingMediaIds.value - status.id
-                    _failedMediaIds.value = _failedMediaIds.value + (status.id to (it.message ?: "Download failed"))
+                    _failedMediaIds.value = _failedMediaIds.value + (status.id to (it.message ?: appString(R.string.wa_realtime_download_failed)))
                     Log.w(TAG, "requestStatusMediaDownload failed for ${status.id}: ${it.message}")
                 }
             }
@@ -5071,7 +5073,7 @@ class WaRealtimeService : Service() {
                         linkPreview?.toBridgeJson().orEmpty()
                     )
                 } else if (requireLinkedSession) {
-                    error("Open Wupp and reconnect before replying")
+                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_replying))
                 } else {
                     "LOCAL_${UUID.randomUUID().toString().take(12).uppercase()}"
                 }
@@ -5140,7 +5142,7 @@ class WaRealtimeService : Service() {
                         quoted?.body ?: ""
                     )
                 } else if (requireLinkedSession) {
-                    error("Open Wupp and reconnect before sending contact")
+                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_sending_2))
                 } else {
                     "LOCAL_${UUID.randomUUID().toString().take(12).uppercase()}"
                 }
@@ -5217,7 +5219,7 @@ class WaRealtimeService : Service() {
                         quoted?.body ?: ""
                     )
                 } else if (requireLinkedSession) {
-                    error("Open Wupp and reconnect before sending location")
+                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_sending))
                 } else {
                     "LOCAL_${UUID.randomUUID().toString().take(12).uppercase()}"
                 }
@@ -5261,7 +5263,7 @@ class WaRealtimeService : Service() {
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 ensureOnlineForOutbound()
-                val targetChatJid = status.senderJid.ifBlank { error("Invalid status sender JID") }
+                val targetChatJid = status.senderJid.ifBlank { error(appString(R.string.wa_realtime_invalid_status_sender_jid)) }
                 val dao = WaUiDatabase.getInstance(context).waDao()
                 val privacy = StealthMatrixManager.getEffectivePrivacy(dao, targetChatJid)
                 val statusCaption = com.wa.beastclient.ui.components.resolveStatusQuoteFallback(status)
@@ -5379,7 +5381,7 @@ class WaRealtimeService : Service() {
                 val sourceFile = if (upper != "TEXT" && upper != "CONTACT" && upper != "LOCATION") {
                     msg.localMediaPath?.takeIf { it.isNotBlank() }?.let(::File)
                         ?.takeIf { it.exists() && it.length() > 0L }
-                        ?: error("Download this media before forwarding")
+                        ?: error(appString(R.string.wa_realtime_download_this_media_before_forwarding))
                 } else {
                     null
                 }
@@ -5999,7 +6001,7 @@ class WaRealtimeService : Service() {
 
                 if (syncToWhatsApp && remoteTargets.isNotEmpty()) {
                     if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                        throw IllegalStateException("Deleted locally, but WhatsApp isn't connected")
+                        throw IllegalStateException(appString(R.string.wa_realtime_deleted_locally_but_whatsapp_isn_t))
                     }
                     var firstRemoteErr: Throwable? = null
                     remoteTargets.forEachIndexed { idx, (jid, latest) ->
@@ -6656,17 +6658,17 @@ class WaRealtimeService : Service() {
             val appCtx = context.applicationContext
             AccountManager.init(appCtx)
             if (CallStateManager.uiState.value.phase != CallPhase.IDLE) {
-                return@withContext Result.failure(IllegalStateException("End active call before switching accounts"))
+                return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_end_active_call_before_switching_accounts)))
             }
             val cleanTarget = targetAccountId.trim().ifBlank { AccountManager.DEFAULT_ACCOUNT_ID }
             if (AccountManager.accounts.value.none { it.id == cleanTarget }) {
-                return@withContext Result.failure(IllegalStateException("Account not found"))
+                return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_account_not_found)))
             }
             if (cleanTarget == AccountManager.activeAccountId.value && _bridgeStatus.value.engineReady) {
                 return@withContext Result.success(Unit)
             }
             if (!accountSwitchInFlight.compareAndSet(false, true)) {
-                return@withContext Result.failure(IllegalStateException("Account switch already in progress"))
+                return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_account_switch_already_in_progress)))
             }
             try {
                 try {
@@ -6696,7 +6698,7 @@ class WaRealtimeService : Service() {
                 WaUiDatabase.closeAndResetInstance()
 
                 if (!AccountManager.setActiveAccount(appCtx, cleanTarget)) {
-                    return@withContext Result.failure(IllegalStateException("Unable to activate account"))
+                    return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_unable_to_activate_account)))
                 }
 
                 EagerMediaVault.ensureDirectories(appCtx)

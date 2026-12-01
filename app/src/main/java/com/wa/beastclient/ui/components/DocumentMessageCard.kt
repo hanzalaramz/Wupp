@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
@@ -231,7 +233,7 @@ internal fun formatDocumentMetaLine(
     val sizeText = formatDocumentFileSize(fileSize)
     return when {
         isDownloading -> listOfNotNull(
-            "Downloading...",
+            appString(R.string.document_message_card_downloading),
             sizeText.takeIf { it.isNotBlank() },
             extLabel
         ).joinToString(" · ")
@@ -239,7 +241,7 @@ internal fun formatDocumentMetaLine(
             val cleanErr = errorMsg.trim()
             val statusLabel = when {
                 cleanErr.isBlank() || cleanErr.equals("Tap to retry", ignoreCase = true) -> "Tap to retry"
-                else -> "$cleanErr · Tap to retry"
+                else -> appString(R.string.document_message_card_tap_to_retry, cleanErr)
             }
             listOfNotNull(
                 statusLabel,
@@ -248,7 +250,7 @@ internal fun formatDocumentMetaLine(
             ).joinToString(" · ")
         }
         else -> listOfNotNull(
-            pageCount?.takeIf { it > 0 }?.let { if (it == 1) "1 page" else "$it pages" },
+            pageCount?.takeIf { it > 0 }?.let { if (it == 1) appString(R.string.document_message_card_1_page) else appString(R.string.document_message_card_pages, it) },
             sizeText.takeIf { it.isNotBlank() },
             extLabel
         ).joinToString(" · ")
@@ -277,7 +279,7 @@ fun openDocumentNatively(
     ) {
         Toast.makeText(
             context,
-            "Allow 'Install unknown apps' for Wupp, then tap again",
+            appString(R.string.document_message_card_allow_install_unknown_apps_for_wupp),
             Toast.LENGTH_LONG
         ).show()
         val permIntent = Intent(Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES).apply {
@@ -590,7 +592,7 @@ fun InAppPdfViewerDialog(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, "Close", tint = Color.White)
+                    Icon(Icons.Rounded.Close, appString(R.string.common_close), tint = Color.White)
                 }
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
@@ -603,7 +605,7 @@ fun InAppPdfViewerDialog(
                     )
                     if (pageCount > 0) {
                         Text(
-                            text = "$pageCount ${if (pageCount == 1) "page" else "pages"} · PDF",
+                            text = (if (pageCount == 1) appString(R.string.document_message_card_1_page) else appString(R.string.document_message_card_pages, pageCount)) + " · PDF",
                             color = Color.White.copy(alpha = 0.72f),
                             fontSize = WuppTextSize.Label
                         )
@@ -643,7 +645,7 @@ fun InAppPdfViewerDialog(
                             val aspect = (bmp.width.toFloat() / max(1, bmp.height)).coerceIn(0.45f, 2.2f)
                             Image(
                                 bitmap = bmp,
-                                contentDescription = "Page ${pageIndex + 1}",
+                                contentDescription = appString(R.string.document_message_card_page, pageIndex + 1),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier
                                     .fillMaxWidth()

@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -137,9 +139,9 @@ fun PerChatQuickControlsSheet(
                     )
                     Text(
                         text = if (effectivePrivacy?.hasCustomOverride == true) {
-                            "Quick Controls · Custom privacy active"
+                            appString(R.string.per_chat_quick_controls_quick_controls_custom_privacy_active)
                         } else {
-                            "Quick Controls · Using global stealth defaults"
+                            appString(R.string.per_chat_quick_controls_quick_controls_using_global_stealth_defaults)
                         },
                         color = if (effectivePrivacy?.hasCustomOverride == true) colors.accentGreen else colors.textSecondary,
                         fontSize = WuppTextSize.Label
@@ -155,28 +157,28 @@ fun PerChatQuickControlsSheet(
                 ) {
                     QuickControlTile(
                         icon = Icons.Rounded.PushPin,
-                        label = if (chat.isPinned) "Pinned" else "Pin",
+                        label = if (chat.isPinned) appString(R.string.message_info_pinned) else appString(R.string.pin_message),
                         active = chat.isPinned,
                         onClick = onTogglePin,
                         modifier = Modifier.weight(1f)
                     )
                     QuickControlTile(
                         icon = if (chat.isMuted) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications,
-                        label = if (chat.isMuted) "Muted" else "Mute",
+                        label = if (chat.isMuted) appString(R.string.per_chat_quick_controls_muted) else appString(R.string.per_chat_quick_controls_mute),
                         active = chat.isMuted,
                         onClick = onToggleMute,
                         modifier = Modifier.weight(1f)
                     )
                     QuickControlTile(
                         icon = if (chat.isFavorite) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                        label = if (chat.isFavorite) "Starred" else "Fav",
+                        label = if (chat.isFavorite) appString(R.string.per_chat_quick_controls_starred) else appString(R.string.per_chat_quick_controls_fav),
                         active = chat.isFavorite,
                         onClick = onToggleFavorite,
                         modifier = Modifier.weight(1f)
                     )
                     QuickControlTile(
                         icon = if (chat.isLocked) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
-                        label = if (chat.isLocked) "Locked" else "Lock",
+                        label = if (chat.isLocked) appString(R.string.home_filter_locked) else appString(R.string.per_chat_quick_controls_lock),
                         active = chat.isLocked,
                         onClick = onToggleLock,
                         modifier = Modifier.weight(1f)
@@ -340,7 +342,7 @@ fun PerChatQuickControlsSheet(
                         ) {
                             Icon(Icons.Rounded.History, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(5.dp))
-                            Text("Saved ($savedHistoryCount)", fontSize = WuppTextSize.BodySmall)
+                            Text(appString(R.string.per_chat_quick_controls_saved, savedHistoryCount), fontSize = WuppTextSize.BodySmall)
                         }
                     }
                 }

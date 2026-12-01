@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.app.DatePickerDialog
 import android.app.TimePickerDialog
 import android.text.format.DateFormat
@@ -115,13 +117,13 @@ fun ScheduleMessageDialog(
 
     val daysOfWeek = remember {
         listOf(
-            Calendar.SUNDAY to "Sun",
-            Calendar.MONDAY to "Mon",
-            Calendar.TUESDAY to "Tue",
-            Calendar.WEDNESDAY to "Wed",
-            Calendar.THURSDAY to "Thu",
-            Calendar.FRIDAY to "Fri",
-            Calendar.SATURDAY to "Sat"
+            Calendar.SUNDAY to appString(R.string.schedule_message_sun),
+            Calendar.MONDAY to appString(R.string.schedule_message_mon),
+            Calendar.TUESDAY to appString(R.string.schedule_message_tue),
+            Calendar.WEDNESDAY to appString(R.string.schedule_message_wed),
+            Calendar.THURSDAY to appString(R.string.schedule_message_thu),
+            Calendar.FRIDAY to appString(R.string.schedule_message_fri),
+            Calendar.SATURDAY to appString(R.string.schedule_message_sat)
         )
     }
 
@@ -139,7 +141,7 @@ fun ScheduleMessageDialog(
                 )
                 Spacer(Modifier.width(8.dp))
                 Text(
-                    text = if (initialMessage != null) "Edit scheduled message" else "Schedule message",
+                    text = if (initialMessage != null) appString(R.string.schedule_message_edit_scheduled_message) else appString(R.string.schedule_message_schedule_message),
                     color = colors.textPrimary,
                     fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.Bold
@@ -155,7 +157,7 @@ fun ScheduleMessageDialog(
             ) {
                 if (chatTitle.isNotBlank()) {
                     Text(
-                        text = "To: $chatTitle",
+                        text = appString(R.string.schedule_message_to, chatTitle),
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
@@ -379,7 +381,7 @@ fun ScheduleMessageDialog(
                 enabled = text.isNotBlank() && targetRecipient.isNotBlank() && (repeatType != ScheduledRepeatType.CUSTOM_DAYS || selectedDays.isNotEmpty())
             ) {
                 Text(
-                    text = if (initialMessage != null) "Update" else "Schedule",
+                    text = if (initialMessage != null) appString(R.string.schedule_message_update) else appString(R.string.ui_scheduled_messages_schedule),
                     color = colors.accentGreen,
                     fontWeight = FontWeight.Bold
                 )

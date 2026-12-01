@@ -1,5 +1,9 @@
 package com.wa.beastclient.domain.appearance
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.content.SharedPreferences
 import android.provider.Settings
@@ -8,10 +12,14 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
-enum class HomeLayoutPreset(val key: String, val label: String, val subtitle: String) {
-    CLASSIC("classic", "Classic", "Balanced header, docked bar & bottom New Chat"),
-    IOS_INSPIRED("ios_inspired", "iOS-inspired", "Large title, inline search & floating glass pill"),
-    COMPACT("compact", "Compact", "Dense rows, slim header & maximum chats on screen");
+enum class HomeLayoutPreset(val key: String, @androidx.annotation.StringRes val labelRes: Int, @androidx.annotation.StringRes val subtitleRes: Int) {
+    CLASSIC("classic", R.string.home_layout_preset_classic_label, R.string.home_layout_preset_classic_subtitle),
+    IOS_INSPIRED("ios_inspired", R.string.home_layout_preset_ios_inspired_label, R.string.home_layout_preset_ios_inspired_subtitle),
+    COMPACT("compact", R.string.home_layout_preset_compact_label, R.string.home_layout_preset_compact_subtitle);
+
+    val subtitle: String get() = appString(subtitleRes)
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromKey(raw: String?): HomeLayoutPreset =
@@ -19,12 +27,14 @@ enum class HomeLayoutPreset(val key: String, val label: String, val subtitle: St
     }
 }
 
-enum class HomeAccentStyle(val key: String, val label: String, val darkColor: Color, val lightColor: Color) {
-    EMERALD("emerald", "Wupp Mint", Color(0xFF2BC46D), Color(0xFF128C4A)),
-    OCEAN("ocean", "Ocean", Color(0xFF38BDF8), Color(0xFF0284C7)),
-    VIOLET("violet", "Iris", Color(0xFFA78BFA), Color(0xFF7C3AED)),
-    AMBER("amber", "Amber", Color(0xFFFBBF24), Color(0xFFD97706)),
-    CORAL("coral", "Coral", Color(0xFFFB7185), Color(0xFFE11D48));
+enum class HomeAccentStyle(val key: String, @androidx.annotation.StringRes val labelRes: Int, val darkColor: Color, val lightColor: Color) {
+    EMERALD("emerald", R.string.home_accent_style_emerald_label, Color(0xFF2BC46D), Color(0xFF128C4A)),
+    OCEAN("ocean", R.string.home_accent_style_ocean_label, Color(0xFF38BDF8), Color(0xFF0284C7)),
+    VIOLET("violet", R.string.home_accent_style_violet_label, Color(0xFFA78BFA), Color(0xFF7C3AED)),
+    AMBER("amber", R.string.home_accent_style_amber_label, Color(0xFFFBBF24), Color(0xFFD97706)),
+    CORAL("coral", R.string.home_accent_style_coral_label, Color(0xFFFB7185), Color(0xFFE11D48));
+
+    val label: String get() = appString(labelRes)
 
     fun resolve(isDark: Boolean): Color = if (isDark) darkColor else lightColor
 
@@ -34,10 +44,12 @@ enum class HomeAccentStyle(val key: String, val label: String, val darkColor: Co
     }
 }
 
-enum class HomeBadgeStyle(val key: String, val label: String) {
-    SOLID_PILL("solid_pill", "Solid pill"),
-    SOFT_TINT("soft_tint", "Soft tint"),
-    MINIMAL_DOT("minimal_dot", "Dot only");
+enum class HomeBadgeStyle(val key: String, @androidx.annotation.StringRes val labelRes: Int) {
+    SOLID_PILL("solid_pill", R.string.home_badge_style_solid_pill_label),
+    SOFT_TINT("soft_tint", R.string.home_badge_style_soft_tint_label),
+    MINIMAL_DOT("minimal_dot", R.string.home_badge_style_minimal_dot_label);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromKey(raw: String?): HomeBadgeStyle =
@@ -45,11 +57,13 @@ enum class HomeBadgeStyle(val key: String, val label: String) {
     }
 }
 
-enum class HomeSurfaceTone(val key: String, val label: String) {
-    ADAPTIVE("adaptive", "Theme default"),
-    OLED_PURE("oled_pure", "Pure black"),
-    ELEVATED_CARDS("elevated_cards", "Soft cards"),
-    GRADIENT("gradient", "Gradient");
+enum class HomeSurfaceTone(val key: String, @androidx.annotation.StringRes val labelRes: Int) {
+    ADAPTIVE("adaptive", R.string.home_surface_tone_adaptive_label),
+    OLED_PURE("oled_pure", R.string.home_surface_tone_oled_pure_label),
+    ELEVATED_CARDS("elevated_cards", R.string.home_surface_tone_elevated_cards_label),
+    GRADIENT("gradient", R.string.home_surface_tone_gradient_label);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromKey(raw: String?): HomeSurfaceTone =
@@ -57,10 +71,12 @@ enum class HomeSurfaceTone(val key: String, val label: String) {
     }
 }
 
-enum class HomeRowDensity(val key: String, val label: String, val verticalPadDp: Float) {
-    COZY("cozy", "Cozy", 13f),
-    STANDARD("standard", "Standard", 9.5f),
-    COMPACT("compact", "Compact", 6f);
+enum class HomeRowDensity(val key: String, @androidx.annotation.StringRes val labelRes: Int, val verticalPadDp: Float) {
+    COZY("cozy", R.string.home_row_density_cozy_label, 13f),
+    STANDARD("standard", R.string.home_row_density_standard_label, 9.5f),
+    COMPACT("compact", R.string.home_layout_preset_compact_label, 6f);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromKey(raw: String?): HomeRowDensity =
@@ -68,10 +84,12 @@ enum class HomeRowDensity(val key: String, val label: String, val verticalPadDp:
     }
 }
 
-enum class HomeSectionKind(val key: String, val label: String) {
-    SEARCH_BAR("search_bar", "Search bar"),
-    FILTER_CHIPS("filter_chips", "Filter chips"),
-    ARCHIVED_BANNER("archived_banner", "Archived row");
+enum class HomeSectionKind(val key: String, @androidx.annotation.StringRes val labelRes: Int) {
+    SEARCH_BAR("search_bar", R.string.home_section_kind_search_bar_label),
+    FILTER_CHIPS("filter_chips", R.string.home_section_kind_filter_chips_label),
+    ARCHIVED_BANNER("archived_banner", R.string.home_section_kind_archived_banner_label);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         val DEFAULT_ORDER = listOf(SEARCH_BAR, FILTER_CHIPS, ARCHIVED_BANNER)
@@ -81,10 +99,12 @@ enum class HomeSectionKind(val key: String, val label: String) {
     }
 }
 
-enum class HomeNavStyle(val key: String, val label: String) {
-    FLOATING_PILL("floating_pill", "Floating pill"),
-    DOCKED_BAR("docked_bar", "Docked bar"),
-    COMPACT_ICONS("compact_icons", "Slim icons");
+enum class HomeNavStyle(val key: String, @androidx.annotation.StringRes val labelRes: Int) {
+    FLOATING_PILL("floating_pill", R.string.home_nav_style_floating_pill_label),
+    DOCKED_BAR("docked_bar", R.string.home_nav_style_docked_bar_label),
+    COMPACT_ICONS("compact_icons", R.string.home_nav_style_compact_icons_label);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromKey(raw: String?): HomeNavStyle =
@@ -92,11 +112,13 @@ enum class HomeNavStyle(val key: String, val label: String) {
     }
 }
 
-enum class HomeNewChatStyle(val key: String, val label: String) {
-    TOP_BAR_ONLY("top_bar_only", "Top bar +"),
-    FLOATING_CIRCLE("floating_circle", "Floating circle"),
-    EXTENDED_PILL("extended_pill", "Extended pill"),
-    BOTH("both", "Top bar + FAB");
+enum class HomeNewChatStyle(val key: String, @androidx.annotation.StringRes val labelRes: Int) {
+    TOP_BAR_ONLY("top_bar_only", R.string.home_new_chat_style_top_bar_only_label),
+    FLOATING_CIRCLE("floating_circle", R.string.home_new_chat_style_floating_circle_label),
+    EXTENDED_PILL("extended_pill", R.string.home_new_chat_style_extended_pill_label),
+    BOTH("both", R.string.home_new_chat_style_both_label);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromKey(raw: String?): HomeNewChatStyle =

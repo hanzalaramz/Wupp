@@ -1,5 +1,9 @@
 package com.wa.beastclient.core.calling
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.content.Context
 import android.content.Intent
@@ -117,7 +121,7 @@ object CallStateManager {
         val cfg = StealthMatrixManager.config.value
 
         if (isMetaAiCallBlocked(peerJid)) {
-            Toast.makeText(ctx, "This chat doesn't support WhatsApp calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, appString(R.string.chat_this_chat_doesn_t_support_whatsapp), Toast.LENGTH_SHORT).show()
             return
         }
 
@@ -147,13 +151,13 @@ object CallStateManager {
                     connState == "LOGGED_OUT"
                 )
         ) {
-            Toast.makeText(ctx, "Connect to WhatsApp before placing calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(ctx, appString(R.string.call_state_connect_to_whatsapp_before_placing_calls), Toast.LENGTH_SHORT).show()
             return
         }
 
         failedDismissJob?.cancel()
         outgoingDialJob?.cancel()
-        val displayTitle = peerName.ifBlank { peerJid.substringBefore("@").ifBlank { "WhatsApp Call" } }
+        val displayTitle = peerName.ifBlank { peerJid.substringBefore("@").ifBlank { appString(R.string.call_state_whatsapp_call) } }
 
         _uiState.value = CallUiState(
             phase = CallPhase.DIALING,
@@ -173,9 +177,9 @@ object CallStateManager {
             pendingVideoUpgrade = false,
             canAnswerInApp = false,
             statusText = when {
-                !initiallyConnected -> "Connecting to WhatsApp…"
-                isVideo -> "Video calling…"
-                else -> "Calling…"
+                !initiallyConnected -> appString(R.string.call_state_connecting_to_whatsapp)
+                isVideo -> appString(R.string.call_state_video_calling)
+                else -> appString(R.string.call_calling)
             }
         )
 
@@ -198,7 +202,7 @@ object CallStateManager {
                 if (!ready) {
                     mainScope.launch {
                         if (_uiState.value.phase == CallPhase.DIALING && _uiState.value.peerJid == peerJid) {
-                            failCall("Still connecting to WhatsApp — please try again")
+                            failCall(appString(R.string.call_state_still_connecting_to_whatsapp_please_try))
                         }
                     }
                     return@launch
@@ -206,7 +210,7 @@ object CallStateManager {
                 mainScope.launch {
                     _uiState.update { cur ->
                         if (cur.phase == CallPhase.DIALING && cur.peerJid == peerJid) {
-                            cur.copy(statusText = if (isVideo) "Video calling…" else "Calling…")
+                            cur.copy(statusText = if (isVideo) appString(R.string.call_state_video_calling) else appString(R.string.call_calling))
                         } else cur
                     }
                 }
@@ -224,7 +228,7 @@ object CallStateManager {
                         return@launch
                     }
                     if (callId.isBlank()) {
-                        failCall("Could not obtain call ID")
+                        failCall(appString(R.string.call_state_could_not_obtain_call_id))
                         return@launch
                     }
                     _uiState.update { it.copy(callId = callId) }
@@ -238,7 +242,7 @@ object CallStateManager {
                 mainScope.launch {
                     failCall(
                         if (notAllowed) GROUP_CALL_NOT_ALLOWED_MESSAGE
-                        else err.message?.ifBlank { null } ?: "Couldn't place call"
+                        else err.message?.ifBlank { null } ?: appString(R.string.call_state_couldn_t_place_call)
                     )
                 }
             }
@@ -286,7 +290,7 @@ object CallStateManager {
                         isGroup = effectiveIsGroup,
                         timestampMs = System.currentTimeMillis(),
                         durationSec = 0,
-                        subtitleOverride = "Blocked by Anti-Call",
+                        subtitleOverride = appString(R.string.call_state_blocked_by_anti_call),
                         senderJid = individualCaller,
                         senderName = callerName
                     )
@@ -313,7 +317,7 @@ object CallStateManager {
         val digits = if (effectiveIsGroup) "" else extractDialablePhoneDigits(individualCaller, callerAltJid)
         val label = peerName.ifBlank {
             digits.takeIf { it.isNotEmpty() }?.let { "+$it" }
-                ?: targetChatJid.substringBefore("@").ifBlank { "WhatsApp Call" }
+                ?: targetChatJid.substringBefore("@").ifBlank { appString(R.string.call_state_whatsapp_call) }
         }
 
         _uiState.value = CallUiState(
@@ -335,7 +339,7 @@ object CallStateManager {
             remoteOrientationDegrees = 0,
             pendingVideoUpgrade = false,
             canAnswerInApp = canAnswerInApp,
-            statusText = if (isVideo) "Incoming video call…" else "Incoming voice call…"
+            statusText = if (isVideo) appString(R.string.call_state_incoming_video_call) else appString(R.string.call_state_incoming_voice_call)
         )
 
         val officialInstalled = OfficialWhatsAppHelper.findInstalledPackage(ctx) != null
@@ -363,7 +367,7 @@ object CallStateManager {
                 phase = CallPhase.CONNECTING,
                 isVideo = answerVideo,
                 isCameraOff = !answerVideo,
-                statusText = "Connecting…"
+                statusText = appString(R.string.call_connecting)
             )
         }
         // Set MODE_IN_COMMUNICATION & voice focus synchronously and promote FGS mic type before capture starts.
@@ -389,7 +393,7 @@ object CallStateManager {
             }.onFailure { err ->
                 Log.w(TAG, "acceptIncomingCall failed: ${err.message}", err)
                 mainScope.launch {
-                    failCall(err.message?.ifBlank { null } ?: "Couldn't answer call")
+                    failCall(err.message?.ifBlank { null } ?: appString(R.string.call_state_couldn_t_answer_call))
                 }
             }
         }
@@ -411,7 +415,7 @@ object CallStateManager {
                 cur.phase == CallPhase.ACTIVE && cur.durationSec > 0 -> null
                 wasIncomingRinging -> "Declined"
                 isOutgoing -> "No answer"
-                else -> "Ended"
+                else -> appString(R.string.call_state_ended)
             }
         )
         resetToIdle()
@@ -444,18 +448,18 @@ object CallStateManager {
                 cur = cur,
                 titleOverride = when {
                     wasMissed && cur.direction == CallDirection.INCOMING ->
-                        if (cur.isVideo) "Missed video call" else "Missed voice call"
+                        if (cur.isVideo) appString(R.string.call_state_missed_video_call) else appString(R.string.call_state_missed_voice_call)
                     else -> null
                 },
                 subtitleOverride = when {
                     cur.phase == CallPhase.ACTIVE && cur.durationSec > 0 -> null
-                    wasMissed && cur.direction == CallDirection.INCOMING -> "Tap to call back"
+                    wasMissed && cur.direction == CallDirection.INCOMING -> appString(R.string.call_state_tap_to_call_back)
                     cleanReason.equals("busy", ignoreCase = true) -> "No answer"
                     cleanReason.equals("rejected", ignoreCase = true) ||
                         cleanReason.equals("declined", ignoreCase = true) ->
                         if (cur.direction == CallDirection.OUTGOING) "No answer" else "Declined"
                     cleanReason.equals("terminated", ignoreCase = true) && cur.direction == CallDirection.INCOMING && cur.phase == CallPhase.INCOMING_RINGING ->
-                        "Tap to call back"
+                        appString(R.string.call_state_tap_to_call_back)
                     else -> if (cur.durationSec > 0) null else "No answer"
                 }
             )
@@ -478,7 +482,7 @@ object CallStateManager {
             recordFinishedCallLog(
                 cur = cur,
                 titleOverride = null,
-                subtitleOverride = "Answered elsewhere"
+                subtitleOverride = appString(R.string.call_state_answered_elsewhere)
             )
             resetToIdle()
         }
@@ -623,7 +627,7 @@ object CallStateManager {
                 )
             }
             mainScope.launch {
-                val msg = if (saved != null) "Call recording saved to Media Vault" else "Call recording stopped"
+                val msg = if (saved != null) appString(R.string.call_state_call_recording_saved_to_media_vault) else appString(R.string.call_state_call_recording_stopped)
                 Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
             }
         } else {
@@ -644,7 +648,7 @@ object CallStateManager {
                     )
                 }
                 mainScope.launch {
-                    Toast.makeText(ctx, "Recording call locally…", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(ctx, appString(R.string.call_state_recording_call_locally), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -868,10 +872,10 @@ object CallStateManager {
 
         if (intent != null) {
             runCatching { context.startActivity(intent) }.onFailure {
-                Toast.makeText(context, "Official WhatsApp is not installed", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, appString(R.string.call_state_official_whatsapp_is_not_installed), Toast.LENGTH_SHORT).show()
             }
         } else {
-            Toast.makeText(context, "Official WhatsApp is not installed", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.call_state_official_whatsapp_is_not_installed), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1048,7 +1052,7 @@ object CallStateManager {
         _uiState.update {
             it.copy(
                 phase = CallPhase.FAILED,
-                statusText = "Call ended",
+                statusText = appString(R.string.call_state_call_ended),
                 errorReason = reason
             )
         }
@@ -1089,10 +1093,10 @@ object CallStateManager {
     }
 
     private fun formatTerminationReason(raw: String): String = when (raw.lowercase()) {
-        "busy" -> "Contact is busy"
-        "rejected", "declined" -> "Call declined"
+        "busy" -> appString(R.string.call_state_contact_is_busy)
+        "rejected", "declined" -> appString(R.string.call_state_call_declined)
         "timeout", "unanswered" -> "No answer"
-        "unavailable" -> "Recipient unavailable"
+        "unavailable" -> appString(R.string.call_state_recipient_unavailable)
         else -> raw
     }
 

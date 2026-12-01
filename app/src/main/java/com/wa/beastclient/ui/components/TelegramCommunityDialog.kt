@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -74,7 +76,7 @@ fun openTelegramCommunity(context: Context) {
     }.onFailure {
         Toast.makeText(
             context,
-            "Unable to open link — visit $TELEGRAM_COMMUNITY_URL",
+            appString(R.string.telegram_community_unable_to_open_link_visit, TELEGRAM_COMMUNITY_URL),
             Toast.LENGTH_LONG
         ).show()
     }

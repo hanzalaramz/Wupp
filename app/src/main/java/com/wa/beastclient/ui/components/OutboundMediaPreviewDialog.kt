@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.ContentValues
 import android.content.Context
 import android.graphics.BitmapFactory
@@ -284,7 +286,7 @@ fun OutboundMediaPreviewDialog(
                     staged.file
                 }
                 val saved = saveStagedPreviewToGallery(context, targetFile, staged.mimeType, staged.isVideo)
-                showStatusNotice(if (saved) "Saved to gallery" else "Could not save copy")
+                showStatusNotice(if (saved) appString(R.string.outbound_media_preview_saved_to_gallery) else appString(R.string.outbound_media_preview_could_not_save_copy))
             }
         }
     }
@@ -341,7 +343,7 @@ fun OutboundMediaPreviewDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.PlayArrow,
-                                contentDescription = "Play preview",
+                                contentDescription = appString(R.string.outbound_media_preview_play_preview),
                                 tint = Color.White,
                                 modifier = Modifier.size(36.dp)
                             )
@@ -430,12 +432,12 @@ fun OutboundMediaPreviewDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.AutoAwesome,
-                            contentDescription = "Filters",
+                            contentDescription = appString(R.string.outbound_media_preview_filters),
                             tint = Color.White,
                             modifier = Modifier.size(15.dp)
                         )
                         Text(
-                            text = if (filterActive) "Filter · ${activeFilter.label}" else "Filters",
+                            text = if (filterActive) appString(R.string.outbound_media_preview_filter, activeFilter.label) else appString(R.string.outbound_media_preview_filters),
                             color = Color.White,
                             fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Medium
@@ -495,7 +497,7 @@ fun OutboundMediaPreviewDialog(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
+                        contentDescription = appString(R.string.common_close),
                         tint = Color.White,
                         modifier = Modifier.size(21.dp)
                     )
@@ -521,7 +523,7 @@ fun OutboundMediaPreviewDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Undo,
-                                contentDescription = "Undo",
+                                contentDescription = appString(R.string.ui_sticker_studio_undo),
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -536,7 +538,7 @@ fun OutboundMediaPreviewDialog(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
-                            contentDescription = "Save copy",
+                            contentDescription = appString(R.string.outbound_media_preview_save_copy),
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -562,9 +564,9 @@ fun OutboundMediaPreviewDialog(
                                 }
                                 showStatusNotice(
                                     when (qualityMode) {
-                                        OutboundQualityMode.HD -> "Photo set to HD quality"
-                                        OutboundQualityMode.ORIGINAL -> "Photo set to original quality"
-                                        else -> "Photo set to standard quality"
+                                        OutboundQualityMode.HD -> appString(R.string.outbound_media_preview_photo_set_to_hd_quality)
+                                        OutboundQualityMode.ORIGINAL -> appString(R.string.outbound_media_preview_photo_set_to_original_quality)
+                                        else -> appString(R.string.outbound_media_preview_photo_set_to_standard_quality)
                                     }
                                 )
                             }
@@ -604,7 +606,7 @@ fun OutboundMediaPreviewDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CropRotate,
-                                contentDescription = "Crop and rotate",
+                                contentDescription = appString(R.string.outbound_media_preview_crop_and_rotate),
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -619,7 +621,7 @@ fun OutboundMediaPreviewDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.EmojiEmotions,
-                                contentDescription = "Stickers",
+                                contentDescription = appString(R.string.chat_sticker_panel_title),
                                 tint = Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -652,7 +654,7 @@ fun OutboundMediaPreviewDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Draw",
+                                contentDescription = appString(R.string.outbound_media_preview_draw),
                                 tint = if (isPenActive) Color.Black else Color.White,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -748,7 +750,7 @@ fun OutboundMediaPreviewDialog(
                                     qualityMode = OutboundQualityMode.HD
                                 }
                                 showStatusNotice(
-                                    if (isViewOnce) "Media set to view once" else "View once turned off"
+                                    if (isViewOnce) appString(R.string.outbound_media_preview_media_set_to_view_once) else appString(R.string.outbound_media_preview_view_once_turned_off)
                                 )
                             },
                         contentAlignment = Alignment.Center
@@ -792,7 +794,7 @@ fun OutboundMediaPreviewDialog(
                             ) {
                                 AsyncImage(
                                     model = item.file,
-                                    contentDescription = "Selected media ${idx + 1}",
+                                    contentDescription = appString(R.string.outbound_media_preview_selected_media, idx + 1),
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -812,7 +814,7 @@ fun OutboundMediaPreviewDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Close,
-                                            contentDescription = "Remove item",
+                                            contentDescription = appString(R.string.outbound_media_preview_remove_item),
                                             tint = Color.White,
                                             modifier = Modifier.size(12.dp)
                                         )
@@ -856,7 +858,7 @@ fun OutboundMediaPreviewDialog(
                     ) {
                         if (activeItems.size > 1) {
                             Text(
-                                text = "${activeItems.size} items",
+                                text = appString(R.string.media_vault_items, activeItems.size),
                                 color = Color.White.copy(alpha = 0.85f),
                                 fontSize = WuppTextSize.BodySmall,
                                 fontWeight = FontWeight.SemiBold
@@ -876,7 +878,7 @@ fun OutboundMediaPreviewDialog(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Send",
+                                contentDescription = appString(R.string.chat_sticker_send),
                                 tint = Color(0xFF07130C),
                                 modifier = Modifier.size(22.dp)
                             )

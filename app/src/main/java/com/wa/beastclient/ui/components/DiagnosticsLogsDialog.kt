@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Intent
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -80,7 +82,7 @@ fun DiagnosticsLogsDialog(
     val scope = rememberCoroutineScope()
 
     var refreshNonce by remember { mutableIntStateOf(0) }
-    var previewText by remember { mutableStateOf("Loading logs...") }
+    var previewText by remember { mutableStateOf(appString(R.string.diagnostics_logs_loading_logs)) }
     var hasCrash by remember { mutableStateOf(false) }
     val isAndroidMode = remember(context) { WaRealtimeService.isAndroidCompanionEnabled(context) }
     var expVersionInput by remember(isAndroidMode) {
@@ -106,14 +108,14 @@ fun DiagnosticsLogsDialog(
                 runCatching {
                     context.contentResolver.openOutputStream(uri)?.use { stream ->
                         AppLogManager.writeReportToStream(context, stream).getOrThrow()
-                    } ?: error("Unable to open destination file")
+                    } ?: error(appString(R.string.diagnostics_logs_unable_to_open_destination_file))
                 }
             }
             Toast.makeText(
                 context,
                 result.fold(
-                    onSuccess = { "Saved log file successfully" },
-                    onFailure = { err -> err.message ?: "Save failed" }
+                    onSuccess = { appString(R.string.diagnostics_logs_saved_log_file_successfully) },
+                    onFailure = { err -> err.message ?: appString(R.string.diagnostics_logs_save_failed) }
                 ),
                 Toast.LENGTH_SHORT
             ).show()
@@ -179,7 +181,7 @@ fun DiagnosticsLogsDialog(
                             value = expVersionInput,
                             onValueChange = { expVersionInput = it },
                             singleLine = true,
-                            label = { Text("View Once app version", fontSize = WuppTextSize.Caption) },
+                            label = { Text(appString(R.string.diagnostics_logs_view_once_app_version), fontSize = WuppTextSize.Caption) },
                             placeholder = { Text("2.26.47.72", fontSize = WuppTextSize.BodySmall) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             colors = OutlinedTextFieldDefaults.colors(
@@ -199,10 +201,10 @@ fun DiagnosticsLogsDialog(
                                     .onSuccess { ver ->
                                         expVersionInput = ver
                                         refreshNonce++
-                                        Toast.makeText(context, "Version set to $ver — reconnecting", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, appString(R.string.diagnostics_logs_version_set_to_reconnecting, ver), Toast.LENGTH_SHORT).show()
                                     }
                                     .onFailure { err ->
-                                        Toast.makeText(context, err.message ?: "Invalid version", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, err.message ?: appString(R.string.diagnostics_logs_invalid_version), Toast.LENGTH_SHORT).show()
                                     }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -211,7 +213,7 @@ fun DiagnosticsLogsDialog(
                             ),
                             shape = RoundedCornerShape(WuppRadius.Medium)
                         ) {
-                            Text("Apply", fontSize = WuppTextSize.BodySmall, fontWeight = FontWeight.SemiBold)
+                            Text(appString(R.string.diagnostics_logs_apply), fontSize = WuppTextSize.BodySmall, fontWeight = FontWeight.SemiBold)
                         }
                     }
                 }
@@ -248,9 +250,9 @@ fun DiagnosticsLogsDialog(
                                 }
                                 res.onSuccess { path ->
                                     AppLogManager.dismissCrashNotice(context)
-                                    Toast.makeText(context, "Saved to $path", Toast.LENGTH_LONG).show()
+                                    Toast.makeText(context, appString(R.string.media_vault_saved_to, path), Toast.LENGTH_LONG).show()
                                 }.onFailure { err ->
-                                    Toast.makeText(context, err.message ?: "Unable to save", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, err.message ?: appString(R.string.diagnostics_logs_unable_to_save), Toast.LENGTH_SHORT).show()
                                 }
                             }
                         },
@@ -283,12 +285,12 @@ fun DiagnosticsLogsDialog(
                             if (shareIntent != null) {
                                 AppLogManager.dismissCrashNotice(context)
                                 runCatching {
-                                    context.startActivity(Intent.createChooser(shareIntent, "Share Wupp logs"))
+                                    context.startActivity(Intent.createChooser(shareIntent, appString(R.string.diagnostics_logs_share_wupp_logs)))
                                 }.onFailure {
-                                    Toast.makeText(context, "No app available to share file", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, appString(R.string.diagnostics_logs_no_app_available_to_share_file), Toast.LENGTH_SHORT).show()
                                 }
                             } else {
-                                Toast.makeText(context, "Unable to create shareable log file", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, appString(R.string.diagnostics_logs_unable_to_create_shareable_log_file), Toast.LENGTH_SHORT).show()
                             }
                         }
                     },
@@ -315,7 +317,7 @@ fun DiagnosticsLogsDialog(
                 AppLogManager.clearLogs(context)
                 onLogsCleared()
                 refreshNonce++
-                Toast.makeText(context, "Logs cleared", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, appString(R.string.diagnostics_logs_logs_cleared), Toast.LENGTH_SHORT).show()
             }) {
                 Icon(Icons.Rounded.DeleteOutline, contentDescription = null, tint = colors.antiDeleteRed, modifier = Modifier.size(16.dp))
                 Spacer(modifier = Modifier.width(4.dp))

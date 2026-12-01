@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -158,7 +160,7 @@ fun ScheduledMessagesSheet(
                     FilterChip(
                         selected = onlyThisChat,
                         onClick = { onlyThisChat = true },
-                        label = { Text("This chat (${filterChatTitle.ifBlank { "Current" }})", fontSize = WuppTextSize.Label) },
+                        label = { Text(appString(R.string.scheduled_messages_this_chat_title, filterChatTitle.ifBlank { appString(R.string.scheduled_messages_current) }), fontSize = WuppTextSize.Label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.accentGreen,
                             selectedLabelColor = Color.White
@@ -300,10 +302,10 @@ private fun ScheduledMessageCard(
 
                 // Status Badge
                 val (badgeBg, badgeText, badgeColor) = when (item.status) {
-                    ScheduledStatus.PENDING -> Triple(colors.accentGreen.copy(alpha = 0.15f), "Scheduled", colors.accentGreen)
-                    ScheduledStatus.SENT -> Triple(Color(0xFF2196F3).copy(alpha = 0.15f), "Sent", Color(0xFF2196F3))
-                    ScheduledStatus.FAILED -> Triple(Color(0xFFF44336).copy(alpha = 0.15f), "Failed", Color(0xFFF44336))
-                    ScheduledStatus.PAUSED -> Triple(Color(0xFFFF9800).copy(alpha = 0.15f), "Paused", Color(0xFFFF9800))
+                    ScheduledStatus.PENDING -> Triple(colors.accentGreen.copy(alpha = 0.15f), appString(R.string.scheduled_messages_scheduled), colors.accentGreen)
+                    ScheduledStatus.SENT -> Triple(Color(0xFF2196F3).copy(alpha = 0.15f), appString(R.string.message_info_sent), Color(0xFF2196F3))
+                    ScheduledStatus.FAILED -> Triple(Color(0xFFF44336).copy(alpha = 0.15f), appString(R.string.scheduled_messages_failed), Color(0xFFF44336))
+                    ScheduledStatus.PAUSED -> Triple(Color(0xFFFF9800).copy(alpha = 0.15f), appString(R.string.scheduled_messages_paused), Color(0xFFFF9800))
                 }
 
                 Surface(
@@ -334,7 +336,7 @@ private fun ScheduledMessageCard(
             if (!item.failureReason.isNullOrBlank()) {
                 Spacer(Modifier.height(4.dp))
                 Text(
-                    text = "Reason: ${item.failureReason}",
+                    text = appString(R.string.scheduled_messages_reason, item.failureReason),
                     color = Color(0xFFF44336),
                     fontSize = WuppTextSize.Label,
                     maxLines = 2
@@ -367,7 +369,7 @@ private fun ScheduledMessageCard(
                 // Actions: Pause/Resume, Retry, Edit, Delete
                 if (item.status == ScheduledStatus.FAILED) {
                     IconButton(onClick = onRetry, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Refresh, "Retry", tint = colors.accentGreen, modifier = Modifier.size(16.dp))
+                        Icon(Icons.Rounded.Refresh, appString(R.string.scheduled_messages_retry), tint = colors.accentGreen, modifier = Modifier.size(16.dp))
                     }
                 }
 
@@ -375,7 +377,7 @@ private fun ScheduledMessageCard(
                     IconButton(onClick = onTogglePause, modifier = Modifier.size(28.dp)) {
                         Icon(
                             imageVector = if (item.status == ScheduledStatus.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                            contentDescription = if (item.status == ScheduledStatus.PAUSED) "Resume" else "Pause",
+                            contentDescription = if (item.status == ScheduledStatus.PAUSED) appString(R.string.scheduled_messages_resume) else appString(R.string.full_screen_media_viewer_pause),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(16.dp)
                         )
@@ -383,11 +385,11 @@ private fun ScheduledMessageCard(
                 }
 
                 IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.Edit, "Edit", tint = colors.textSecondary, modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.Edit, appString(R.string.scheduled_messages_edit), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
                 }
 
                 IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.DeleteOutline, "Delete", tint = Color(0xFFF44336), modifier = Modifier.size(16.dp))
+                    Icon(Icons.Rounded.DeleteOutline, appString(R.string.chat_peek_delete), tint = Color(0xFFF44336), modifier = Modifier.size(16.dp))
                 }
             }
         }

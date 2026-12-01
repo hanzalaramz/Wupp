@@ -1,5 +1,9 @@
 package com.wa.beastclient.core.update
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -29,7 +33,7 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                     confirmIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
                     runCatching { context.startActivity(confirmIntent) }.onFailure { err ->
                         WuppUpdater.onPackageInstallFailed(
-                            err.message ?: "Unable to open Android system installer confirmation"
+                            err.message ?: appString(R.string.update_install_receiver_unable_to_open_android_system_installer)
                         )
                     }
                 }
@@ -42,23 +46,23 @@ class UpdateInstallReceiver : BroadcastReceiver() {
             }
             PackageInstaller.STATUS_FAILURE_CONFLICT -> {
                 WuppUpdater.onPackageInstallFailed(
-                    "App signature conflict — uninstall your current Wupp build first, then install this update."
+                    appString(R.string.update_install_receiver_app_signature_conflict_uninstall_your_current)
                 )
             }
             PackageInstaller.STATUS_FAILURE_INCOMPATIBLE -> {
                 WuppUpdater.onPackageInstallFailed(
-                    "This APK is incompatible with your device CPU or Android version. Try the universal APK from GitHub."
+                    appString(R.string.update_install_receiver_this_apk_is_incompatible_with_your)
                 )
             }
             PackageInstaller.STATUS_FAILURE_STORAGE -> {
                 WuppUpdater.onPackageInstallFailed(
-                    "Not enough free storage space to install this update."
+                    appString(R.string.update_install_receiver_not_enough_free_storage_space_to)
                 )
             }
             else -> {
                 if (status != Int.MIN_VALUE) {
                     WuppUpdater.onPackageInstallFailed(
-                        statusMessage.ifBlank { "Package installer failed (code $status). Try External Installer or Open the web." }
+                        statusMessage.ifBlank { appString(R.string.update_install_receiver_package_installer_failed_code_try_external, status) }
                     )
                 }
             }

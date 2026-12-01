@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -142,7 +146,7 @@ fun LinkPreviewCard(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Close,
-                    contentDescription = "Remove link preview",
+                    contentDescription = appString(R.string.link_preview_card_remove_link_preview),
                     tint = Color.White,
                     modifier = Modifier.size(13.dp)
                 )

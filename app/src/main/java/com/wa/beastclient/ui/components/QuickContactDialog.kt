@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
@@ -189,16 +193,16 @@ fun QuickContactDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = { onDismiss(); onOpenChat() }) {
-                        Icon(Icons.AutoMirrored.Rounded.Chat, "Open Chat", tint = colors.accentGreen)
+                        Icon(Icons.AutoMirrored.Rounded.Chat, appString(R.string.quick_contact_open_chat), tint = colors.accentGreen)
                     }
                     IconButton(onClick = { onDismiss(); onAudioCall() }) {
-                        Icon(Icons.Rounded.Call, "Audio Call", tint = colors.accentGreen)
+                        Icon(Icons.Rounded.Call, appString(R.string.quick_contact_audio_call), tint = colors.accentGreen)
                     }
                     IconButton(onClick = { onDismiss(); onVideoCall() }) {
-                        Icon(Icons.Rounded.Videocam, "Video Call", tint = colors.accentGreen)
+                        Icon(Icons.Rounded.Videocam, appString(R.string.quick_contact_video_call), tint = colors.accentGreen)
                     }
                     IconButton(onClick = { onDismiss(); onOpenInfo() }) {
-                        Icon(Icons.Rounded.Info, "Contact Info", tint = colors.accentGreen)
+                        Icon(Icons.Rounded.Info, appString(R.string.quick_contact_contact_info), tint = colors.accentGreen)
                     }
                 }
             }

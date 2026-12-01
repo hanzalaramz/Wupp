@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -189,13 +191,13 @@ internal fun MessageInfoSheet(
                     }
 
                     val badges = buildList {
-                        if (msg.isEdited) add("Edited")
-                        if (msg.isPinned) add("Pinned")
+                        if (msg.isEdited) add(appString(R.string.ui_chat_peek_popup_edited))
+                        if (msg.isPinned) add(appString(R.string.message_info_pinned))
                         if (msg.isViewOnce) add("View once")
                         if (msg.isEphemeral && msg.ephemeralDuration > 0) {
-                            add("Disappearing (${formatEphemeralDurationShort(msg.ephemeralDuration)})")
+                            add(appString(R.string.message_info_disappearing, formatEphemeralDurationShort(msg.ephemeralDuration)))
                         }
-                        if (msg.isDeletedBySender) add("Deleted by sender")
+                        if (msg.isDeletedBySender) add(appString(R.string.message_info_deleted_by_sender))
                         if (msg.durationSec > 0) {
                             add("Duration ${"%d:%02d".format(msg.durationSec / 60, msg.durationSec % 60)}")
                         }
@@ -239,32 +241,32 @@ internal fun MessageInfoSheet(
                             val deliveredClock = formatReceiptStatusValue(
                                 timestampMs = msg.deliveredAt,
                                 isReached = rank >= 2,
-                                reachedFallback = "Delivered",
-                                pendingLabel = "Waiting for device",
+                                reachedFallback = appString(R.string.message_info_delivered),
+                                pendingLabel = appString(R.string.message_info_waiting_for_device),
                                 showSeconds = true,
                                 use24Hour = use24Hour
                             )
                             val readClock = formatReceiptStatusValue(
                                 timestampMs = msg.readAt,
                                 isReached = rank >= 3,
-                                reachedFallback = "Read",
-                                pendingLabel = "Not read yet",
+                                reachedFallback = appString(R.string.message_info_read),
+                                pendingLabel = appString(R.string.message_info_not_read_yet),
                                 showSeconds = true,
                                 use24Hour = use24Hour
                             )
                             val playedClock = formatReceiptStatusValue(
                                 timestampMs = msg.playedAt,
                                 isReached = rank >= 4,
-                                reachedFallback = "Played",
-                                pendingLabel = "Not played yet",
+                                reachedFallback = appString(R.string.message_info_played),
+                                pendingLabel = appString(R.string.message_info_not_played_yet),
                                 showSeconds = true,
                                 use24Hour = use24Hour
                             )
                             MessageReceiptRow(
                                 icon = if (rank >= 1) Icons.Rounded.Done else Icons.Rounded.Schedule,
                                 iconTint = if (rank >= 1) colors.brightGreen else colors.textSecondary,
-                                label = "Sent",
-                                value = dateClock.ifBlank { "Queued" },
+                                label = appString(R.string.message_info_sent),
+                                value = dateClock.ifBlank { appString(R.string.message_info_queued) },
                                 colors = colors,
                                 mono = mono
                             )
@@ -272,7 +274,7 @@ internal fun MessageInfoSheet(
                             MessageReceiptRow(
                                 icon = Icons.Rounded.DoneAll,
                                 iconTint = if (rank >= 2) colors.textPrimary else colors.textSecondary.copy(alpha = 0.45f),
-                                label = "Delivered",
+                                label = appString(R.string.message_info_delivered),
                                 value = deliveredClock,
                                 colors = colors,
                                 mono = mono
@@ -281,7 +283,7 @@ internal fun MessageInfoSheet(
                             MessageReceiptRow(
                                 icon = Icons.Rounded.DoneAll,
                                 iconTint = if (rank >= 3) colors.blueTick else colors.textSecondary.copy(alpha = 0.45f),
-                                label = "Read",
+                                label = appString(R.string.message_info_read),
                                 value = readClock,
                                 colors = colors,
                                 mono = mono
@@ -291,7 +293,7 @@ internal fun MessageInfoSheet(
                                 MessageReceiptRow(
                                     icon = Icons.Rounded.DoneAll,
                                     iconTint = if (rank >= 4) colors.blueTick else colors.textSecondary.copy(alpha = 0.45f),
-                                    label = "Played",
+                                    label = appString(R.string.message_info_played),
                                     value = playedClock,
                                     colors = colors,
                                     mono = mono
@@ -301,8 +303,8 @@ internal fun MessageInfoSheet(
                             MessageReceiptRow(
                                 icon = Icons.Rounded.Done,
                                 iconTint = colors.brightGreen,
-                                label = "Received",
-                                value = dateClock.ifBlank { "Unknown" },
+                                label = appString(R.string.message_info_received),
+                                value = dateClock.ifBlank { appString(R.string.message_info_unknown) },
                                 colors = colors,
                                 mono = mono
                             )
@@ -321,8 +323,8 @@ internal fun MessageInfoSheet(
                         MessageReceiptRow(
                             icon = Icons.Rounded.Done,
                             iconTint = colors.brightGreen,
-                            label = if (msg.isFromMe) "Sent" else "Received",
-                            value = dateClock.ifBlank { "Unknown" },
+                            label = if (msg.isFromMe) appString(R.string.message_info_sent) else appString(R.string.message_info_received),
+                            value = dateClock.ifBlank { appString(R.string.message_info_unknown) },
                             colors = colors,
                             mono = mono
                         )
@@ -445,12 +447,12 @@ internal fun MessageInfoSheet(
                     IconButton(
                         onClick = {
                             clipboard.setText(AnnotatedString(msg.id))
-                            Toast.makeText(context, "Message ID copied", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, appString(R.string.message_info_message_id_copied), Toast.LENGTH_SHORT).show()
                         }
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.ContentCopy,
-                            contentDescription = "Copy Message ID",
+                            contentDescription = appString(R.string.message_info_copy_message_id),
                             tint = colors.textSecondary,
                             modifier = Modifier.size(18.dp)
                         )

@@ -1,5 +1,7 @@
 package com.wa.beastclient.data.media
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -332,10 +334,10 @@ object VoiceNotePlaybackManager {
         val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
         val ch = NotificationChannel(
             VOICE_CHANNEL_ID,
-            "Voice note playback",
+            appString(R.string.voice_note_playback_voice_note_playback),
             NotificationManager.IMPORTANCE_LOW
         ).apply {
-            description = "Controls for voice note background playback"
+            description = appString(R.string.voice_note_playback_controls_for_voice_note_background_playback)
             setSound(null, null)
             enableVibration(false)
             setShowBadge(false)
@@ -399,14 +401,14 @@ object VoiceNotePlaybackManager {
                 totalSec / 60, totalSec % 60
             )
             val statusLine = if (current.isPlaying) {
-                "Playing ($speedLabel) · $timeText"
+                appString(R.string.voice_note_playback_playing, speedLabel, timeText)
             } else {
-                "Paused · $timeText"
+                appString(R.string.voice_note_playback_paused, timeText)
             }
             val title = if (current.senderLabel.isNotBlank()) {
-                "Voice note · ${current.senderLabel}"
+                appString(R.string.voice_note_playback_voice_note_2, current.senderLabel)
             } else {
-                "Voice note"
+                appString(R.string.voice_note_playback_voice_note)
             }
 
             val notif = NotificationCompat.Builder(context, VOICE_CHANNEL_ID)
@@ -420,10 +422,10 @@ object VoiceNotePlaybackManager {
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .addAction(
                     0,
-                    if (current.isPlaying) "Pause" else "Play",
+                    if (current.isPlaying) appString(R.string.full_screen_media_viewer_pause) else appString(R.string.full_screen_media_viewer_play),
                     togglePi
                 )
-                .addAction(0, "Stop", stopPi)
+                .addAction(0, appString(R.string.voice_note_playback_stop), stopPi)
                 .build()
             nm.notify(VOICE_NOTIF_ID, notif)
         }

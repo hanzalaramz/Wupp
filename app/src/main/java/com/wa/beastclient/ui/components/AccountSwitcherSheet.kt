@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -168,7 +170,7 @@ fun AccountSwitcherSheet(
                         } else if (account.ownJid.isNotBlank()) {
                             append(account.ownJid.substringBefore("@"))
                         } else {
-                            append("Not linked yet")
+                            append(appString(R.string.account_switcher_not_linked_yet))
                         }
                     }
 
@@ -270,7 +272,7 @@ fun AccountSwitcherSheet(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Edit,
-                                contentDescription = "Rename account",
+                                contentDescription = appString(R.string.ui_account_switcher_rename_account),
                                 tint = colors.textSecondary,
                                 modifier = Modifier.size(19.dp)
                             )
@@ -283,7 +285,7 @@ fun AccountSwitcherSheet(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.DeleteOutline,
-                                    contentDescription = "Remove account",
+                                    contentDescription = appString(R.string.account_switcher_remove_account),
                                     tint = colors.antiDeleteRed,
                                     modifier = Modifier.size(19.dp)
                                 )
@@ -398,7 +400,7 @@ fun AccountSwitcherSheet(
     deleteTarget?.let { target ->
         AlertDialog(
             onDismissRequest = { deleteTarget = null },
-            title = { Text("Remove ${target.displayTitle}?") },
+            title = { Text(appString(R.string.account_switcher_remove, target.displayTitle)) },
             text = {
                 Text(stringResource(R.string.ui_account_switcher_this_deletes_this_account_s))
             },

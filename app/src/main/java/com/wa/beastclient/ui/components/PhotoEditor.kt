@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -113,10 +115,10 @@ data class StickerOverlayItem(
     val normSize: Float = 0.11f
 )
 
-enum class PhotoFilterPreset(val label: String, val matrixArray: FloatArray?) {
-    NORMAL("Normal", null),
+enum class PhotoFilterPreset(@androidx.annotation.StringRes val labelRes: Int, val matrixArray: FloatArray?) {
+    NORMAL(R.string.photo_filter_preset_normal_label, null),
     VIVID(
-        "Vivid",
+        R.string.photo_filter_preset_vivid_label,
         floatArrayOf(
             1.25f, 0f, 0f, 0f, 0f,
             0f, 1.25f, 0f, 0f, 0f,
@@ -125,7 +127,7 @@ enum class PhotoFilterPreset(val label: String, val matrixArray: FloatArray?) {
         )
     ),
     BW(
-        "B&W",
+        R.string.photo_filter_preset_bw_label,
         floatArrayOf(
             0.33f, 0.59f, 0.11f, 0f, 0f,
             0.33f, 0.59f, 0.11f, 0f, 0f,
@@ -134,7 +136,7 @@ enum class PhotoFilterPreset(val label: String, val matrixArray: FloatArray?) {
         )
     ),
     COOL(
-        "Cool",
+        R.string.photo_filter_preset_cool_label,
         floatArrayOf(
             0.9f, 0f, 0f, 0f, 0f,
             0f, 1.0f, 0f, 0f, 0f,
@@ -143,7 +145,7 @@ enum class PhotoFilterPreset(val label: String, val matrixArray: FloatArray?) {
         )
     ),
     WARM(
-        "Warm",
+        R.string.photo_filter_preset_warm_label,
         floatArrayOf(
             1.25f, 0f, 0f, 0f, 0f,
             0f, 1.08f, 0f, 0f, 0f,
@@ -152,14 +154,16 @@ enum class PhotoFilterPreset(val label: String, val matrixArray: FloatArray?) {
         )
     ),
     VINTAGE(
-        "Vintage",
+        R.string.photo_filter_preset_vintage_label,
         floatArrayOf(
             0.393f, 0.769f, 0.189f, 0f, 0f,
             0.349f, 0.686f, 0.168f, 0f, 0f,
             0.272f, 0.534f, 0.131f, 0f, 0f,
             0f, 0f, 0f, 1f, 0f
         )
-    )
+    );
+
+    val label: String get() = appString(labelRes)
 }
 
 val EDITOR_PALETTE_COLORS = listOf(
@@ -553,7 +557,7 @@ fun PhotoEditorTextInputDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Cancel", tint = Color.White)
+                        Icon(Icons.Rounded.Close, appString(R.string.common_cancel), tint = Color.White)
                     }
                     IconButton(
                         onClick = {
@@ -565,7 +569,7 @@ fun PhotoEditorTextInputDialog(
                     ) {
                         Icon(
                             Icons.Rounded.Check,
-                            "Done",
+                            appString(R.string.common_done),
                             tint = if (text.isNotBlank()) Color(0xFF2BC46D) else Color.Gray
                         )
                     }
@@ -665,7 +669,7 @@ fun PhotoEditorEmojiSheet(
                         fontWeight = FontWeight.Bold
                     )
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Close", tint = Color.White)
+                        Icon(Icons.Rounded.Close, appString(R.string.common_close), tint = Color.White)
                     }
                 }
 

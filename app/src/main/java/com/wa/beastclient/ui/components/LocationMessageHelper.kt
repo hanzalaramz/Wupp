@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
@@ -113,12 +115,12 @@ fun parseLocationPayload(body: String, mimeType: String = ""): ParsedLocationPay
 
     val (title, address) = when {
         rawLabel.isBlank() -> {
-            (if (isLive) "Live location" else "Shared location") to coordsFallback
+            (if (isLive) appString(R.string.location_message_helper_live_location) else appString(R.string.location_message_helper_shared_location)) to coordsFallback
         }
         rawLabel.contains(" — ") -> {
             val part1 = rawLabel.substringBefore(" — ").trim()
             val part2 = rawLabel.substringAfter(" — ").trim()
-            part1.ifBlank { "Shared location" } to part2.ifBlank { coordsFallback }
+            part1.ifBlank { appString(R.string.location_message_helper_shared_location) } to part2.ifBlank { coordsFallback }
         }
         rawLabel.contains(", ") -> {
             val part1 = rawLabel.substringBefore(",").trim()
@@ -171,7 +173,7 @@ fun parseLocationInput(raw: String): ParsedLocationPayload? {
     return ParsedLocationPayload(
         latitude = lat,
         longitude = lng,
-        title = "Shared location",
+        title = appString(R.string.location_message_helper_shared_location),
         address = coordsText
     )
 }
@@ -214,7 +216,7 @@ fun openLocationInMaps(context: Context, payload: ParsedLocationPayload) {
         runCatching {
             context.startActivity(webIntent)
         }.onFailure {
-            Toast.makeText(context, "No Maps app found on this device", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.location_message_helper_no_maps_app_found_on_this), Toast.LENGTH_SHORT).show()
         }
     }
 }
@@ -324,7 +326,7 @@ fun LocationMapPreviewCanvas(
         // Center crisp map pin icon
         Icon(
             imageVector = Icons.Rounded.LocationOn,
-            contentDescription = "Location pin",
+            contentDescription = appString(R.string.location_message_helper_location_pin),
             tint = if (isLive) accentGreen else Color(0xFFE53935),
             modifier = Modifier
                 .align(Alignment.Center)
@@ -347,7 +349,7 @@ fun LocationMapPreviewCanvas(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = "Open in Maps",
+                    contentDescription = appString(R.string.location_message_helper_open_in_maps),
                     tint = Color.White,
                     modifier = Modifier.size(12.dp)
                 )
@@ -436,7 +438,7 @@ fun ShareLocationSheet(
 
     var isFetchingGps by remember { mutableStateOf(false) }
     var isSearchingPlace by remember { mutableStateOf(false) }
-    var statusText by remember { mutableStateOf("Tap \"Use current location\" or search a place / paste coordinates") }
+    var statusText by remember { mutableStateOf(appString(R.string.location_message_helper_tap_use_current_location_or_search)) }
     var searchQuery by remember { mutableStateOf("") }
     var labelOverride by remember { mutableStateOf("") }
     var selectedLocation by remember { mutableStateOf<ParsedLocationPayload?>(null) }
@@ -450,7 +452,7 @@ fun ShareLocationSheet(
             selectedLocation = ParsedLocationPayload(
                 latitude = lat,
                 longitude = lng,
-                title = preferredTitle.ifBlank { placeName.ifBlank { "Current location" } },
+                title = preferredTitle.ifBlank { placeName.ifBlank { appString(R.string.location_message_helper_current_location) } },
                 address = formattedAddress.ifBlank { coordsText }
             )
             statusText = formattedAddress.ifBlank { coordsText }
@@ -460,13 +462,13 @@ fun ShareLocationSheet(
     val fetchCurrentDeviceLocation: () -> Unit = {
         scope.launch {
             isFetchingGps = true
-            statusText = "Getting current location..."
+            statusText = appString(R.string.location_message_helper_getting_current_location)
             val loc = acquireBestLocation(context)
             isFetchingGps = false
             if (loc != null) {
                 resolveAddressAndSelect(loc.latitude, loc.longitude, "")
             } else {
-                statusText = "Couldn't read GPS fix right now. Make sure Location is turned on, or search/paste coordinates below."
+                statusText = appString(R.string.location_message_helper_couldn_t_read_gps_fix_right)
             }
         }
     }
@@ -479,7 +481,7 @@ fun ShareLocationSheet(
         if (granted) {
             fetchCurrentDeviceLocation()
         } else {
-            statusText = "Location permission denied. You can still search an address or paste coordinates."
+            statusText = appString(R.string.location_message_helper_location_permission_denied_you_can_still)
         }
     }
 
@@ -549,7 +551,7 @@ fun ShareLocationSheet(
                                         selectedLocation = found
                                         statusText = found.address
                                     } else {
-                                        statusText = "No matching place found — try coordinates like 31.49058, 74.29698"
+                                        statusText = appString(R.string.location_message_helper_no_matching_place_found_try_coordinates)
                                     }
                                 }
                             }
@@ -568,7 +570,7 @@ fun ShareLocationSheet(
                         } else {
                             Icon(
                                 imageVector = Icons.Rounded.Search,
-                                contentDescription = "Find location",
+                                contentDescription = appString(R.string.location_message_helper_find_location),
                                 tint = colors.brightGreen.contrastingContentColor()
                             )
                         }
@@ -611,7 +613,7 @@ fun ShareLocationSheet(
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = if (isFetchingGps) "Finding current location..." else "Use my current location",
+                    text = if (isFetchingGps) appString(R.string.location_message_helper_finding_current_location) else appString(R.string.location_message_helper_use_my_current_location),
                     color = colors.brightGreen,
                     fontWeight = FontWeight.Medium
                 )

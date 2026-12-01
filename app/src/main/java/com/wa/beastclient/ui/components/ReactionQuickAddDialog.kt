@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -73,7 +77,7 @@ fun ReactionQuickAddDialog(
         textContentColor = colors.textPrimary,
         title = {
             Text(
-                text = "React with any emoji",
+                text = appString(R.string.reaction_quick_add_react_with_any_emoji),
                 fontWeight = FontWeight.Bold,
                 fontSize = WuppTextSize.TitleLarge
             )
@@ -81,7 +85,7 @@ fun ReactionQuickAddDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    text = "Type or paste an emoji, or type a word and tap the emoji your keyboard suggests.",
+                    text = appString(R.string.reaction_quick_add_type_or_paste_an_emoji_or),
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.BodySmall
                 )
@@ -123,7 +127,7 @@ fun ReactionQuickAddDialog(
         },
         dismissButton = {
             TextButton(onClick = onDismiss) {
-                Text(text = "Cancel", color = colors.textSecondary)
+                Text(text = appString(R.string.common_cancel), color = colors.textSecondary)
             }
         },
         confirmButton = {
@@ -132,7 +136,7 @@ fun ReactionQuickAddDialog(
                 onClick = { if (valid) onPick(grapheme) },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
             ) {
-                Text(text = "React", color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(text = appString(R.string.reaction_quick_add_react), color = Color.White, fontWeight = FontWeight.SemiBold)
             }
         }
     )

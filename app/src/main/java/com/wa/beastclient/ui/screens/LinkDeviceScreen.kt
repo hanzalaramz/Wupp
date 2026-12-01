@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.Bitmap
 import android.graphics.Color as AndroidColor
 import android.widget.Toast
@@ -162,7 +164,7 @@ fun LinkDeviceScreen(
                     )
                     Spacer(modifier = Modifier.width(6.dp))
                     Text(
-                        text = "${activeAcc?.displayTitle ?: "Account"} · Switch (${accounts.size})",
+                        text = appString(R.string.link_device_account_switch, activeAcc?.displayTitle ?: appString(R.string.settings_category_account_label), accounts.size),
                         color = colors.textPrimary,
                         fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
@@ -300,7 +302,7 @@ fun LinkDeviceScreen(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = "View Once Mode · Scan QR to link as Android",
+                            text = appString(R.string.link_device_view_once_mode_scan_qr_to),
                             color = colors.accentGreen,
                             fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Bold,
@@ -312,7 +314,7 @@ fun LinkDeviceScreen(
                         onClick = { onSelectAndroidCompanion(false) }
                     ) {
                         Text(
-                            text = "Cancel and use standard linking",
+                            text = appString(R.string.link_device_cancel_and_use_standard_linking),
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.Label
                         )
@@ -344,7 +346,7 @@ fun LinkDeviceScreen(
                             if (qrBitmap != null) {
                                 Image(
                                     bitmap = qrBitmap,
-                                    contentDescription = "WhatsApp Link QR Code",
+                                    contentDescription = appString(R.string.link_device_whatsapp_link_qr_code),
                                     modifier = Modifier.fillMaxSize()
                                 )
                             } else if (bridgeStatus.connectionState == "QR_EXPIRED") {
@@ -360,14 +362,14 @@ fun LinkDeviceScreen(
                                         modifier = Modifier.size(36.dp)
                                     )
                                     Text(
-                                        text = "QR code expired",
+                                        text = appString(R.string.link_device_qr_code_expired),
                                         color = Color(0xFF111B21),
                                         fontSize = WuppTextSize.Body,
                                         fontWeight = FontWeight.SemiBold,
                                         textAlign = TextAlign.Center
                                     )
                                     Text(
-                                        text = "Tap Reload QR below to generate a new code.",
+                                        text = appString(R.string.link_device_tap_reload_qr_below_to_generate),
                                         color = Color(0xFF54656F),
                                         fontSize = WuppTextSize.Label,
                                         textAlign = TextAlign.Center,
@@ -388,9 +390,9 @@ fun LinkDeviceScreen(
                                     )
                                     Text(
                                         text = if (bridgeStatus.connectionState == "LOGGED_OUT") {
-                                            "Couldn't finish linking"
+                                            appString(R.string.link_device_couldn_t_finish_linking)
                                         } else {
-                                            "Couldn't load QR code"
+                                            appString(R.string.link_device_couldn_t_load_qr_code)
                                         },
                                         color = Color(0xFF111B21),
                                         fontSize = WuppTextSize.Body,
@@ -417,9 +419,9 @@ fun LinkDeviceScreen(
                                     )
                                     Text(
                                         text = if (bridgeStatus.connectionState == "CONNECTED" || bridgeStatus.connectionState == "PAIRED") {
-                                            "Finishing link..."
+                                            appString(R.string.link_device_finishing_link)
                                         } else {
-                                            "Generating QR code..."
+                                            appString(R.string.link_device_generating_qr_code)
                                         },
                                         color = Color(0xFF3D4A52),
                                         fontSize = WuppTextSize.BodySmall,
@@ -451,9 +453,9 @@ fun LinkDeviceScreen(
 
                         StepInstructionsCard(
                             steps = listOf(
-                                "1. Open WhatsApp on your primary phone.",
-                                "2. Tap Menu (or Settings) > Linked devices > Link a device.",
-                                "3. Point your phone camera at this QR code."
+                                appString(R.string.link_device_1_open_whatsapp_on_your_primary),
+                                appString(R.string.link_device_2_tap_menu_or_settings_gt),
+                                appString(R.string.link_device_3_point_your_phone_camera_at)
                             )
                         )
 
@@ -587,7 +589,7 @@ fun LinkDeviceScreen(
                                         .background(colors.appSurface.copy(alpha = 0.6f))
                                         .clickable {
                                             clipboard.setText(AnnotatedString(activePairCode))
-                                            Toast.makeText(context, "Linking code copied", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, appString(R.string.link_device_linking_code_copied), Toast.LENGTH_SHORT).show()
                                         }
                                         .padding(horizontal = 14.dp, vertical = 7.dp)
                                 ) {
@@ -597,7 +599,7 @@ fun LinkDeviceScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ContentCopy,
-                                            contentDescription = "Copy linking code",
+                                            contentDescription = appString(R.string.link_device_copy_linking_code),
                                             tint = colors.accentGreen,
                                             modifier = Modifier.size(15.dp)
                                         )
@@ -616,9 +618,9 @@ fun LinkDeviceScreen(
 
                         StepInstructionsCard(
                             steps = listOf(
-                                "1. Tap the \"Enter code to link new device\" notification from WhatsApp.",
-                                "2. Or open WhatsApp > Linked devices > Link a device > Link with phone number instead.",
-                                "3. Enter the 8-character code shown above."
+                                appString(R.string.link_device_1_tap_the_enter_code_to),
+                                appString(R.string.link_device_2_or_open_whatsapp_gt_linked),
+                                appString(R.string.link_device_3_enter_the_8_character_code)
                             )
                         )
                     }
@@ -632,7 +634,7 @@ fun LinkDeviceScreen(
             if (isAndroidMode || !bridgeStatus.lastError.isNullOrBlank() || bridgeStatus.connectionState == "QR_EXPIRED") {
                 TextButton(onClick = { showLinkDiagnostics = true }) {
                     Text(
-                        text = "View Diagnostics",
+                        text = appString(R.string.link_device_view_diagnostics),
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Label
                     )

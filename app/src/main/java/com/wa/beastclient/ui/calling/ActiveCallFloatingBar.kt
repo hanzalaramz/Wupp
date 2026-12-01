@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.calling
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.shrinkVertically
@@ -84,7 +88,7 @@ fun ActiveCallFloatingBar(
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = "${callState.peerName.ifBlank { "Call" }} · ${callState.statusText.ifBlank { "Active" }}",
+                    text = callState.peerName.ifBlank { appString(R.string.call_call) } + " · " + callState.statusText.ifBlank { appString(R.string.ui_account_switcher_active) },
                     color = Color.White,
                     fontSize = WuppTextSize.BodySmall,
                     fontWeight = FontWeight.SemiBold,
@@ -100,7 +104,7 @@ fun ActiveCallFloatingBar(
                 ) {
                     Icon(
                         imageVector = if (callState.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                        contentDescription = "Mute",
+                        contentDescription = appString(R.string.per_chat_quick_controls_mute),
                         tint = if (callState.isMuted) Color(0xFFFFD54F) else Color.White,
                         modifier = Modifier.size(18.dp)
                     )
@@ -114,7 +118,7 @@ fun ActiveCallFloatingBar(
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.CallEnd,
-                        contentDescription = "End call",
+                        contentDescription = appString(R.string.call_end_call),
                         tint = Color.White,
                         modifier = Modifier.size(17.dp)
                     )

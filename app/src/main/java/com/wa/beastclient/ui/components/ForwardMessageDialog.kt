@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -192,8 +194,8 @@ fun ForwardMessageDialog(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     val sub = when {
-                                        chat.jid == currentChatJid -> "Current chat"
-                                        chat.isGroup -> "Group"
+                                        chat.jid == currentChatJid -> appString(R.string.forward_message_current_chat)
+                                        chat.isGroup -> appString(R.string.chat_peek_group_badge)
                                         else -> "Chat"
                                     }
                                     Text(
@@ -213,7 +215,7 @@ fun ForwardMessageDialog(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Check,
-                                            contentDescription = "Selected",
+                                            contentDescription = appString(R.string.home_appearance_selected),
                                             tint = Color.White,
                                             modifier = Modifier.size(14.dp)
                                         )
@@ -232,7 +234,7 @@ fun ForwardMessageDialog(
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
             ) {
                 Text(
-                    text = if (selectedJids.isEmpty()) "Send" else "Send (${selectedJids.size})",
+                    text = if (selectedJids.isEmpty()) appString(R.string.chat_sticker_send) else appString(R.string.forward_message_send, selectedJids.size),
                     color = Color.White,
                     fontWeight = FontWeight.SemiBold
                 )

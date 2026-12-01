@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -103,8 +105,8 @@ fun ProfilePhotoLightbox(
     }
 
     val headerTitle = when {
-        jid.endsWith("@g.us") -> "Group icon"
-        jid.endsWith("@newsletter") -> title.ifBlank { "Channel icon" }
+        jid.endsWith("@g.us") -> appString(R.string.profile_photo_lightbox_group_icon)
+        jid.endsWith("@newsletter") -> title.ifBlank { appString(R.string.profile_photo_lightbox_channel_icon) }
         else -> title.ifBlank { jid.substringBefore("@") }
     }
 
@@ -214,7 +216,7 @@ fun ProfilePhotoLightbox(
                 ) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                        contentDescription = "Back",
+                        contentDescription = appString(R.string.full_screen_status_viewer_back),
                         tint = Color.White,
                         modifier = Modifier.size(26.dp)
                     )
@@ -258,7 +260,7 @@ fun ProfilePhotoLightbox(
                     ) {
                         Icon(
                             imageVector = Icons.Rounded.Download,
-                            contentDescription = "Save photo",
+                            contentDescription = appString(R.string.profile_photo_lightbox_save_photo),
                             tint = Color.White,
                             modifier = Modifier.size(20.dp)
                         )
@@ -288,7 +290,7 @@ fun ProfilePhotoLightbox(
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = "${String.format(Locale.US, "%.1f", scale)}× · Tap to reset",
+                        text = appString(R.string.profile_photo_lightbox_scale_tap_to_reset, String.format(Locale.US, "%.1f", scale)),
                         color = Color.White,
                         fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium

@@ -1,5 +1,7 @@
 package com.wa.beastclient.core.calling
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.app.Notification
 import android.app.NotificationChannel
@@ -56,7 +58,7 @@ class CallForegroundService : Service() {
             if (action == ACTION_SYNC) {
                 val minimalNotification = NotificationCompat.Builder(this, CHANNEL_ID)
                     .setSmallIcon(R.drawable.ic_stat_wupp)
-                    .setContentTitle("Call ended")
+                    .setContentTitle(appString(R.string.call_state_call_ended))
                     .setPriority(NotificationCompat.PRIORITY_LOW)
                     .setSilent(true)
                     .build()
@@ -148,10 +150,10 @@ class CallForegroundService : Service() {
         if (existing != null) return
         val ch = NotificationChannel(
             CHANNEL_ID,
-            "Voice & Video Calls",
+            appString(R.string.call_foreground_voice_amp_video_calls),
             NotificationManager.IMPORTANCE_HIGH
         ).apply {
-            description = "Incoming and ongoing Wupp voice/video calls"
+            description = appString(R.string.call_foreground_incoming_and_ongoing_wupp_voice_video)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
             setSound(null, null)
             enableVibration(false)
@@ -182,8 +184,8 @@ class CallForegroundService : Service() {
         val hangupPi = serviceActionPendingIntent(104, ACTION_END_CALL)
         val ringing = state.phase == CallPhase.INCOMING_RINGING
         val active = state.phase == CallPhase.ACTIVE
-        val notificationText = if (active) (if (state.isVideo) "Video call" else "Voice call") else state.statusText
-        val callerName = state.peerName.ifBlank { "WhatsApp Call" }
+        val notificationText = if (active) (if (state.isVideo) appString(R.string.chat_video_call) else appString(R.string.chat_voice_call)) else state.statusText
+        val callerName = state.peerName.ifBlank { appString(R.string.call_state_whatsapp_call) }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
             val caller = Person.Builder()
@@ -200,7 +202,7 @@ class CallForegroundService : Service() {
                 .setContentTitle(callerName)
                 .setContentText(
                     notificationText.ifBlank {
-                        if (state.isVideo) "Video call" else "Voice call"
+                        if (state.isVideo) appString(R.string.chat_video_call) else appString(R.string.chat_voice_call)
                     }
                 )
                 .setStyle(style)
@@ -222,7 +224,7 @@ class CallForegroundService : Service() {
         val compat = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_wupp)
             .setContentTitle(callerName)
-            .setContentText(notificationText.ifBlank { if (state.isVideo) "Video call" else "Voice call" })
+            .setContentText(notificationText.ifBlank { if (state.isVideo) appString(R.string.chat_video_call) else appString(R.string.chat_voice_call) })
             .setPriority(NotificationCompat.PRIORITY_MAX)
             .setCategory(NotificationCompat.CATEGORY_CALL)
             .setContentIntent(fullScreenIntent)
@@ -237,10 +239,10 @@ class CallForegroundService : Service() {
             }
             .setOngoing(true)
         if (state.phase == CallPhase.INCOMING_RINGING) {
-            compat.addAction(0, "Decline", declinePi)
-            compat.addAction(0, if (state.canAnswerInApp) "Answer" else "Open WhatsApp", answerPi)
+            compat.addAction(0, appString(R.string.call_decline), declinePi)
+            compat.addAction(0, if (state.canAnswerInApp) appString(R.string.call_answer) else appString(R.string.home_open_whatsapp), answerPi)
         } else {
-            compat.addAction(0, "End Call", hangupPi)
+            compat.addAction(0, appString(R.string.call_foreground_end_call), hangupPi)
         }
         return compat.build()
     }

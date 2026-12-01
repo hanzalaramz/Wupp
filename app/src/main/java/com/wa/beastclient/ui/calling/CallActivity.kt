@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.calling
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.app.PictureInPictureParams
 import android.content.pm.PackageManager
@@ -706,7 +708,7 @@ private fun CallScreenContent(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = state.peerName.ifBlank { "Peer" },
+                                text = state.peerName.ifBlank { appString(R.string.call_peer) },
                                 color = Color.White,
                                 fontSize = WuppTextSize.Caption,
                                 fontWeight = FontWeight.Medium,
@@ -820,7 +822,7 @@ private fun CallScreenContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.MicOff,
-                                contentDescription = "Muted",
+                                contentDescription = appString(R.string.per_chat_quick_controls_muted),
                                 tint = Color(0xFFFF8A80),
                                 modifier = Modifier.size(13.dp)
                             )
@@ -904,7 +906,7 @@ private fun CallScreenContent(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.CloseFullscreen,
-                                contentDescription = "Minimize",
+                                contentDescription = appString(R.string.call_minimize),
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -918,7 +920,7 @@ private fun CallScreenContent(
                         ) {
                             if (showVideoFeed) {
                                 Text(
-                                    text = state.peerName.ifBlank { "Call" },
+                                    text = state.peerName.ifBlank { appString(R.string.call_call) },
                                     color = Color.White,
                                     fontSize = WuppTextSize.Title,
                                     fontWeight = FontWeight.Bold,
@@ -926,7 +928,7 @@ private fun CallScreenContent(
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = state.statusText.ifBlank { "Connecting…" },
+                                    text = state.statusText.ifBlank { appString(R.string.call_connecting) },
                                     color = if (state.phase == CallPhase.ACTIVE) accentGreen else Color(0xFFE0E7EB),
                                     fontSize = WuppTextSize.BodySmall,
                                     fontFamily = mono,
@@ -948,7 +950,7 @@ private fun CallScreenContent(
                                         modifier = Modifier.size(12.dp)
                                     )
                                     Text(
-                                        text = if (state.isVideo) "End-to-end encrypted video" else "End-to-end encrypted",
+                                        text = if (state.isVideo) appString(R.string.call_end_to_end_encrypted_video) else appString(R.string.call_end_to_end_encrypted),
                                         color = Color(0xCCDAE5EA),
                                         fontSize = WuppTextSize.Label
                                     )
@@ -972,7 +974,7 @@ private fun CallScreenContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.FiberManualRecord,
-                                        contentDescription = "Recording",
+                                        contentDescription = appString(R.string.call_recording),
                                         tint = Color.White,
                                         modifier = Modifier.size(9.dp)
                                     )
@@ -996,7 +998,7 @@ private fun CallScreenContent(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Cameraswitch,
-                                        contentDescription = "Flip camera",
+                                        contentDescription = appString(R.string.call_flip_camera),
                                         tint = Color.White,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -1058,7 +1060,7 @@ private fun CallScreenContent(
                                         .padding(20.dp)
                                 ) {
                                     Text(
-                                        text = state.errorReason ?: "Couldn't connect call",
+                                        text = state.errorReason ?: appString(R.string.call_couldn_t_connect_call),
                                         color = Color(0xFFFF8A80),
                                         fontSize = WuppTextSize.Body,
                                         fontWeight = FontWeight.SemiBold
@@ -1094,7 +1096,7 @@ private fun CallScreenContent(
                                     ) {
                                         CallRoundAction(
                                             icon = Icons.Rounded.CallEnd,
-                                            label = "Decline",
+                                            label = appString(R.string.call_decline),
                                             containerColor = Color(0xFFE53935),
                                             contentColor = Color.White,
                                             onClick = onDeclineOrEnd
@@ -1102,7 +1104,7 @@ private fun CallScreenContent(
                                         if (state.canAnswerInApp) {
                                             CallRoundAction(
                                                 icon = if (state.isVideo) Icons.Rounded.Videocam else Icons.Rounded.Call,
-                                                label = "Answer",
+                                                label = appString(R.string.call_answer),
                                                 containerColor = accentGreen,
                                                 contentColor = Color(0xFF091418),
                                                 onClick = { onAnswer(false) }
@@ -1110,7 +1112,7 @@ private fun CallScreenContent(
                                         } else {
                                             CallRoundAction(
                                                 icon = Icons.Rounded.Call,
-                                                label = "Official",
+                                                label = appString(R.string.call_official),
                                                 containerColor = accentGreen,
                                                 contentColor = Color(0xFF091418),
                                                 onClick = onOpenOfficialWa
@@ -1153,7 +1155,7 @@ private fun CallScreenContent(
                                                 modifier = Modifier.size(16.dp)
                                             )
                                             Text(
-                                                text = "${playing.emoji} · Tap to stop",
+                                                text = appString(R.string.call_tap_to_stop, playing.emoji),
                                                 color = Color.White,
                                                 fontSize = WuppTextSize.Label,
                                                 fontWeight = FontWeight.Medium
@@ -1194,7 +1196,7 @@ private fun CallScreenContent(
                                     Box {
                                         CallCircleControl(
                                             icon = Icons.Rounded.MoreHoriz,
-                                            contentDescription = "More call options",
+                                            contentDescription = appString(R.string.call_more_call_options),
                                             active = state.isRecording,
                                             activeContainer = Color(0xFFE53935),
                                             activeContent = Color.White,
@@ -1208,7 +1210,7 @@ private fun CallScreenContent(
                                             if (state.phase == CallPhase.ACTIVE) {
                                                 DropdownMenuItem(
                                                     text = {
-                                                        Text(if (state.isRecording) "Stop recording" else "Record call")
+                                                        Text(if (state.isRecording) appString(R.string.call_stop_recording) else appString(R.string.call_record_call))
                                                     },
                                                     leadingIcon = {
                                                         Icon(
@@ -1243,9 +1245,9 @@ private fun CallScreenContent(
                                                     text = {
                                                         Text(
                                                             if (isRemoteVideoFitMode)
-                                                                "Video framing: Fit full frame"
+                                                                appString(R.string.call_video_framing_fit_full_frame)
                                                             else
-                                                                "Video framing: Smart fill"
+                                                                appString(R.string.call_video_framing_smart_fill)
                                                         )
                                                     },
                                                     leadingIcon = {
@@ -1278,9 +1280,9 @@ private fun CallScreenContent(
                                                     text = {
                                                         Text(
                                                             if (pipTapAction == CallPipTapAction.SWAP_LAYOUT)
-                                                                "Mini-view tap: Swap"
+                                                                appString(R.string.call_mini_view_tap_swap)
                                                             else
-                                                                "Mini-view tap: Flip camera"
+                                                                appString(R.string.call_mini_view_tap_flip_camera)
                                                         )
                                                     },
                                                     leadingIcon = {
@@ -1351,7 +1353,7 @@ private fun CallScreenContent(
                                     if (showAudioEmojiControls) {
                                         CallCircleControl(
                                             icon = if (state.activeAudioEmojiId != null) Icons.Rounded.GraphicEq else Icons.Rounded.EmojiEmotions,
-                                            contentDescription = "Audio emojis",
+                                            contentDescription = appString(R.string.call_audio_emojis),
                                             active = showAudioEmojiTray || state.activeAudioEmojiId != null,
                                             activeContainer = if (state.activeAudioEmojiId != null) accentGreen else Color.White,
                                             activeContent = Color(0xFF0A1418),
@@ -1363,7 +1365,7 @@ private fun CallScreenContent(
                                     // Camera Toggle
                                     CallCircleControl(
                                         icon = if (state.isVideo && !state.isCameraOff) Icons.Rounded.Videocam else Icons.Rounded.VideocamOff,
-                                        contentDescription = if (!state.isVideo || state.isCameraOff) "Turn camera on" else "Turn camera off",
+                                        contentDescription = if (!state.isVideo || state.isCameraOff) appString(R.string.call_turn_camera_on) else appString(R.string.call_turn_camera_off),
                                         active = state.isVideo && !state.isCameraOff,
                                         size = controlSize,
                                         onClick = onToggleCamera
@@ -1372,7 +1374,7 @@ private fun CallScreenContent(
                                     // Microphone Mute
                                     CallCircleControl(
                                         icon = if (state.isMuted) Icons.Rounded.MicOff else Icons.Rounded.Mic,
-                                        contentDescription = if (state.isMuted) "Unmute" else "Mute",
+                                        contentDescription = if (state.isMuted) appString(R.string.call_unmute) else appString(R.string.per_chat_quick_controls_mute),
                                         active = state.isMuted,
                                         activeContent = Color(0xFFD32F2F),
                                         size = controlSize,
@@ -1382,7 +1384,7 @@ private fun CallScreenContent(
                                     // End Call
                                     CallCircleControl(
                                         icon = Icons.Rounded.CallEnd,
-                                        contentDescription = "End call",
+                                        contentDescription = appString(R.string.call_end_call),
                                         active = true,
                                         activeContainer = Color(0xFFE53935),
                                         activeContent = Color.White,
@@ -1447,7 +1449,7 @@ private fun VoiceCallBackdropContent(
         if (!isInPip) {
             Spacer(modifier = Modifier.height(22.dp))
             Text(
-                text = state.peerName.ifBlank { "Incoming Call" },
+                text = state.peerName.ifBlank { appString(R.string.call_incoming_call) },
                 color = Color.White,
                 fontSize = WuppTextSize.Display,
                 fontWeight = FontWeight.Bold,
@@ -1457,7 +1459,7 @@ private fun VoiceCallBackdropContent(
             if (state.isGroup && state.senderName.isNotBlank()) {
                 Spacer(modifier = Modifier.height(4.dp))
                 Text(
-                    text = "Started by ${state.senderName}",
+                    text = appString(R.string.call_started_by, state.senderName),
                     color = Color(0xCCD0D6DA),
                     fontSize = WuppTextSize.Body,
                     maxLines = 1,
@@ -1474,7 +1476,7 @@ private fun VoiceCallBackdropContent(
             }
             Spacer(modifier = Modifier.height(10.dp))
             Text(
-                text = state.statusText.ifBlank { "Calling…" },
+                text = state.statusText.ifBlank { appString(R.string.call_calling) },
                 color = if (state.phase == CallPhase.ACTIVE) accentColor else Color(0xFFD0D6DA),
                 fontSize = WuppTextSize.Title,
                 fontWeight = FontWeight.Medium,
@@ -1577,7 +1579,7 @@ private fun CallAudioEmojiTray(
         ) {
             Icon(
                 imageVector = Icons.Rounded.Close,
-                contentDescription = "Close audio emojis",
+                contentDescription = appString(R.string.call_close_audio_emojis),
                 tint = Color(0xCCFFFFFF),
                 modifier = Modifier.size(15.dp)
             )

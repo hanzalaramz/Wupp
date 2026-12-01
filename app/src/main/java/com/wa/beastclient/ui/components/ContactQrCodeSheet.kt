@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ClipData
@@ -318,7 +320,7 @@ fun ContactQrCodeSheet(
     ) { granted ->
         hasCameraPerm = granted
         if (!granted) {
-            scanErrorText = "Camera permission needed to scan QR codes, or pick a QR image from Photos."
+            scanErrorText = appString(R.string.contact_qr_code_camera_permission_needed_to_scan_qr)
         }
     }
 
@@ -328,7 +330,7 @@ fun ContactQrCodeSheet(
             scanErrorText = null
             scannedContact = parsed
         } else {
-            scanErrorText = "That QR code doesn't contain a WhatsApp/Wupp contact link or phone number."
+            scanErrorText = appString(R.string.contact_qr_code_that_qr_code_doesn_t_contain)
         }
     }
 
@@ -353,14 +355,14 @@ fun ContactQrCodeSheet(
             if (decoded != null) {
                 handleDecodedText(decoded)
             } else {
-                scanErrorText = "No readable QR code found in that image."
+                scanErrorText = appString(R.string.contact_qr_code_no_readable_qr_code_found_in)
             }
         }
     }
 
     val myQrLink = remember(ownJid, ownPhone) { buildMyContactQrContent(ownJid, ownPhone) }
     val myQrBitmap = remember(myQrLink) { generateContactQrBitmap(myQrLink, 560) }
-    val displayTitle = ownName.trim().ifBlank { "My Wupp Contact" }
+    val displayTitle = ownName.trim().ifBlank { appString(R.string.contact_qr_code_my_wupp_contact) }
     val displayDigits = remember(ownPhone, ownJid) { extractDialablePhoneDigits(ownPhone, ownJid) }
 
     ModalBottomSheet(
@@ -391,7 +393,7 @@ fun ContactQrCodeSheet(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                listOf("My code" to Icons.Rounded.QrCode2, "Scan code" to Icons.Rounded.QrCodeScanner).forEachIndexed { idx, (label, icon) ->
+                listOf(appString(R.string.contact_qr_code_my_code) to Icons.Rounded.QrCode2, appString(R.string.contact_qr_code_scan_code) to Icons.Rounded.QrCodeScanner).forEachIndexed { idx, (label, icon) ->
                     val active = selectedTab == idx
                     Row(
                         modifier = Modifier
@@ -461,7 +463,7 @@ fun ContactQrCodeSheet(
                             ) {
                                 Image(
                                     bitmap = myQrBitmap,
-                                    contentDescription = "My Contact QR Code",
+                                    contentDescription = appString(R.string.contact_qr_code_my_contact_qr_code),
                                     contentScale = ContentScale.Fit,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -486,7 +488,7 @@ fun ContactQrCodeSheet(
                             onClick = {
                                 val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
                                 cm?.setPrimaryClip(ClipData.newPlainText("Wupp QR Link", myQrLink))
-                                Toast.makeText(context, "Copied contact link", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, appString(R.string.contact_qr_code_copied_contact_link), Toast.LENGTH_SHORT).show()
                             },
                             shape = RoundedCornerShape(WuppRadius.Large),
                             modifier = Modifier.weight(1f)
@@ -502,9 +504,9 @@ fun ContactQrCodeSheet(
                                     putExtra(Intent.EXTRA_TEXT, "Message me on WhatsApp / Wupp: $myQrLink")
                                 }
                                 runCatching {
-                                    context.startActivity(Intent.createChooser(sendIntent, "Share contact link"))
+                                    context.startActivity(Intent.createChooser(sendIntent, appString(R.string.contact_qr_code_share_contact_link)))
                                 }.onFailure {
-                                    Toast.makeText(context, "Unable to share link", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, appString(R.string.contact_qr_code_unable_to_share_link), Toast.LENGTH_SHORT).show()
                                 }
                             },
                             colors = ButtonDefaults.buttonColors(
@@ -567,7 +569,7 @@ fun ContactQrCodeSheet(
                                             }
                                         }
                                         runCatching { context.startActivity(insert) }.onFailure {
-                                            Toast.makeText(context, "No Contacts app found", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, appString(R.string.contact_qr_code_no_contacts_app_found), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     shape = RoundedCornerShape(WuppRadius.Large),

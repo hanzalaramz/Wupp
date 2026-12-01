@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
@@ -383,7 +385,7 @@ internal fun FloatingChatSelectionMenuOverlay(
                                     modifier = Modifier.size(22.dp)
                                 )
                                 Text(
-                                    text = if (showOverflow) "Less" else "More",
+                                    text = if (showOverflow) appString(R.string.chat_context_selection_menu_less) else appString(R.string.full_screen_status_viewer_more),
                                     color = menuTextColor,
                                     fontSize = WuppTextSize.Title,
                                     fontWeight = FontWeight.Normal
@@ -492,8 +494,8 @@ private fun chatActionLabel(chat: ChatEntity, action: ChatContextMenuAction): St
     ChatContextMenuAction.FAVORITE_UNFAVORITE -> stringResource(
         if (chat.isFavorite) R.string.chat_peek_remove_favorite else R.string.chat_peek_add_favorite
     )
-    ChatContextMenuAction.QUICK_CONTROLS -> "Quick controls"
-    ChatContextMenuAction.INFO -> "Info"
+    ChatContextMenuAction.QUICK_CONTROLS -> appString(R.string.chat_context_selection_menu_quick_controls)
+    ChatContextMenuAction.INFO -> appString(R.string.chat_context_selection_menu_info)
     ChatContextMenuAction.DELETE -> stringResource(R.string.chat_peek_delete)
 }
 

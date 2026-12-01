@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.Image
@@ -82,10 +84,12 @@ import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
 import com.wa.beastclient.R
 
-enum class MessageHistoryFilter(val label: String) {
-    ALL("All"),
-    DELETED("Deleted"),
-    EDITED("Edited")
+enum class MessageHistoryFilter(@androidx.annotation.StringRes val labelRes: Int) {
+    ALL(R.string.home_filter_all),
+    DELETED(R.string.message_history_deleted),
+    EDITED(R.string.ui_chat_peek_popup_edited);
+
+    val label: String get() = appString(labelRes)
 }
 
 internal data class HistoryEventEntry(
@@ -253,7 +257,7 @@ fun MessageHistorySheet(
                         TextButton(onClick = { showClearConfirm = true }) {
                             Icon(
                                 Icons.Rounded.DeleteSweep,
-                                contentDescription = "Clear history",
+                                contentDescription = appString(R.string.message_history_clear_history),
                                 tint = colors.antiDeleteRed,
                                 modifier = Modifier.size(18.dp)
                             )
@@ -267,7 +271,7 @@ fun MessageHistorySheet(
                         }
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Close", tint = colors.textSecondary)
+                        Icon(Icons.Rounded.Close, appString(R.string.common_close), tint = colors.textSecondary)
                     }
                 }
             }
@@ -284,7 +288,7 @@ fun MessageHistorySheet(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     Text(
-                        text = "Showing only: $scopedTitle",
+                        text = appString(R.string.message_history_showing_only, scopedTitle),
                         color = colors.pillActiveText,
                         fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.SemiBold,
@@ -424,10 +428,10 @@ fun MessageHistorySheet(
                                     }
                                     Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                         if (msg.isDeletedBySender) {
-                                            HistoryStatusPill("Deleted", colors.antiDeleteRed)
+                                            HistoryStatusPill(appString(R.string.message_history_deleted), colors.antiDeleteRed)
                                         }
                                         if (msg.isEdited) {
-                                            HistoryStatusPill("Edited", colors.accentGreen)
+                                            HistoryStatusPill(appString(R.string.ui_chat_peek_popup_edited), colors.accentGreen)
                                         }
                                     }
                                 }
@@ -435,7 +439,7 @@ fun MessageHistorySheet(
                                 if (thumb != null) {
                                     Image(
                                         bitmap = thumb!!,
-                                        contentDescription = "Preserved media",
+                                        contentDescription = appString(R.string.message_history_preserved_media),
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier
                                             .fillMaxWidth()
@@ -453,7 +457,7 @@ fun MessageHistorySheet(
                                     )
                                 } else if (thumb == null) {
                                     Text(
-                                        text = "[${msg.msgType} media preserved]",
+                                        text = appString(R.string.message_history_media_preserved, msg.msgType),
                                         color = colors.textSecondary,
                                         fontSize = WuppTextSize.BodySmall
                                     )
@@ -473,7 +477,7 @@ fun MessageHistorySheet(
                                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
                                             Icon(Icons.Rounded.Edit, null, tint = colors.accentGreen, modifier = Modifier.size(15.dp))
                                             Text(
-                                                text = if (entry.edits.size == 1) "1 earlier version" else "${entry.edits.size} earlier versions",
+                                                text = if (entry.edits.size == 1) appString(R.string.message_history_1_earlier_version) else appString(R.string.message_history_earlier_versions, entry.edits.size),
                                                 color = colors.textPrimary,
                                                 fontSize = WuppTextSize.BodySmall,
                                                 fontWeight = FontWeight.Medium
@@ -499,7 +503,7 @@ fun MessageHistorySheet(
                                             entry.edits.forEachIndexed { idx, rev ->
                                                 Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                                     Text(
-                                                        text = "Revision #${entry.edits.size - idx} · ${formatHistoryTimestamp(rev.editedAt, showSeconds, use24Hour)}",
+                                                        text = appString(R.string.message_history_revision, entry.edits.size - idx, formatHistoryTimestamp(rev.editedAt, showSeconds, use24Hour)),
                                                         color = colors.textSecondary,
                                                         fontSize = WuppTextSize.Caption,
                                                         fontFamily = mono
@@ -526,7 +530,7 @@ fun MessageHistorySheet(
                                     TextButton(onClick = { onDeleteEntry(msg) }) {
                                         Icon(
                                             Icons.Rounded.DeleteOutline,
-                                            contentDescription = "Delete history entry",
+                                            contentDescription = appString(R.string.message_history_delete_history_entry),
                                             modifier = Modifier.size(16.dp),
                                             tint = colors.antiDeleteRed
                                         )
@@ -563,7 +567,7 @@ fun MessageHistorySheet(
             containerColor = colors.elevatedBar,
             title = {
                 Text(
-                    text = if (scopedChatJid.isNullOrBlank()) "Clear Message History?" else "Clear Chat History?",
+                    text = if (scopedChatJid.isNullOrBlank()) appString(R.string.message_history_clear_message_history) else appString(R.string.message_history_clear_chat_history),
                     color = colors.textPrimary,
                     fontWeight = FontWeight.SemiBold
                 )

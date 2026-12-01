@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -106,17 +108,21 @@ import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
 import com.wa.beastclient.R
 
-enum class StickerStudioSource(val label: String) {
-    PHOTO("Photo"),
-    TEXT("Text & Emoji"),
-    DRAW("Draw")
+enum class StickerStudioSource(@androidx.annotation.StringRes val labelRes: Int) {
+    PHOTO(R.string.chat_photo),
+    TEXT(R.string.sticker_studio_source_text_label),
+    DRAW(R.string.outbound_media_preview_draw);
+
+    val label: String get() = appString(labelRes)
 }
 
-enum class StickerCutShape(val label: String) {
-    SQUARE("Full"),
-    ROUNDED("Rounded"),
-    CIRCLE("Circle"),
-    HEART("Heart")
+enum class StickerCutShape(@androidx.annotation.StringRes val labelRes: Int) {
+    SQUARE(R.string.sticker_cut_shape_square_label),
+    ROUNDED(R.string.sticker_cut_shape_rounded_label),
+    CIRCLE(R.string.sticker_cut_shape_circle_label),
+    HEART(R.string.sticker_cut_shape_heart_label);
+
+    val label: String get() = appString(labelRes)
 }
 
 private data class StudioStroke(
@@ -537,7 +543,7 @@ fun StickerStudioDialog(
                         )
                     }
                     IconButton(onClick = onDismiss) {
-                        Icon(Icons.Rounded.Close, "Close", tint = colors.textSecondary)
+                        Icon(Icons.Rounded.Close, appString(R.string.common_close), tint = colors.textSecondary)
                     }
                 }
 
@@ -678,7 +684,7 @@ fun StickerStudioDialog(
                         previewBitmap?.let { bmp ->
                             Image(
                                 bitmap = bmp.asImageBitmap(),
-                                contentDescription = "Sticker preview",
+                                contentDescription = appString(R.string.sticker_studio_sticker_preview),
                                 contentScale = ContentScale.Fit,
                                 modifier = Modifier.fillMaxSize()
                             )
@@ -700,7 +706,7 @@ fun StickerStudioDialog(
                         ) {
                             Icon(Icons.Rounded.Image, null, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(if (photoUri == null) "Choose Photo" else "Change Photo", fontSize = WuppTextSize.BodySmall)
+                            Text(if (photoUri == null) appString(R.string.sticker_studio_choose_photo) else appString(R.string.sticker_studio_change_photo), fontSize = WuppTextSize.BodySmall)
                         }
                     }
                     Row(
@@ -781,7 +787,7 @@ fun StickerStudioDialog(
                                 Text(stringResource(R.string.ui_diagnostics_logs_clear), fontSize = WuppTextSize.Label)
                             }
                         }
-                        Text("Brush: ${brushWidth.toInt()}px", color = colors.textSecondary, fontSize = WuppTextSize.Label)
+                        Text(appString(R.string.sticker_studio_brush_px, brushWidth.toInt()), color = colors.textSecondary, fontSize = WuppTextSize.Label)
                     }
                     Slider(
                         value = brushWidth,
@@ -798,8 +804,8 @@ fun StickerStudioDialog(
                     singleLine = true,
                     label = {
                         Text(
-                            if (sourceMode == StickerStudioSource.TEXT) "Sticker text or big emoji"
-                            else "Optional caption text"
+                            if (sourceMode == StickerStudioSource.TEXT) appString(R.string.sticker_studio_sticker_text_or_big_emoji)
+                            else appString(R.string.sticker_studio_optional_caption_text)
                         )
                     },
                     colors = OutlinedTextFieldDefaults.colors(

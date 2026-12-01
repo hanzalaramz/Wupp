@@ -4,6 +4,7 @@
 
 ### 🛠️ Fixes
 - Smoother wording in the Spanish, French and Italian translations.
+- Almost all of Wupp is now translated: Settings, chats, calls, notifications and pop-up messages no longer show English in Turkish, Spanish, French or Italian (#362).
 
 ## [0.4.4-pre.7] - 2026-12-01
 

@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.app.Activity
 import android.content.Context
@@ -488,7 +490,7 @@ fun ChatScreen(
             scope.launch {
                 val digits = if (isGroupPeer) "" else resolvePhoneDigitsForJid(peerJid)
                 if (stealthConfig.offlineMode) {
-                    Toast.makeText(context, "Disable Offline Mode to place calls", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 if (stealthConfig.callBackendMode == CallBackendMode.OFF) {
@@ -497,7 +499,7 @@ fun ChatScreen(
                     return@launch
                 }
                 if (!isGroupPeer && digits.isEmpty()) {
-                    Toast.makeText(context, "Unable to resolve contact phone number for calling", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.chat_unable_to_resolve_contact_phone_number), Toast.LENGTH_SHORT).show()
                     return@launch
                 }
                 CallStateManager.startOutgoingCall(
@@ -558,8 +560,8 @@ fun ChatScreen(
             pendingParticipantCall = null
             Toast.makeText(
                 context,
-                if (requestedVideo) "Microphone & camera permissions are required for video calls"
-                else "Microphone permission is required for voice calls",
+                if (requestedVideo) appString(R.string.chat_microphone_amp_camera_permissions_are_required)
+                else appString(R.string.chat_microphone_permission_is_required_for_voice),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -568,9 +570,9 @@ fun ChatScreen(
     val initiateCallFor: (ParticipantPopupTarget?, Boolean) -> Unit = { participantTarget, isVideo ->
         val targetJid = participantTarget?.jid ?: chatJid
         if (com.wa.beastclient.core.calling.isMetaAiCallBlocked(targetJid)) {
-            Toast.makeText(context, "This chat doesn't support WhatsApp calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.chat_this_chat_doesn_t_support_whatsapp), Toast.LENGTH_SHORT).show()
         } else if (stealthConfig.offlineMode) {
-            Toast.makeText(context, "Disable Offline Mode to place calls", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
         } else if (stealthConfig.callBackendMode == CallBackendMode.OFF) {
             scope.launch {
                 pendingSetupOfficialFallbackDigits = if (targetJid.endsWith("@g.us")) "" else resolvePhoneDigitsForJid(targetJid)
@@ -1313,7 +1315,7 @@ fun ChatScreen(
             takeCameraPhotoLauncher.launch(uri)
         }.onFailure {
             pendingCameraCaptureUri = null
-            Toast.makeText(context, "Unable to open camera on this device", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.chat_unable_to_open_camera_on_this), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1323,7 +1325,7 @@ fun ChatScreen(
         if (granted) {
             launchCameraPhotoCapture()
         } else {
-            Toast.makeText(context, "Camera permission required to take photos", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.chat_camera_permission_required_to_take_photos), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1366,7 +1368,7 @@ fun ChatScreen(
                 viewModel.toggleVoiceRecording(chatJid, true, allowUnsavedColdStart = allowUnsavedColdStartFlag)
             }
         } else {
-            Toast.makeText(context, "Microphone permission required to record voice notes", Toast.LENGTH_SHORT).show()
+            Toast.makeText(context, appString(R.string.chat_microphone_permission_required_to_record_voice), Toast.LENGTH_SHORT).show()
         }
     }
 
@@ -1423,7 +1425,7 @@ fun ChatScreen(
                 if (localReady) {
                     forwardTarget = selectedMsg
                 } else {
-                    Toast.makeText(context, "Downloading media before forwarding…", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.chat_downloading_media_before_forwarding), Toast.LENGTH_SHORT).show()
                     viewModel.requestMediaDownload(selectedMsg, userInitiated = true)
                 }
                 actionMenuTarget = null
@@ -1445,7 +1447,7 @@ fun ChatScreen(
             }
             SelectionBarAction.COPY -> {
                 clipboard.setText(AnnotatedString(selectedMsg.body))
-                Toast.makeText(context, "Message copied", Toast.LENGTH_SHORT).show()
+                Toast.makeText(context, appString(R.string.chat_message_copied), Toast.LENGTH_SHORT).show()
                 actionMenuTarget = null
                 showMoreReactionEmojis = false
             }
@@ -1522,24 +1524,24 @@ fun ChatScreen(
 
     val labelForSingleAction: (MessageEntity, Boolean, SelectionBarAction) -> String = { selectedMsg, isSelectedDoc, action ->
         when (action) {
-            SelectionBarAction.REPLY -> "Reply"
-            SelectionBarAction.FORWARD -> "Forward"
+            SelectionBarAction.REPLY -> appString(R.string.ui_full_screen_media_viewer_reply)
+            SelectionBarAction.FORWARD -> appString(R.string.chat_forward)
             SelectionBarAction.PIN_UNPIN -> if (selectedMsg.isPinned) {
                 context.getString(R.string.unpin_message)
             } else {
                 context.getString(R.string.pin_message)
             }
-            SelectionBarAction.EDIT -> "Edit"
-            SelectionBarAction.COPY -> "Copy"
+            SelectionBarAction.EDIT -> appString(R.string.scheduled_messages_edit)
+            SelectionBarAction.COPY -> appString(R.string.ui_git_hub_copy)
             SelectionBarAction.SAVE_MEDIA -> if (isSelectedDoc) {
                 context.getString(R.string.chat_doc_save_downloads)
             } else {
-                "Save to Gallery"
+                appString(R.string.ui_media_vault_save_to_gallery)
             }
-            SelectionBarAction.MESSAGE_INFO -> "Message info"
-            SelectionBarAction.EDIT_HISTORY -> "Edit history"
+            SelectionBarAction.MESSAGE_INFO -> appString(R.string.ui_message_info_message_info)
+            SelectionBarAction.EDIT_HISTORY -> appString(R.string.chat_edit_history)
             SelectionBarAction.OPEN_DOCUMENT -> context.getString(R.string.chat_doc_open_with)
-            SelectionBarAction.DELETE -> "Delete"
+            SelectionBarAction.DELETE -> appString(R.string.chat_peek_delete)
         }
     }
 
@@ -1584,14 +1586,14 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                        contentDescription = "Clear selection",
+                                        contentDescription = appString(R.string.chat_clear_selection),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(23.dp)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Text(
-                                    text = "$selCount selected",
+                                    text = appString(R.string.chat_selected, selCount),
                                     fontSize = WuppTextSize.TitleLarge,
                                     fontWeight = FontWeight.Medium,
                                     color = colors.textPrimary
@@ -1607,14 +1609,14 @@ fun ChatScreen(
                                             val text = msgs.sortedBy { it.timestamp }
                                                 .joinToString("\n") { it.body }
                                             clipboard.setText(AnnotatedString(text))
-                                            Toast.makeText(context, "${msgs.size} ${if (msgs.size == 1) "message" else "messages"} copied", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, if (msgs.size == 1) appString(R.string.chat_one_message_copied) else appString(R.string.chat_messages_copied, msgs.size), Toast.LENGTH_SHORT).show()
                                             selectedMessages = emptyMap()
                                         },
                                         modifier = Modifier.size(40.dp)
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.ContentCopy,
-                                            contentDescription = "Copy",
+                                            contentDescription = appString(R.string.ui_git_hub_copy),
                                             tint = colors.textPrimary,
                                             modifier = Modifier.size(21.dp)
                                         )
@@ -1630,7 +1632,7 @@ fun ChatScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.Forward,
-                                            contentDescription = "Forward",
+                                            contentDescription = appString(R.string.chat_forward),
                                             tint = colors.textPrimary,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -1645,7 +1647,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Delete,
-                                        contentDescription = "Delete",
+                                        contentDescription = appString(R.string.chat_peek_delete),
                                         tint = colors.antiDeleteRed,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -1670,7 +1672,7 @@ fun ChatScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                                    contentDescription = "Clear selection",
+                                    contentDescription = appString(R.string.chat_clear_selection),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(24.dp)
                                 )
@@ -1709,7 +1711,7 @@ fun ChatScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                    contentDescription = "Back",
+                                    contentDescription = appString(R.string.full_screen_status_viewer_back),
                                     tint = colors.textPrimary,
                                     modifier = Modifier.size(28.dp)
                                 )
@@ -1735,7 +1737,7 @@ fun ChatScreen(
                                         if (stealthConfig.hideChatProfilePictures) {
                                             Toast.makeText(
                                                 context,
-                                                "Profile pictures hidden in Privacy Mode",
+                                                appString(R.string.chat_profile_pictures_hidden_in_privacy_mode),
                                                 Toast.LENGTH_SHORT
                                             ).show()
                                         } else {
@@ -1803,7 +1805,7 @@ fun ChatScreen(
                                         if (chat?.isGroup != true || isChannel || participantMeta.isEmpty()) {
                                             ""
                                         } else if (stealthConfig.hideChatContactNames) {
-                                            "${participantMeta.size} participants"
+                                            appString(R.string.chat_participants, participantMeta.size)
                                         } else {
                                             val others = participantMeta.values
                                                 .asSequence()
@@ -1845,10 +1847,10 @@ fun ChatScreen(
                                             )
                                         } else {
                                             val sub = when {
-                                                isChannel -> "Public channel"
+                                                isChannel -> appString(R.string.chat_public_channel)
                                                 chat?.isGroup == true && groupMembersSubtitle.isNotBlank() -> groupMembersSubtitle
                                                 chat?.isOnline == true -> stringResource(R.string.chat_status_online)
-                                                (chat?.lastSeen ?: 0L) > 0L -> "last seen ${formatMessageClock(chat!!.lastSeen, includeSeconds = showSeconds, use24Hour = use24Hour)}"
+                                                (chat?.lastSeen ?: 0L) > 0L -> appString(R.string.chat_last_seen, formatMessageClock(chat!!.lastSeen, includeSeconds = showSeconds, use24Hour = use24Hour))
                                                 effectiveAbout.isNotBlank() -> effectiveAbout
                                                 else -> ""
                                             }
@@ -1898,7 +1900,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (chat?.isMuted == true) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications,
-                                        contentDescription = if (chat?.isMuted == true) "Unmute channel" else "Mute channel",
+                                        contentDescription = if (chat?.isMuted == true) appString(R.string.chat_unmute_channel) else appString(R.string.chat_mute_channel),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -1919,7 +1921,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Videocam,
-                                        contentDescription = "Video call",
+                                        contentDescription = appString(R.string.chat_video_call),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(24.dp)
                                     )
@@ -1939,7 +1941,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.Call,
-                                        contentDescription = "Voice call",
+                                        contentDescription = appString(R.string.chat_voice_call),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -1961,7 +1963,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.MoreVert,
-                                        contentDescription = "More",
+                                        contentDescription = appString(R.string.full_screen_status_viewer_more),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(22.dp)
                                     )
@@ -2026,7 +2028,7 @@ fun ChatScreen(
                                         }
                                     )
                                     DropdownMenuItem(
-                                        text = { Text(if (chat?.isFavorite == true) "Remove from Favorites" else "Add to Favorites") },
+                                        text = { Text(if (chat?.isFavorite == true) appString(R.string.chat_peek_remove_favorite) else appString(R.string.chat_peek_add_favorite)) },
                                         leadingIcon = { Icon(if (chat?.isFavorite == true) Icons.Rounded.Star else Icons.Rounded.StarBorder, null) },
                                         onClick = {
                                             showOverflow = false
@@ -2054,8 +2056,8 @@ fun ChatScreen(
                                     DropdownMenuItem(
                                         text = {
                                             Text(
-                                                if (privacyModeBothActive) "Show names & DPs"
-                                                else "Hide names & DPs"
+                                                if (privacyModeBothActive) appString(R.string.chat_show_names_amp_dps)
+                                                else appString(R.string.chat_hide_names_amp_dps)
                                             )
                                         },
                                         leadingIcon = {
@@ -2107,7 +2109,7 @@ fun ChatScreen(
                                                 }
                                             }
                                         ) {
-                                            Icon(Icons.Rounded.KeyboardArrowUp, "Older match")
+                                            Icon(Icons.Rounded.KeyboardArrowUp, appString(R.string.chat_older_match))
                                         }
                                         IconButton(
                                             enabled = inChatMatchIndex > 0,
@@ -2117,11 +2119,11 @@ fun ChatScreen(
                                                 }
                                             }
                                         ) {
-                                            Icon(Icons.Rounded.KeyboardArrowDown, "Newer match")
+                                            Icon(Icons.Rounded.KeyboardArrowDown, appString(R.string.chat_newer_match))
                                         }
                                     }
                                     IconButton(onClick = { showSearchInChat = false; inChatQuery = "" }) {
-                                        Icon(Icons.Rounded.Close, "Close")
+                                        Icon(Icons.Rounded.Close, appString(R.string.common_close))
                                     }
                                 }
                             },
@@ -2838,7 +2840,7 @@ fun ChatScreen(
                                         ) {
                                             Icon(
                                                 imageVector = if (showMoreReactionEmojis) Icons.Rounded.Close else Icons.Rounded.Add,
-                                                contentDescription = "More reactions",
+                                                contentDescription = appString(R.string.chat_more_reactions),
                                                 tint = if (colors.isDark) Color(0xFF14171A) else colors.textPrimary,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -2951,7 +2953,7 @@ fun ChatScreen(
                                                 ) {
                                                     Icon(
                                                         imageVector = Icons.Rounded.Add,
-                                                        contentDescription = "React with any emoji",
+                                                        contentDescription = appString(R.string.reaction_quick_add_react_with_any_emoji),
                                                         tint = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary,
                                                         modifier = Modifier.size(22.dp)
                                                     )
@@ -3065,7 +3067,7 @@ fun ChatScreen(
                                                 val isDelete = action == SelectionBarAction.DELETE
                                                 val itemTint = if (isDelete) menuDeleteRed else menuTextColor
                                                 val itemLabel = if (action == SelectionBarAction.MESSAGE_INFO) {
-                                                    "Info"
+                                                    appString(R.string.chat_context_selection_menu_info)
                                                 } else {
                                                     labelForSingleAction(target, isTargetDoc, action)
                                                 }
@@ -3110,7 +3112,7 @@ fun ChatScreen(
                                                     modifier = Modifier.size(22.dp)
                                                 )
                                                 Text(
-                                                    text = if (showSelectionOverflow) "Less" else "More",
+                                                    text = if (showSelectionOverflow) appString(R.string.chat_context_selection_menu_less) else appString(R.string.full_screen_status_viewer_more),
                                                     color = menuTextColor,
                                                     fontSize = WuppTextSize.Title,
                                                     fontWeight = FontWeight.Normal
@@ -3252,7 +3254,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = Icons.Rounded.AlternateEmail,
-                                        contentDescription = "Jump to unread mention",
+                                        contentDescription = appString(R.string.chat_jump_to_unread_mention),
                                         tint = colors.brightGreen,
                                         modifier = Modifier.size(20.dp)
                                     )
@@ -3294,7 +3296,7 @@ fun ChatScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Rounded.KeyboardDoubleArrowDown,
-                                    contentDescription = "Scroll to latest message",
+                                    contentDescription = appString(R.string.chat_scroll_to_latest_message),
                                     tint = colors.textPrimary.copy(alpha = 0.90f),
                                     modifier = Modifier.size(21.dp)
                                 )
@@ -3472,7 +3474,7 @@ fun ChatScreen(
                                     ) {
                                         Icon(
                                             painter = painterResource(R.drawable.ic_view_once),
-                                            contentDescription = if (voiceViewOnceEnabled) "View once enabled" else "Enable view once",
+                                            contentDescription = if (voiceViewOnceEnabled) appString(R.string.chat_view_once_enabled) else appString(R.string.chat_enable_view_once),
                                             tint = if (voiceViewOnceEnabled) colors.brightGreen.contrastingContentColor() else colors.textSecondary,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -3500,7 +3502,7 @@ fun ChatScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.Delete,
-                                            contentDescription = "Discard voice note",
+                                            contentDescription = appString(R.string.chat_discard_voice_note),
                                             tint = colors.antiDeleteRed,
                                             modifier = Modifier.size(22.dp)
                                         )
@@ -3535,12 +3537,12 @@ fun ChatScreen(
                                     ) {
                                         Icon(
                                             imageVector = if (isVoiceRecordingPaused) Icons.Rounded.Mic else Icons.Rounded.Pause,
-                                            contentDescription = if (isVoiceRecordingPaused) "Resume recording" else "Pause recording",
+                                            contentDescription = if (isVoiceRecordingPaused) appString(R.string.chat_resume_recording) else appString(R.string.chat_pause_recording),
                                             tint = if (isVoiceRecordingPaused) colors.brightGreen else colors.antiDeleteRed,
                                             modifier = Modifier.size(20.dp)
                                         )
                                         Text(
-                                            text = if (isVoiceRecordingPaused) "Resume" else "Pause",
+                                            text = if (isVoiceRecordingPaused) appString(R.string.scheduled_messages_resume) else appString(R.string.full_screen_media_viewer_pause),
                                             color = pauseTint,
                                             fontSize = WuppTextSize.BodyLarge,
                                             fontWeight = FontWeight.SemiBold
@@ -3573,7 +3575,7 @@ fun ChatScreen(
                                     ) {
                                         Icon(
                                             imageVector = Icons.AutoMirrored.Rounded.Send,
-                                            contentDescription = "Send voice note",
+                                            contentDescription = appString(R.string.chat_send_voice_note),
                                             tint = colors.brightGreen.contrastingContentColor(),
                                             modifier = Modifier.size(21.dp)
                                         )
@@ -3754,7 +3756,7 @@ fun ChatScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (showAttachTray) Icons.Rounded.Keyboard else Icons.Rounded.Add,
-                                        contentDescription = if (showAttachTray) "Show keyboard" else "Attach",
+                                        contentDescription = if (showAttachTray) appString(R.string.chat_show_keyboard) else appString(R.string.chat_attach),
                                         tint = colors.textPrimary,
                                         modifier = Modifier.size(if (showAttachTray) 24.dp else 28.dp)
                                     )
@@ -3793,11 +3795,11 @@ fun ChatScreen(
                                                 }
                                                 val replyPreviewText = rep.body.ifBlank {
                                                     when (repTypeUpper) {
-                                                        "IMAGE" -> "Photo"
+                                                        "IMAGE" -> appString(R.string.chat_photo)
                                                         "VIDEO" -> "Video"
-                                                        "PTT", "AUDIO" -> "Voice message"
-                                                        "DOCUMENT" -> "Document"
-                                                        "STICKER" -> "Sticker"
+                                                        "PTT", "AUDIO" -> appString(R.string.full_screen_media_viewer_voice_message)
+                                                        "DOCUMENT" -> appString(R.string.contact_info_document)
+                                                        "STICKER" -> appString(R.string.ui_chat_sticker)
                                                         "GIF" -> "GIF"
                                                         else -> rep.msgType
                                                     }
@@ -3868,7 +3870,7 @@ fun ChatScreen(
                                                     ) {
                                                         Icon(
                                                             imageVector = Icons.Rounded.Close,
-                                                            contentDescription = "Cancel Reply",
+                                                            contentDescription = appString(R.string.chat_cancel_reply),
                                                             tint = Color.White,
                                                             modifier = Modifier.size(13.dp)
                                                         )
@@ -4102,7 +4104,7 @@ fun ChatScreen(
                                         ) {
                                             Icon(
                                                 imageVector = Icons.AutoMirrored.Rounded.Send,
-                                                contentDescription = "Send",
+                                                contentDescription = appString(R.string.chat_sticker_send),
                                                 tint = if (canSendOutbound) colors.brightGreen.contrastingContentColor() else Color.White,
                                                 modifier = Modifier.size(18.dp)
                                             )
@@ -4128,7 +4130,7 @@ fun ChatScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.PhotoCamera,
-                                                    contentDescription = "Take photo",
+                                                    contentDescription = appString(R.string.chat_take_photo),
                                                     tint = colors.textPrimary,
                                                     modifier = Modifier.size(24.dp)
                                                 )
@@ -4169,7 +4171,7 @@ fun ChatScreen(
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.Mic,
-                                                    contentDescription = "Record Voice Note",
+                                                    contentDescription = appString(R.string.chat_record_voice_note),
                                                     tint = if (canSendOutbound) colors.textPrimary else colors.textSecondary,
                                                     modifier = Modifier.size(24.dp)
                                                 )
@@ -4210,7 +4212,7 @@ fun ChatScreen(
                             ComposerQuickPill(
                                 icon = Icons.Rounded.Schedule,
                                 iconTint = Color(0xFF38BDF8),
-                                label = "Schedule\nmessage",
+                                label = appString(R.string.chat_schedule_nmessage),
                                 pillBg = tileBg,
                                 pillBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4223,7 +4225,7 @@ fun ChatScreen(
                             )
                             // Pill 2: Media Quality toggle (HD / Original / Standard)
                             val qualityShort = when (qualityMode) {
-                                OutboundQualityMode.HD -> "HD Quality"
+                                OutboundQualityMode.HD -> appString(R.string.chat_hd_quality)
                                 OutboundQualityMode.ORIGINAL -> "Original\nLossless"
                                 OutboundQualityMode.STANDARD -> "Standard\nFast"
                                 else -> qualityMode.label
@@ -4247,7 +4249,7 @@ fun ChatScreen(
                                         OutboundQualityMode.ORIGINAL -> OutboundQualityMode.STANDARD
                                         else -> OutboundQualityMode.HD
                                     }
-                                    Toast.makeText(context, "Media quality: ${qualityMode.label}", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, appString(R.string.chat_media_quality, qualityMode.label), Toast.LENGTH_SHORT).show()
                                 }
                             )
                             // Pill 3: Group @everyone silent mention OR Scheduled list
@@ -4266,7 +4268,7 @@ fun ChatScreen(
                                 ComposerQuickPill(
                                     icon = Icons.Rounded.EventNote,
                                     iconTint = Color(0xFFEC4899),
-                                    label = "Scheduled\nqueue",
+                                    label = appString(R.string.chat_scheduled_nqueue),
                                     pillBg = tileBg,
                                     pillBorder = tileBorder,
                                     labelColor = labelColor,
@@ -4287,7 +4289,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.Collections,
                                 iconTint = Color(0xFF22C55E),
-                                label = "Gallery",
+                                label = appString(R.string.chat_gallery),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4302,7 +4304,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.PhotoCamera,
                                 iconTint = Color(0xFFF43F5E),
-                                label = "Camera",
+                                label = appString(R.string.chat_camera),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4311,7 +4313,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.Description,
                                 iconTint = Color(0xFF7C5CFF),
-                                label = "Document",
+                                label = appString(R.string.contact_info_document),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4342,7 +4344,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.Headphones,
                                 iconTint = Color(0xFFF97316),
-                                label = "Audio",
+                                label = appString(R.string.ui_contact_info_audio),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4355,7 +4357,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.LocationOn,
                                 iconTint = Color(0xFF10B981),
-                                label = "Location",
+                                label = appString(R.string.chat_location),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4373,7 +4375,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.EmojiEmotions,
                                 iconTint = Color(0xFFFACC15),
-                                label = "Stickers",
+                                label = appString(R.string.chat_sticker_panel_title),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4387,7 +4389,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.Wallpaper,
                                 iconTint = Color(0xFF38BDF8),
-                                label = "Wallpaper",
+                                label = appString(R.string.ui_per_chat_quick_controls_wallpaper),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4399,7 +4401,7 @@ fun ChatScreen(
                             ComposerAttachTile(
                                 icon = Icons.Rounded.Shield,
                                 iconTint = Color(0xFFEC4899),
-                                label = "Privacy",
+                                label = appString(R.string.chat_privacy),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4589,7 +4591,7 @@ fun ChatScreen(
                     if (file != null) {
                         AnimatedStickerImage(
                             file = file,
-                            contentDescription = "Sticker Preview",
+                            contentDescription = appString(R.string.chat_sticker_preview),
                             maxDecodeDimPx = 512,
                             modifier = Modifier.size(160.dp)
                         )
@@ -4614,7 +4616,7 @@ fun ChatScreen(
                         )
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
-                            text = if (isFav) "Remove from Favorites" else "Add to Favorites",
+                            text = if (isFav) appString(R.string.chat_peek_remove_favorite) else appString(R.string.chat_peek_add_favorite),
                             fontWeight = FontWeight.SemiBold
                         )
                     }
@@ -4868,7 +4870,7 @@ fun ChatScreen(
             ) {
                 val totalCount = effectiveReactions.size
                 Text(
-                    text = if (totalCount == 1) "1 reaction" else "$totalCount reactions",
+                    text = if (totalCount == 1) appString(R.string.chat_1_reaction) else appString(R.string.chat_reactions, totalCount),
                     fontWeight = FontWeight.Medium,
                     color = colors.textPrimary,
                     fontSize = WuppTextSize.TitleLarge
@@ -4895,7 +4897,7 @@ fun ChatScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.AddReaction,
-                                contentDescription = "Add reaction",
+                                contentDescription = appString(R.string.chat_add_reaction),
                                 tint = colors.textPrimary.copy(alpha = 0.88f),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -4914,7 +4916,7 @@ fun ChatScreen(
                             contentAlignment = Alignment.Center
                         ) {
                             Text(
-                                text = "All $totalCount",
+                                text = appString(R.string.chat_all, totalCount),
                                 color = colors.textPrimary,
                                 fontSize = WuppTextSize.Body,
                                 fontWeight = if (isAll) FontWeight.SemiBold else FontWeight.Normal
@@ -5118,7 +5120,7 @@ fun ChatScreen(
                 )
                 Card(colors = CardDefaults.cardColors(containerColor = colors.pillActiveBg)) {
                     Column(modifier = Modifier.padding(12.dp)) {
-                        Text("Current Version · ${formatMessageClock(target.editedAt, includeSeconds = showSeconds, use24Hour = use24Hour)}", fontSize = WuppTextSize.Label, fontWeight = FontWeight.Bold, color = colors.pillActiveText)
+                        Text(appString(R.string.chat_current_version, formatMessageClock(target.editedAt, includeSeconds = showSeconds, use24Hour = use24Hour)), fontSize = WuppTextSize.Label, fontWeight = FontWeight.Bold, color = colors.pillActiveText)
                         Spacer(modifier = Modifier.height(4.dp))
                         Text(target.body, color = colors.textPrimary, fontSize = WuppTextSize.Body)
                     }
@@ -5130,7 +5132,7 @@ fun ChatScreen(
                         Card(colors = CardDefaults.cardColors(containerColor = colors.pillInactiveBg)) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text(
-                                    text = "Revision #${edits.size - idx} · ${formatMessageClock(rev.editedAt, includeSeconds = showSeconds, use24Hour = use24Hour)}",
+                                    text = appString(R.string.message_history_revision, edits.size - idx, formatMessageClock(rev.editedAt, includeSeconds = showSeconds, use24Hour = use24Hour)),
                                     fontSize = WuppTextSize.Caption,
                                     fontFamily = mono,
                                     color = colors.textSecondary
@@ -5268,35 +5270,35 @@ fun ChatScreen(
                 verticalArrangement = Arrangement.spacedBy(4.dp)
             ) {
                 Text(
-                    text = callMsg.body.substringBefore("|").ifBlank { "Call" },
+                    text = callMsg.body.substringBefore("|").ifBlank { appString(R.string.call_call) },
                     color = colors.textPrimary,
                     fontSize = WuppTextSize.TitleLarge,
                     fontWeight = FontWeight.SemiBold,
                     modifier = Modifier.padding(bottom = 6.dp)
                 )
                 ActionSheetRow(
-                    title = if (defaultVideo) "Video call back" else "Voice call back",
+                    title = if (defaultVideo) appString(R.string.chat_video_call_back) else appString(R.string.chat_voice_call_back),
                     icon = if (defaultVideo) Icons.Rounded.Videocam else Icons.Rounded.Call
                 ) {
                     callMessageActionTarget = null
                     initiateCall(defaultVideo)
                 }
                 ActionSheetRow(
-                    title = if (defaultVideo) "Voice call instead" else "Video call instead",
+                    title = if (defaultVideo) appString(R.string.chat_voice_call_instead) else appString(R.string.chat_video_call_instead),
                     icon = if (defaultVideo) Icons.Rounded.Call else Icons.Rounded.Videocam
                 ) {
                     callMessageActionTarget = null
                     initiateCall(!defaultVideo)
                 }
                 ActionSheetRow(
-                    title = "View call info",
+                    title = appString(R.string.chat_view_call_info),
                     icon = Icons.Rounded.Info
                 ) {
                     callMessageActionTarget = null
                     callInfoDialogTarget = callMsg
                 }
                 ActionSheetRow(
-                    title = "Delete from chat",
+                    title = appString(R.string.chat_delete_from_chat),
                     icon = Icons.Rounded.Delete
                 ) {
                     callMessageActionTarget = null
@@ -5308,11 +5310,11 @@ fun ChatScreen(
 
     callInfoDialogTarget?.let { callMsg ->
         val parts = callMsg.body.split("|", limit = 2)
-        val title = parts.getOrNull(0)?.ifBlank { "Voice call" } ?: "Voice call"
+        val title = parts.getOrNull(0)?.ifBlank { appString(R.string.chat_voice_call) } ?: appString(R.string.chat_voice_call)
         val subtitle = parts.getOrNull(1)?.ifBlank {
             when {
-                callMsg.durationSec in 1..59 -> "${callMsg.durationSec} sec"
-                callMsg.durationSec >= 60 -> "${(callMsg.durationSec + 30) / 60} min"
+                callMsg.durationSec in 1..59 -> appString(R.string.chat_sec, callMsg.durationSec)
+                callMsg.durationSec >= 60 -> appString(R.string.chat_min, (callMsg.durationSec + 30) / 60)
                 else -> "No answer"
             }
         } ?: "No answer"
@@ -5326,17 +5328,17 @@ fun ChatScreen(
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     Text(
-                        text = if (callMsg.isFromMe) "Direction: Outgoing" else "Direction: Incoming",
+                        text = if (callMsg.isFromMe) appString(R.string.chat_direction_outgoing) else appString(R.string.chat_direction_incoming),
                         color = colors.textPrimary,
                         fontSize = WuppTextSize.Body
                     )
                     Text(
-                        text = "Status: $subtitle",
+                        text = appString(R.string.chat_status, subtitle),
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Body
                     )
                     Text(
-                        text = "Time: $formattedTime",
+                        text = appString(R.string.chat_time, formattedTime),
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Body
                     )
@@ -5417,7 +5419,7 @@ fun ChatScreen(
                     }
                 }
                 runCatching { context.startActivity(insertIntent) }.onFailure {
-                    Toast.makeText(context, "No Contacts app available", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.chat_no_contacts_app_available), Toast.LENGTH_SHORT).show()
                 }
             },
             onViewProfilePhoto = {
@@ -5448,9 +5450,9 @@ fun ChatScreen(
     pendingViewOnceSheetTarget?.let { target ->
         val isStub = com.wa.beastclient.core.service.WaRealtimeService.isViewOnceStubWithoutKeys(target)
         val kindLabel = when (target.msgType.uppercase()) {
-            "VIDEO" -> "View-Once Video"
-            "PTT", "AUDIO" -> "View-Once Voice Message"
-            else -> "View-Once Photo"
+            "VIDEO" -> appString(R.string.chat_view_once_video)
+            "PTT", "AUDIO" -> appString(R.string.chat_view_once_voice_message)
+            else -> appString(R.string.chat_view_once_photo)
         }
         AlertDialog(
             onDismissRequest = { pendingViewOnceSheetTarget = null },
@@ -5465,9 +5467,9 @@ fun ChatScreen(
             text = {
                 Text(
                     text = if (isStub) {
-                        "WhatsApp did not include decryption keys for this linked Web session. Try requesting a recovery download from your primary phone, or open it on your original WhatsApp app."
+                        appString(R.string.chat_whatsapp_did_not_include_decryption_keys)
                     } else {
-                        "Download this View-Once media to your Gallery and mark it as opened on WhatsApp."
+                        appString(R.string.chat_download_this_view_once_media_to)
                     },
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Body
@@ -5481,7 +5483,7 @@ fun ChatScreen(
                     }
                 ) {
                     Text(
-                        text = if (isStub) "Try Download & Mark Opened" else "Download & Mark Opened",
+                        text = if (isStub) appString(R.string.chat_try_download_amp_mark_opened) else appString(R.string.chat_download_amp_mark_opened),
                         color = colors.brightGreen,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -5844,7 +5846,7 @@ fun ChatScreen(
             containerColor = colors.elevatedBar,
             titleContentColor = colors.textPrimary,
             textContentColor = colors.textSecondary,
-            title = { Text("Delete ${deleteConfirmTargets.size} ${if (deleteConfirmTargets.size == 1) "message" else "messages"}?", fontWeight = FontWeight.SemiBold) },
+            title = { Text(if (deleteConfirmTargets.size == 1) appString(R.string.chat_delete_one_message_title) else appString(R.string.chat_delete_messages_title, deleteConfirmTargets.size), fontWeight = FontWeight.SemiBold) },
             text = { Text(stringResource(R.string.ui_chat_choose_how_to_delete_the), fontSize = WuppTextSize.Body) },
             confirmButton = {
                 Column(horizontalAlignment = Alignment.End, modifier = Modifier.fillMaxWidth()) {
@@ -6079,18 +6081,18 @@ private fun MessageBubbleRow(
             !isViewOnceOpened && hasVaultFile -> onOpenMedia()
             !isViewOnceOpened && isDownloadingMedia -> Toast.makeText(
                 context,
-                "Downloading view-once media...",
+                appString(R.string.chat_downloading_view_once_media),
                 Toast.LENGTH_SHORT
             ).show()
             !isViewOnceOpened -> onPromptViewOnceDownload()
             hasVaultFile -> Toast.makeText(
                 context,
-                "Opened · saved in Gallery & Media Vault",
+                appString(R.string.chat_opened_saved_in_gallery_amp_media),
                 Toast.LENGTH_SHORT
             ).show()
             else -> Toast.makeText(
                 context,
-                "Already opened on phone",
+                appString(R.string.chat_already_opened_on_phone),
                 Toast.LENGTH_SHORT
             ).show()
         }
@@ -6221,7 +6223,7 @@ private fun MessageBubbleRow(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Forward,
-                    contentDescription = "Forward media",
+                    contentDescription = appString(R.string.chat_forward_media),
                     tint = if (colors.isDark) Color.White else colors.textPrimary,
                     modifier = Modifier.size(19.dp)
                 )
@@ -6322,7 +6324,7 @@ private fun MessageBubbleRow(
                         if (isSenderAdmin || senderDisplay?.keyForColor == "admin") {
                             Icon(
                                 imageVector = Icons.Rounded.Shield,
-                                contentDescription = "Group admin",
+                                contentDescription = appString(R.string.chat_group_admin),
                                 tint = colors.accentGreen,
                                 modifier = Modifier.size(12.5.dp)
                             )
@@ -6343,14 +6345,14 @@ private fun MessageBubbleRow(
                     val rawQuoted = msg.quotedSender.orEmpty()
                     val rawQPrimary = quotedDisplay?.primary?.takeIf { it.isNotBlank() } ?: when {
                         isChannel && (rawQuoted.isBlank() || rawQuoted == msg.chatJid || rawQuoted.endsWith("@newsletter")) ->
-                            channelDisplayName.ifBlank { "Channel" }
+                            channelDisplayName.ifBlank { appString(R.string.chat_channel) }
                         rawQuoted.endsWith("@newsletter") ->
                             channelDisplayName.ifBlank { rawQuoted.substringBefore("@") }
                         rawQuoted.contains("@") -> rawQuoted.substringBefore("@")
                         rawQuoted.isNotBlank() -> rawQuoted
-                        else -> "Quoted message"
+                        else -> appString(R.string.chat_quoted_message)
                     }
-                    val qPrimary = if (hideContactNames && rawQPrimary != "You") "Member" else rawQPrimary
+                    val qPrimary = if (hideContactNames && rawQPrimary != "You") appString(R.string.chat_member) else rawQPrimary
                     val qPhone = if (hideContactNames) "" else quotedDisplay?.secondaryPhone.orEmpty()
                     val qAccent = when {
                         isChannel || qPrimary == "You" -> colors.brightGreen
@@ -6378,11 +6380,11 @@ private fun MessageBubbleRow(
                     }
                     val durationSuffix = if (quotedDurationSec > 0) " (${formatVideoDuration(quotedDurationSec)})" else ""
                     val mediaTypeFallback = when (qTypeUpper) {
-                        "IMAGE" -> "Photo"
-                        "VIDEO" -> "Video$durationSuffix"
-                        "PTT", "AUDIO" -> "Voice message$durationSuffix"
-                        "DOCUMENT" -> "Document"
-                        "STICKER" -> "Sticker"
+                        "IMAGE" -> appString(R.string.chat_photo)
+                        "VIDEO" -> appString(R.string.chat_video_2, durationSuffix)
+                        "PTT", "AUDIO" -> appString(R.string.chat_voice_message_2, durationSuffix)
+                        "DOCUMENT" -> appString(R.string.contact_info_document)
+                        "STICKER" -> appString(R.string.ui_chat_sticker)
                         "GIF" -> "GIF"
                         else -> ""
                     }
@@ -6456,7 +6458,7 @@ private fun MessageBubbleRow(
                                 msg.quotedBody.orEmpty()
                             }
                             val displayQuotedText = resolvedQuotedBody.ifBlank {
-                                mediaTypeFallback.ifBlank { "Message" }
+                                mediaTypeFallback.ifBlank { appString(R.string.chat_input_placeholder) }
                             }
                             val quotedTint = if (colors.isDark) Color(0xFFBDC5CC) else colors.textSecondary
                             Row(
@@ -6514,7 +6516,7 @@ private fun MessageBubbleRow(
                             ) {
                                 Image(
                                     bitmap = quotedThumbBmp!!,
-                                    contentDescription = mediaTypeFallback.ifBlank { "Quoted media" },
+                                    contentDescription = mediaTypeFallback.ifBlank { appString(R.string.chat_quoted_media) },
                                     contentScale = ContentScale.Crop,
                                     modifier = Modifier.fillMaxSize()
                                 )
@@ -6555,15 +6557,15 @@ private fun MessageBubbleRow(
                     // Already opened / stripped View-Once
                     isViewOnceOpened -> {
                         val voSubType = when (msg.msgType.uppercase()) {
-                            "VIDEO" -> " · Video"
-                            "PTT", "AUDIO" -> " · Voice message"
-                            "IMAGE" -> " · Photo"
+                            "VIDEO" -> appString(R.string.chat_video)
+                            "PTT", "AUDIO" -> appString(R.string.chat_voice_message)
+                            "IMAGE" -> appString(R.string.chat_photo_2)
                             else -> ""
                         }
                         val openedSubLabel = when {
-                            hasVaultFile && (msg.msgType == "IMAGE" || msg.msgType == "VIDEO") -> "Opened · Saved in Gallery"
-                            hasVaultFile -> "Opened · Saved"
-                            else -> "Opened on phone"
+                            hasVaultFile && (msg.msgType == "IMAGE" || msg.msgType == "VIDEO") -> appString(R.string.chat_opened_saved_in_gallery)
+                            hasVaultFile -> appString(R.string.chat_opened_saved)
+                            else -> appString(R.string.chat_opened_on_phone)
                         }
                         Row(
                             modifier = Modifier
@@ -6588,7 +6590,7 @@ private fun MessageBubbleRow(
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_view_once),
-                                    contentDescription = "View once opened",
+                                    contentDescription = appString(R.string.chat_view_once_opened),
                                     tint = colors.textSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -6596,7 +6598,7 @@ private fun MessageBubbleRow(
                             Spacer(modifier = Modifier.width(10.dp))
                             Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
                                 Text(
-                                    text = "Opened$voSubType",
+                                    text = appString(R.string.chat_opened, voSubType),
                                     color = colors.textSecondary,
                                     fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.SemiBold
@@ -6625,19 +6627,19 @@ private fun MessageBubbleRow(
                     msg.isViewOnce -> {
                         val voLabel = when (msg.msgType.uppercase()) {
                             "VIDEO" -> "Video"
-                            "PTT", "AUDIO" -> "Voice message"
-                            "IMAGE" -> "Photo"
+                            "PTT", "AUDIO" -> appString(R.string.full_screen_media_viewer_voice_message)
+                            "IMAGE" -> appString(R.string.chat_photo)
                             else -> "View once"
                         }
                         val tintColor = if (effectiveOutgoing) colors.textPrimary else colors.brightGreen
                         val subLabel = when {
                             hasVaultFile && (msg.msgType == "PTT" || msg.msgType == "AUDIO") ->
-                                "${formatVideoDuration(msg.durationSec)} · Tap to play"
-                            hasVaultFile -> "Saved in Gallery · Tap to view"
-                            isDownloadingMedia -> "Downloading..."
+                                appString(R.string.chat_tap_to_play, formatVideoDuration(msg.durationSec))
+                            hasVaultFile -> appString(R.string.chat_saved_in_gallery_tap_to_view)
+                            isDownloadingMedia -> appString(R.string.document_message_card_downloading)
                             !mediaDownloadError.isNullOrBlank() -> mediaDownloadError
-                            msg.durationSec > 0 -> "${formatVideoDuration(msg.durationSec)} · Tap to download"
-                            else -> "Tap to download"
+                            msg.durationSec > 0 -> appString(R.string.chat_tap_to_download, formatVideoDuration(msg.durationSec))
+                            else -> appString(R.string.contact_info_tap_to_download)
                         }
                         Row(
                             modifier = Modifier
@@ -6669,7 +6671,7 @@ private fun MessageBubbleRow(
                                 } else {
                                     Icon(
                                         painter = painterResource(R.drawable.ic_view_once),
-                                        contentDescription = "View once $voLabel",
+                                        contentDescription = appString(R.string.chat_view_once, voLabel),
                                         tint = tintColor,
                                         modifier = Modifier.size(19.dp)
                                     )
@@ -6698,7 +6700,7 @@ private fun MessageBubbleRow(
                                 Spacer(modifier = Modifier.width(8.dp))
                                 Icon(
                                     imageVector = Icons.Rounded.Download,
-                                    contentDescription = "Download view once",
+                                    contentDescription = appString(R.string.chat_download_view_once),
                                     tint = tintColor,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -6758,11 +6760,11 @@ private fun MessageBubbleRow(
                     // Call Log Bubble ("Voice call · No answer / 1 min / 39 sec")
                     msg.msgType == "CALL" -> {
                         val parts = msg.body.split("|", limit = 2)
-                        val callTitle = parts.getOrNull(0)?.ifBlank { "Voice call" } ?: "Voice call"
+                        val callTitle = parts.getOrNull(0)?.ifBlank { appString(R.string.chat_voice_call) } ?: appString(R.string.chat_voice_call)
                         val callSubtitle = parts.getOrNull(1)?.ifBlank {
                             when {
-                                msg.durationSec in 1..59 -> "${msg.durationSec} sec"
-                                msg.durationSec >= 60 -> "${(msg.durationSec + 30) / 60} min"
+                                msg.durationSec in 1..59 -> appString(R.string.chat_sec, msg.durationSec)
+                                msg.durationSec >= 60 -> appString(R.string.chat_min, (msg.durationSec + 30) / 60)
                                 else -> "No answer"
                             }
                         } ?: "No answer"
@@ -7002,7 +7004,7 @@ private fun MessageBubbleRow(
                                     ) {
                                         Icon(
                                             imageVector = Icons.Rounded.PlayArrow,
-                                            contentDescription = "Play video",
+                                            contentDescription = appString(R.string.chat_play_video),
                                             tint = Color.White,
                                             modifier = Modifier.size(32.dp)
                                         )
@@ -7056,7 +7058,7 @@ private fun MessageBubbleRow(
                                             } else {
                                                 Icon(
                                                     imageVector = if (isVideo || msg.fileSize > 0) Icons.Rounded.Download else Icons.Rounded.Image,
-                                                    contentDescription = "Download ${msg.msgType}",
+                                                    contentDescription = appString(R.string.chat_doc_download, msg.msgType),
                                                     tint = Color.White,
                                                     modifier = Modifier.size(24.dp)
                                                 )
@@ -7064,9 +7066,9 @@ private fun MessageBubbleRow(
                                         }
                                         val sizeLabel = formatMediaSizeLabel(msg.fileSize)
                                         val stateLabel = when {
-                                            isDownloadingMedia -> if (sizeLabel.isNotBlank()) "Downloading$sizeLabel..." else "Downloading..."
-                                            mediaDownloadError != null -> "Tap to retry$sizeLabel"
-                                            else -> (if (isVideo) "Video" else "Photo") + sizeLabel
+                                            isDownloadingMedia -> if (sizeLabel.isNotBlank()) appString(R.string.chat_downloading, sizeLabel) else appString(R.string.document_message_card_downloading)
+                                            mediaDownloadError != null -> appString(R.string.chat_tap_to_retry, sizeLabel)
+                                            else -> (if (isVideo) "Video" else appString(R.string.chat_photo)) + sizeLabel
                                         }
                                         Text(
                                             text = stateLabel,
@@ -7265,7 +7267,7 @@ private fun MessageBubbleRow(
                             )
                             Spacer(modifier = Modifier.width(6.dp))
                             Text(
-                                text = msg.body.ifBlank { "Waiting for this message. This may take a while." },
+                                text = msg.body.ifBlank { appString(R.string.chat_waiting_for_this_message_this_may) },
                                 color = colors.textSecondary,
                                 fontStyle = FontStyle.Italic,
                                 fontSize = WuppTextSize.Body,
@@ -7343,7 +7345,7 @@ private fun MessageBubbleRow(
             ) {
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.Forward,
-                    contentDescription = "Forward media",
+                    contentDescription = appString(R.string.chat_forward_media),
                     tint = if (colors.isDark) Color.White else colors.textPrimary,
                     modifier = Modifier.size(19.dp)
                 )
@@ -7378,9 +7380,9 @@ private fun formatChatDateHeader(timestamp: Long): String {
     val target = Calendar.getInstance().apply { timeInMillis = timestamp }
     return when {
         target.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-            target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> "Today"
+            target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> appString(R.string.chat_today)
         target.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) &&
-            target.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR) -> "Yesterday"
+            target.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR) -> appString(R.string.chat_yesterday)
         else -> SimpleDateFormat("MMMM d, yyyy", Locale.getDefault()).format(Date(timestamp))
     }
 }
@@ -8188,7 +8190,7 @@ private fun resolveQuotedBannerSender(
 ): SenderDisplayInfo {
     val rawQuoted = msg.quotedSender.orEmpty().trim()
     if (isChannel && (rawQuoted.isBlank() || rawQuoted == msg.chatJid || rawQuoted.endsWith("@newsletter"))) {
-        return SenderDisplayInfo(primary = channelDisplayName.ifBlank { "Channel" }, keyForColor = msg.chatJid)
+        return SenderDisplayInfo(primary = channelDisplayName.ifBlank { appString(R.string.chat_channel) }, keyForColor = msg.chatJid)
     }
     if (rawQuoted.endsWith("@newsletter")) {
         return SenderDisplayInfo(primary = channelDisplayName.ifBlank { rawQuoted.substringBefore("@") }, keyForColor = rawQuoted)
@@ -8271,7 +8273,7 @@ private fun StickerMessageBubbleItem(
         if (localFile != null) {
             AnimatedStickerImage(
                 file = localFile,
-                contentDescription = "Sticker",
+                contentDescription = appString(R.string.ui_chat_sticker),
                 maxDecodeDimPx = 512,
                 replayNonce = replayNonce,
                 modifier = Modifier
@@ -8315,13 +8317,13 @@ private fun StickerMessageBubbleItem(
                 ) {
                     Icon(
                         painter = painterResource(R.drawable.ic_tab_sticker),
-                        contentDescription = "Download sticker",
+                        contentDescription = appString(R.string.chat_download_sticker),
                         tint = Color.White.copy(alpha = 0.7f),
                         modifier = Modifier.size(32.dp)
                     )
                     Spacer(modifier = Modifier.height(4.dp))
                     Text(
-                        text = if (mediaDownloadError != null) "Retry" else "Tap to load",
+                        text = if (mediaDownloadError != null) appString(R.string.scheduled_messages_retry) else appString(R.string.chat_tap_to_load),
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = WuppTextSize.Caption
                     )
@@ -8430,7 +8432,7 @@ private fun GroupParticipantActionSheet(
                 if (target.isAdmin) {
                     Icon(
                         imageVector = Icons.Rounded.Shield,
-                        contentDescription = "Group admin",
+                        contentDescription = appString(R.string.chat_group_admin),
                         tint = colors.accentGreen,
                         modifier = Modifier.size(16.dp)
                     )
@@ -8456,7 +8458,7 @@ private fun GroupParticipantActionSheet(
             ) {
                 ParticipantQuickActionButton(
                     icon = Icons.Rounded.Call,
-                    label = "Call",
+                    label = appString(R.string.call_call),
                     onClick = onCall
                 )
                 ParticipantQuickActionButton(
@@ -8466,17 +8468,17 @@ private fun GroupParticipantActionSheet(
                 )
                 ParticipantQuickActionButton(
                     icon = Icons.AutoMirrored.Rounded.Chat,
-                    label = "Message",
+                    label = appString(R.string.chat_input_placeholder),
                     onClick = onMessage
                 )
                 ParticipantQuickActionButton(
                     icon = Icons.Rounded.PersonAdd,
-                    label = "Save",
+                    label = appString(R.string.common_save),
                     onClick = onSaveContact
                 )
                 ParticipantQuickActionButton(
                     icon = Icons.Rounded.Person,
-                    label = "Photo",
+                    label = appString(R.string.chat_photo),
                     onClick = onViewProfilePhoto
                 )
             }

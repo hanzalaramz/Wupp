@@ -1,5 +1,7 @@
 package com.wa.beastclient.core.shortcuts
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.content.Intent
 import android.graphics.Bitmap
@@ -91,7 +93,7 @@ object AppShortcutManager {
         return clean.take(SHORT_LABEL_MAX_CHARS - 1).trimEnd() + "…"
     }
 
-    internal fun formatLongLabel(rawName: String, fallback: String = "Open chat"): String {
+    internal fun formatLongLabel(rawName: String, fallback: String = appString(R.string.ui_full_screen_status_viewer_open_chat)): String {
         val clean = rawName.trim().replace(Regex("\\s+"), " ")
         if (clean.isEmpty()) return fallback.take(LONG_LABEL_MAX_CHARS)
         if (clean.length <= LONG_LABEL_MAX_CHARS) return clean

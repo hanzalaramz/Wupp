@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.shape.CircleShape
 
 import androidx.compose.animation.animateColorAsState
@@ -351,7 +355,7 @@ fun ExpressiveSegmentedSwitchRow(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Info,
-                                contentDescription = "Info about $title",
+                                contentDescription = appString(R.string.expressive_kit_info_about, title),
                                 tint = colors.textSecondary.copy(alpha = 0.72f),
                                 modifier = Modifier.size(16.dp)
                             )
@@ -461,7 +465,7 @@ fun ExpressiveSegmentedActionRow(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Info,
-                                contentDescription = "Info about $title",
+                                contentDescription = appString(R.string.expressive_kit_info_about, title),
                                 tint = colors.textSecondary.copy(alpha = 0.72f),
                                 modifier = Modifier.size(16.dp)
                             )

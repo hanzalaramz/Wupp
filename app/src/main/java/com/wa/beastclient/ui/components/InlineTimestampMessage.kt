@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -67,7 +69,7 @@ fun formatDeletedLabel(
 ): String {
     val effectiveMs = deletedAtMs.takeIf { it > 0L } ?: fallbackTimestampMs
     val clock = formatMessageClock(effectiveMs, includeSeconds = includeSeconds, use24Hour = use24Hour)
-    return if (clock.isNotBlank()) "Deleted · $clock" else "Deleted"
+    return if (clock.isNotBlank()) appString(R.string.inline_timestamp_message_deleted, clock) else appString(R.string.message_history_deleted)
 }
 
 @Composable
@@ -89,7 +91,7 @@ fun DeletedTimestampBadge(
     ) {
         Icon(
             painter = painterResource(R.drawable.ic_delete_sweep),
-            contentDescription = "Anti-Deleted",
+            contentDescription = appString(R.string.inline_timestamp_message_anti_deleted),
             tint = colors.antiDeleteRed,
             modifier = Modifier.size(13.dp)
         )
@@ -327,7 +329,7 @@ fun MessageMetaCluster(
         if (isPinned) {
             Icon(
                 imageVector = Icons.Rounded.PushPin,
-                contentDescription = "Pinned",
+                contentDescription = appString(R.string.message_info_pinned),
                 modifier = Modifier.size(11.5.dp),
                 tint = secondary
             )

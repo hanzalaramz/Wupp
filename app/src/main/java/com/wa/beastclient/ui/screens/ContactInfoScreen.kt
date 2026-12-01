@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -416,9 +418,9 @@ fun ContactInfoScreen(
         StealthMatrixManager.getChatGalleryOverride(chatJid, stealthConfig)
     }
     val mediaVisibilityLabel = when (mediaVisibilityOverride) {
-        true -> "Yes"
-        false -> "No"
-        else -> "Default (${if (stealthConfig.mediaVisibilityInGallery) "Yes" else "No"})"
+        true -> appString(R.string.contact_info_yes)
+        false -> appString(R.string.contact_info_no)
+        else -> appString(R.string.media_policy_default_value, if (stealthConfig.mediaVisibilityInGallery) appString(R.string.contact_info_yes) else appString(R.string.contact_info_no))
     }
 
     val effectiveWallpaper = remember(stealthConfig, chatJid) {
@@ -458,7 +460,7 @@ fun ContactInfoScreen(
                 leading = {
                     WuppGlassCircleButton(
                         onClick = onBack,
-                        contentDescription = "Back",
+                        contentDescription = appString(R.string.full_screen_status_viewer_back),
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                         size = 36.dp,
                         iconSize = 19.dp,
@@ -468,7 +470,7 @@ fun ContactInfoScreen(
                 },
                 center = {
                     Text(
-                        text = if (isGroup) "Group Info" else if (isChannel) "Channel Info" else "Contact Info",
+                        text = if (isGroup) appString(R.string.contact_info_group_info) else if (isChannel) appString(R.string.contact_info_channel_info) else appString(R.string.quick_contact_contact_info),
                         color = colors.textPrimary,
                         fontSize = WuppTextSize.TitleLarge,
                         fontWeight = FontWeight.SemiBold,
@@ -480,7 +482,7 @@ fun ContactInfoScreen(
                     Box {
                         WuppGlassCircleButton(
                             onClick = { showOverflowMenu = true },
-                            contentDescription = "More",
+                            contentDescription = appString(R.string.full_screen_status_viewer_more),
                             imageVector = Icons.Rounded.MoreHoriz,
                             size = 36.dp,
                             iconSize = 19.dp,
@@ -597,9 +599,9 @@ fun ContactInfoScreen(
                     Spacer(modifier = Modifier.height(4.dp))
 
                     val subtitleText = when {
-                        isGroup -> "Group · ${if (groupParticipants.isNotEmpty()) groupParticipants.size else 1} members"
-                        isChannel -> "Public Channel"
-                        chat?.isOnline == true -> "Online"
+                        isGroup -> appString(R.string.contact_info_group_members, if (groupParticipants.isNotEmpty()) groupParticipants.size else 1)
+                        isChannel -> appString(R.string.contact_info_public_channel)
+                        chat?.isOnline == true -> appString(R.string.contact_info_online)
                         effectiveAbout.isNotBlank() -> effectiveAbout
                         else -> chatJid.substringBefore("@")
                     }
@@ -624,7 +626,7 @@ fun ContactInfoScreen(
                     ) {
                         InfoActionPill(
                             icon = Icons.AutoMirrored.Rounded.Chat,
-                            label = "Message",
+                            label = appString(R.string.chat_input_placeholder),
                             onClick = { onOpenChat(chatJid) },
                             modifier = Modifier.weight(1f)
                         )
@@ -632,18 +634,18 @@ fun ContactInfoScreen(
                         if (isGroup) {
                             InfoActionPill(
                                 icon = Icons.Rounded.GraphicEq,
-                                label = "Voice chat",
+                                label = appString(R.string.contact_info_voice_chat),
                                 onClick = {
-                                    Toast.makeText(context, "Voice chat requires official WhatsApp app", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, appString(R.string.contact_info_voice_chat_requires_official_whatsapp_app), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f)
                             )
                         } else {
                             InfoActionPill(
                                 icon = Icons.Rounded.Call,
-                                label = "Audio",
+                                label = appString(R.string.ui_contact_info_audio),
                                 onClick = {
-                                    Toast.makeText(context, "Calls require official WhatsApp app", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, appString(R.string.contact_info_calls_require_official_whatsapp_app), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -652,7 +654,7 @@ fun ContactInfoScreen(
                                 icon = Icons.Rounded.Videocam,
                                 label = "Video",
                                 onClick = {
-                                    Toast.makeText(context, "Calls require official WhatsApp app", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, appString(R.string.contact_info_calls_require_official_whatsapp_app), Toast.LENGTH_SHORT).show()
                                 },
                                 modifier = Modifier.weight(1f)
                             )
@@ -663,7 +665,7 @@ fun ContactInfoScreen(
 
             // Segmented Pill Tabs Header: Members / Overview, Media, Settings
             item(key = "tab_row") {
-                val tabTitles = if (isGroup) listOf("Members", "Media", "Settings") else listOf("Overview", "Media", "Settings")
+                val tabTitles = if (isGroup) listOf(appString(R.string.contact_info_members_2), appString(R.string.contact_info_media_2), appString(R.string.nav_settings)) else listOf(appString(R.string.contact_info_overview), appString(R.string.contact_info_media_2), appString(R.string.nav_settings))
                 val trackBorder = if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.divider
                 Row(
                     modifier = Modifier
@@ -715,7 +717,7 @@ fun ContactInfoScreen(
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
                                 Text(
-                                    text = "$totalMembersCount members",
+                                    text = appString(R.string.contact_info_members, totalMembersCount),
                                     color = colors.textSecondary,
                                     fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.Medium
@@ -726,7 +728,7 @@ fun ContactInfoScreen(
                                 ) {
                                     Icon(
                                         imageVector = if (isMemberSearchActive) Icons.Rounded.Clear else Icons.Rounded.Search,
-                                        contentDescription = "Search members",
+                                        contentDescription = appString(R.string.contact_info_search_members),
                                         tint = colors.textSecondary
                                     )
                                 }
@@ -761,7 +763,7 @@ fun ContactInfoScreen(
                                     .fillMaxWidth()
                                     .background(colors.appSurface)
                                     .clickable {
-                                        Toast.makeText(context, "This is your account", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, appString(R.string.contact_info_this_is_your_account), Toast.LENGTH_SHORT).show()
                                     }
                                     .padding(horizontal = 16.dp, vertical = 10.dp),
                                 verticalAlignment = Alignment.CenterVertically
@@ -789,7 +791,7 @@ fun ContactInfoScreen(
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = if (ownPhone.isNotBlank()) "+$ownPhone" else "Add member tag",
+                                        text = if (ownPhone.isNotBlank()) "+$ownPhone" else appString(R.string.contact_info_add_member_tag),
                                         color = colors.brightGreen,
                                         fontSize = WuppTextSize.BodySmall
                                     )
@@ -859,7 +861,7 @@ fun ContactInfoScreen(
                                         overflow = TextOverflow.Ellipsis
                                     )
                                     Text(
-                                        text = pPhone.ifBlank { "Private WhatsApp ID" },
+                                        text = pPhone.ifBlank { appString(R.string.contact_info_private_whatsapp_id) },
                                         color = colors.textSecondary,
                                         fontSize = WuppTextSize.BodySmall,
                                         maxLines = 1,
@@ -880,7 +882,7 @@ fun ContactInfoScreen(
                                     .padding(horizontal = 16.dp, vertical = 14.dp)
                             ) {
                                 Text(
-                                    text = "See all ($totalMembersCount members)",
+                                    text = appString(R.string.contact_info_see_all_members, totalMembersCount),
                                     color = colors.brightGreen,
                                     fontSize = WuppTextSize.Body,
                                     fontWeight = FontWeight.Medium,
@@ -897,7 +899,7 @@ fun ContactInfoScreen(
                                     fontWeight = FontWeight.Medium,
                                     modifier = Modifier
                                         .clickable {
-                                            Toast.makeText(context, "No recent participant changes", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, appString(R.string.contact_info_no_recent_participant_changes), Toast.LENGTH_SHORT).show()
                                         }
                                         .padding(vertical = 6.dp)
                                 )
@@ -907,8 +909,8 @@ fun ContactInfoScreen(
                         // 1:1 Contact Overview Tab
                         item(key = "dm_overview_about") {
                             SettingsCard(
-                                title = "About",
-                                subtitle = effectiveAbout.ifBlank { "Hey there! I am using WhatsApp." },
+                                title = appString(R.string.ui_whats_app_settings_about),
+                                subtitle = effectiveAbout.ifBlank { appString(R.string.contact_info_hey_there_i_am_using_whatsapp) },
                                 icon = Icons.AutoMirrored.Rounded.Chat,
                                 colors = colors,
                                 onClick = {}
@@ -918,7 +920,7 @@ fun ContactInfoScreen(
                         item(key = "dm_overview_phone") {
                             val phone = chatJid.substringBefore("@")
                             SettingsCard(
-                                title = "Phone number",
+                                title = appString(R.string.link_mode_phone),
                                 subtitle = "+$phone",
                                 icon = Icons.Rounded.Call,
                                 colors = colors,
@@ -926,9 +928,9 @@ fun ContactInfoScreen(
                                     IconButton(onClick = {
                                         val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                                         cb.setPrimaryClip(ClipData.newPlainText("phone", "+$phone"))
-                                        Toast.makeText(context, "Phone number copied", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, appString(R.string.contact_info_phone_number_copied), Toast.LENGTH_SHORT).show()
                                     }) {
-                                        Icon(Icons.Rounded.ContentCopy, "Copy", tint = colors.accentGreen)
+                                        Icon(Icons.Rounded.ContentCopy, appString(R.string.ui_git_hub_copy), tint = colors.accentGreen)
                                     }
                                 },
                                 onClick = {}
@@ -937,8 +939,8 @@ fun ContactInfoScreen(
 
                         item(key = "dm_overview_media_shortcut") {
                             SettingsCard(
-                                title = "Media, links, and docs",
-                                subtitle = "${wallMediaItems.size} media · ${docItems.size} docs · ${linkItems.size} links",
+                                title = appString(R.string.contact_info_media_links_and_docs),
+                                subtitle = appString(R.string.contact_info_media_docs_links, wallMediaItems.size, docItems.size, linkItems.size),
                                 icon = Icons.Rounded.PhotoLibrary,
                                 colors = colors,
                                 onClick = { selectedTab = 1 }
@@ -947,8 +949,8 @@ fun ContactInfoScreen(
 
                         item(key = "dm_overview_stealth") {
                             SettingsCard(
-                                title = "Stealth & Ghost privacy",
-                                subtitle = "Read Receipts: ${if (effectivePrivacy.sendReadReceipts) "On" else "Off (Ghost)"} · Audio Played: ${if (effectivePrivacy.sendPlayedReceipts) "On" else "Off"} · Live Typing: ${if (effectivePrivacy.sendChatPresence) "On" else "Off"}",
+                                title = appString(R.string.contact_info_stealth_amp_ghost_privacy),
+                                subtitle = appString(R.string.contact_info_privacy_summary, if (effectivePrivacy.sendReadReceipts) appString(R.string.contact_info_on) else appString(R.string.contact_info_off_ghost), if (effectivePrivacy.sendPlayedReceipts) appString(R.string.contact_info_on) else appString(R.string.applock_mode_off), if (effectivePrivacy.sendChatPresence) appString(R.string.contact_info_on) else appString(R.string.applock_mode_off)),
                                 icon = Icons.Rounded.Shield,
                                 colors = colors,
                                 onClick = { showGhostPrivacySheet = true }
@@ -968,9 +970,9 @@ fun ContactInfoScreen(
                             horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             val subTabs = listOf(
-                                "Media (${wallMediaItems.size})",
-                                "Docs (${docItems.size})",
-                                "Links (${linkItems.size})"
+                                appString(R.string.contact_info_media, wallMediaItems.size),
+                                appString(R.string.contact_info_docs, docItems.size),
+                                appString(R.string.contact_info_links, linkItems.size)
                             )
                             subTabs.forEachIndexed { idx, label ->
                                 val selected = mediaWallSubTab == idx
@@ -1057,7 +1059,7 @@ fun ContactInfoScreen(
                                                     if (thumb != null) {
                                                         Image(
                                                             bitmap = thumb!!,
-                                                            contentDescription = if (isVideo) "Video thumbnail" else "Photo thumbnail",
+                                                            contentDescription = if (isVideo) appString(R.string.contact_info_video_thumbnail) else appString(R.string.contact_info_photo_thumbnail),
                                                             contentScale = ContentScale.Crop,
                                                             modifier = Modifier.fillMaxSize()
                                                         )
@@ -1085,7 +1087,7 @@ fun ContactInfoScreen(
                                                             } else {
                                                                 Icon(
                                                                     imageVector = Icons.Rounded.Download,
-                                                                    contentDescription = "Download media",
+                                                                    contentDescription = appString(R.string.contact_info_download_media),
                                                                     tint = Color.White,
                                                                     modifier = Modifier.size(24.dp)
                                                                 )
@@ -1135,7 +1137,7 @@ fun ContactInfoScreen(
                             } else {
                                 items(docItems, key = { "wall_doc_${it.id}" }) { docMsg ->
                                     val title = remember(docMsg.id, docMsg.body) {
-                                        resolveDocumentTitleLine(docMsg.body).ifBlank { "Document" }
+                                        resolveDocumentTitleLine(docMsg.body).ifBlank { appString(R.string.contact_info_document) }
                                     }
                                     val extBadge = remember(title) {
                                         title.substringAfterLast('.', "")
@@ -1159,7 +1161,7 @@ fun ContactInfoScreen(
                                     val metaLine = listOfNotNull(
                                         sizeLabel.takeIf { it.isNotBlank() },
                                         dateLabel,
-                                        if (localFile != null) "Tap to open" else if (isDownloading) "Downloading..." else "Tap to download"
+                                        if (localFile != null) appString(R.string.contact_info_tap_to_open) else if (isDownloading) appString(R.string.document_message_card_downloading) else appString(R.string.contact_info_tap_to_download)
                                     ).joinToString(" · ")
 
                                     Row(
@@ -1222,7 +1224,7 @@ fun ContactInfoScreen(
                                         if (localFile == null && !isDownloading) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Download,
-                                                contentDescription = "Download document",
+                                                contentDescription = appString(R.string.contact_info_download_document),
                                                 tint = colors.accentGreen,
                                                 modifier = Modifier.size(20.dp)
                                             )
@@ -1272,7 +1274,7 @@ fun ContactInfoScreen(
                                                         Intent(Intent.ACTION_VIEW, Uri.parse(link.openUrl))
                                                     )
                                                 }.onFailure {
-                                                    Toast.makeText(context, "No app available to open link", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(context, appString(R.string.contact_info_no_app_available_to_open_link), Toast.LENGTH_SHORT).show()
                                                 }
                                             }
                                             .padding(horizontal = 16.dp, vertical = 11.dp),
@@ -1337,19 +1339,19 @@ fun ContactInfoScreen(
                         }
 
                         SettingsCard(
-                            title = "Manage storage",
+                            title = appString(R.string.contact_info_manage_storage),
                             subtitle = formattedSize,
                             icon = Icons.Rounded.Folder,
                             colors = colors,
                             onClick = {
-                                Toast.makeText(context, "Storage: $formattedSize used by this chat", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, appString(R.string.contact_info_storage_used_by_this_chat, formattedSize), Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
 
                     item(key = "media_visibility_card") {
                         SettingsCard(
-                            title = "Media visibility",
+                            title = appString(R.string.ui_contact_info_media_visibility),
                             subtitle = mediaVisibilityLabel,
                             icon = Icons.Rounded.PhotoLibrary,
                             colors = colors,
@@ -1374,8 +1376,8 @@ fun ContactInfoScreen(
                     item(key = "settings_notifications") {
                         val isMuted = chat?.isMuted == true
                         SettingsCard(
-                            title = "Notifications",
-                            subtitle = if (isMuted) "Muted" else "All",
+                            title = appString(R.string.first_install_setup_notifications),
+                            subtitle = if (isMuted) appString(R.string.per_chat_quick_controls_muted) else appString(R.string.home_filter_all),
                             icon = if (isMuted) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications,
                             colors = colors,
                             onClick = {
@@ -1387,7 +1389,7 @@ fun ContactInfoScreen(
                     // Media visibility
                     item(key = "settings_media_visibility") {
                         SettingsCard(
-                            title = "Media visibility",
+                            title = appString(R.string.ui_contact_info_media_visibility),
                             subtitle = mediaVisibilityLabel,
                             icon = Icons.Rounded.PhotoSizeSelectActual,
                             colors = colors,
@@ -1398,12 +1400,12 @@ fun ContactInfoScreen(
                     // Encryption
                     item(key = "settings_encryption") {
                         SettingsCard(
-                            title = "Encryption",
-                            subtitle = "Messages and calls are end-to-end encrypted. Learn more",
+                            title = appString(R.string.contact_info_encryption),
+                            subtitle = appString(R.string.contact_info_messages_and_calls_are_end_to),
                             icon = Icons.Rounded.Lock,
                             colors = colors,
                             onClick = {
-                                Toast.makeText(context, "Signals end-to-end encrypted protocol active", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, appString(R.string.contact_info_signals_end_to_end_encrypted_protocol), Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
@@ -1412,8 +1414,8 @@ fun ContactInfoScreen(
                     item(key = "settings_chat_lock") {
                         val isLocked = chat?.isLocked == true
                         SettingsCard(
-                            title = "Chat lock",
-                            subtitle = "Lock and hide this chat on this device.",
+                            title = appString(R.string.contact_info_chat_lock),
+                            subtitle = appString(R.string.contact_info_lock_and_hide_this_chat_on),
                             icon = Icons.Rounded.Security,
                             colors = colors,
                             trailing = {
@@ -1437,12 +1439,12 @@ fun ContactInfoScreen(
                     // Restricted chat
                     item(key = "settings_restricted_chat") {
                         SettingsCard(
-                            title = "Restricted chat",
-                            subtitle = "Off",
+                            title = appString(R.string.contact_info_restricted_chat),
+                            subtitle = appString(R.string.applock_mode_off),
                             icon = Icons.Rounded.Shield,
                             colors = colors,
                             onClick = {
-                                Toast.makeText(context, "Restricted chat is off", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, appString(R.string.contact_info_restricted_chat_is_off), Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
@@ -1451,8 +1453,8 @@ fun ContactInfoScreen(
                     item(key = "settings_translate") {
                         var translateEnabled by remember { mutableStateOf(false) }
                         SettingsCard(
-                            title = "Translate messages",
-                            subtitle = if (translateEnabled) "On" else "Off",
+                            title = appString(R.string.contact_info_translate_messages),
+                            subtitle = if (translateEnabled) appString(R.string.contact_info_on) else appString(R.string.applock_mode_off),
                             icon = Icons.Rounded.Translate,
                             colors = colors,
                             trailing = {
@@ -1473,8 +1475,8 @@ fun ContactInfoScreen(
                     item(key = "settings_favorites") {
                         val isFav = chat?.isFavorite == true
                         SettingsCard(
-                            title = if (isFav) "Remove from Favorites" else "Add to Favorites",
-                            subtitle = if (isFav) "In favorites list" else "Not in favorites",
+                            title = if (isFav) appString(R.string.chat_peek_remove_favorite) else appString(R.string.chat_peek_add_favorite),
+                            subtitle = if (isFav) appString(R.string.contact_info_in_favorites_list) else appString(R.string.contact_info_not_in_favorites),
                             icon = if (isFav) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
                             colors = colors,
                             onClick = {
@@ -1486,12 +1488,12 @@ fun ContactInfoScreen(
                     // Add to list
                     item(key = "settings_add_to_list") {
                         SettingsCard(
-                            title = "Add to list",
-                            subtitle = "Custom chat lists",
+                            title = appString(R.string.contact_info_add_to_list),
+                            subtitle = appString(R.string.contact_info_custom_chat_lists),
                             icon = Icons.Rounded.PlaylistAdd,
                             colors = colors,
                             onClick = {
-                                Toast.makeText(context, "Custom chat lists coming soon", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, appString(R.string.contact_info_custom_chat_lists_coming_soon), Toast.LENGTH_SHORT).show()
                             }
                         )
                     }
@@ -1499,8 +1501,8 @@ fun ContactInfoScreen(
                     // Wallpaper & sound
                     item(key = "settings_wallpaper") {
                         SettingsCard(
-                            title = "Wallpaper & sound",
-                            subtitle = "Customize background wallpaper for this chat",
+                            title = appString(R.string.ui_contact_info_wallpaper_sound),
+                            subtitle = appString(R.string.contact_info_customize_background_wallpaper_for_this_chat),
                             icon = Icons.Rounded.Wallpaper,
                             colors = colors,
                             onClick = { showWallpaperDialog = true }
@@ -1513,11 +1515,11 @@ fun ContactInfoScreen(
                             StealthMatrixManager.getPerChatAutoDownloadMask(chatJid)
                         }
                         SettingsCard(
-                            title = "Media auto-download",
+                            title = appString(R.string.ui_contact_info_media_auto_download),
                             subtitle = if (perChatMask != null)
-                                "Custom: ${StealthMatrixManager.formatAutoDownloadSummary(perChatMask)}"
+                                appString(R.string.contact_info_custom, StealthMatrixManager.formatAutoDownloadSummary(perChatMask))
                             else
-                                "Following global settings",
+                                appString(R.string.contact_info_following_global_settings),
                             icon = Icons.Rounded.Download,
                             colors = colors,
                             onClick = { showAutoDownloadSheet = true }
@@ -1527,8 +1529,8 @@ fun ContactInfoScreen(
                     // Privacy overrides
                     item(key = "settings_ghost_privacy") {
                         SettingsCard(
-                            title = "Ghost Privacy Overrides",
-                            subtitle = "Blue ticks, audio played receipts & typing visibility",
+                            title = appString(R.string.contact_info_ghost_privacy_overrides),
+                            subtitle = appString(R.string.contact_info_blue_ticks_audio_played_receipts_amp),
                             icon = Icons.Rounded.VisibilityOff,
                             colors = colors,
                             onClick = { showGhostPrivacySheet = true }
@@ -1563,8 +1565,8 @@ fun ContactInfoScreen(
                     // Export chat
                     item(key = "settings_export_chat") {
                         SettingsCard(
-                            title = "Export chat",
-                            subtitle = "Export messages as plain text document",
+                            title = appString(R.string.contact_info_export_chat),
+                            subtitle = appString(R.string.contact_info_export_messages_as_plain_text_document),
                             icon = Icons.Rounded.Share,
                             colors = colors,
                             onClick = {
@@ -1576,8 +1578,8 @@ fun ContactInfoScreen(
                     // Clear chat (red)
                     item(key = "settings_clear_chat") {
                         SettingsCard(
-                            title = "Clear chat",
-                            subtitle = "Permanently delete messages in this chat",
+                            title = appString(R.string.ui_contact_info_clear_chat),
+                            subtitle = appString(R.string.contact_info_permanently_delete_messages_in_this_chat),
                             icon = Icons.Rounded.Block,
                             iconTint = colors.antiDeleteRed,
                             titleColor = colors.antiDeleteRed,
@@ -1670,7 +1672,7 @@ fun ContactInfoScreen(
                             fontSize = WuppTextSize.Title
                         )
                         Text(
-                            text = pPhone.ifBlank { "Phone number hidden by privacy settings" },
+                            text = pPhone.ifBlank { appString(R.string.contact_info_phone_number_hidden_by_privacy_settings) },
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.BodySmall
                         )
@@ -1692,7 +1694,7 @@ fun ContactInfoScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.AutoMirrored.Rounded.Chat, null, tint = colors.accentGreen)
-                        Text("Message $pName", color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
+                        Text(appString(R.string.contact_info_message, pName), color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
                     }
                 }
 
@@ -1702,7 +1704,7 @@ fun ContactInfoScreen(
                             activeMemberActionTarget = null
                             val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cb.setPrimaryClip(ClipData.newPlainText("phone", pPhone))
-                            Toast.makeText(context, "Phone number copied", Toast.LENGTH_SHORT).show()
+                            Toast.makeText(context, appString(R.string.contact_info_phone_number_copied), Toast.LENGTH_SHORT).show()
                         },
                         modifier = Modifier.fillMaxWidth()
                     ) {
@@ -1720,7 +1722,7 @@ fun ContactInfoScreen(
                 TextButton(
                     onClick = {
                         activeMemberActionTarget = null
-                        Toast.makeText(context, "Calls require official WhatsApp app", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, appString(R.string.contact_info_calls_require_official_whatsapp_app), Toast.LENGTH_SHORT).show()
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {
@@ -1730,7 +1732,7 @@ fun ContactInfoScreen(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         Icon(Icons.Rounded.Call, null, tint = colors.accentGreen)
-                        Text("Voice call $pName", color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
+                        Text(appString(R.string.contact_info_voice_call, pName), color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
                     }
                 }
             }
@@ -1760,7 +1762,7 @@ fun ContactInfoScreen(
                     onClick = {
                         viewModel.clearChatMessages(chatJid)
                         showClearChatDialog = false
-                        Toast.makeText(context, "Chat cleared", Toast.LENGTH_SHORT).show()
+                        Toast.makeText(context, appString(R.string.contact_info_chat_cleared), Toast.LENGTH_SHORT).show()
                     }
                 ) {
                     Text(stringResource(R.string.ui_contact_info_clear_chat), color = colors.antiDeleteRed, fontWeight = FontWeight.Bold)

@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
@@ -63,7 +65,7 @@ import com.wa.beastclient.R
 data class InAppContactItem(
     val displayName: String,
     val phoneNumber: String,
-    val phoneTypeLabel: String = "Mobile",
+    val phoneTypeLabel: String = appString(R.string.in_app_contact_picker_mobile),
     val jid: String = "",
     val avatarPath: String? = null,
     val allPhones: List<Pair<String, String>> = emptyList()
@@ -264,7 +266,7 @@ fun InAppContactPickerSheet(
                         fontSize = WuppTextSize.TitleLarge
                     )
                     Text(
-                        text = if (isLoading) "Loading contacts..." else "${filteredContacts.size} contacts",
+                        text = if (isLoading) appString(R.string.in_app_contact_picker_loading_contacts) else appString(R.string.in_app_contact_picker_contacts, filteredContacts.size),
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Label
                     )
@@ -272,7 +274,7 @@ fun InAppContactPickerSheet(
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.Rounded.Close,
-                        contentDescription = "Close",
+                        contentDescription = appString(R.string.common_close),
                         tint = colors.textSecondary
                     )
                 }
@@ -309,7 +311,7 @@ fun InAppContactPickerSheet(
                             IconButton(onClick = { query = "" }) {
                                 Icon(
                                     imageVector = Icons.Rounded.Close,
-                                    contentDescription = "Clear search",
+                                    contentDescription = appString(R.string.ui_home_clear_search),
                                     tint = colors.textSecondary,
                                     modifier = Modifier.size(18.dp)
                                 )
@@ -369,7 +371,7 @@ fun InAppContactPickerSheet(
                                 contentAlignment = Alignment.Center
                             ) {
                                 Text(
-                                    text = if (query.isBlank()) "No contacts found" else "No matching contacts",
+                                    text = if (query.isBlank()) appString(R.string.in_app_contact_picker_no_contacts_found) else appString(R.string.in_app_contact_picker_no_matching_contacts),
                                     color = colors.textSecondary,
                                     fontSize = WuppTextSize.Body
                                 )

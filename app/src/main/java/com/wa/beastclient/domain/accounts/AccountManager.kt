@@ -1,5 +1,9 @@
 package com.wa.beastclient.domain.accounts
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.content.Context
 import android.content.SharedPreferences
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -25,7 +29,7 @@ data class WuppAccount(
 
     val displayTitle: String
         get() = label.ifBlank {
-            pushName.ifBlank { displayPhone.ifBlank { "Account" } }
+            pushName.ifBlank { displayPhone.ifBlank { appString(R.string.settings_category_account_label) } }
         }
 }
 
@@ -124,7 +128,7 @@ object AccountManager {
                 candidateId = "acc_$bump"
             }
             val now = System.currentTimeMillis()
-            val cleanLabel = label.trim().ifBlank { "Account $nextNum" }
+            val cleanLabel = label.trim().ifBlank { appString(R.string.account_account, nextNum) }
             val created = WuppAccount(
                 id = candidateId,
                 label = cleanLabel,
@@ -266,7 +270,7 @@ object AccountManager {
     private fun defaultAccount(): WuppAccount =
         WuppAccount(
             id = DEFAULT_ACCOUNT_ID,
-            label = "Primary Account"
+            label = appString(R.string.account_primary_account)
         )
 }
 

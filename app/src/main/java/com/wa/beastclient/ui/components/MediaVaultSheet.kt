@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.app.Activity
 import android.graphics.BitmapFactory
 import android.media.MediaPlayer
@@ -217,7 +219,7 @@ fun MediaVaultSheet(
                 val imported = EagerMediaVault.importUriToVaultFolder(context, uri, dir)
                 if (imported != null) {
                     folderRefreshTick++
-                    Toast.makeText(context, "Saved to ${customTarget.folderName}", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, appString(R.string.media_vault_saved_to, customTarget.folderName), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -232,9 +234,9 @@ fun MediaVaultSheet(
         if (activity != null) {
             launchDeviceAuthPrompt(
                 activity = activity,
-                title = "Unlock Media Vault",
-                subtitle = "Verify identity to view private vault folders",
-                cancelText = "Authentication cancelled",
+                title = appString(R.string.media_vault_unlock_media_vault),
+                subtitle = appString(R.string.media_vault_verify_identity_to_view_private_vault),
+                cancelText = appString(R.string.media_vault_authentication_cancelled),
                 keyguardFallbackLauncher = { intent -> keyguardLauncher.launch(intent) },
                 onAuthenticated = {
                     unlocked = true
@@ -243,7 +245,7 @@ fun MediaVaultSheet(
                 onErrorMessage = { msg -> lockError = msg }
             )
         } else {
-            lockError = "No biometric/device credential lock available on this screen"
+            lockError = appString(R.string.media_vault_no_biometric_device_credential_lock_available)
         }
     }
 
@@ -273,7 +275,7 @@ fun MediaVaultSheet(
             val f = st.localMediaPath?.let(::File)?.takeIf { it.exists() && it.length() > 0L } ?: return@mapNotNull null
             VaultFileItem(
                 title = st.senderName.ifBlank { st.senderJid.substringBefore("@") },
-                subtitle = (if (st.isRevoked) "Revoked · " else "") + formatVaultDate(st.timestamp),
+                subtitle = (if (st.isRevoked) appString(R.string.media_vault_revoked) else "") + formatVaultDate(st.timestamp),
                 file = f,
                 mimeType = guessVaultMimeType(f),
                 timestampMs = st.timestamp
@@ -344,30 +346,30 @@ fun MediaVaultSheet(
                 Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (activeFolder != VaultFolderTarget.Root && unlocked) {
                         IconButton(onClick = { activeFolder = VaultFolderTarget.Root }) {
-                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, "Folders", tint = colors.textPrimary)
+                            Icon(Icons.AutoMirrored.Rounded.ArrowBack, appString(R.string.ui_media_vault_folders), tint = colors.textPrimary)
                         }
                     } else {
                         Icon(Icons.Rounded.Shield, null, tint = colors.accentGreen, modifier = Modifier.size(22.dp))
                     }
                     Column {
                         val headerTitle = when (val target = activeFolder) {
-                            VaultFolderTarget.Root -> "Media Vault"
-                            VaultFolderTarget.ViewOnce -> "View Once Saves"
-                            VaultFolderTarget.Statuses -> "Saved Statuses"
-                            VaultFolderTarget.CallRecordings -> "Call Recordings"
-                            VaultFolderTarget.Avatars -> "Saved Avatars"
+                            VaultFolderTarget.Root -> appString(R.string.media_vault_media_vault)
+                            VaultFolderTarget.ViewOnce -> appString(R.string.media_vault_view_once_saves)
+                            VaultFolderTarget.Statuses -> appString(R.string.media_vault_saved_statuses)
+                            VaultFolderTarget.CallRecordings -> appString(R.string.media_vault_call_recordings)
+                            VaultFolderTarget.Avatars -> appString(R.string.media_vault_saved_avatars)
                             is VaultFolderTarget.Custom -> target.folderName
                         }
                         Text(headerTitle, color = colors.textPrimary, fontSize = WuppTextSize.TitleLarge, fontWeight = FontWeight.Bold)
                         Text(
-                            text = if (!unlocked) "Locked private storage" else "Stored offline on your device",
+                            text = if (!unlocked) appString(R.string.media_vault_locked_private_storage) else appString(R.string.media_vault_stored_offline_on_your_device),
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.Label
                         )
                     }
                 }
                 IconButton(onClick = onDismiss) {
-                    Icon(Icons.Rounded.Close, "Close", tint = colors.textSecondary)
+                    Icon(Icons.Rounded.Close, appString(R.string.common_close), tint = colors.textSecondary)
                 }
             }
 
@@ -427,7 +429,7 @@ fun MediaVaultSheet(
                                         unlocked = true
                                         lockError = null
                                     } else {
-                                        lockError = "Incorrect PIN"
+                                        lockError = appString(R.string.media_vault_incorrect_pin)
                                     }
                                 } else {
                                     triggerUnlockPrompt()
@@ -478,13 +480,13 @@ fun MediaVaultSheet(
                     }
 
                     val folderCards = buildList {
-                        add(Triple("View Once", "${viewOnceItems.size} items", Icons.Rounded.VisibilityOff to VaultFolderTarget.ViewOnce))
-                        add(Triple("Statuses", "${statusMediaItems.size} items", Icons.Rounded.AutoStories to VaultFolderTarget.Statuses))
-                        add(Triple("Call Recordings", "${callRecordFiles.size} calls", Icons.Rounded.Call to VaultFolderTarget.CallRecordings))
-                        add(Triple("Saved Avatars", "${avatarFiles.size} photos", Icons.Rounded.Face to VaultFolderTarget.Avatars))
+                        add(Triple(appString(R.string.ui_full_screen_media_viewer_view_once), appString(R.string.media_vault_items, viewOnceItems.size), Icons.Rounded.VisibilityOff to VaultFolderTarget.ViewOnce))
+                        add(Triple(appString(R.string.media_vault_statuses), appString(R.string.media_vault_items, statusMediaItems.size), Icons.Rounded.AutoStories to VaultFolderTarget.Statuses))
+                        add(Triple(appString(R.string.media_vault_call_recordings), appString(R.string.media_vault_calls, callRecordFiles.size), Icons.Rounded.Call to VaultFolderTarget.CallRecordings))
+                        add(Triple(appString(R.string.media_vault_saved_avatars), appString(R.string.media_vault_photos, avatarFiles.size), Icons.Rounded.Face to VaultFolderTarget.Avatars))
                         customFolders.forEach { dir ->
                             val count = dir.listFiles()?.count { it.isFile } ?: 0
-                            add(Triple(dir.name, "$count files", Icons.Rounded.Folder to VaultFolderTarget.Custom(dir.name)))
+                            add(Triple(dir.name, appString(R.string.media_vault_files, count), Icons.Rounded.Folder to VaultFolderTarget.Custom(dir.name)))
                         }
                     }
 
@@ -570,7 +572,7 @@ fun MediaVaultSheet(
                                                         activeAudioPath = file.absolutePath
                                                         isAudioPlaying = true
                                                     }.onFailure {
-                                                        Toast.makeText(context, "Unable to play recording", Toast.LENGTH_SHORT).show()
+                                                        Toast.makeText(context, appString(R.string.media_vault_unable_to_play_recording), Toast.LENGTH_SHORT).show()
                                                     }
                                                 }
                                             },
@@ -581,7 +583,7 @@ fun MediaVaultSheet(
                                         ) {
                                             Icon(
                                                 imageVector = if (isThisPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
-                                                contentDescription = "Play call recording",
+                                                contentDescription = appString(R.string.media_vault_play_call_recording),
                                                 tint = colors.accentGreen
                                             )
                                         }
@@ -602,7 +604,7 @@ fun MediaVaultSheet(
                                             )
                                         }
                                         IconButton(onClick = { onExportFileToGallery(file, file.name, "audio/wav") }) {
-                                            Icon(Icons.Rounded.Download, "Save to Downloads", tint = colors.accentGreen)
+                                            Icon(Icons.Rounded.Download, appString(R.string.chat_doc_save_downloads), tint = colors.accentGreen)
                                         }
                                         IconButton(onClick = {
                                             if (activeAudioPath == file.absolutePath) {
@@ -613,7 +615,7 @@ fun MediaVaultSheet(
                                             file.delete()
                                             folderRefreshTick++
                                         }) {
-                                            Icon(Icons.Rounded.DeleteOutline, "Delete recording", tint = colors.antiDeleteRed)
+                                            Icon(Icons.Rounded.DeleteOutline, appString(R.string.media_vault_delete_recording), tint = colors.antiDeleteRed)
                                         }
                                     }
                                 }

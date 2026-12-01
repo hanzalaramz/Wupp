@@ -1,5 +1,9 @@
 package com.wa.beastclient.domain.settings
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import kotlinx.serialization.json.Json
 import kotlinx.serialization.json.JsonElement
 import kotlinx.serialization.json.JsonNull
@@ -110,23 +114,23 @@ internal object SettingsBackupFormat {
 
     fun parse(raw: String): SettingsBackupParseResult {
         val text = raw.trim().removePrefix("﻿").trim()
-        if (text.isEmpty()) return SettingsBackupParseResult.Failure("The JSON is empty.")
+        if (text.isEmpty()) return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_the_json_is_empty))
         if (text.length > MAX_INPUT_CHARS) {
-            return SettingsBackupParseResult.Failure("This file is too big to be a Wupp settings export.")
+            return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_this_file_is_too_big_to))
         }
         val root = runCatching { lenientJson.parseToJsonElement(text) }.getOrNull() as? JsonObject
-            ?: return SettingsBackupParseResult.Failure("This isn't valid JSON.")
+            ?: return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_this_isn_t_valid_json))
 
         val format = (root["format"] as? JsonPrimitive)?.takeIf { it.isString }?.content
         if (format != FORMAT_ID) {
-            return SettingsBackupParseResult.Failure("This JSON isn't a Wupp settings export.")
+            return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_this_json_isn_t_a_wupp))
         }
         val version = (root["formatVersion"] as? JsonPrimitive)?.longOrNull
         if (version == null || version < 1) {
-            return SettingsBackupParseResult.Failure("The settings file is missing its format version.")
+            return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_the_settings_file_is_missing_its))
         }
         if (version > FORMAT_VERSION) {
-            return SettingsBackupParseResult.Failure("This file was made by a newer Wupp. Update the app, then try again.")
+            return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_this_file_was_made_by_a))
         }
 
         val settings = (root["settings"] as? JsonObject)
@@ -142,7 +146,7 @@ internal object SettingsBackupFormat {
         val chats = parseChats(root["chats"])
 
         if (settings.isEmpty() && homeLayout.isEmpty() && chats.isEmpty()) {
-            return SettingsBackupParseResult.Failure("This file doesn't contain any settings.")
+            return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_this_file_doesn_t_contain_any))
         }
         return SettingsBackupParseResult.Success(
             settings = settings,

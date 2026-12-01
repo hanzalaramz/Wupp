@@ -16,9 +16,11 @@ import com.wa.beastclient.data.media.SoundPoolManager
 import com.wa.beastclient.domain.security.AppLockManager
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.theme.LocaleHelper
+import com.wa.beastclient.core.i18n.AppStrings
 
 class WaBeastApp : Application(), ImageLoaderFactory {
     override fun attachBaseContext(base: Context) {
+        AppStrings.init(base)
         super.attachBaseContext(LocaleHelper.wrapContext(base))
     }
 

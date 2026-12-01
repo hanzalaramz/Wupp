@@ -1,16 +1,22 @@
 package com.wa.beastclient.domain.scheduling
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
 
-enum class ScheduledRepeatType(val label: String) {
-    ONCE("One-time"),
-    DAILY("Daily"),
-    WEEKLY("Weekly"),
-    CUSTOM_DAYS("Custom days");
+enum class ScheduledRepeatType(@androidx.annotation.StringRes val labelRes: Int) {
+    ONCE(R.string.scheduled_repeat_type_once_label),
+    DAILY(R.string.scheduled_repeat_type_daily_label),
+    WEEKLY(R.string.scheduled_repeat_type_weekly_label),
+    CUSTOM_DAYS(R.string.scheduled_repeat_type_custom_days_label);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromStorageKey(key: String?): ScheduledRepeatType = when (key?.uppercase(Locale.US)) {
@@ -22,11 +28,13 @@ enum class ScheduledRepeatType(val label: String) {
     }
 }
 
-enum class ScheduledStatus(val label: String) {
-    PENDING("Scheduled"),
-    SENT("Sent"),
-    FAILED("Failed"),
-    PAUSED("Paused");
+enum class ScheduledStatus(@androidx.annotation.StringRes val labelRes: Int) {
+    PENDING(R.string.scheduled_messages_scheduled),
+    SENT(R.string.message_info_sent),
+    FAILED(R.string.scheduled_messages_failed),
+    PAUSED(R.string.scheduled_messages_paused);
+
+    val label: String get() = appString(labelRes)
 
     companion object {
         fun fromStorageKey(key: String?): ScheduledStatus = when (key?.uppercase(Locale.US)) {
@@ -114,20 +122,20 @@ fun computeNextTriggerEpoch(
 }
 
 fun formatRecurrenceLabel(repeatType: ScheduledRepeatType, customDays: List<Int>): String = when (repeatType) {
-    ScheduledRepeatType.ONCE -> "One-time"
-    ScheduledRepeatType.DAILY -> "Every day"
-    ScheduledRepeatType.WEEKLY -> "Every week"
+    ScheduledRepeatType.ONCE -> appString(R.string.scheduled_repeat_type_once_label)
+    ScheduledRepeatType.DAILY -> appString(R.string.scheduled_message_models_every_day)
+    ScheduledRepeatType.WEEKLY -> appString(R.string.scheduled_message_models_every_week)
     ScheduledRepeatType.CUSTOM_DAYS -> {
-        if (customDays.isEmpty()) "Custom days"
+        if (customDays.isEmpty()) appString(R.string.scheduled_repeat_type_custom_days_label)
         else {
             val dayNames = mapOf(
-                Calendar.SUNDAY to "Sun",
-                Calendar.MONDAY to "Mon",
-                Calendar.TUESDAY to "Tue",
-                Calendar.WEDNESDAY to "Wed",
-                Calendar.THURSDAY to "Thu",
-                Calendar.FRIDAY to "Fri",
-                Calendar.SATURDAY to "Sat"
+                Calendar.SUNDAY to appString(R.string.schedule_message_sun),
+                Calendar.MONDAY to appString(R.string.schedule_message_mon),
+                Calendar.TUESDAY to appString(R.string.schedule_message_tue),
+                Calendar.WEDNESDAY to appString(R.string.schedule_message_wed),
+                Calendar.THURSDAY to appString(R.string.schedule_message_thu),
+                Calendar.FRIDAY to appString(R.string.schedule_message_fri),
+                Calendar.SATURDAY to appString(R.string.schedule_message_sat)
             )
             val sorted = customDays.distinct().sorted()
             sorted.mapNotNull { dayNames[it] }.joinToString(", ")
@@ -136,7 +144,7 @@ fun formatRecurrenceLabel(repeatType: ScheduledRepeatType, customDays: List<Int>
 }
 
 fun formatScheduledDateTime(epochMs: Long, is24Hour: Boolean = false): String {
-    if (epochMs <= 0L) return "Not set"
+    if (epochMs <= 0L) return appString(R.string.scheduled_message_models_not_set)
     val pattern = if (is24Hour) "MMM d, yyyy · HH:mm" else "MMM d, yyyy · h:mm a"
     return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs))
 }

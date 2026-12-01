@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.app.Activity
 import android.content.ClipData
 import android.content.ClipDescription
@@ -188,7 +190,7 @@ fun SettingsBackupDialog(
                         val limit = SettingsBackupFormat.MAX_INPUT_CHARS + 1
                         val bytes = stream.readNBytesCompat(limit)
                         String(bytes, Charsets.UTF_8)
-                    } ?: error("Couldn't open the file")
+                    } ?: error(appString(R.string.settings_backup_couldn_t_open_the_file))
                 }
             }
             text.fold(

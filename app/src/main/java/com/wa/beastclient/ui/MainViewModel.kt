@@ -1,5 +1,9 @@
 package com.wa.beastclient.ui
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.app.Application
 import android.content.Intent
 import android.media.MediaMetadataRetriever
@@ -91,14 +95,16 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.File
 
-enum class HomeFilterChip(val label: String) {
-    ALL("All"),
-    UNREAD("Unread"),
-    FAVORITES("Favorites"),
-    GROUPS("Groups"),
-    LOCKED("Locked"),
-    DELETED("Deleted"),
-    EDITED("Edited")
+enum class HomeFilterChip(@androidx.annotation.StringRes val labelRes: Int) {
+    ALL(R.string.home_filter_all),
+    UNREAD(R.string.home_filter_unread),
+    FAVORITES(R.string.home_filter_favorites),
+    GROUPS(R.string.nav_groups),
+    LOCKED(R.string.home_filter_locked),
+    DELETED(R.string.message_history_deleted),
+    EDITED(R.string.ui_chat_peek_popup_edited);
+
+    val label: String get() = appString(labelRes)
 }
 
 internal const val MAX_PINNED_CHATS = 3
@@ -683,12 +689,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.markStatusViewed(appContext, status)
                 .onSuccess { sentToServer ->
                     showToast(
-                        if (sentToServer) "Marked status as viewed"
-                        else "Marked status viewed locally"
+                        if (sentToServer) appString(R.string.main_view_model_marked_status_as_viewed)
+                        else appString(R.string.main_view_model_marked_status_viewed_locally)
                     )
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Failed to mark status as viewed")
+                    showToast(err.message ?: appString(R.string.main_view_model_failed_to_mark_status_as_viewed))
                 }
         }
     }
@@ -877,14 +883,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 WaRealtimeService.updateAccountPrivacySetting("calladd", if (enabled) "known" else "all")
                     .onSuccess {
                         showToast(
-                            if (enabled) "Silence Unknown Callers enabled across your WhatsApp account"
-                            else "Silence Unknown Callers turned off"
+                            if (enabled) appString(R.string.main_view_model_silence_unknown_callers_enabled_across_your)
+                            else appString(R.string.main_view_model_silence_unknown_callers_turned_off)
                         )
                     }
                     .onFailure {
                         showToast(
-                            if (enabled) "Silencing unknown callers in Wupp (WhatsApp account sync pending)"
-                            else "Turned off in Wupp (WhatsApp account sync failed)"
+                            if (enabled) appString(R.string.main_view_model_silencing_unknown_callers_in_wupp_whatsapp)
+                            else appString(R.string.main_view_model_turned_off_in_wupp_whatsapp_account)
                         )
                     }
             }
@@ -922,10 +928,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         useSystemFont = false
                     )
                 }
-                showToast("Custom font applied")
+                showToast(appString(R.string.main_view_model_custom_font_applied))
             } else {
                 dest.delete()
-                showToast("Unsupported font file (use .ttf or .otf)")
+                showToast(appString(R.string.main_view_model_unsupported_font_file_use_ttf_or))
             }
         }
     }
@@ -957,8 +963,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun saveCustomSticker(bitmap: android.graphics.Bitmap, label: String): CustomStickerItem? {
         val result = customStickerStore.saveStickerBitmap(bitmap, label)
-        result.onSuccess { showToast("Saved sticker to My Stickers") }
-            .onFailure { showToast("Failed to save sticker: ${it.message}") }
+        result.onSuccess { showToast(appString(R.string.main_view_model_saved_sticker_to_my_stickers)) }
+            .onFailure { showToast(appString(R.string.main_view_model_failed_to_save_sticker, it.message)) }
         return result.getOrNull()
     }
 
@@ -974,7 +980,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteCustomSticker(id: String) {
         if (customStickerStore.deleteSticker(id)) {
-            showToast("Sticker deleted from My Stickers")
+            showToast(appString(R.string.main_view_model_sticker_deleted_from_my_stickers))
         }
     }
 
@@ -1225,7 +1231,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val status = bridgeStatus.value
             val title = chat?.name?.ifBlank { chatJid.substringBefore("@") } ?: chatJid.substringBefore("@")
             val sb = StringBuilder()
-            sb.append("WhatsApp Chat with $title\n\n")
+            sb.append(appString(R.string.main_view_model_whatsapp_chat_with_n_n, title))
             msgs.reversed().forEach { m ->
                 val time = java.text.SimpleDateFormat("dd/MM/yyyy, HH:mm", java.util.Locale.getDefault()).format(java.util.Date(m.timestamp))
                 val sender = if (m.isFromMe) {
@@ -1256,9 +1262,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         putExtra(android.content.Intent.EXTRA_STREAM, uri)
                         addFlags(android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
                     }
-                    context.startActivity(android.content.Intent.createChooser(intent, "Export chat"))
+                    context.startActivity(android.content.Intent.createChooser(intent, appString(R.string.contact_info_export_chat)))
                 }.onFailure {
-                    showToast("Export failed: ${it.message}")
+                    showToast(appString(R.string.main_view_model_export_failed, it.message))
                 }
             }
         }
@@ -1272,7 +1278,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 dao.getChat(chat.jid)?.isPinned != true &&
                 dao.countPinnedChats() >= MAX_PINNED_CHATS
             ) {
-                showToast("You can only pin up to $MAX_PINNED_CHATS chats")
+                showToast(appString(R.string.main_view_model_you_can_only_pin_up_to, MAX_PINNED_CHATS))
                 return@launch
             }
             dao.updatePinned(chat.jid, targetPinned, if (targetPinned) System.currentTimeMillis() else 0L)
@@ -1294,7 +1300,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                         dao.getChat(jid)?.isPinned != true
                 }
                 if (currentlyPinned + newNonNewsletterPins > MAX_PINNED_CHATS) {
-                    showToast("You can only pin up to $MAX_PINNED_CHATS chats")
+                    showToast(appString(R.string.main_view_model_you_can_only_pin_up_to, MAX_PINNED_CHATS))
                     return@launch
                 }
             }
@@ -1361,11 +1367,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.deleteChats(appContext, jids, syncToWhatsApp)
                 .onSuccess {
                     if (syncToWhatsApp) {
-                        showToast(if (jids.size == 1) "Chat deleted on WhatsApp" else "${jids.size} chats deleted on WhatsApp")
+                        showToast(if (jids.size == 1) appString(R.string.main_view_model_chat_deleted_on_whatsapp) else appString(R.string.main_view_model_chats_deleted_on_whatsapp, jids.size))
                     }
                 }
                 .onFailure { err ->
-                    showToast("Deleted locally; WhatsApp sync failed: ${err.message ?: "not connected"}")
+                    showToast(appString(R.string.main_view_model_deleted_locally_sync_failed, err.message ?: appString(R.string.main_view_model_not_connected)))
                 }
         }
     }
@@ -1375,10 +1381,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val targetMuted = !currentlyMuted
             WaRealtimeService.toggleChannelMute(appContext, chatJid, targetMuted)
                 .onSuccess {
-                    showToast(if (targetMuted) "Channel muted" else "Channel notifications on")
+                    showToast(if (targetMuted) appString(R.string.main_view_model_channel_muted) else appString(R.string.main_view_model_channel_notifications_on))
                 }
                 .onFailure {
-                    showToast(if (targetMuted) "Channel muted locally" else "Channel unmuted locally")
+                    showToast(if (targetMuted) appString(R.string.main_view_model_channel_muted_locally) else appString(R.string.main_view_model_channel_unmuted_locally))
                 }
         }
     }
@@ -1390,7 +1396,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WaRealtimeService.sendReaction(appContext, chatJid, target, emoji)
                 .onFailure { err ->
-                    showToast("Reaction saved locally (${err.message ?: "offline"})")
+                    showToast(appString(R.string.main_view_model_reaction_saved_locally, err.message ?: appString(R.string.main_view_model_offline_lower)))
                 }
         }
     }
@@ -1409,10 +1415,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 WaRealtimeService.switchActiveAccount(appContext, accountId)
                     .onSuccess {
                         val acc = AccountManager.getActiveAccount()
-                        showToast("Switched to ${acc.displayTitle}")
+                        showToast(appString(R.string.main_view_model_switched_to, acc.displayTitle))
                     }
                     .onFailure { err ->
-                        showToast(err.message ?: "Unable to switch accounts")
+                        showToast(err.message ?: appString(R.string.main_view_model_unable_to_switch_accounts))
                     }
             } finally {
                 _isSwitchingAccount.value = false
@@ -1433,9 +1439,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun removeInactiveAccount(accountId: String) {
         val removed = AccountManager.removeInactiveAccount(appContext, accountId)
         if (removed) {
-            showToast("Account removed")
+            showToast(appString(R.string.main_view_model_account_removed))
         } else {
-            showToast("Switch to another account first")
+            showToast(appString(R.string.main_view_model_switch_to_another_account_first))
         }
     }
 
@@ -1450,7 +1456,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 durationSec = durationSec,
                 isUnpin = false
             ).onFailure { err ->
-                showToast("Pin saved locally (${err.message ?: "offline"})")
+                showToast(appString(R.string.main_view_model_pin_saved_locally, err.message ?: appString(R.string.main_view_model_offline_lower)))
             }
         }
     }
@@ -1466,7 +1472,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 durationSec = 0L,
                 isUnpin = true
             ).onFailure { err ->
-                showToast("Unpin saved locally (${err.message ?: "offline"})")
+                showToast(appString(R.string.main_view_model_unpin_saved_locally, err.message ?: appString(R.string.main_view_model_offline_lower)))
             }
         }
     }
@@ -1475,16 +1481,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             val digits = phone.filter { it.isDigit() }
             if (digits.length < 7) {
-                showToast("Enter country code + phone digits")
+                showToast(appString(R.string.main_view_model_enter_country_code_phone_digits))
                 return@launch
             }
             WaRealtimeService.pairWithPhoneNumber(digits)
                 .onSuccess { code ->
-                    showToast("Pairing Code: $code")
+                    showToast(appString(R.string.main_view_model_pairing_code, code))
                     onResult(code)
                 }
                 .onFailure { err ->
-                    showToast("Pair error: ${err.message}")
+                    showToast(appString(R.string.main_view_model_pair_error, err.message))
                     onResult("")
                 }
         }
@@ -1495,12 +1501,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.setAccountConnectionMode(appContext, androidCompanion)
                 .onSuccess { enabled ->
                     showToast(
-                        if (enabled) "View Once mode ready — scan QR to link"
-                        else "Switched back to standard linking"
+                        if (enabled) appString(R.string.main_view_model_view_once_mode_ready_scan_qr)
+                        else appString(R.string.main_view_model_switched_back_to_standard_linking)
                     )
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Unable to switch linking mode")
+                    showToast(err.message ?: appString(R.string.main_view_model_unable_to_switch_linking_mode))
                 }
         }
     }
@@ -1510,12 +1516,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.relinkForViewOnceMode(appContext, enableViewOnce)
                 .onSuccess { enabled ->
                     showToast(
-                        if (enabled) "Scan QR code to link as Android for View Once"
-                        else "Re-link your account in standard mode"
+                        if (enabled) appString(R.string.main_view_model_scan_qr_code_to_link_as)
+                        else appString(R.string.main_view_model_re_link_your_account_in_standard)
                     )
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Unable to switch View Once mode")
+                    showToast(err.message ?: appString(R.string.main_view_model_unable_to_switch_view_once_mode))
                 }
         }
     }
@@ -1527,14 +1533,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (current == enabled) return
         val now = System.currentTimeMillis()
         if (now - lastOfflineToggleMs < 2_000L) {
-            showToast("Hold on — switching connection state")
+            showToast(appString(R.string.main_view_model_hold_on_switching_connection_state))
             return
         }
         lastOfflineToggleMs = now
         WaRealtimeService.setOfflineMode(appContext, enabled)
         showToast(
-            if (enabled) "Wupp is now Offline — sync paused"
-            else "Connecting Wupp back Live…"
+            if (enabled) appString(R.string.main_view_model_wupp_is_now_offline_sync_paused)
+            else appString(R.string.main_view_model_connecting_wupp_back_live)
         )
     }
 
@@ -1575,7 +1581,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 linkPreview = linkPreview
             )
                 .onFailure { err ->
-                    showToast(err.message ?: "Send failed")
+                    showToast(err.message ?: appString(R.string.main_view_model_send_failed))
                 }
         }
     }
@@ -1598,7 +1604,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 quoted = quoted,
                 allowUnsavedColdStart = allowUnsavedColdStart
             ).onFailure { err ->
-                showToast(err.message ?: "Failed to send contact")
+                showToast(err.message ?: appString(R.string.main_view_model_failed_to_send_contact))
             }
         }
     }
@@ -1632,10 +1638,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WaRealtimeService.forwardMessageToChats(appContext, msg, targetChatJids)
                 .onSuccess { count ->
-                    showToast("Forwarded to $count ${if (count == 1) "chat" else "chats"}")
+                    showToast(if (count == 1) appString(R.string.main_view_model_forwarded_to_one_chat) else appString(R.string.main_view_model_forwarded_to_chats, count))
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Forward failed")
+                    showToast(err.message ?: appString(R.string.main_view_model_forward_failed))
                 }
         }
     }
@@ -1653,11 +1659,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (forwardedCount > 0) {
                 showToast(
-                    if (msgs.size == 1) "Forwarded message"
-                    else "Forwarded $forwardedCount/${msgs.size} messages"
+                    if (msgs.size == 1) appString(R.string.main_view_model_forwarded_message)
+                    else appString(R.string.main_view_model_forwarded_messages, forwardedCount, msgs.size)
                 )
             } else {
-                showToast(firstErr?.message ?: "Forward failed")
+                showToast(firstErr?.message ?: appString(R.string.main_view_model_forward_failed))
             }
         }
     }
@@ -1671,11 +1677,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WaRealtimeService.sendStatusReply(appContext, status, text.trim())
                 .onSuccess {
-                    showToast("Reply sent")
+                    showToast(appString(R.string.main_view_model_reply_sent))
                     onDone?.invoke(true)
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Failed to send status reply")
+                    showToast(err.message ?: appString(R.string.main_view_model_failed_to_send_status_reply))
                     onDone?.invoke(false)
                 }
         }
@@ -1688,7 +1694,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WaRealtimeService.sendStatusReaction(appContext, status, emoji)
                 .onFailure { err ->
-                    showToast("Reaction failed: ${err.message}")
+                    showToast(appString(R.string.main_view_model_reaction_failed, err.message))
                 }
         }
     }
@@ -1697,7 +1703,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (newText.isBlank()) return
         viewModelScope.launch {
             WaRealtimeService.editOwnMessage(appContext, chatJid, messageId, newText.trim())
-                .onFailure { showToast("Edit error: ${it.message}") }
+                .onFailure { showToast(appString(R.string.main_view_model_edit_error, it.message)) }
         }
     }
 
@@ -1707,12 +1713,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             WaRealtimeService.revokeMessageForEveryone(appContext, chatJid, messageId)
                 .onSuccess {
                     showToast(
-                        if (antiDeleteOn) "Deleted for everyone · Local copy kept (Anti-Delete)"
-                        else "Message deleted for everyone"
+                        if (antiDeleteOn) appString(R.string.main_view_model_deleted_for_everyone_local_copy_kept)
+                        else appString(R.string.main_view_model_message_deleted_for_everyone)
                     )
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Delete for everyone failed")
+                    showToast(err.message ?: appString(R.string.main_view_model_delete_for_everyone_failed))
                 }
         }
     }
@@ -1721,10 +1727,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WaRealtimeService.deleteMessagePermanently(appContext, messageId)
                 .onSuccess {
-                    showToast("Deleted from device")
+                    showToast(appString(R.string.main_view_model_deleted_from_device))
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Delete failed")
+                    showToast(err.message ?: appString(R.string.main_view_model_delete_failed))
                 }
         }
     }
@@ -1740,9 +1746,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     .onFailure { if (firstErr == null) firstErr = it }
             }
             if (deletedCount > 0) {
-                showToast("Deleted $deletedCount ${if (deletedCount == 1) "message" else "messages"} from device")
+                showToast(if (deletedCount == 1) appString(R.string.main_view_model_deleted_one_from_device) else appString(R.string.main_view_model_deleted_from_device_2, deletedCount))
             } else {
-                showToast(firstErr?.message ?: "Delete failed")
+                showToast(firstErr?.message ?: appString(R.string.main_view_model_delete_failed))
             }
         }
     }
@@ -1761,11 +1767,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (revokedCount > 0) {
                 showToast(
-                    if (antiDeleteOn) "Deleted $revokedCount for everyone · Local copies kept"
-                    else "Deleted $revokedCount ${if (revokedCount == 1) "message" else "messages"} for everyone"
+                    if (antiDeleteOn) appString(R.string.main_view_model_deleted_for_everyone_local_copies_kept, revokedCount)
+                    else if (revokedCount == 1) appString(R.string.main_view_model_deleted_one_for_everyone) else appString(R.string.main_view_model_deleted_for_everyone_count, revokedCount)
                 )
             } else {
-                showToast(firstErr?.message ?: "Delete for everyone failed")
+                showToast(firstErr?.message ?: appString(R.string.main_view_model_delete_for_everyone_failed))
             }
         }
     }
@@ -1774,7 +1780,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WaRealtimeService.markChatReadExplicitly(appContext, chatJid)
                 .onSuccess { count ->
-                    showToast("Sent manual Read receipts ($count msgs)")
+                    showToast(appString(R.string.main_view_model_sent_manual_read_receipts_msgs, count))
                 }
         }
     }
@@ -1782,7 +1788,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun markAudioPlayedExplicitly(msg: MessageEntity) {
         viewModelScope.launch {
             WaRealtimeService.sendManualPlayedReceipt(appContext, msg)
-                .onSuccess { showToast("Sent manual Played receipt") }
+                .onSuccess { showToast(appString(R.string.main_view_model_sent_manual_played_receipt)) }
         }
     }
 
@@ -1816,7 +1822,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-            showToast("Removed from message history")
+            showToast(appString(R.string.main_view_model_removed_from_message_history))
         }
     }
 
@@ -1845,7 +1851,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     runCatching { File(path).delete() }
                 }
             }
-            showToast("Message history cleared")
+            showToast(appString(R.string.main_view_model_message_history_cleared))
         }
     }
 
@@ -1869,7 +1875,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         val copied = EagerMediaVault.copyUriToCacheFile(appContext, uri, ext)
         if (copied == null) {
-            showToast("Unable to read selected file")
+            showToast(appString(R.string.main_view_model_unable_to_read_selected_file))
             return null
         }
         var stagedMime = resolvedMime
@@ -1997,7 +2003,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         ).onSuccess {
             ok = true
         }.onFailure { err ->
-            showToast(err.message ?: "Media send failed")
+            showToast(err.message ?: appString(R.string.main_view_model_media_send_failed))
         }
         return ok
     }
@@ -2094,7 +2100,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun sendSticker(chatJid: String, stickerFile: File, allowUnsavedColdStart: Boolean = false) {
         viewModelScope.launch {
             if (!stickerFile.exists() || stickerFile.length() == 0L) {
-                showToast("Sticker file not found")
+                showToast(appString(R.string.main_view_model_sticker_file_not_found))
                 return@launch
             }
             WaRealtimeService.sendMediaMessage(
@@ -2108,7 +2114,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 durationSec = 0,
                 allowUnsavedColdStart = allowUnsavedColdStart
             ).onFailure { err ->
-                showToast(err.message ?: "Failed to send sticker")
+                showToast(err.message ?: appString(R.string.main_view_model_failed_to_send_sticker))
             }
         }
     }
@@ -2123,7 +2129,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) {
         viewModelScope.launch {
             if (!gifMp4File.exists() || gifMp4File.length() == 0L) {
-                showToast("GIF file not found")
+                showToast(appString(R.string.main_view_model_gif_file_not_found))
                 return@launch
             }
             // GIF clips that are HEVC or otherwise unsupported go through the same conversion.
@@ -2141,7 +2147,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 durationSec = durationSec,
                 allowUnsavedColdStart = allowUnsavedColdStart
             ).onFailure { err ->
-                showToast(err.message ?: "Failed to send GIF")
+                showToast(err.message ?: appString(R.string.main_view_model_failed_to_send_gif))
             }
         }
     }
@@ -2195,7 +2201,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 quoted = quoted,
                 allowUnsavedColdStart = allowUnsavedColdStart
             ).onFailure { err ->
-                showToast(err.message ?: "Failed to send location")
+                showToast(err.message ?: appString(R.string.main_view_model_failed_to_send_location))
             }
         }
     }
@@ -2224,7 +2230,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val opusRec = activeOpusRecorder
         val rec = activeRecorder
         if (!resolveVoicePauseSupported(Build.VERSION.SDK_INT, opusRec != null)) {
-            showToast("Pause requires Android 7 or newer")
+            showToast(appString(R.string.main_view_model_pause_requires_android_7_or_newer))
             return
         }
         val now = System.currentTimeMillis()
@@ -2268,7 +2274,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun startVoiceRecording(hasRecordPermission: Boolean) {
         if (!hasRecordPermission) {
-            showToast("Microphone permission required to record voice notes")
+            showToast(appString(R.string.chat_microphone_permission_required_to_record_voice))
             return
         }
         val mediaDir = EagerMediaVault.mediaDir(appContext)
@@ -2339,7 +2345,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             activeOpusRecorder = null
             activeRecordingFile = null
             _isRecordingVoice.value = false
-            showToast("Unable to access microphone to record audio")
+            showToast(appString(R.string.main_view_model_unable_to_access_microphone_to_record))
             return
         }
 
@@ -2401,8 +2407,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (!stopSucceeded || elapsedMs < 600L || file == null || !file.exists() || file.length() <= 1024L) {
             runCatching { file?.delete() }
             showToast(
-                if (elapsedMs < 600L) "Hold longer to record a voice message"
-                else "Voice recording failed — please try again"
+                if (elapsedMs < 600L) appString(R.string.main_view_model_hold_longer_to_record_a_voice)
+                else appString(R.string.main_view_model_voice_recording_failed_please_try_again)
             )
             return
         }
@@ -2417,7 +2423,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (validatedDurationSec <= 0) {
                 runCatching { file.delete() }
-                showToast("Recorded voice file was unreadable — please try again")
+                showToast(appString(R.string.main_view_model_recorded_voice_file_was_unreadable_please))
                 return@launch
             }
 
@@ -2436,14 +2442,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 allowUnsavedColdStart = allowUnsavedColdStart,
                 quoted = quoted
             ).onFailure { err ->
-                showToast(err.message ?: "Voice send failed")
+                showToast(err.message ?: appString(R.string.main_view_model_voice_send_failed))
             }
         }
     }
 
     fun exportMediaToGallery(localPath: String?, displayName: String, mimeType: String) {
         if (localPath.isNullOrBlank()) {
-            showToast("No decrypted file on disk for this item")
+            showToast(appString(R.string.main_view_model_no_decrypted_file_on_disk_for))
             return
         }
         viewModelScope.launch {
@@ -2451,10 +2457,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val isGalleryMedia = resolvedMime.startsWith("image/") || resolvedMime.startsWith("video/")
             EagerMediaVault.exportToGallery(appContext, File(localPath), displayName, resolvedMime)
                 .onSuccess {
-                    val where = if (isGalleryMedia) "Gallery" else "Downloads/Wupp"
-                    showToast("Saved to $where ($displayName)")
+                    val where = if (isGalleryMedia) appString(R.string.chat_gallery) else "Downloads/Wupp"
+                    showToast(appString(R.string.main_view_model_saved_to, where, displayName))
                 }
-                .onFailure { showToast("Export failed: ${it.message}") }
+                .onFailure { showToast(appString(R.string.main_view_model_export_failed, it.message)) }
         }
     }
 
@@ -2481,7 +2487,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WaRealtimeService.verifyBulkNumbers(phonesCsv)
                 .onSuccess { _bulkVerifyOutput.value = it }
-                .onFailure { _bulkVerifyOutput.value = "Error: ${it.message}" }
+                .onFailure { _bulkVerifyOutput.value = appString(R.string.main_view_model_error, it.message) }
         }
     }
 
@@ -2490,7 +2496,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val result = WuppUpdater.checkForUpdates(appContext, silent = silent)
             if (!silent) {
                 when (result) {
-                    is UpdateUiState.UpToDate -> showToast("You're on the latest Wupp (v${result.currentVersion})")
+                    is UpdateUiState.UpToDate -> showToast(appString(R.string.main_view_model_you_re_on_the_latest_wupp, result.currentVersion))
                     is UpdateUiState.Error -> showToast(result.message)
                     else -> Unit
                 }
@@ -2512,23 +2518,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch {
             WuppUpdater.downloadToDevice(appContext, release, existingApkPath)
                 .onSuccess { savedRelPath ->
-                    showToast("Saved APK to $savedRelPath")
+                    showToast(appString(R.string.main_view_model_saved_apk_to, savedRelPath))
                 }
                 .onFailure { err ->
-                    showToast(err.message ?: "Unable to save APK to Downloads")
+                    showToast(err.message ?: appString(R.string.main_view_model_unable_to_save_apk_to_downloads))
                 }
         }
     }
 
     fun installDownloadedApk(apkFile: File) {
         WuppUpdater.installApk(appContext, apkFile).onFailure { err ->
-            showToast(err.message ?: "Unable to launch APK installer")
+            showToast(err.message ?: appString(R.string.main_view_model_unable_to_launch_apk_installer))
         }
     }
 
     fun installExternalApkFallback(apkFile: File) {
         WuppUpdater.installViaExternalChooser(appContext, apkFile).onFailure { err ->
-            showToast(err.message ?: "Unable to open external APK installer")
+            showToast(err.message ?: appString(R.string.main_view_model_unable_to_open_external_apk_installer))
         }
     }
 
@@ -2563,8 +2569,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _participantMeta.value = emptyMap()
                 showToast(
-                    if (restored > 0) "Local contact fallback disabled · restored $restored name(s)"
-                    else "Local contact fallback disabled"
+                    if (restored > 0) appString(R.string.main_view_model_local_contact_fallback_disabled_restored_name, restored)
+                    else appString(R.string.main_view_model_local_contact_fallback_disabled)
                 )
             } else {
                 val updated = DeviceContactFallbackResolver.backfillMissingContactNames(
@@ -2574,8 +2580,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _participantMeta.value = emptyMap()
                 showToast(
-                    if (updated > 0) "Synced $updated contact name(s) from phonebook"
-                    else "Local contact fallback enabled"
+                    if (updated > 0) appString(R.string.main_view_model_synced_contact_name_s_from_phonebook, updated)
+                    else appString(R.string.main_view_model_local_contact_fallback_enabled)
                 )
             }
         }
@@ -2592,8 +2598,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _participantMeta.value = emptyMap()
                 showToast(
-                    if (updated > 0) "Showing phonebook names ($updated updated)"
-                    else "Phonebook names prioritized over server names"
+                    if (updated > 0) appString(R.string.main_view_model_showing_phonebook_names_updated, updated)
+                    else appString(R.string.main_view_model_phonebook_names_prioritized_over_server_names)
                 )
             } else {
                 val restored = DeviceContactFallbackResolver.restoreServerNames(
@@ -2603,8 +2609,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 )
                 _participantMeta.value = emptyMap()
                 showToast(
-                    if (restored > 0) "Restored $restored server contact name(s)"
-                    else "Server contact names prioritized"
+                    if (restored > 0) appString(R.string.main_view_model_restored_server_contact_name_s, restored)
+                    else appString(R.string.main_view_model_server_contact_names_prioritized)
                 )
             }
         }
@@ -2613,7 +2619,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     fun syncDeviceContactFallbacks(forceRefresh: Boolean = true, notifyUser: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             if (!DeviceContactFallbackResolver.isFallbackEnabled()) {
-                if (notifyUser) showToast("Local contact fallback is turned off")
+                if (notifyUser) showToast(appString(R.string.main_view_model_local_contact_fallback_is_turned_off))
                 return@launch
             }
             val updated = DeviceContactFallbackResolver.backfillMissingContactNames(
@@ -2635,11 +2641,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
             if (notifyUser) {
                 val msg = if (updated > 0) {
-                    "Synced $updated contact name(s) from phonebook"
+                    appString(R.string.main_view_model_synced_contact_name_s_from_phonebook, updated)
                 } else if (DeviceContactFallbackResolver.isPreferPhonebookEnabled()) {
-                    "Phonebook contacts up to date"
+                    appString(R.string.main_view_model_phonebook_contacts_up_to_date)
                 } else {
-                    "Device contact fallback active · server names prioritized"
+                    appString(R.string.main_view_model_device_contact_fallback_active_server_names)
                 }
                 showToast(msg)
             }
@@ -2840,12 +2846,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun fetchOwnProfile() = WaRealtimeService.fetchOwnProfile()
 
     suspend fun saveOwnPushName(name: String) = WaRealtimeService.updateOwnPushName(name)
-        .onSuccess { showToast("Display name updated") }
-        .onFailure { showToast(it.message ?: "Failed to update display name") }
+        .onSuccess { showToast(appString(R.string.main_view_model_display_name_updated)) }
+        .onFailure { showToast(it.message ?: appString(R.string.main_view_model_failed_to_update_display_name)) }
 
     suspend fun saveOwnAbout(about: String) = WaRealtimeService.updateOwnAbout(about)
-        .onSuccess { showToast("About updated") }
-        .onFailure { showToast(it.message ?: "Failed to update About") }
+        .onSuccess { showToast(appString(R.string.main_view_model_about_updated)) }
+        .onFailure { showToast(it.message ?: appString(R.string.main_view_model_failed_to_update_about)) }
 
     suspend fun fetchAccountPrivacy() = WaRealtimeService.fetchAccountPrivacySettings()
 
@@ -2865,19 +2871,19 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     }
                 }
             }
-            .onFailure { showToast(it.message ?: "Failed to update privacy setting") }
+            .onFailure { showToast(it.message ?: appString(R.string.main_view_model_failed_to_update_privacy_setting)) }
 
     suspend fun setDefaultDisappearingTimer(seconds: Int) =
         WaRealtimeService.setDefaultDisappearingTimerSec(seconds)
-            .onSuccess { showToast("Default timer updated") }
-            .onFailure { showToast(it.message ?: "Failed to update timer") }
+            .onSuccess { showToast(appString(R.string.main_view_model_default_timer_updated)) }
+            .onFailure { showToast(it.message ?: appString(R.string.main_view_model_failed_to_update_timer)) }
 
     suspend fun fetchBlockedContacts() = WaRealtimeService.fetchBlockedContacts()
 
     suspend fun setContactBlocked(jid: String, blocked: Boolean) =
         WaRealtimeService.setContactBlocked(jid, blocked)
-            .onSuccess { showToast(if (blocked) "Contact blocked" else "Contact unblocked") }
-            .onFailure { showToast(it.message ?: "Blocklist update failed") }
+            .onSuccess { showToast(if (blocked) appString(R.string.main_view_model_contact_blocked) else appString(R.string.main_view_model_contact_unblocked)) }
+            .onFailure { showToast(it.message ?: appString(R.string.main_view_model_blocklist_update_failed)) }
 
     suspend fun loadStorageStats() = kotlinx.coroutines.withContext(Dispatchers.IO) {
         WaRealtimeService.computeStorageStats(appContext)

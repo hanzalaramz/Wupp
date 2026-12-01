@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.widget.Toast
@@ -198,9 +200,9 @@ internal fun partitionOwnAndContactStatuses(
 internal fun resolveStatusQuoteFallback(status: StatusEntity): String {
     return status.caption.ifBlank {
         when (status.msgType.uppercase()) {
-            "VIDEO" -> "📹 Video status"
-            "IMAGE" -> "📷 Photo status"
-            "AUDIO" -> "🎵 Voice status"
+            "VIDEO" -> appString(R.string.full_screen_status_viewer_video_status)
+            "IMAGE" -> appString(R.string.full_screen_status_viewer_photo_status)
+            "AUDIO" -> appString(R.string.full_screen_status_viewer_voice_status)
             else -> "Status"
         }
     }
@@ -592,7 +594,7 @@ private fun StatusGroupPage(
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
-                        text = current.caption.ifBlank { "Status update" },
+                        text = current.caption.ifBlank { appString(R.string.full_screen_status_viewer_status_update) },
                         color = Color.White,
                         fontSize = WuppTextSize.HeadlineLarge,
                         lineHeight = 32.sp,
@@ -657,7 +659,7 @@ private fun StatusGroupPage(
                 IconButton(onClick = onDismiss) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
-                        contentDescription = "Back",
+                        contentDescription = appString(R.string.full_screen_status_viewer_back),
                         tint = Color.White
                     )
                 }
@@ -724,19 +726,19 @@ private fun StatusGroupPage(
                                     markedViewedLocally = true
                                     onStatusViewed(current)
                                 } else {
-                                    Toast.makeText(context, "Already marked as viewed", Toast.LENGTH_SHORT).show()
+                                    Toast.makeText(context, appString(R.string.full_screen_status_viewer_already_marked_as_viewed), Toast.LENGTH_SHORT).show()
                                 }
                             }
                             .padding(horizontal = 10.dp, vertical = 6.dp)
                     ) {
                         Icon(
                             imageVector = if (markedViewedLocally) Icons.Rounded.DoneAll else Icons.Rounded.Visibility,
-                            contentDescription = if (markedViewedLocally) "Viewed" else "Mark as viewed",
+                            contentDescription = if (markedViewedLocally) appString(R.string.full_screen_status_viewer_viewed) else appString(R.string.ui_full_screen_status_viewer_mark_as_viewed),
                             tint = if (markedViewedLocally) Color(0xFF2BC46D) else Color.White,
                             modifier = Modifier.size(16.dp)
                         )
                         Text(
-                            text = if (markedViewedLocally) "Viewed" else "Mark viewed",
+                            text = if (markedViewedLocally) appString(R.string.full_screen_status_viewer_viewed) else appString(R.string.full_screen_status_viewer_mark_viewed),
                             color = if (markedViewedLocally) Color(0xFF2BC46D) else Color.White,
                             fontSize = WuppTextSize.Label,
                             fontWeight = FontWeight.Medium,
@@ -749,7 +751,7 @@ private fun StatusGroupPage(
                     IconButton(onClick = { showOverflow = true }) {
                         Icon(
                             imageVector = Icons.Rounded.MoreVert,
-                            contentDescription = "More",
+                            contentDescription = appString(R.string.full_screen_status_viewer_more),
                             tint = Color.White
                         )
                     }
@@ -917,7 +919,7 @@ private fun StatusGroupPage(
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.Close,
-                                contentDescription = "Cancel reply",
+                                contentDescription = appString(R.string.full_screen_status_viewer_cancel_reply),
                                 tint = Color.White,
                                 modifier = Modifier.size(20.dp)
                             )
@@ -942,7 +944,7 @@ private fun StatusGroupPage(
                                 Box(contentAlignment = Alignment.CenterStart) {
                                     if (replyText.isEmpty()) {
                                         Text(
-                                            text = "Reply to ${group.senderName.ifBlank { "status" }}...",
+                                            text = appString(R.string.full_screen_status_viewer_reply_to, group.senderName.ifBlank { appString(R.string.full_screen_status_viewer_status_lower) }),
                                             color = Color(0xFF8A979F),
                                             fontSize = WuppTextSize.BodyLarge
                                         )
@@ -976,7 +978,7 @@ private fun StatusGroupPage(
                         ) {
                             Icon(
                                 imageVector = Icons.AutoMirrored.Rounded.Send,
-                                contentDescription = "Send status reply",
+                                contentDescription = appString(R.string.full_screen_status_viewer_send_status_reply),
                                 tint = if (replyText.isNotBlank()) Color(0xFF0C1317) else Color(0xFF8A979F),
                                 modifier = Modifier.size(20.dp)
                             )
@@ -1014,7 +1016,7 @@ private fun StatusGroupPage(
                                     .background(Color(0xFF212A30).copy(alpha = 0.92f))
                                     .clickable {
                                         onSendReaction?.invoke(current, emoji)
-                                        Toast.makeText(context, "Reacted $emoji to status", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, appString(R.string.full_screen_status_viewer_reacted_to_status_2, emoji), Toast.LENGTH_SHORT).show()
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1031,14 +1033,14 @@ private fun StatusGroupPage(
                                     val emoji = if (liked) "❤️" else ""
                                     onSendReaction?.invoke(current, emoji)
                                     if (liked) {
-                                        Toast.makeText(context, "Reacted ❤️ to status", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, appString(R.string.full_screen_status_viewer_reacted_to_status), Toast.LENGTH_SHORT).show()
                                     }
                                 },
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
                                 imageVector = if (liked) Icons.Rounded.Favorite else Icons.Rounded.FavoriteBorder,
-                                contentDescription = "Like status",
+                                contentDescription = appString(R.string.full_screen_status_viewer_like_status),
                                 tint = if (liked) Color(0xFFFF4D6D) else Color.White,
                                 modifier = Modifier.size(22.dp)
                             )
@@ -1107,10 +1109,10 @@ private fun formatStatusRelativeTime(
     val diffMin = ((System.currentTimeMillis() - epochMs) / 60_000L).coerceAtLeast(0L)
     val timePat = if (use24Hour) "HH:mm" else "h:mm a"
     return when {
-        diffMin < 1L -> "Just now"
-        diffMin == 1L -> "1 minute ago"
-        diffMin < 60L -> "$diffMin minutes ago"
-        diffMin < 24 * 60L -> "Today, " + SimpleDateFormat(timePat, Locale.getDefault()).format(Date(epochMs))
+        diffMin < 1L -> appString(R.string.full_screen_status_viewer_just_now)
+        diffMin == 1L -> appString(R.string.full_screen_status_viewer_1_minute_ago)
+        diffMin < 60L -> appString(R.string.full_screen_status_viewer_minutes_ago, diffMin)
+        diffMin < 24 * 60L -> appString(R.string.full_screen_status_viewer_today) + SimpleDateFormat(timePat, Locale.getDefault()).format(Date(epochMs))
         else -> SimpleDateFormat("MMM d, $timePat", Locale.getDefault()).format(Date(epochMs))
     }
 }

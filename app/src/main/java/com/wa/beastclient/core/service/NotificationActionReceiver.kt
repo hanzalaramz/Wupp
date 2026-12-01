@@ -1,5 +1,9 @@
 package com.wa.beastclient.core.service
 
+import com.wa.beastclient.R
+
+import com.wa.beastclient.core.i18n.appString
+
 import android.app.NotificationManager
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -109,9 +113,9 @@ class NotificationActionReceiver : BroadcastReceiver() {
             } catch (err: Exception) {
                 runCatching { WaRealtimeService.refreshMessageNotificationAfterAction(appCtx, chatJid) }
                 val message = when {
-                    replySent -> "Reply sent, but the notification couldn't be updated"
-                    action == ACTION_INLINE_REPLY -> err.message?.takeIf { it.isNotBlank() } ?: "Unable to send reply"
-                    else -> "Unable to mark as read"
+                    replySent -> appString(R.string.notification_action_receiver_reply_sent_but_the_notification_couldn)
+                    action == ACTION_INLINE_REPLY -> err.message?.takeIf { it.isNotBlank() } ?: appString(R.string.notification_action_receiver_unable_to_send_reply)
+                    else -> appString(R.string.notification_action_receiver_unable_to_mark_as_read)
                 }
                 withContext(Dispatchers.Main) {
                     Toast.makeText(appCtx, message, Toast.LENGTH_LONG).show()

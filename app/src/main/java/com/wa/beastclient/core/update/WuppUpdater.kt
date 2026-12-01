@@ -1,5 +1,7 @@
 package com.wa.beastclient.core.update
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.Manifest
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -286,7 +288,7 @@ object WuppUpdater {
                 },
                 onFailure = { err ->
                     val errorState = UpdateUiState.Error(
-                        message = err.message ?: "Unable to check GitHub releases",
+                        message = err.message ?: appString(R.string.wupp_updater_unable_to_check_github_releases),
                         silent = silent
                     )
                     _state.value = errorState
@@ -325,7 +327,7 @@ object WuppUpdater {
         val downloadUrl = release.apkDownloadUrl
         if (downloadUrl.isNullOrBlank()) {
             _state.value = UpdateUiState.Error(
-                message = "No APK asset attached to ${release.tagName}. Open the release page in your browser to download.",
+                message = appString(R.string.wupp_updater_no_apk_asset_attached_to_open, release.tagName),
                 silent = false,
                 release = release
             )
@@ -369,7 +371,7 @@ object WuppUpdater {
                             .use { response ->
                                 val code = response.code
                                 if (!response.isSuccessful) {
-                                    throw IllegalStateException("Download error (HTTP $code)")
+                                    throw IllegalStateException(appString(R.string.wupp_updater_download_error_http, code))
                                 }
                                 val body = response.body
                                 val total = body.contentLength().takeIf { it > 0L } ?: release.apkSizeBytes
@@ -401,7 +403,7 @@ object WuppUpdater {
                             }
 
                         if (!tmpFile.exists() || tmpFile.length() < 100_000L) {
-                            throw IllegalStateException("Downloaded APK is incomplete")
+                            throw IllegalStateException(appString(R.string.wupp_updater_downloaded_apk_is_incomplete))
                         }
                         if (outFile.exists()) outFile.delete()
                         if (!tmpFile.renameTo(outFile)) {
@@ -416,7 +418,7 @@ object WuppUpdater {
                         if (attempt < 2) delay(900L)
                     }
                 }
-                downloadedFile ?: throw (lastErr ?: IllegalStateException("APK download failed"))
+                downloadedFile ?: throw (lastErr ?: IllegalStateException(appString(R.string.wupp_updater_apk_download_failed)))
             }
         }
 
@@ -428,7 +430,7 @@ object WuppUpdater {
                 if (installAfterDownload) {
                     installApk(appCtx, apkFile).onFailure { err ->
                         _state.value = UpdateUiState.Error(
-                            message = err.message ?: "Unable to start update installer",
+                            message = err.message ?: appString(R.string.wupp_updater_unable_to_start_update_installer),
                             silent = false,
                             release = release,
                             apkPath = apkFile.absolutePath
@@ -438,7 +440,7 @@ object WuppUpdater {
             },
             onFailure = { err ->
                 _state.value = UpdateUiState.Error(
-                    message = err.message ?: "Download error — tap Retry or Open the web.",
+                    message = err.message ?: appString(R.string.wupp_updater_download_error_tap_retry_or_open),
                     silent = false,
                     release = release
                 )
@@ -469,7 +471,7 @@ object WuppUpdater {
             when (val cur = _state.value) {
                 is UpdateUiState.ReadyToInstall -> File(cur.apkPath)
                 is UpdateUiState.Error -> return Result.failure(IllegalStateException(cur.message))
-                else -> return Result.failure(IllegalStateException("APK download did not complete"))
+                else -> return Result.failure(IllegalStateException(appString(R.string.wupp_updater_apk_download_did_not_complete)))
             }
         }
 
@@ -486,7 +488,7 @@ object WuppUpdater {
     ): Result<String> = withContext(Dispatchers.IO) {
         runCatching {
             if (!sourceApk.exists() || sourceApk.length() <= 0L) {
-                throw IllegalStateException("Downloaded APK file is missing")
+                throw IllegalStateException(appString(R.string.wupp_updater_downloaded_apk_file_is_missing))
             }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val resolver = context.contentResolver
@@ -497,12 +499,12 @@ object WuppUpdater {
                     put(MediaStore.Downloads.IS_PENDING, 1)
                 }
                 val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-                    ?: throw IllegalStateException("Could not create file in Downloads")
+                    ?: throw IllegalStateException(appString(R.string.wupp_updater_could_not_create_file_in_downloads))
                 try {
                     resolver.openOutputStream(uri)?.use { output ->
                         FileInputStream(sourceApk).use { input -> input.copyTo(output) }
                         output.flush()
-                    } ?: throw IllegalStateException("Could not open Downloads output stream")
+                    } ?: throw IllegalStateException(appString(R.string.wupp_updater_could_not_open_downloads_output_stream))
                     values.clear()
                     values.put(MediaStore.Downloads.IS_PENDING, 0)
                     resolver.update(uri, values, null, null)
@@ -525,7 +527,7 @@ object WuppUpdater {
     fun installApk(context: Context, apkFile: File): Result<Unit> = runCatching {
         val appCtx = context.applicationContext
         if (!apkFile.exists()) {
-            throw IllegalStateException("APK file not found: ${apkFile.name}")
+            throw IllegalStateException(appString(R.string.wupp_updater_apk_file_not_found, apkFile.name))
         }
         val cur = _state.value
         val curRel = when (cur) {
@@ -546,7 +548,7 @@ object WuppUpdater {
                 addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
             }
             appCtx.startActivity(permissionIntent)
-            throw IllegalStateException("Allow \"Install unknown apps\" for Wupp, then tap Install now again.")
+            throw IllegalStateException(appString(R.string.wupp_updater_allow_install_unknown_apps_for_wupp))
         }
 
         val installer = appCtx.packageManager.packageInstaller
@@ -582,7 +584,7 @@ object WuppUpdater {
     fun installViaExternalChooser(context: Context, apkFile: File): Result<Unit> = runCatching {
         val appCtx = context.applicationContext
         if (!apkFile.exists()) {
-            throw IllegalStateException("APK file not found: ${apkFile.name}")
+            throw IllegalStateException(appString(R.string.wupp_updater_apk_file_not_found, apkFile.name))
         }
         val apkUri = FileProvider.getUriForFile(
             appCtx,
@@ -601,7 +603,7 @@ object WuppUpdater {
         includePreReleases: Boolean
     ): Result<AppReleaseInfo?> = runCatching {
         if (!repoSlug.contains("/")) {
-            throw IllegalStateException("Invalid GitHub repository: $repoSlug")
+            throw IllegalStateException(appString(R.string.wupp_updater_invalid_github_repository, repoSlug))
         }
         if (includePreReleases) {
             return@runCatching fetchLatestFromReleasesList(repoSlug, includePreReleases = true)
@@ -630,7 +632,7 @@ object WuppUpdater {
                         val errText = resp.body.string()
                         val apiMsg = runCatching { JSONObject(errText).optString("message") }.getOrDefault("")
                         throw IllegalStateException(
-                            if (apiMsg.isNotBlank()) "GitHub API ($code): $apiMsg" else "GitHub API returned HTTP $code"
+                            if (apiMsg.isNotBlank()) appString(R.string.wupp_updater_github_api, code, apiMsg) else appString(R.string.wupp_updater_github_api_returned_http, code)
                         )
                     }
                 }
@@ -657,7 +659,7 @@ object WuppUpdater {
                     val errText = resp.body.string()
                     val apiMsg = runCatching { JSONObject(errText).optString("message") }.getOrDefault("")
                     throw IllegalStateException(
-                        if (apiMsg.isNotBlank()) "GitHub API ($code): $apiMsg" else "GitHub API returned HTTP $code"
+                        if (apiMsg.isNotBlank()) appString(R.string.wupp_updater_github_api, code, apiMsg) else appString(R.string.wupp_updater_github_api_returned_http, code)
                     )
                 }
                 val body = resp.body.string()
@@ -747,10 +749,10 @@ object WuppUpdater {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val channel = NotificationChannel(
                 UPDATE_CHANNEL_ID,
-                "Wupp Updates",
+                appString(R.string.wupp_updater_wupp_updates),
                 NotificationManager.IMPORTANCE_DEFAULT
             ).apply {
-                description = "Notifies when a new Wupp release is published on GitHub"
+                description = appString(R.string.wupp_updater_notifies_when_a_new_wupp_release)
             }
             nm.createNotificationChannel(channel)
         }
@@ -766,8 +768,8 @@ object WuppUpdater {
         )
         val notification = NotificationCompat.Builder(context, UPDATE_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_stat_wupp)
-            .setContentTitle("Wupp ${release.tagName}${if (release.isPreRelease) " (Pre-release)" else ""} available")
-            .setContentText("Tap to review changelog and download the update.")
+            .setContentTitle(if (release.isPreRelease) appString(R.string.wupp_updater_prerelease_available, release.tagName) else appString(R.string.wupp_updater_release_available, release.tagName))
+            .setContentText(appString(R.string.wupp_updater_tap_to_review_changelog_and_download))
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
             .build()

@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import android.net.Uri
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -127,14 +129,14 @@ fun ThemeSelectorGrid(
 
     val bubbleSwatches = remember {
         listOf(
-            0L to "Theme",
-            0xFF0E5A4AL to "Emerald",
-            0xFF1E3A8AL to "Indigo",
-            0xFF6B21A8L to "Plum",
-            0xFF831843L to "Rose",
-            0xFF78350FL to "Bronze",
-            0xFF15222BL to "Slate",
-            0xFF0A0A0AL to "Pitch"
+            0L to appString(R.string.theme_picker_theme),
+            0xFF0E5A4AL to appString(R.string.theme_picker_emerald),
+            0xFF1E3A8AL to appString(R.string.theme_picker_indigo),
+            0xFF6B21A8L to appString(R.string.theme_picker_plum),
+            0xFF831843L to appString(R.string.theme_picker_rose),
+            0xFF78350FL to appString(R.string.theme_picker_bronze),
+            0xFF15222BL to appString(R.string.theme_picker_slate),
+            0xFF0A0A0AL to appString(R.string.theme_picker_pitch)
         )
     }
 
@@ -188,9 +190,9 @@ fun ThemeSelectorGrid(
                     )
                     Text(
                         text = if (dynamicSupported) {
-                            "Syncs backgrounds, buttons, bubbles & accents with phone wallpaper"
+                            appString(R.string.theme_picker_syncs_backgrounds_buttons_bubbles_amp_accents)
                         } else {
-                            "Requires Android 12 or newer"
+                            appString(R.string.theme_picker_requires_android_12_or_newer)
                         },
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Label
@@ -251,9 +253,9 @@ fun ThemeSelectorGrid(
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
                     text = if (dynamicMaterialYou && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        "Accent Color · Material You Dynamic (active)"
+                        appString(R.string.theme_picker_accent_color_material_you_dynamic_active)
                     } else {
-                        "Accent Color · ${selectedAccent.label}"
+                        appString(R.string.theme_picker_accent_color, selectedAccent.label)
                     },
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Label,
@@ -428,7 +430,7 @@ fun ThemeSelectorGrid(
         if (onSelectFontStyle != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
-                    text = "Typography · ${selectedFontStyle.label}",
+                    text = appString(R.string.theme_picker_typography, selectedFontStyle.label),
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Label,
                     fontWeight = FontWeight.Medium
@@ -469,7 +471,7 @@ fun ThemeSelectorGrid(
                         ) {
                             Icon(Icons.Rounded.TextFields, null, modifier = Modifier.size(14.dp))
                             Spacer(Modifier.width(4.dp))
-                            Text(if (hasImportedFont) "Replace .ttf" else "Import .ttf/.otf", fontSize = WuppTextSize.Label)
+                            Text(if (hasImportedFont) appString(R.string.theme_picker_replace_ttf) else appString(R.string.theme_picker_import_ttf_otf), fontSize = WuppTextSize.Label)
                         }
                     }
                 }
@@ -754,7 +756,7 @@ private fun ThemePreviewCard(
                 if (selected) {
                     Icon(
                         imageVector = Icons.Rounded.CheckCircle,
-                        contentDescription = "Selected",
+                        contentDescription = appString(R.string.home_appearance_selected),
                         tint = appColors.brightGreen,
                         modifier = Modifier.size(16.dp)
                     )
@@ -846,7 +848,7 @@ fun WallpaperPickerDialog(
         containerColor = colors.elevatedBar,
         title = {
             Text(
-                text = if (supportsPerChat && editThisChat) "Wallpaper for $chatTitle" else "Chat Wallpaper",
+                text = if (supportsPerChat && editThisChat) appString(R.string.theme_picker_wallpaper_for, chatTitle) else appString(R.string.theme_picker_chat_wallpaper),
                 color = colors.textPrimary,
                 fontWeight = FontWeight.SemiBold,
                 fontSize = WuppTextSize.TitleLarge,
@@ -865,7 +867,7 @@ fun WallpaperPickerDialog(
                             .padding(3.dp),
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        val scopeOptions = listOf(true to "This chat", false to "All chats")
+                        val scopeOptions = listOf(true to appString(R.string.theme_picker_this_chat), false to appString(R.string.ui_scheduled_messages_all_chats))
                         scopeOptions.forEach { (isThisChat, label) ->
                             val selected = editThisChat == isThisChat
                             Box(
@@ -888,7 +890,7 @@ fun WallpaperPickerDialog(
                     }
                     if (editThisChat && !hasChatOverride) {
                         Text(
-                            text = "Currently using global wallpaper (${describeChatWallpaper(currentUri)}). Pick a photo or preset to customize only this chat.",
+                            text = appString(R.string.theme_picker_currently_using_global_wallpaper_pick_a, describeChatWallpaper(currentUri)),
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.Label,
                             lineHeight = 15.sp
@@ -942,7 +944,7 @@ fun WallpaperPickerDialog(
                                 color = colors.incomingBubble
                             ) {
                                 Text(
-                                    text = if (supportsPerChat && editThisChat) "Custom background for $chatTitle" else "Custom background preview",
+                                    text = if (supportsPerChat && editThisChat) appString(R.string.theme_picker_custom_background_for, chatTitle) else appString(R.string.theme_picker_custom_background_preview),
                                     color = colors.textPrimary,
                                     fontSize = WuppTextSize.Label,
                                     maxLines = 1,
@@ -960,7 +962,7 @@ fun WallpaperPickerDialog(
                                 ) {
                                     Text(
                                         text = if (supportsPerChat && editThisChat && !hasChatOverride) {
-                                            "Global: ${describeChatWallpaper(activeUri)}"
+                                            appString(R.string.theme_picker_global, describeChatWallpaper(activeUri))
                                         } else {
                                             describeChatWallpaper(activeUri)
                                         },
@@ -1018,7 +1020,7 @@ fun WallpaperPickerDialog(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = if (supportsPerChat && editThisChat) "Use global" else "Default",
+                            text = if (supportsPerChat && editThisChat) appString(R.string.theme_picker_use_global) else appString(R.string.theme_picker_default),
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.BodySmall
                         )
@@ -1067,7 +1069,7 @@ fun WallpaperPickerDialog(
                                     if (isSelected) {
                                         Icon(
                                             imageVector = Icons.Rounded.CheckCircle,
-                                            contentDescription = "Selected",
+                                            contentDescription = appString(R.string.home_appearance_selected),
                                             tint = colors.brightGreen,
                                             modifier = Modifier.size(18.dp)
                                         )
@@ -1129,7 +1131,7 @@ fun WallpaperPickerDialog(
                             )
                         )
                         Text(
-                            text = "Overlay dimness (${(activeDim * 100).toInt()}%)",
+                            text = appString(R.string.theme_picker_overlay_dimness, (activeDim * 100).toInt()),
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.Label
                         )

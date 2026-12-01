@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
+
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
@@ -146,7 +148,7 @@ fun HomeAppearanceSheet(
     val cfg by HomeAppearanceManager.config.collectAsState()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedCategory by remember { mutableIntStateOf(0) }
-    val categories = listOf("Layout", "Colors", "Type", "Rows", "Order", "Nav & +", "Motion")
+    val categories = listOf(appString(R.string.home_appearance_layout), appString(R.string.home_appearance_colors), appString(R.string.home_appearance_type), appString(R.string.home_appearance_rows), appString(R.string.home_appearance_order), appString(R.string.home_appearance_nav_amp), appString(R.string.home_appearance_motion))
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -183,7 +185,7 @@ fun HomeAppearanceSheet(
                             fontWeight = FontWeight.Bold
                         )
                         Text(
-                            text = "${cfg.layoutPreset.label} preset · live preview",
+                            text = appString(R.string.home_appearance_preset_live_preview, cfg.layoutPreset.label),
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.Label
                         )
@@ -430,7 +432,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                     }
                     HomeSectionKind.FILTER_CHIPS -> if (cfg.showFilterChips) {
                         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                            listOf("All" to true, "Unread 3" to false, "Groups" to false).forEach { (lbl, act) ->
+                            listOf(appString(R.string.home_filter_all) to true, appString(R.string.home_appearance_unread_3) to false, appString(R.string.nav_groups) to false).forEach { (lbl, act) ->
                                 Box(
                                     modifier = Modifier
                                         .clip(RoundedCornerShape(WuppRadius.Medium))
@@ -478,7 +480,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
             // Sample Chat Rows
             PreviewSampleRow(
                 name = "Amina Noor",
-                preview = "Draft: Let's meet at 5pm near the park",
+                preview = appString(R.string.home_appearance_draft_let_s_meet_at_5pm),
                 time = "14:22",
                 unread = 2,
                 cfg = cfg,
@@ -491,7 +493,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
             }
             PreviewSampleRow(
                 name = "Design Crew",
-                preview = "Sara: Uploaded the new rounded icons",
+                preview = appString(R.string.home_appearance_sara_uploaded_the_new_rounded_icons),
                 time = "13:40",
                 unread = 0,
                 cfg = cfg,
@@ -517,10 +519,10 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 val navItems = listOf(
-                    Icons.Rounded.ChatBubbleOutline to "Chats",
-                    Icons.Rounded.Explore to "Updates",
-                    Icons.Rounded.Groups to "Groups",
-                    Icons.Rounded.Call to "Calls",
+                    Icons.Rounded.ChatBubbleOutline to appString(R.string.nav_chats),
+                    Icons.Rounded.Explore to appString(R.string.nav_updates),
+                    Icons.Rounded.Groups to appString(R.string.nav_groups),
+                    Icons.Rounded.Call to appString(R.string.nav_calls),
                     Icons.Rounded.Person to "You"
                 )
                 navItems.forEachIndexed { idx, (icon, label) ->
@@ -731,7 +733,7 @@ private fun LayoutPresetControls(cfg: HomeAppearanceConfig) {
             if (selected) {
                 Icon(
                     imageVector = Icons.Rounded.Check,
-                    contentDescription = "Selected",
+                    contentDescription = appString(R.string.home_appearance_selected),
                     tint = accent,
                     modifier = Modifier.size(20.dp)
                 )
@@ -825,8 +827,8 @@ private fun TypographyControls(cfg: HomeAppearanceConfig) {
     )
 
     ToggleRow(
-        title = "Bold unread chat names",
-        subtitle = "Makes unread chats stand out faster",
+        title = appString(R.string.home_appearance_bold_unread_chat_names),
+        subtitle = appString(R.string.home_appearance_makes_unread_chats_stand_out_faster),
         checked = cfg.boldUnreadTitles,
         accent = accent,
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(boldUnreadTitles = checked) } }
@@ -848,7 +850,7 @@ private fun ChatRowControls(cfg: HomeAppearanceConfig) {
 
     Text(stringResource(R.string.ui_home_appearance_avatar_size), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
-        options = listOf(42 to "Small", 48 to "Medium", 54 to "Large"),
+        options = listOf(42 to appString(R.string.whats_app_settings_small), 48 to appString(R.string.whats_app_settings_medium), 54 to appString(R.string.whats_app_settings_large)),
         selected = cfg.avatarSizeDp,
         accent = accent,
         onSelect = { size -> HomeAppearanceManager.update { it.copy(avatarSizeDp = size) } }
@@ -856,15 +858,15 @@ private fun ChatRowControls(cfg: HomeAppearanceConfig) {
 
     Text(stringResource(R.string.ui_home_appearance_preview_lines), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
     ChoiceChipRow(
-        options = listOf(1 to "1 line", 2 to "2 lines"),
+        options = listOf(1 to appString(R.string.home_appearance_1_line), 2 to appString(R.string.home_appearance_2_lines)),
         selected = cfg.previewMaxLines,
         accent = accent,
         onSelect = { lines -> HomeAppearanceManager.update { it.copy(previewMaxLines = lines) } }
     )
 
     ToggleRow(
-        title = "Subtle row dividers",
-        subtitle = "Show thin separators between chats",
+        title = appString(R.string.home_appearance_subtle_row_dividers),
+        subtitle = appString(R.string.home_appearance_show_thin_separators_between_chats),
         checked = cfg.showRowDividers,
         accent = accent,
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(showRowDividers = checked) } }
@@ -904,7 +906,7 @@ private fun SectionOrderControls(cfg: HomeAppearanceConfig) {
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ArrowUpward,
-                        contentDescription = "Move up",
+                        contentDescription = appString(R.string.nav_edit_move_up),
                         tint = if (idx > 0) accent else colors.textSecondary.copy(alpha = 0.35f),
                         modifier = Modifier.size(18.dp)
                     )
@@ -919,7 +921,7 @@ private fun SectionOrderControls(cfg: HomeAppearanceConfig) {
                 ) {
                     Icon(
                         imageVector = Icons.Rounded.ArrowDownward,
-                        contentDescription = "Move down",
+                        contentDescription = appString(R.string.nav_edit_move_down),
                         tint = if (idx < cfg.sectionOrder.lastIndex) accent else colors.textSecondary.copy(alpha = 0.35f),
                         modifier = Modifier.size(18.dp)
                     )
@@ -929,15 +931,15 @@ private fun SectionOrderControls(cfg: HomeAppearanceConfig) {
     }
 
     ToggleRow(
-        title = "Show search bar",
-        subtitle = "Keep inline search visible at the top",
+        title = appString(R.string.home_appearance_show_search_bar),
+        subtitle = appString(R.string.home_appearance_keep_inline_search_visible_at_the),
         checked = cfg.showSearchBar,
         accent = accent,
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(showSearchBar = checked) } }
     )
     ToggleRow(
-        title = "Show filter chips",
-        subtitle = "All, Unread, Favorites, and Groups",
+        title = appString(R.string.home_appearance_show_filter_chips),
+        subtitle = appString(R.string.home_appearance_all_unread_favorites_and_groups),
         checked = cfg.showFilterChips,
         accent = accent,
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(showFilterChips = checked) } }
@@ -958,8 +960,8 @@ private fun NavAndNewChatControls(cfg: HomeAppearanceConfig) {
     )
 
     ToggleRow(
-        title = "Show tab labels",
-        subtitle = "Display text under navigation icons",
+        title = appString(R.string.home_appearance_show_tab_labels),
+        subtitle = appString(R.string.home_appearance_display_text_under_navigation_icons),
         checked = cfg.showNavLabels,
         accent = accent,
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(showNavLabels = checked) } }
@@ -978,8 +980,8 @@ private fun NavAndNewChatControls(cfg: HomeAppearanceConfig) {
 private fun MotionControls(cfg: HomeAppearanceConfig) {
     val accent = cfg.accentStyle.resolve(LocalWaColors.current.isDark)
     ToggleRow(
-        title = "Reduced motion",
-        subtitle = "Minimize tab, badge, and row transitions (also follows Android system setting)",
+        title = appString(R.string.home_appearance_reduced_motion),
+        subtitle = appString(R.string.home_appearance_minimize_tab_badge_and_row_transitions),
         checked = cfg.reducedMotion,
         accent = accent,
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(reducedMotion = checked) } }
