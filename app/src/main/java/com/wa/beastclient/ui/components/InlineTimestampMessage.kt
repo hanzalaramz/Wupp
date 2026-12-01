@@ -159,6 +159,16 @@ fun InlineTimestampMessage(
             )
         }
 
+        if (msg.linkUrl.isNotBlank() && (msg.linkTitle.isNotBlank() || msg.linkDescription.isNotBlank())) {
+            LinkPreviewCard(
+                url = msg.linkUrl,
+                title = msg.linkTitle,
+                description = msg.linkDescription,
+                thumbnail = rememberLinkThumb(msg.linkThumbPath),
+                modifier = Modifier.padding(bottom = 5.dp)
+            )
+        }
+
         if (displayText.isNotEmpty()) {
             Layout(
                 modifier = if (forcedRtl) Modifier.fillMaxWidth() else Modifier,

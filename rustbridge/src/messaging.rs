@@ -279,6 +279,7 @@ pub async fn normalize_message(
 
     let (msg_type, body, caption, mime, file_name, duration_sec, file_size, waveform_csv, meta_opt) =
         classify_message(base, &msg_id, &chat_jid, &sender_jid, info.source.is_from_me);
+    let link_preview = extract_link_preview(base);
 
     let mut local_media_path = String::new();
     let was_wanted = runtime.take_wanted_media(&msg_id);
@@ -404,6 +405,7 @@ pub async fn normalize_message(
         "mentionsCsv": mentions_csv,
         "reactionSummary": "",
         "isSync": from_history,
+        "linkPreview": link_preview,
     });
 
     if !from_history {
@@ -516,6 +518,78 @@ fn extract_phone_from_vcard_str(vcard: &str) -> String {
         }
     }
     String::new()
+}
+
+/// Largest inline preview thumbnail we pass to Kotlin or attach when sending.
+/// WhatsApp's own inline link thumbnails are a few KB; anything far bigger is
+/// not a normal preview and is dropped rather than bloating the event or message.
+const MAX_LINK_THUMB_BYTES: usize = 96 * 1024;
+
+/// Reads the link preview the sender's app already attached to a text message
+/// (title, description, link and small inline JPEG). Nothing is fetched here:
+/// this only reads fields that arrived inside the message itself.
+fn extract_link_preview(base: &wa::Message) -> Value {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+
+    let Some(ext) = base.extended_text_message.as_option() else {
+        return Value::Null;
+    };
+    let url = ext.matched_text.clone().unwrap_or_default().trim().to_string();
+    let title = ext.title.clone().unwrap_or_default().trim().to_string();
+    let description = ext.description.clone().unwrap_or_default().trim().to_string();
+    if url.is_empty() || (title.is_empty() && description.is_empty()) {
+        return Value::Null;
+    }
+    let thumb_b64 = ext
+        .jpeg_thumbnail
+        .as_ref()
+        .filter(|b| !b.is_empty() && b.len() <= MAX_LINK_THUMB_BYTES)
+        .map(|b| STANDARD.encode(b))
+        .unwrap_or_default();
+    json!({
+        "url": url,
+        "title": title,
+        "description": description,
+        "thumbB64": thumb_b64,
+    })
+}
+
+/// Link preview the app built for an outgoing message (see `LinkPreviewFetcher`
+/// on the Kotlin side). Empty `url` means "send without a preview".
+#[derive(Default)]
+struct OutgoingLinkPreview {
+    url: String,
+    title: String,
+    description: String,
+    thumb: Vec<u8>,
+}
+
+fn parse_outgoing_link_preview(raw: &str) -> Option<OutgoingLinkPreview> {
+    use base64::{engine::general_purpose::STANDARD, Engine as _};
+
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return None;
+    }
+    let v: Value = serde_json::from_str(raw).ok()?;
+    let field = |k: &str| v.get(k).and_then(Value::as_str).unwrap_or("").trim().to_string();
+    let url = field("url");
+    let title = field("title");
+    let description = field("description");
+    if url.is_empty() || (title.is_empty() && description.is_empty()) {
+        return None;
+    }
+    let thumb = STANDARD
+        .decode(field("thumbB64"))
+        .ok()
+        .filter(|b| b.len() <= MAX_LINK_THUMB_BYTES)
+        .unwrap_or_default();
+    Some(OutgoingLinkPreview {
+        url,
+        title,
+        description,
+        thumb,
+    })
 }
 
 fn classify_message(
@@ -1548,11 +1622,13 @@ pub async fn send_text_message(
     quoted_body: &str,
     mentions_csv: &str,
     ghost_typing: bool,
+    link_preview_json: &str,
 ) -> Result<String, String> {
     let client = runtime
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
     let to = parse_jid_flexible(chat_jid_str)?;
+    let link_preview = parse_outgoing_link_preview(link_preview_json);
     let mentions = split_csv(mentions_csv)
         .into_iter()
         .map(|s| canonical_jid_str(&s))
@@ -1568,6 +1644,7 @@ pub async fn send_text_message(
         quoted_sender,
         quoted_body,
         mentions,
+        link_preview,
     );
 
     let canonical_to = canonical_jid_str(&to.to_string());
@@ -1715,8 +1792,9 @@ fn build_text_or_extended_message(
     quoted_sender: &str,
     quoted_body: &str,
     mentions: Vec<String>,
+    link_preview: Option<OutgoingLinkPreview>,
 ) -> wa::Message {
-    if quoted_id.is_empty() && mentions.is_empty() {
+    if quoted_id.is_empty() && mentions.is_empty() && link_preview.is_none() {
         let mut m = wa::Message::default();
         m.conversation = Some(text.to_string());
         return m;
@@ -1742,7 +1820,25 @@ fn build_text_or_extended_message(
 
     let mut ext = wa::message::ExtendedTextMessage::default();
     ext.text = Some(text.to_string());
-    ext.context_info = MessageField::some(ctx);
+    if let Some(lp) = link_preview {
+        // Same fields WhatsApp's own apps fill for a plain link card: the matched
+        // link, title, description and a small inline JPEG. No high-res thumbnail
+        // is uploaded, so sending a preview adds no extra request to WhatsApp.
+        ext.matched_text = Some(lp.url);
+        if !lp.title.is_empty() {
+            ext.title = Some(lp.title);
+        }
+        if !lp.description.is_empty() {
+            ext.description = Some(lp.description);
+        }
+        if !lp.thumb.is_empty() {
+            ext.jpeg_thumbnail = Some(lp.thumb);
+        }
+        ext.preview_type = Some(wa::message::extended_text_message::PreviewType::NONE);
+    }
+    if !ctx.mentioned_jid.is_empty() || ctx.stanza_id.is_some() {
+        ext.context_info = MessageField::some(ctx);
+    }
 
     let mut msg = wa::Message::default();
     msg.extended_text_message = MessageField::some(ext);

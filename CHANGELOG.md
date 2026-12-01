@@ -4,6 +4,7 @@
 
 ### ✨ Features
 - Tap a contact's name or photo while watching their status to open their contact card, with Message, call and info shortcuts (#323).
+- Links in chats and groups now show a preview card with the page title, description and image, and links you send get one too (you can remove it before sending).
 
 ### ⚡ Improvements
 - React to any message with any emoji: the expanded reaction menu now scrolls, holds more emoji, and has a **+** button to type or paste your own (#321).

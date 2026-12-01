@@ -42,4 +42,37 @@ class DatabaseSchemaMigrationTest {
         )
         assertTrue(executedSql.all { it.contains("IF NOT EXISTS") })
     }
+
+    @Test
+    fun migration10To11AddsLinkPreviewColumnsWithDefaults() {
+        val executedSql = mutableListOf<String>()
+        val db = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java)
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executedSql.add(args[0] as String)
+            }
+            when (method.returnType) {
+                Boolean::class.javaPrimitiveType -> false
+                Int::class.javaPrimitiveType -> 0
+                Long::class.javaPrimitiveType -> 0L
+                else -> null
+            }
+        } as SupportSQLiteDatabase
+
+        WaUiDatabase.MIGRATION_10_11.migrate(db)
+
+        assertEquals(10, WaUiDatabase.MIGRATION_10_11.startVersion)
+        assertEquals(11, WaUiDatabase.MIGRATION_10_11.endVersion)
+        assertEquals(
+            listOf(
+                "ALTER TABLE messages ADD COLUMN link_url TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE messages ADD COLUMN link_title TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE messages ADD COLUMN link_description TEXT NOT NULL DEFAULT ''",
+                "ALTER TABLE messages ADD COLUMN link_thumb_path TEXT NOT NULL DEFAULT ''"
+            ),
+            executedSql
+        )
+    }
 }

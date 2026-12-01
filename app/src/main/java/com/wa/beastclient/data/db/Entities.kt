@@ -164,7 +164,16 @@ data class MessageEntity(
     @ColumnInfo(name = "read_at", defaultValue = "0")
     val readAt: Long = 0L,
     @ColumnInfo(name = "played_at", defaultValue = "0")
-    val playedAt: Long = 0L
+    val playedAt: Long = 0L,
+    // Link preview card (from the sender's message, or built by Wupp when sending).
+    @ColumnInfo(name = "link_url", defaultValue = "")
+    val linkUrl: String = "",
+    @ColumnInfo(name = "link_title", defaultValue = "")
+    val linkTitle: String = "",
+    @ColumnInfo(name = "link_description", defaultValue = "")
+    val linkDescription: String = "",
+    @ColumnInfo(name = "link_thumb_path", defaultValue = "")
+    val linkThumbPath: String = ""
 )
 
 @Fts4(contentEntity = MessageEntity::class)

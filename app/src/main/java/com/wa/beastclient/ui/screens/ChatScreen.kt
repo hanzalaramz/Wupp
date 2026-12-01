@@ -247,6 +247,8 @@ import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.calling.extractDialablePhoneDigits
 import com.wa.beastclient.core.calling.isColdCallBlocked
+import com.wa.beastclient.core.linkpreview.LinkPreviewData
+import com.wa.beastclient.core.linkpreview.LinkPreviewFetcher
 import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
@@ -261,6 +263,8 @@ import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.QuotedSenderMeta
 import com.wa.beastclient.ui.ResolvedParticipantUi
+import com.wa.beastclient.ui.components.LinkPreviewCard
+import com.wa.beastclient.ui.components.rememberLinkThumb
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.calling.ActiveCallFloatingBar
 import com.wa.beastclient.ui.calling.CallingSetupDialog
@@ -965,6 +969,23 @@ fun ChatScreen(
     }
     var replyTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var ghostMentionEveryone by remember { mutableStateOf(false) }
+    // Link preview for the first link in the draft. Fetched from the website itself
+    // after a short pause in typing; the user can remove it before sending.
+    val draftLinkUrl = remember(draftValue.text) { LinkPreviewFetcher.firstUrl(draftValue.text) }
+    var draftLinkPreview by remember(chatJid) { mutableStateOf<LinkPreviewData?>(null) }
+    var dismissedLinkUrl by remember(chatJid) { mutableStateOf<String?>(null) }
+    LaunchedEffect(draftLinkUrl, dismissedLinkUrl) {
+        if (draftLinkPreview?.url != draftLinkUrl) draftLinkPreview = null
+        if (draftLinkUrl == null || draftLinkUrl == dismissedLinkUrl) {
+            draftLinkPreview = null
+            return@LaunchedEffect
+        }
+        delay(700)
+        draftLinkPreview = LinkPreviewFetcher.fetch(draftLinkUrl)
+    }
+    val activeDraftLinkPreview = draftLinkPreview?.takeIf {
+        it.url == draftLinkUrl && draftLinkUrl != dismissedLinkUrl
+    }
     val isGroupThread = chat?.isGroup == true || chatJid.endsWith("@g.us")
     val pendingMentions = remember(chatJid) { mutableMapOf<String, String>() }
     var groupMembers by remember(chatJid) { mutableStateOf<List<String>>(emptyList()) }
@@ -3852,6 +3873,19 @@ fun ChatScreen(
                                             }
                                         }
 
+                                        androidx.compose.animation.AnimatedVisibility(visible = activeDraftLinkPreview != null) {
+                                            activeDraftLinkPreview?.let { lp ->
+                                                LinkPreviewCard(
+                                                    url = lp.url,
+                                                    title = lp.title,
+                                                    description = lp.description,
+                                                    thumbnail = rememberLinkThumb(lp.thumbJpeg),
+                                                    modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
+                                                    onDismiss = { dismissedLinkUrl = lp.url }
+                                                )
+                                            }
+                                        }
+
                                         // Text Entry Row: Message input LEFT + Sticker/Emoji icon INSIDE RIGHT
                                         Row(
                                             modifier = Modifier
@@ -3902,9 +3936,12 @@ fun ChatScreen(
                                                                 quoted = replyTarget,
                                                                 ghostMentionEveryone = ghostMentionEveryone,
                                                                 allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                                                                explicitMentionsCsv = explicitCsv
+                                                                explicitMentionsCsv = explicitCsv,
+                                                                linkPreview = activeDraftLinkPreview
                                                             )
                                                             draftValue = TextFieldValue("")
+                                                            draftLinkPreview = null
+                                                            dismissedLinkUrl = null
                                                             pendingMentions.clear()
                                                             viewModel.saveChatDraft(chatJid, "")
                                                             replyTarget = null
@@ -4039,9 +4076,12 @@ fun ChatScreen(
                                                                 quoted = replyTarget,
                                                                 ghostMentionEveryone = ghostMentionEveryone,
                                                                 allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                                                                explicitMentionsCsv = explicitCsv
+                                                                explicitMentionsCsv = explicitCsv,
+                                                                linkPreview = activeDraftLinkPreview
                                                             )
                                                             draftValue = TextFieldValue("")
+                                                            draftLinkPreview = null
+                                                            dismissedLinkUrl = null
                                                             pendingMentions.clear()
                                                             viewModel.saveChatDraft(chatJid, "")
                                                             replyTarget = null

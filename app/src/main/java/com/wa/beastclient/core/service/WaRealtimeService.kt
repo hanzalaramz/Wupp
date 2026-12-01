@@ -29,6 +29,9 @@ import com.wa.beastclient.MainActivity
 import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallPhase
 import com.wa.beastclient.core.calling.CallStateManager
+import com.wa.beastclient.core.linkpreview.LinkPreviewData
+import com.wa.beastclient.core.linkpreview.LinkPreviewStore
+import com.wa.beastclient.core.linkpreview.withLinkPreview
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.ContactEntity
 import com.wa.beastclient.data.db.GroupReceiptEntity
@@ -3141,6 +3144,9 @@ class WaRealtimeService : Service() {
             quotedBody = json.optString("quotedBody").ifBlank { null },
             mentionsCsv = json.optString("mentionsCsv"),
             reactionSummary = json.optString("reactionSummary")
+        ).withLinkPreview(
+            applicationContext,
+            LinkPreviewStore.fromBridgeJson(json.optJSONObject("linkPreview"))
         )
     }
 
@@ -4350,7 +4356,8 @@ class WaRealtimeService : Service() {
             ghostMentionEveryone: Boolean,
             requireLinkedSession: Boolean = false,
             allowUnsavedColdStart: Boolean = false,
-            explicitMentionsCsv: String = ""
+            explicitMentionsCsv: String = "",
+            linkPreview: LinkPreviewData? = null
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 ensureOnlineForOutbound()
@@ -4400,7 +4407,8 @@ class WaRealtimeService : Service() {
                         quoted?.senderJid ?: "",
                         quoted?.body ?: "",
                         mentionsCsv,
-                        !privacy.sendChatPresence
+                        !privacy.sendChatPresence,
+                        linkPreview?.toBridgeJson().orEmpty()
                     )
                 } else if (requireLinkedSession) {
                     error("Open Wupp and reconnect before replying")
@@ -4422,7 +4430,7 @@ class WaRealtimeService : Service() {
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
                     mentionsCsv = mentionsCsv
-                )
+                ).withLinkPreview(context, linkPreview)
                 dao.upsertIncomingMessageAndRefreshChat(
                     message = entity,
                     chatNameHint = "",
