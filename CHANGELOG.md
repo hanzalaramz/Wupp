@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.4-pre.7] - 2026-12-01
+
+### 🛠️ Fixes
+- Stopped old background downloads and sync tasks from interfering when switching modes or re-linking a new QR code.
+- Kept the Link screen on "Finishing link..." until WhatsApp fully finishes connecting instead of jumping to chats too early.
+- Cleaned up failed links (like error 516) automatically with a clear error message, and stopped old history-sync media from flooding downloads right after linking.
+
 ## [0.4.4-pre.6] - 2026-12-01
 
 ### 🛠️ Fixes
