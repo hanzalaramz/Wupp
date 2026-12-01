@@ -37,7 +37,7 @@
     <string name="home_archived_empty">No hay chats archivados</string>
     <string name="home_archived_groups">Grupos archivados</string>
     <string name="home_archived_groups_empty">No hay grupos archivados</string>
-    <string name="home_locked_chats_banner">Chats bloqueados (%1$d ocultos)</string>
+    <string name="home_locked_chats_banner">Chats bloqueados (ocultos: %1$d)</string>
     <string name="home_locked_chats_unlock_action">Desbloquear para ver</string>
     <string name="home_locked_chats_unlocked_banner">Chats bloqueados visibles (toca para ocultar)</string>
     <string name="home_filter_all">Todos</string>
@@ -109,7 +109,7 @@
 
     <!-- Reaction Customizer (#24) -->
     <string name="reaction_dialog_title">Emojis de reacción rápida</string>
-    <string name="reaction_dialog_subtitle">Toca la posición %1$d para cambiarla, o elige o escribe cualquier emoji abajo.</string>
+    <string name="reaction_dialog_subtitle">Toca la posición %1$d para cambiarla o elige o escribe cualquier emoji abajo.</string>
     <string name="reaction_custom_hint">Escribe o pega cualquier emoji…</string>
     <string name="reaction_presets_label">Emojis populares</string>
     <string name="reaction_reset_defaults">Restablecer predeterminados</string>
@@ -173,7 +173,7 @@
     <string name="settings_section_security">SEGURIDAD Y BLOQUEO</string>
     <string name="settings_applock_row_title">Bloqueo de app y chats bloqueados</string>
     <string name="settings_applock_row_subtitle_off">Desactivado · Toca para configurar el bloqueo de app o un código secreto</string>
-    <string name="settings_applock_row_subtitle_secret">Código secreto activo · Chats, avisos y llamadas ocultos silenciados</string>
+    <string name="settings_applock_row_subtitle_secret">Código secreto activo · Chats ocultos, sin avisos ni llamadas</string>
     <string name="settings_applock_row_subtitle_device">Bloqueo del dispositivo activo · Protección local</string>
     <string name="settings_applock_row_subtitle_pin">PIN propio activo · Protección local</string>
     <string name="settings_lock_now_title">Bloquear Wupp ahora</string>
@@ -192,8 +192,8 @@
     <string name="settings_section_looks">PERSONALIZAR ESTILO</string>
     <string name="settings_look_vertical_status_title">Estados en vertical</string>
     <string name="settings_look_vertical_status_subtitle">Muestra los estados de Novedades en una lista vertical en lugar de tarjetas horizontales</string>
-    <string name="settings_look_always_bio_title">Mostrar siempre el Info guardado</string>
-    <string name="settings_look_always_bio_subtitle">Muestra el Info sincronizado en este dispositivo en la cabecera del chat y la vista previa del perfil (sin consultas extra al servidor)</string>
+    <string name="settings_look_always_bio_title">Mostrar siempre la info guardada</string>
+    <string name="settings_look_always_bio_subtitle">Muestra la info sincronizada en este dispositivo en la cabecera del chat y en la vista previa del perfil (sin consultas extra al servidor)</string>
     <string name="settings_look_classic_ui_title">Estilo plano clásico</string>
     <string name="settings_look_classic_ui_subtitle">Cambia las píldoras flotantes de cristal de las barras superiores, la navegación inferior y el cuadro de chat por barras planas y sólidas</string>
     <string name="settings_look_compact_rows_title">Lista de chats compacta</string>
@@ -281,7 +281,7 @@
 
     <!-- UI text moved out of Compose code -->
     <string name="ui_call_you">Tú</string>
-    <string name="ui_call_peer_requested_video">El contacto ha pedido vídeo</string>
+    <string name="ui_call_peer_requested_video">El contacto quiere activar el vídeo</string>
     <string name="ui_call_voice">Voz</string>
     <string name="ui_call_switch">Cambiar</string>
     <string name="ui_call_open_in_official_app">Abrir en la app oficial</string>
@@ -359,7 +359,7 @@
     <string name="ui_git_hub_retry_download">Reintentar descarga</string>
     <string name="ui_git_hub_install_now">Instalar ahora</string>
     <string name="ui_git_hub_download_in_background">Descargar en segundo plano</string>
-    <string name="ui_git_hub_if_google_play_protect_shows">Si Google Play Protect muestra «Se recomienda analizar la app», toca «Analizar app». Es normal con los APK de GitHub que no vienen de Play Store.</string>
+    <string name="ui_git_hub_if_google_play_protect_shows">Si Google Play Protect te recomienda analizar la app, acepta el análisis. Es normal con los APK de GitHub que no vienen de Play Store.</string>
     <string name="ui_git_hub_download_to_device">Descargar al dispositivo</string>
     <string name="ui_git_hub_open_the_web">Abrir la web</string>
     <string name="ui_home_appearance_home_appearance">Aspecto de la pantalla principal</string>
@@ -394,7 +394,7 @@
     <string name="ui_media_vault_enter_wupp_pin">Introduce el PIN de Wupp</string>
     <string name="ui_media_vault_unlock_vault">Desbloquear bóveda</string>
     <string name="ui_media_vault_require_lock_to_open_vault">Pedir desbloqueo para abrir la bóveda</string>
-    <string name="ui_media_vault_protects_saved_view_once_statuses">Protege lo guardado de Ver una vez, estados y grabaciones</string>
+    <string name="ui_media_vault_protects_saved_view_once_statuses">Protege los archivos guardados de Ver una vez, estados y grabaciones</string>
     <string name="ui_media_vault_folders">Carpetas</string>
     <string name="ui_media_vault_new_folder">Nueva carpeta</string>
     <string name="ui_media_vault_no_recorded_calls_yet_tap">Aún no hay llamadas grabadas. Toca Grabar durante cualquier llamada.</string>
@@ -484,7 +484,7 @@
     <string name="ui_whats_app_settings_server_profile_sync_requires_an">Para sincronizar el perfil con el servidor hace falta que el puente de Rust esté conectado.</string>
     <string name="ui_whats_app_settings_display_name">Nombre visible</string>
     <string name="ui_whats_app_settings_about">Info</string>
-    <string name="ui_whats_app_settings_quick_about_presets">Info rápida predefinida</string>
+    <string name="ui_whats_app_settings_quick_about_presets">Frases de info predefinidas</string>
     <string name="ui_whats_app_settings_account_read_receipts">Confirmaciones de lectura de la cuenta</string>
     <string name="ui_whats_app_settings_server_wide_toggle_wupp_ghost">Ajuste para toda la cuenta (el modo Fantasma de Wupp añade sigilo por chat)</string>
     <string name="ui_whats_app_settings_silence_unknown_callers">Silenciar llamadas de desconocidos</string>

@@ -37,7 +37,7 @@
     <string name="home_archived_empty">Aucune discussion archivée</string>
     <string name="home_archived_groups">Groupes archivés</string>
     <string name="home_archived_groups_empty">Aucun groupe archivé</string>
-    <string name="home_locked_chats_banner">Discussions verrouillées (%1$d masquées)</string>
+    <string name="home_locked_chats_banner">Discussions verrouillées (masquées : %1$d)</string>
     <string name="home_locked_chats_unlock_action">Déverrouiller pour voir</string>
     <string name="home_locked_chats_unlocked_banner">Discussions verrouillées visibles (touchez pour masquer)</string>
     <string name="home_filter_all">Toutes</string>
@@ -77,7 +77,7 @@
     <string name="chat_peek_delete">Supprimer</string>
     <string name="chat_peek_group_badge">Groupe</string>
     <string name="chat_input_placeholder">Message</string>
-    <string name="chat_announce_only_hint">Seuls les admins peuvent envoyer des messages</string>
+    <string name="chat_announce_only_hint">Seuls les administrateurs peuvent envoyer des messages</string>
     <string name="chat_no_messages">Aucun message synchronisé dans cette discussion pour le moment</string>
     <string name="chat_replying_to">Réponse à %1$s</string>
     <string name="chat_status_online">en ligne</string>
@@ -139,7 +139,7 @@
     <string name="applock_hide_recents_subtitle">Masque l’aperçu de l’app dans les apps récentes sous Android 13 ou version ultérieure</string>
     <string name="settings_allow_screenshots_title">Autoriser les captures d’écran</string>
     <string name="settings_allow_screenshots_subtitle">Autorise les captures d’écran partout dans Wupp</string>
-    <string name="applock_hide_locked_chats_title">Masquer les discussions verrouillées derrière le verrouillage</string>
+    <string name="applock_hide_locked_chats_title">Cacher les discussions verrouillées derrière le verrou de l’app</string>
     <string name="applock_hide_locked_chats_subtitle">Masque les discussions verrouillées et coupe leurs notifications et appels jusqu’au déverrouillage</string>
     <string name="applock_set_pin_title">Définir un code PIN personnel</string>
     <string name="applock_pin_enter_label">Saisissez le code PIN (4 à 8 chiffres)</string>
@@ -173,7 +173,7 @@
     <string name="settings_section_security">SÉCURITÉ ET VERROUILLAGE</string>
     <string name="settings_applock_row_title">Verrouillage et discussions verrouillées</string>
     <string name="settings_applock_row_subtitle_off">Désactivé · Touchez pour configurer le verrouillage ou un code secret</string>
-    <string name="settings_applock_row_subtitle_secret">Code secret actif · Discussions, alertes et appels masqués coupés</string>
+    <string name="settings_applock_row_subtitle_secret">Code secret actif · Discussions masquées, sans alertes ni appels</string>
     <string name="settings_applock_row_subtitle_device">Verrouillage de l’appareil actif · Protection locale</string>
     <string name="settings_applock_row_subtitle_pin">Code PIN personnel actif · Protection locale</string>
     <string name="settings_lock_now_title">Verrouiller Wupp maintenant</string>
@@ -223,7 +223,7 @@
     <string name="setup_welcome_subtitle">Avant de commencer, autorisez Wupp à recevoir les messages de façon fiable, à lire et enregistrer les médias, et à rester connecté en arrière-plan.</string>
     <string name="link_title">Associer à WhatsApp</string>
     <string name="link_subtitle">Connectez Wupp en plus de votre application WhatsApp principale.</string>
-    <string name="link_companion_notice">Gardez l’application officielle WhatsApp installée : Wupp est un client compagnon, pas un remplaçant autonome.</string>
+    <string name="link_companion_notice">Gardez l’application officielle WhatsApp installée : Wupp est un client compagnon, pas un remplaçant autonome.</string>
     <string name="link_mode_qr">Code QR</string>
     <string name="link_mode_phone">Numéro de téléphone</string>
 
@@ -244,9 +244,9 @@
     <string name="status_composer_no_wa_fallback">Impossible d’ouvrir WhatsApp directement. Choisissez-le dans le menu de partage.</string>
 
     <!-- Message Delete & Anti-Delete Device Removal (#37) -->
-    <string name="chat_delete_dialog_title">Supprimer le message ?</string>
-    <string name="chat_delete_captured_title">Supprimer de l’appareil ?</string>
-    <string name="chat_delete_captured_body">Ce message supprimé a été conservé par l’Anti-suppression. Le supprimer définitivement de cet appareil ?</string>
+    <string name="chat_delete_dialog_title">Supprimer le message ?</string>
+    <string name="chat_delete_captured_title">Supprimer de l’appareil ?</string>
+    <string name="chat_delete_captured_body">Ce message supprimé a été conservé par l’Anti-suppression. Le supprimer définitivement de cet appareil ?</string>
     <string name="chat_delete_incoming_body">Le message sera supprimé définitivement de cet appareil.</string>
     <string name="chat_delete_outgoing_body">Choisissez de supprimer ce message pour tout le monde ou seulement de cet appareil.</string>
     <string name="chat_delete_for_everyone">Supprimer pour tout le monde</string>
@@ -257,7 +257,7 @@
     <string name="settings_section_account_privacy">COMPTE ET CONFIDENTIALITÉ</string>
     <string name="settings_section_chats">DISCUSSIONS ET SAISIE</string>
     <string name="settings_wa_privacy_title">Confidentialité du compte WhatsApp</string>
-    <string name="settings_wa_privacy_subtitle">Vu à, photo de profil, Info, groupes, appels d’inconnus en silencieux et minuteur par défaut</string>
+    <string name="settings_wa_privacy_subtitle">Dernière connexion, photo de profil, Info, groupes, appels d’inconnus en silencieux et minuteur par défaut</string>
     <string name="settings_blocked_contacts_title">Contacts bloqués</string>
     <string name="settings_blocked_contacts_subtitle">Gérez les contacts bloqués sur votre compte WhatsApp</string>
     <string name="settings_account_limits_title">Portée de l’appareil associé</string>
@@ -295,13 +295,13 @@
     <string name="ui_calling_setup_allow">Autoriser</string>
     <string name="ui_calling_setup_open_official_whatsapp_app">Ouvrir l’application officielle WhatsApp</string>
     <string name="ui_calling_setup_avoid_double_call_ringing">Éviter la double sonnerie</string>
-    <string name="ui_calling_setup_to_let_wupp_ring_alone">Pour que seul Wupp sonne : touchez ci-dessous → Notifications d’appel → réglez le son sur Silencieux et désactivez l’affichage à l’écran. (Android ne permet pas à Wupp de vérifier automatiquement le canal de WhatsApp.)</string>
+    <string name="ui_calling_setup_to_let_wupp_ring_alone">Pour que seul Wupp sonne : touchez ci-dessous → Notifications d’appel → réglez le son sur Silencieux et désactivez l’affichage à l’écran. (Android ne permet pas à Wupp de vérifier automatiquement le canal de WhatsApp.)</string>
     <string name="ui_calling_setup_call_ringing_setup">Réglage de la sonnerie</string>
     <string name="ui_calling_setup_later">Plus tard</string>
     <string name="ui_account_switcher_whatsapp_accounts">Comptes WhatsApp</string>
     <string name="ui_account_switcher_one_active_session_runs_at">Une seule session est active à la fois. Les discussions, médias et paramètres restent séparés.</string>
     <string name="ui_account_switcher_switching_whatsapp_session">Changement de session WhatsApp…</string>
-    <string name="ui_account_switcher_active">Active</string>
+    <string name="ui_account_switcher_active">Actif</string>
     <string name="ui_account_switcher_add_another_whatsapp_account">Ajouter un autre compte WhatsApp</string>
     <string name="ui_account_switcher_add_whatsapp_account">Ajouter un compte WhatsApp</string>
     <string name="ui_account_switcher_creates_an_isolated_session_and">Crée une session et un dossier de stockage séparés, puis ouvre l’écran d’association pour scanner le QR ou associer avec un numéro de téléphone.</string>
@@ -326,7 +326,7 @@
     <string name="ui_contact_qr_code_allow_camera">Autoriser la caméra</string>
     <string name="ui_contact_qr_code_scan_qr_from_photos">Scanner un QR depuis les photos</string>
     <string name="ui_contact_sharing_helper_share_contact">Partager le contact</string>
-    <string name="ui_contact_sharing_helper_select_phone_number">Choisissez un numéro :</string>
+    <string name="ui_contact_sharing_helper_select_phone_number">Choisissez un numéro :</string>
     <string name="ui_contact_sharing_helper_no_phone_number_found_for">Aucun numéro de téléphone pour ce contact</string>
     <string name="ui_contact_sharing_helper_send_contact">Envoyer le contact</string>
     <string name="ui_diagnostics_logs_diagnostics_crash_logs">Diagnostic et journaux de plantage</string>
@@ -353,13 +353,13 @@
     <string name="ui_git_hub_open_github">Ouvrir GitHub</string>
     <string name="ui_git_hub_copy">Copier</string>
     <string name="ui_git_hub_what_s_new">Nouveautés</string>
-    <string name="ui_git_hub_to_be_installed">À installer :</string>
+    <string name="ui_git_hub_to_be_installed">À installer :</string>
     <string name="ui_git_hub_try_system_installer">Essayer l’installateur du système</string>
     <string name="ui_git_hub_open_with_external_installer">Ouvrir avec un installateur externe</string>
     <string name="ui_git_hub_retry_download">Relancer le téléchargement</string>
     <string name="ui_git_hub_install_now">Installer maintenant</string>
     <string name="ui_git_hub_download_in_background">Télécharger en arrière-plan</string>
-    <string name="ui_git_hub_if_google_play_protect_shows">Si Google Play Protect affiche « Analyse de l’application recommandée », touchez « Analyser l’application ». C’est normal pour les APK GitHub installés hors du Play Store.</string>
+    <string name="ui_git_hub_if_google_play_protect_shows">Si Google Play Protect vous propose d’analyser l’app, acceptez l’analyse. C’est normal pour les APK GitHub installés hors du Play Store.</string>
     <string name="ui_git_hub_download_to_device">Télécharger sur l’appareil</string>
     <string name="ui_git_hub_open_the_web">Ouvrir le site</string>
     <string name="ui_home_appearance_home_appearance">Apparence de l’accueil</string>
@@ -408,7 +408,7 @@
     <string name="ui_message_history_message_history">Historique des messages</string>
     <string name="ui_message_history_deleted_edited_messages_saved_on">Messages supprimés et modifiés conservés sur votre téléphone</string>
     <string name="ui_message_history_show_all_chats">Afficher toutes les discussions</string>
-    <string name="ui_message_history_search_deleted_edited_or_sender">Rechercher supprimés, modifiés ou expéditeur…</string>
+    <string name="ui_message_history_search_deleted_edited_or_sender">Rechercher un message supprimé, modifié ou un expéditeur…</string>
     <string name="ui_message_history_no_recovered_deleted_or_edited">Aucun message supprimé ou modifié récupéré</string>
     <string name="ui_message_history_show_in_chat">Voir dans la discussion</string>
     <string name="ui_message_history_this_removes_saved_deleted_and">Cela supprime de cet appareil les messages supprimés et modifiés conservés, pour libérer de l’espace.</string>
@@ -420,7 +420,7 @@
     <string name="ui_per_chat_quick_controls_privacy_for_this_chat">Confidentialité de cette discussion</string>
     <string name="ui_per_chat_quick_controls_send_read_receipts_blue_ticks">Envoyer les confirmations de lecture (coches bleues)</string>
     <string name="ui_per_chat_quick_controls_send_audio_played_receipts">Envoyer la confirmation d’écoute des audios</string>
-    <string name="ui_per_chat_quick_controls_send_live_typing_recording">Afficher « écrit » et « enregistre » en direct</string>
+    <string name="ui_per_chat_quick_controls_send_live_typing_recording">Afficher « écrit » et « enregistre » en direct</string>
     <string name="ui_per_chat_quick_controls_chat_screen_privacy">Confidentialité de l’écran de discussion</string>
     <string name="ui_per_chat_quick_controls_hide_names_dps_in_chats">Masquer noms et photos dans les discussions</string>
     <string name="ui_per_chat_quick_controls_hide_contact_names">Masquer les noms des contacts</string>
@@ -451,7 +451,7 @@
     <string name="ui_settings_backup_choose_json_file">Choisir un fichier JSON</string>
     <string name="ui_settings_backup_or_paste_settings_json">Ou collez le JSON des paramètres</string>
     <string name="ui_settings_backup_import_pasted_json">Importer le JSON collé</string>
-    <string name="ui_settings_backup_replace_your_settings">Remplacer vos paramètres ?</string>
+    <string name="ui_settings_backup_replace_your_settings">Remplacer vos paramètres ?</string>
     <string name="ui_settings_backup_replace">Remplacer</string>
     <string name="ui_sticker_studio_sticker_studio">Atelier de stickers</string>
     <string name="ui_sticker_studio_make_transparent_stickers_right_on">Créez des stickers transparents directement sur votre téléphone</string>
@@ -460,7 +460,7 @@
     <string name="ui_sticker_studio_edge_color_cutout_works_best">Détourage par couleur des bords (idéal sur fond uni)</string>
     <string name="ui_sticker_studio_sensitivity">Sensibilité</string>
     <string name="ui_sticker_studio_undo">Annuler</string>
-    <string name="ui_sticker_studio_ink">Encre :</string>
+    <string name="ui_sticker_studio_ink">Encre :</string>
     <string name="ui_sticker_studio_white_sticker_die_cut_border">Contour blanc façon autocollant</string>
     <string name="ui_sticker_studio_save_to_pack">Enregistrer dans le pack</string>
     <string name="ui_sticker_studio_save_send">Enregistrer et envoyer</string>
@@ -499,9 +499,9 @@
     <string name="ui_whats_app_settings_clearing_temp_cache_frees_temporary">Vider le cache temporaire supprime les aperçus PDF et les copies de médias partagés, sans toucher à vos messages ni au coffre.</string>
     <string name="ui_whats_app_settings_clear_temp_cache">Vider le cache temporaire</string>
     <string name="ui_whats_app_settings_linked_companion_settings_scope">Ce que gère l’appareil associé</string>
-    <string name="ui_whats_app_settings_managed_directly_inside_wupp">Géré directement dans Wupp :</string>
-    <string name="ui_whats_app_settings_account_privacy_last_seen_online">• Confidentialité du compte (vu à, en ligne, photo, groupes, appels d’inconnus en silencieux, minuteur par défaut)\n• Contacts bloqués, nom de profil et Info\n• Mode Fantôme, Anti-suppression, Vue unique et téléchargement automatique\n• Entrée pour envoyer, taille du texte, fond d’écran, verrouillage, notifications et cache</string>
-    <string name="ui_whats_app_settings_requires_official_whatsapp_primary_dev">Nécessite l’application officielle WhatsApp (appareil principal) :</string>
+    <string name="ui_whats_app_settings_managed_directly_inside_wupp">Géré directement dans Wupp :</string>
+    <string name="ui_whats_app_settings_account_privacy_last_seen_online">• Confidentialité du compte (dernière connexion, en ligne, photo, groupes, appels d’inconnus en silencieux, minuteur par défaut)\n• Contacts bloqués, nom de profil et Info\n• Mode Fantôme, Anti-suppression, Vue unique et téléchargement automatique\n• Entrée pour envoyer, taille du texte, fond d’écran, verrouillage, notifications et cache</string>
+    <string name="ui_whats_app_settings_requires_official_whatsapp_primary_dev">Nécessite l’application officielle WhatsApp (appareil principal) :</string>
     <string name="ui_whats_app_settings_two_step_verification_pin_passkeys">• Code PIN de vérification en deux étapes et clés d’accès\n• Changer de numéro / supprimer le compte\n• Sauvegardes Google Drive et appels audio/vidéo natifs</string>
     <string name="ui_whats_app_settings_got_it">Compris</string>
     <string name="ui_chat_1_selected">1 sélectionné</string>
@@ -522,11 +522,11 @@
     <string name="ui_chat_edit_message">Modifier le message</string>
     <string name="ui_chat_save_edit">Enregistrer la modification</string>
     <string name="ui_chat_call_back">Rappeler</string>
-    <string name="ui_chat_send_in_ghost_mode">Envoyer en mode Fantôme ?</string>
-    <string name="ui_chat_ghost_mode_is_active_wupp">Le mode Fantôme est activé. Wupp continue de masquer votre statut en ligne et votre heure de dernière connexion, mais envoyer un message crée quand même de l’activité dans cette discussion. Continuer ?</string>
+    <string name="ui_chat_send_in_ghost_mode">Envoyer en mode Fantôme ?</string>
+    <string name="ui_chat_ghost_mode_is_active_wupp">Le mode Fantôme est activé. Wupp continue de masquer votre statut en ligne et votre heure de dernière connexion, mais envoyer un message crée quand même de l’activité dans cette discussion. Continuer ?</string>
     <string name="ui_chat_send_anyway">Envoyer quand même</string>
-    <string name="ui_chat_unsaved_number_warning">Attention : numéro non enregistré</string>
-    <string name="ui_chat_this_number_isn_t_saved">Ce numéro n’est pas dans vos contacts et n’a aucun historique synchronisé. Démarrer une discussion avec un numéro non enregistré depuis un appareil associé peut déclencher les contrôles anti-spam de WhatsApp (erreur 463).\n\nEnvoyer quand même ou écrire d’abord depuis votre téléphone principal ?</string>
+    <string name="ui_chat_unsaved_number_warning">Attention : numéro non enregistré</string>
+    <string name="ui_chat_this_number_isn_t_saved">Ce numéro n’est pas dans vos contacts et n’a aucun historique synchronisé. Démarrer une discussion avec un numéro non enregistré depuis un appareil associé peut déclencher les contrôles anti-spam de WhatsApp (erreur 463).\n\nEnvoyer quand même ou écrire d’abord depuis votre téléphone principal ?</string>
     <string name="ui_chat_send_anyway_2">Envoyer quand même</string>
     <string name="ui_chat_cold_call_safety_warning">Attention avant d’appeler</string>
     <string name="ui_chat_this_number_isn_t_saved_2">Ce numéro n’est pas dans vos contacts et vous n’avez jamais échangé avec lui. Appeler des comptes non enregistrés sans prévenir augmente le risque de spam ou de bannissement sur WhatsApp.</string>
@@ -542,10 +542,10 @@
     <string name="ui_contact_info_no_documents_shared_in_this">Aucun document partagé dans cette discussion pour le moment.</string>
     <string name="ui_contact_info_no_links_shared_in_this">Aucun lien partagé dans cette discussion pour le moment.</string>
     <string name="ui_contact_info_copy_phone_number">Copier le numéro</string>
-    <string name="ui_contact_info_clear_this_chat">Effacer cette discussion ?</string>
+    <string name="ui_contact_info_clear_this_chat">Effacer cette discussion ?</string>
     <string name="ui_contact_info_this_will_permanently_delete_all">Tous les messages et médias de cette discussion enregistrés sur cet appareil seront supprimés définitivement.</string>
     <string name="ui_contact_info_media_visibility">Visibilité des médias</string>
-    <string name="ui_contact_info_show_newly_downloaded_media_from">Afficher dans la galerie de l’appareil les médias téléchargés depuis cette discussion ?</string>
+    <string name="ui_contact_info_show_newly_downloaded_media_from">Afficher dans la galerie de l’appareil les médias téléchargés depuis cette discussion ?</string>
     <string name="ui_contact_info_media_auto_download">Téléchargement automatique</string>
     <string name="ui_contact_info_override_global_auto_download_settings">Utiliser des réglages de téléchargement automatique propres à cette discussion.</string>
     <string name="ui_contact_info_photos">Photos</string>
@@ -556,7 +556,7 @@
     <string name="ui_contact_info_group_admin">Admin du groupe</string>
     <string name="ui_first_install_setup_install_alongside_whatsapp_don_t">Installez-le à côté de WhatsApp, pas à sa place</string>
     <string name="ui_first_install_setup_wupp_works_as_a_linked">Wupp fonctionne comme une app compagnon associée. Gardez l’application officielle WhatsApp installée pour les appels, les médias à vue unique, les messages vers des numéros inconnus et l’association de 14 jours.</string>
-    <string name="ui_first_install_setup_denied_a_prompt_by_mistake">Autorisation refusée par erreur ? Ouvrir les paramètres de l’app</string>
+    <string name="ui_first_install_setup_denied_a_prompt_by_mistake">Autorisation refusée par erreur ? Ouvrir les paramètres de l’app</string>
     <string name="ui_home_select_all">Tout sélectionner</string>
     <string name="ui_home_linked_devices">Appareils associés</string>
     <string name="ui_home_switch_account">Changer de compte</string>
@@ -571,7 +571,7 @@
     <string name="ui_home_view_share_logs">Voir / partager les journaux</string>
     <string name="ui_home_dismiss">Ignorer</string>
     <string name="ui_home_also_delete_on_whatsapp">Supprimer aussi sur WhatsApp</string>
-    <string name="ui_home_offline_mode_active_calls_paused">Mode hors ligne actif : appels en pause</string>
+    <string name="ui_home_offline_mode_active_calls_paused">Mode hors ligne actif : appels en pause</string>
     <string name="ui_home_mode">Mode</string>
     <string name="ui_home_call_a_contact">Appeler un contact</string>
     <string name="ui_home_14_day_primary_heartbeat_alert">Alerte des 14 jours du téléphone principal</string>
@@ -590,18 +590,18 @@
     <string name="ui_home_restore_default">Rétablir par défaut</string>
     <string name="ui_home_hide_constant_banner">Masquer la notification permanente</string>
     <string name="ui_home_android_requires_a_background_service">Android exige un service en arrière-plan pour synchroniser WhatsApp 24 h/24 et ne laisse pas les apps masquer automatiquement cette notification.</string>
-    <string name="ui_home_on_the_next_screen_1">Sur l’écran suivant (1 geste) :</string>
-    <string name="ui_home_switch_show_notifications_off_at">Désactivez « Afficher les notifications » tout en haut de « Synchronisation en temps réel de Wupp ».</string>
+    <string name="ui_home_on_the_next_screen_1">Sur l’écran suivant (un seul appui) :</string>
+    <string name="ui_home_switch_show_notifications_off_at">Désactivez « Afficher les notifications » tout en haut de « Synchronisation en temps réel de Wupp ».</string>
     <string name="ui_home_real_time_sync_stays_100" formatted="false">• La synchronisation en temps réel reste active à 100 %\n• Les alertes et sons des messages continuent de fonctionner</string>
     <string name="ui_home_open_setting">Ouvrir le réglage</string>
     <string name="ui_home_select_contact">Choisir un contact</string>
     <string name="ui_home_new_contact">Nouveau contact</string>
     <string name="ui_home_link_companion_device">Associer un appareil compagnon</string>
-    <string name="ui_home_enter_your_full_phone_number">Saisissez votre numéro complet avec l’indicatif du pays (chiffres uniquement, ex. 33612345678) pour obtenir un code d’association Wupp de 8 caractères :</string>
+    <string name="ui_home_enter_your_full_phone_number">Saisissez votre numéro complet avec l’indicatif du pays (chiffres uniquement, ex. 33612345678) pour obtenir un code d’association Wupp de 8 caractères :</string>
     <string name="ui_home_get_pair_code">Obtenir le code</string>
     <string name="ui_home_reconnect">Se reconnecter</string>
     <string name="ui_link_device_reload_qr">Recharger le QR</string>
-    <string name="ui_link_device_on_this_same_phone_link">Sur le même téléphone ? Associez plutôt avec votre numéro</string>
+    <string name="ui_link_device_on_this_same_phone_link">Sur le même téléphone ? Associez plutôt avec votre numéro</string>
     <string name="ui_link_device_enter_your_phone_number">Saisissez votre numéro de téléphone</string>
     <string name="ui_link_device_include_your_full_country_code">Indiquez l’indicatif complet du pays, sans zéro initial ni symbole (par exemple 33612345678 ou +33612345678).</string>
     <string name="ui_link_device_get_linking_code">Obtenir un code d’association</string>
@@ -632,20 +632,20 @@
     <string name="restore_paste_label">Ou collez le JSON des paramètres</string>
     <string name="restore_paste_button">Vérifier le JSON collé</string>
     <string name="restore_read_failed">Impossible de lire le fichier</string>
-    <string name="restore_confirm_title">Remplacer vos paramètres ?</string>
-    <string name="restore_confirm_body">Paramètres trouvés : %1$d. Ceux qui correspondent seront remplacés par ceux de ce fichier.</string>
-    <string name="restore_confirm_body_chats">Paramètres trouvés : %1$d, réglages par discussion : %2$d. Ceux qui correspondent seront remplacés par ceux de ce fichier.</string>
-    <string name="restore_chats_skipped_warning">Cette sauvegarde vient d’un autre compte : ses réglages par discussion seront ignorés. Vos autres paramètres seront quand même restaurés.</string>
+    <string name="restore_confirm_title">Remplacer vos paramètres ?</string>
+    <string name="restore_confirm_body">Paramètres trouvés : %1$d. Ceux qui correspondent seront remplacés par ceux de ce fichier.</string>
+    <string name="restore_confirm_body_chats">Paramètres trouvés : %1$d, réglages par discussion : %2$d. Ceux qui correspondent seront remplacés par ceux de ce fichier.</string>
+    <string name="restore_chats_skipped_warning">Cette sauvegarde vient d’un autre compte : ses réglages par discussion seront ignorés. Vos autres paramètres seront quand même restaurés.</string>
     <string name="restore_from_version">Depuis Wupp v%1$s</string>
     <string name="restore_saved_at">enregistrée le %1$s UTC</string>
     <string name="restore_replace">Remplacer</string>
     <string name="restore_cancel">Annuler</string>
-    <string name="restore_done">Paramètres restaurés : %1$d</string>
-    <string name="restore_done_chats">Paramètres restaurés : %1$d, réglages par discussion : %2$d</string>
+    <string name="restore_done">Paramètres restaurés : %1$d</string>
+    <string name="restore_done_chats">Paramètres restaurés : %1$d, réglages par discussion : %2$d</string>
     <string name="restore_nothing">Rien à restaurer dans ce fichier</string>
-    <string name="restore_chats_pending">Réglages par discussion en attente : %1$d. Ils s’appliqueront une fois leurs discussions synchronisées.</string>
+    <string name="restore_chats_pending">Réglages par discussion en attente : %1$d. Ils s’appliqueront une fois leurs discussions synchronisées.</string>
     <string name="backup_copy_failed">Impossible de copier le JSON. Essayez plutôt de l’enregistrer dans un fichier.</string>
-    <string name="restore_locked_skipped">Discussions verrouillées laissées déverrouillées : %1$d, car le déverrouillage ne fonctionnerait pas sur ce téléphone.</string>
+    <string name="restore_locked_skipped">Discussions verrouillées laissées déverrouillées : %1$d, car le déverrouillage ne fonctionnerait pas sur ce téléphone.</string>
     <string name="restore_chats_skipped_toast">Les réglages par discussion ont été ignorés, car la sauvegarde vient d’un autre compte.</string>
     <string name="restore_failed">Échec de la restauration</string>
     <!-- Outgoing video conversion (#285) -->
@@ -658,6 +658,6 @@
     <string name="chat_text_direction_auto">Automatique</string>
     <string name="chat_text_direction_rtl">De droite à gauche</string>
     <string name="chat_text_direction_ltr">De gauche à droite</string>
-    <string name="chat_open_link_action">Ouvrir le lien : %1$s</string>
+    <string name="chat_open_link_action">Ouvrir le lien : %1$s</string>
     <string name="chat_paste_image">Coller l’image</string>
 </resources>

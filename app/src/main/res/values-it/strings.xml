@@ -37,7 +37,7 @@
     <string name="home_archived_empty">Nessuna chat archiviata</string>
     <string name="home_archived_groups">Gruppi archiviati</string>
     <string name="home_archived_groups_empty">Nessun gruppo archiviato</string>
-    <string name="home_locked_chats_banner">Chat bloccate (%1$d nascoste)</string>
+    <string name="home_locked_chats_banner">Chat bloccate (nascoste: %1$d)</string>
     <string name="home_locked_chats_unlock_action">Sblocca per vedere</string>
     <string name="home_locked_chats_unlocked_banner">Chat bloccate visibili (tocca per nasconderle)</string>
     <string name="home_filter_all">Tutte</string>
@@ -79,7 +79,7 @@
     <string name="chat_input_placeholder">Messaggio</string>
     <string name="chat_announce_only_hint">Solo gli amministratori possono inviare messaggi</string>
     <string name="chat_no_messages">Nessun messaggio sincronizzato in questa chat per ora</string>
-    <string name="chat_replying_to">Rispondi a %1$s</string>
+    <string name="chat_replying_to">In risposta a %1$s</string>
     <string name="chat_status_online">online</string>
     <string name="chat_status_typing">sta scrivendo…</string>
     <string name="chat_status_recording">sta registrando un audio…</string>
@@ -173,7 +173,7 @@
     <string name="settings_section_security">SICUREZZA E BLOCCO</string>
     <string name="settings_applock_row_title">Blocco app e chat bloccate</string>
     <string name="settings_applock_row_subtitle_off">Disattivato · Tocca per impostare il blocco app o un codice segreto</string>
-    <string name="settings_applock_row_subtitle_secret">Codice segreto attivo · Chat, avvisi e chiamate nascosti silenziati</string>
+    <string name="settings_applock_row_subtitle_secret">Codice segreto attivo · Chat nascoste, senza avvisi né chiamate</string>
     <string name="settings_applock_row_subtitle_device">Blocco del dispositivo attivo · Protezione locale</string>
     <string name="settings_applock_row_subtitle_pin">PIN personale attivo · Protezione locale</string>
     <string name="settings_lock_now_title">Blocca Wupp ora</string>
@@ -228,7 +228,7 @@
     <string name="link_mode_phone">Numero di telefono</string>
 
     <!-- Status Viewer & Composer (#39) -->
-    <string name="status_loading_media">Download del media dello stato…</string>
+    <string name="status_loading_media">Download dello stato in corso…</string>
     <string name="status_tap_to_retry">Media non presente sul dispositivo, tocca per riprovare</string>
     <string name="status_my_status">Il mio stato</string>
     <string name="status_viewers_title">Visto da</string>
@@ -262,7 +262,7 @@
     <string name="settings_blocked_contacts_subtitle">Gestisci i contatti bloccati sul tuo account WhatsApp</string>
     <string name="settings_account_limits_title">Limiti del dispositivo collegato</string>
     <string name="settings_account_limits_subtitle">Verifica in due passaggi, cambio numero e backup su Drive restano nell’app ufficiale di WhatsApp</string>
-    <string name="settings_enter_sends_title">Invio con Enter</string>
+    <string name="settings_enter_sends_title">Tasto Invio per inviare</string>
     <string name="settings_enter_sends_subtitle">Il tasto Invio della tastiera invia subito il messaggio</string>
     <string name="settings_font_size_title">Dimensione testo chat</string>
     <string name="settings_notify_dm_title">Avvisi messaggi privati</string>
@@ -359,7 +359,7 @@
     <string name="ui_git_hub_retry_download">Riprova il download</string>
     <string name="ui_git_hub_install_now">Installa ora</string>
     <string name="ui_git_hub_download_in_background">Scarica in background</string>
-    <string name="ui_git_hub_if_google_play_protect_shows">Se Google Play Protect mostra «Scansione dell’app consigliata», tocca «Scansiona app». È normale per gli APK di GitHub installati fuori dal Play Store.</string>
+    <string name="ui_git_hub_if_google_play_protect_shows">Se Google Play Protect ti consiglia di analizzare l’app, accetta la scansione. È normale per gli APK di GitHub installati fuori dal Play Store.</string>
     <string name="ui_git_hub_download_to_device">Scarica sul dispositivo</string>
     <string name="ui_git_hub_open_the_web">Apri il sito</string>
     <string name="ui_home_appearance_home_appearance">Aspetto della Home</string>
@@ -500,7 +500,7 @@
     <string name="ui_whats_app_settings_clear_temp_cache">Svuota cache temporanea</string>
     <string name="ui_whats_app_settings_linked_companion_settings_scope">Cosa gestisce il dispositivo collegato</string>
     <string name="ui_whats_app_settings_managed_directly_inside_wupp">Gestito direttamente in Wupp:</string>
-    <string name="ui_whats_app_settings_account_privacy_last_seen_online">• Privacy dell’account (ultimo accesso, online, foto, gruppi, silenzia chiamate da sconosciuti, timer predefinito)\n• Contatti bloccati, nome profilo e info\n• Modalità Fantasma, Anti-eliminazione, Visualizza una volta e download automatico\n• Invio con Enter, dimensione testo, sfondo, blocco app, notifiche e cache</string>
+    <string name="ui_whats_app_settings_account_privacy_last_seen_online">• Privacy dell’account (ultimo accesso, online, foto, gruppi, silenzia chiamate da sconosciuti, timer predefinito)\n• Contatti bloccati, nome profilo e info\n• Modalità Fantasma, Anti-eliminazione, Visualizza una volta e download automatico\n• Tasto Invio per inviare, dimensione testo, sfondo, blocco app, notifiche e cache</string>
     <string name="ui_whats_app_settings_requires_official_whatsapp_primary_dev">Richiede l’app ufficiale di WhatsApp (dispositivo principale):</string>
     <string name="ui_whats_app_settings_two_step_verification_pin_passkeys">• PIN di verifica in due passaggi e passkey\n• Cambio numero / eliminazione account\n• Backup su Google Drive e chiamate vocali/video native</string>
     <string name="ui_whats_app_settings_got_it">Ho capito</string>
