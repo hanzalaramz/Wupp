@@ -378,7 +378,8 @@ fun FullScreenStatusViewer(
                     onSendReaction = onSendReaction,
                     onAddStatus = onAddStatus,
                     viewersFor = viewersFor,
-                    viewerIdentityFor = viewerIdentityFor
+                    viewerIdentityFor = viewerIdentityFor,
+                    onOpenSenderProfile = onOpenSenderProfile
                 )
             }
         }
@@ -404,7 +405,8 @@ private fun StatusGroupPage(
     onSendReaction: ((StatusEntity, String) -> Unit)?,
     onAddStatus: (() -> Unit)?,
     viewersFor: ((String) -> kotlinx.coroutines.flow.Flow<List<StatusViewer>>)?,
-    viewerIdentityFor: (StatusViewer) -> StatusViewerIdentity
+    viewerIdentityFor: (StatusViewer) -> StatusViewerIdentity,
+    onOpenSenderProfile: ((senderJid: String) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val statuses = group.items
