@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Tap a contact's name or photo while watching their status to open their contact card, with Message, call and info shortcuts (#323).
+
+### ⚡ Improvements
+- React to any message with any emoji: the expanded reaction menu now scrolls, holds more emoji, and has a **+** button to type or paste your own (#321).
+
+### 🛠️ Fixes
+- Removed the duplicate **Settings** row in the home menu (#324).
+- Turning a tab off in **Customize Navigation Bar** now applies straight away, even when you hide the tab you're currently on (#324).
+
 ## [0.4.3] - 2026-12-01
 
 ### ✨ Features

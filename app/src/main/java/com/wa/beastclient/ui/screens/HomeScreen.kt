@@ -1123,6 +1123,11 @@ fun HomeScreen(
                                         leadingIcon = { Icon(Icons.Rounded.Settings, null) },
                                         onClick = {
                                             overflowExpanded = false
+                                            if (3 !in activeTabOrder) {
+                                                HomeAppearanceManager.update { cfg ->
+                                                    cfg.copy(hiddenNavTabs = cfg.hiddenNavTabs - 3)
+                                                }
+                                            }
                                             onSelectTab(3)
                                         }
                                     )
@@ -1148,21 +1153,6 @@ fun HomeScreen(
                                         onClick = {
                                             overflowExpanded = false
                                             showHomeAppearanceSheet = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.nav_settings)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            if (3 in activeTabOrder) {
-                                                onSelectTab(3)
-                                            } else {
-                                                HomeAppearanceManager.update { cfg ->
-                                                    cfg.copy(hiddenNavTabs = cfg.hiddenNavTabs - 3)
-                                                }
-                                                onSelectTab(3)
-                                            }
                                         }
                                     )
                                     DropdownMenuItem(
@@ -1718,6 +1708,7 @@ fun HomeScreen(
                                     contactQrInitialTab = 0
                                     showContactQrSheet = true
                                 },
+                                onOpenNavBarEditor = { showNavBarEditor = true },
                                 onOpenFeedback = { activeFeedbackType = it }
                             )
                         }
@@ -2308,6 +2299,18 @@ fun HomeScreen(
                 viewModel.markStatusViewed(viewed)
             },
             onDismiss = { activeStatusViewer = null },
+            onOpenSenderProfile = { senderJid ->
+                if (senderJid.isNotBlank() && !isOwnStatusSender(senderJid, bridgeStatus.ownJid)) {
+                    val resolved = allChats.firstOrNull { it.jid == senderJid }
+                        ?: statusGroups.firstOrNull { it.senderJid == senderJid }?.let { g ->
+                            ChatEntity(jid = senderJid, name = g.senderName, avatarPath = g.senderAvatarPath)
+                        }
+                    if (resolved != null) {
+                        activeStatusViewer = null
+                        quickContactTarget = resolved
+                    }
+                }
+            },
             onSaveToGallery = { target ->
                 val ext = if (target.mimeType.contains("mp4", ignoreCase = true)) "mp4" else "png"
                 viewModel.exportMediaToGallery(
@@ -5643,6 +5646,7 @@ private fun ToolsVaultTab(
     onOpenMediaVault: () -> Unit = {},
     onOpenStickerStudio: () -> Unit = {},
     onOpenContactQr: () -> Unit = {},
+    onOpenNavBarEditor: () -> Unit = {},
     onOpenFeedback: (GitHubFeedbackType) -> Unit
 ) {
     val context = LocalContext.current
@@ -5707,7 +5711,6 @@ private fun ToolsVaultTab(
     var showAppLockDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showClockFormatDialog by remember { mutableStateOf(false) }
-    var showCustomizeNavBarDialog by remember { mutableStateOf(false) }
     var showHideNotifGuide by remember { mutableStateOf(false) }
     var showCallingSetupDialog by remember { mutableStateOf(false) }
     var showAntiCallDialog by remember { mutableStateOf(false) }
@@ -6921,7 +6924,7 @@ private fun ToolsVaultTab(
                             title = "Customize Navigation Bar",
                             subtitle = "${navOrderVisible.size} of ${navOrderAll.size} tabs visible",
                             position = ExpressiveSegmentPosition.BOTTOM,
-                            onClick = { showCustomizeNavBarDialog = true }
+                            onClick = { onOpenNavBarEditor() }
                         )
                     }
                 }
@@ -7480,17 +7483,6 @@ private fun ToolsVaultTab(
                     Text(stringResource(R.string.common_close), color = colors.accentGreen)
                 }
             }
-        )
-    }
-
-    if (showCustomizeNavBarDialog) {
-        NavBarEditorDialog(
-            separateGroupsAndChats = stealth.separateGroupsAndChats,
-            channelsAvailable = stealth.separateChannelsTab && !stealth.hideChannels,
-            onSetSeparateGroups = { split ->
-                viewModel.updateGlobalStealth { c -> c.copy(separateGroupsAndChats = split) }
-            },
-            onDismiss = { showCustomizeNavBarDialog = false }
         )
     }
 

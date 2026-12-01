@@ -222,7 +222,8 @@ fun FullScreenStatusViewer(
     onSendReaction: ((StatusEntity, String) -> Unit)? = null,
     onAddStatus: (() -> Unit)? = null,
     viewersFor: ((String) -> kotlinx.coroutines.flow.Flow<List<StatusViewer>>)? = null,
-    viewerIdentityFor: (StatusViewer) -> StatusViewerIdentity = { StatusViewerIdentity(it.jid.substringBefore("@"), null) }
+    viewerIdentityFor: (StatusViewer) -> StatusViewerIdentity = { StatusViewerIdentity(it.jid.substringBefore("@"), null) },
+    onOpenSenderProfile: ((senderJid: String) -> Unit)? = null
 ) {
     val nonEmptyGroups = remember(groups) { groups.filter { it.items.isNotEmpty() } }
     if (nonEmptyGroups.isEmpty()) {
@@ -658,37 +659,53 @@ private fun StatusGroupPage(
                         tint = Color.White
                     )
                 }
-                ContactAvatar(
-                    jid = current.senderJid,
-                    avatarPath = group.senderAvatarPath,
-                    isGroup = false,
-                    size = 38.dp
-                )
-                Column(
+                val senderTapEnabled = !group.isOwn && onOpenSenderProfile != null
+                Row(
                     modifier = Modifier
                         .weight(1f)
-                        .padding(horizontal = 10.dp)
+                        .clip(RoundedCornerShape(WuppRadius.XLarge))
+                        .then(
+                            if (senderTapEnabled) {
+                                Modifier.clickable { onOpenSenderProfile?.invoke(current.senderJid) }
+                            } else {
+                                Modifier
+                            }
+                        )
+                        .padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    val headerTitle = if (group.isOwn) {
-                        stringResource(R.string.status_my_status)
-                    } else {
-                        group.senderName.ifBlank { current.senderName }
+                    ContactAvatar(
+                        jid = current.senderJid,
+                        avatarPath = group.senderAvatarPath,
+                        isGroup = false,
+                        size = 38.dp
+                    )
+                    Column(
+                        modifier = Modifier
+                            .weight(1f)
+                            .padding(horizontal = 10.dp)
+                    ) {
+                        val headerTitle = if (group.isOwn) {
+                            stringResource(R.string.status_my_status)
+                        } else {
+                            group.senderName.ifBlank { current.senderName }
+                        }
+                        Text(
+                            text = headerTitle,
+                            color = Color.White,
+                            fontSize = WuppTextSize.Title,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            text = formatStatusRelativeTime(current.timestamp, LocalWuppUse24Hour.current),
+                            color = Color(0xFFD0D6DA),
+                            fontSize = WuppTextSize.Label,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                     }
-                    Text(
-                        text = headerTitle,
-                        color = Color.White,
-                        fontSize = WuppTextSize.Title,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    Text(
-                        text = formatStatusRelativeTime(current.timestamp, LocalWuppUse24Hour.current),
-                        color = Color(0xFFD0D6DA),
-                        fontSize = WuppTextSize.Label,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
                 }
                 if (!group.isOwn) {
                     Row(

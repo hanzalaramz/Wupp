@@ -267,6 +267,7 @@ import com.wa.beastclient.ui.calling.CallingSetupDialog
 import com.wa.beastclient.ui.components.KeyboardImageReceiver
 import com.wa.beastclient.ui.components.AnimatedStickerImage
 import com.wa.beastclient.ui.components.ChatEmojiPickerDock
+import com.wa.beastclient.ui.components.ReactionQuickAddDialog
 import com.wa.beastclient.ui.components.ChatMediaVisibilitySelector
 import com.wa.beastclient.ui.components.DeletedTimestampBadge
 import com.wa.beastclient.ui.components.DocumentMessageCard
@@ -1110,6 +1111,7 @@ fun ChatScreen(
     var deleteConfirmTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var forwardTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var showMoreReactionEmojis by remember { mutableStateOf(false) }
+    var showReactionEmojiInput by remember { mutableStateOf(false) }
     var editMessageDialogTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var mediaLightboxTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var pendingViewOnceSheetTarget by remember { mutableStateOf<MessageEntity?>(null) }
@@ -2619,7 +2621,11 @@ fun ChatScreen(
                 // Bubble-Anchored Emoji Reaction Pill + Floating Liquid Glass Context Menu Column
                 var lastReactionTarget by remember { mutableStateOf<MessageEntity?>(null) }
                 LaunchedEffect(actionMenuTarget) {
-                    if (actionMenuTarget != null) lastReactionTarget = actionMenuTarget
+                    if (actionMenuTarget != null) {
+                        lastReactionTarget = actionMenuTarget
+                    } else {
+                        showReactionEmojiInput = false
+                    }
                 }
                 val reactionMotion = MaterialTheme.motionScheme
                 androidx.compose.animation.AnimatedVisibility(
@@ -2857,37 +2863,93 @@ fun ChatScreen(
                                             val extraRows = listOf(
                                                 listOf("😍", "🔥", "👏", "🎉", "💯", "🤣"),
                                                 listOf("🥳", "🤝", "🙌", "✨", "👀", "🫡"),
-                                                listOf("😭", "😡", "👌", "✅", "💔", "🤔")
+                                                listOf("😭", "😡", "👌", "✅", "💔", "🤔"),
+                                                listOf("😅", "😎", "🥰", "😘", "🤗", "🫶"),
+                                                listOf("😏", "😴", "🤤", "🤯", "🥶", "😤"),
+                                                listOf("🙈", "💀", "🤡", "👻", "🎯", "⚡"),
+                                                listOf("🫢", "🫣", "😬", "🙃", "😇", "🤩")
                                             )
-                                            extraRows.forEach { rowEmojis ->
-                                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    rowEmojis.forEach { emoji ->
-                                                        val extraInteraction = remember(emoji) { MutableInteractionSource() }
-                                                        Text(
-                                                            text = emoji,
-                                                            fontSize = WuppTextSize.HeadlineLarge,
-                                                            modifier = Modifier
-                                                                .expressivePressScale(extraInteraction, pressedScale = 0.80f)
-                                                                .clip(CircleShape)
-                                                                .clickable(
-                                                                    interactionSource = extraInteraction,
-                                                                    indication = null
-                                                                ) {
-                                                                    runWithOutboundGuard {
-                                                                        viewModel.sendReaction(chatJid, target, emoji)
+                                            Column(
+                                                modifier = Modifier
+                                                    .heightIn(max = 210.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                extraRows.forEach { rowEmojis ->
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                        rowEmojis.forEach { emoji ->
+                                                            val extraInteraction = remember(emoji) { MutableInteractionSource() }
+                                                            Text(
+                                                                text = emoji,
+                                                                fontSize = WuppTextSize.HeadlineLarge,
+                                                                modifier = Modifier
+                                                                    .expressivePressScale(extraInteraction, pressedScale = 0.80f)
+                                                                    .clip(CircleShape)
+                                                                    .clickable(
+                                                                        interactionSource = extraInteraction,
+                                                                        indication = null
+                                                                    ) {
+                                                                        runWithOutboundGuard {
+                                                                            viewModel.sendReaction(chatJid, target, emoji)
+                                                                        }
+                                                                        actionMenuTarget = null
+                                                                        showMoreReactionEmojis = false
+                                                                        showSelectionOverflow = false
                                                                     }
-                                                                    actionMenuTarget = null
-                                                                    showMoreReactionEmojis = false
-                                                                    showSelectionOverflow = false
-                                                                }
-                                                                .padding(4.dp)
-                                                        )
+                                                                    .padding(4.dp)
+                                                            )
+                                                        }
                                                     }
+                                                }
+                                            }
+                                            // Permanent "React with any emoji" button, bottom-right.
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                val anyEmojiInteraction = remember { MutableInteractionSource() }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(40.dp)
+                                                        .expressivePressScale(anyEmojiInteraction, pressedScale = 0.84f)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (colors.isDark) Color.White.copy(alpha = 0.14f)
+                                                            else Color.Black.copy(alpha = 0.08f)
+                                                        )
+                                                        .clickable(
+                                                            interactionSource = anyEmojiInteraction,
+                                                            indication = null
+                                                        ) { showReactionEmojiInput = true },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Add,
+                                                        contentDescription = "React with any emoji",
+                                                        tint = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary,
+                                                        modifier = Modifier.size(22.dp)
+                                                    )
                                                 }
                                             }
                                         }
                                     }
                                 }
+                            }
+
+                            if (showReactionEmojiInput) {
+                                ReactionQuickAddDialog(
+                                    onPick = { emoji ->
+                                        runWithOutboundGuard {
+                                            viewModel.sendReaction(chatJid, target, emoji)
+                                        }
+                                        showReactionEmojiInput = false
+                                        actionMenuTarget = null
+                                        showMoreReactionEmojis = false
+                                        showSelectionOverflow = false
+                                    },
+                                    onDismiss = { showReactionEmojiInput = false }
+                                )
                             }
 
                             // 2. Anchored Floating Translucent Liquid Glass Message Options Column
