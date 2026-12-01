@@ -38,6 +38,9 @@ class CallAudioController(
     private var ringtone: Ringtone? = null
     private var proximityWakeLock: PowerManager.WakeLock? = null
 
+    @Volatile
+    var telecomRoutingActive: Boolean = false
+
     private var activeRoute: CallAudioRoute = CallAudioRoute.EARPIECE
     private var inCallAudioActive: Boolean = false
     private var currentIsVideo: Boolean = false
@@ -48,6 +51,16 @@ class CallAudioController(
             block()
         } else {
             mainHandler.post { block() }
+        }
+    }
+
+    fun syncTelecomRoute(available: Set<CallAudioRoute>, active: CallAudioRoute) {
+        runOnMain {
+            activeRoute = active
+            onRoutesChanged(available, active)
+            if (inCallAudioActive) {
+                updateProximityLock()
+            }
         }
     }
 
@@ -108,11 +121,12 @@ class CallAudioController(
             runCatching { audioManager.isMicrophoneMute = false }
             runCatching { audioManager.mode = AudioManager.MODE_IN_COMMUNICATION }
             registerPlaybackWatcher()
-            registerCommDeviceWatcher()
-
-            val available = queryAvailableRoutes()
-            val route = chooseDefaultRoute(available, isVideo)
-            applyAudioRouteInternal(route, available)
+            if (!telecomRoutingActive) {
+                registerCommDeviceWatcher()
+                val available = queryAvailableRoutes()
+                val route = chooseDefaultRoute(available, isVideo)
+                applyAudioRouteInternal(route, available)
+            }
             updateProximityLock()
         }
     }
@@ -122,9 +136,11 @@ class CallAudioController(
             if (currentIsVideo == isVideo) return@runOnMain
             currentIsVideo = isVideo
             if (inCallAudioActive) {
-                val available = queryAvailableRoutes()
-                if (isVideo && activeRoute == CallAudioRoute.EARPIECE && CallAudioRoute.SPEAKER in available) {
-                    applyAudioRouteInternal(CallAudioRoute.SPEAKER, available)
+                if (!telecomRoutingActive) {
+                    val available = queryAvailableRoutes()
+                    if (isVideo && activeRoute == CallAudioRoute.EARPIECE && CallAudioRoute.SPEAKER in available) {
+                        applyAudioRouteInternal(CallAudioRoute.SPEAKER, available)
+                    }
                 }
                 updateProximityLock()
             }

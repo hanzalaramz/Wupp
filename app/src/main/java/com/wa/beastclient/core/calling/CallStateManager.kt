@@ -9,6 +9,7 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.net.Uri
+import android.telecom.DisconnectCause
 import android.util.Log
 import android.view.Surface
 import android.widget.Toast
@@ -62,6 +63,7 @@ object CallStateManager {
     private var appInForeground = false
 
     private var audioController: CallAudioController? = null
+    private var telecomCoordinator: TelecomCallCoordinator? = null
     private var audioPipeline: NativeVoipAudioPipeline? = null
     private var videoPipeline: NativeVoipVideoPipeline? = null
     private var localPreviewSurface: Surface? = null
@@ -86,6 +88,22 @@ object CallStateManager {
                 // never promote to ACTIVE or start the call timer until Rust signals MediaConnected.
             }
         )
+        telecomCoordinator = TelecomCallCoordinator(
+            context = ctx,
+            scope = ioScope,
+            onRemoteAnswer = { videoCall ->
+                mainScope.launch { answerIncomingCall(audioOnly = !videoCall) }
+            },
+            onRemoteDisconnect = {
+                mainScope.launch { declineOrEndCall() }
+            },
+            onEndpointsChanged = { available, active ->
+                audioController?.syncTelecomRoute(available, active)
+            },
+            onSessionActiveChanged = { active ->
+                audioController?.telecomRoutingActive = active
+            }
+        ).also { it.registerApp() }
         initialized = true
     }
 
@@ -183,6 +201,13 @@ object CallStateManager {
             }
         )
 
+        telecomCoordinator?.startCall(
+            displayName = displayTitle,
+            phoneDigits = phoneDigits,
+            peerJid = peerJid,
+            direction = CallDirection.OUTGOING,
+            isVideo = isVideo
+        )
         audioController?.startInCallAudio(isVideo = isVideo)
         CallForegroundService.sync(ctx, _uiState.value)
         launchCallActivity(ctx)
@@ -344,6 +369,13 @@ object CallStateManager {
 
         val officialInstalled = OfficialWhatsAppHelper.findInstalledPackage(ctx) != null
         if (shouldRingLocallyForIncomingCall(cfg.suppressIncomingRingWhenOfficialInstalled, officialInstalled)) {
+            telecomCoordinator?.startCall(
+                displayName = label,
+                phoneDigits = digits,
+                peerJid = targetChatJid,
+                direction = CallDirection.INCOMING,
+                isVideo = isVideo
+            )
             audioController?.startRinging()
             CallForegroundService.sync(ctx, _uiState.value)
             launchCallActivity(ctx)
@@ -362,6 +394,7 @@ object CallStateManager {
 
         val answerVideo = cur.isVideo && !audioOnly
         audioController?.stopRinging()
+        telecomCoordinator?.markAnswered(isVideo = answerVideo)
         _uiState.update {
             it.copy(
                 phase = CallPhase.CONNECTING,
@@ -418,7 +451,13 @@ object CallStateManager {
                 else -> appString(R.string.call_state_ended)
             }
         )
-        resetToIdle()
+        resetToIdle(
+            telecomDisconnectCause = resolveTelecomDisconnectCause(
+                reason = "local",
+                wasAnswered = cur.phase == CallPhase.ACTIVE,
+                wasIncoming = !isOutgoing
+            )
+        )
 
         if (callId.isNotBlank()) {
             ioScope.launch {
@@ -463,14 +502,19 @@ object CallStateManager {
                     else -> if (cur.durationSec > 0) null else "No answer"
                 }
             )
+            val telecomCause = resolveTelecomDisconnectCause(
+                reason = cleanReason,
+                wasAnswered = cur.phase == CallPhase.ACTIVE,
+                wasIncoming = cur.direction == CallDirection.INCOMING
+            )
             val showReason = cur.phase != CallPhase.ACTIVE &&
                 cleanReason.isNotBlank() &&
                 !cleanReason.equals("ended", ignoreCase = true) &&
                 !cleanReason.equals("closed", ignoreCase = true)
             if (showReason) {
-                failCall(formatTerminationReason(cleanReason))
+                failCall(formatTerminationReason(cleanReason), telecomDisconnectCause = telecomCause)
             } else {
-                resetToIdle()
+                resetToIdle(telecomDisconnectCause = telecomCause)
             }
         }
     }
@@ -484,7 +528,7 @@ object CallStateManager {
                 titleOverride = null,
                 subtitleOverride = appString(R.string.call_state_answered_elsewhere)
             )
-            resetToIdle()
+            resetToIdle(telecomDisconnectCause = DisconnectCause.ANSWERED_ELSEWHERE)
         }
     }
 
@@ -743,7 +787,9 @@ object CallStateManager {
     }
 
     fun setAudioRoute(route: CallAudioRoute) {
-        audioController?.setAudioRoute(route)
+        if (telecomCoordinator?.requestAudioRoute(route) != true) {
+            audioController?.setAudioRoute(route)
+        }
     }
 
     fun playAudioEmoji(emojiId: String) {
@@ -900,6 +946,7 @@ object CallStateManager {
             )
         }
 
+        telecomCoordinator?.markActive()
         audioController?.startInCallAudio(isVideo = videoMode)
         appContext?.let { CallAudioEmojiStore.preloadAsync(it) }
         if (effectiveId.isNotBlank()) {
@@ -1040,13 +1087,14 @@ object CallStateManager {
         callPrefs(ctx).edit().putLong(KEY_GROUP_CALL_REFUSED_AT, nowMs).apply()
     }
 
-    private fun failCall(reason: String) {
+    private fun failCall(reason: String, telecomDisconnectCause: Int = DisconnectCause.ERROR) {
         AppLogManager.log("WARN", "VoIP", "Call ended/failed: $reason")
         outgoingDialJob?.cancel()
         outgoingDialJob = null
         callTimerJob?.cancel()
         callTimerJob = null
         stopPipelines()
+        telecomCoordinator?.disconnect(telecomDisconnectCause)
         audioController?.stopAll()
 
         _uiState.update {
@@ -1067,7 +1115,7 @@ object CallStateManager {
         }
     }
 
-    private fun resetToIdle() {
+    private fun resetToIdle(telecomDisconnectCause: Int = DisconnectCause.LOCAL) {
         outgoingDialJob?.cancel()
         outgoingDialJob = null
         callTimerJob?.cancel()
@@ -1075,6 +1123,7 @@ object CallStateManager {
         failedDismissJob?.cancel()
         failedDismissJob = null
         stopPipelines()
+        telecomCoordinator?.disconnect(telecomDisconnectCause)
         audioController?.stopAll()
         _uiState.value = CallUiState(phase = CallPhase.IDLE)
         appContext?.let { CallForegroundService.sync(it, _uiState.value) }
