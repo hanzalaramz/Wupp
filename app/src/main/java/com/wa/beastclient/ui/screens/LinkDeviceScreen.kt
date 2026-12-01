@@ -322,8 +322,9 @@ fun LinkDeviceScreen(
 
             Spacer(modifier = Modifier.height(22.dp))
 
+            val effectiveMode = if (isAndroidMode) 0 else selectedMode
             AnimatedContent(
-                targetState = selectedMode,
+                targetState = effectiveMode,
                 label = "link_mode"
             ) { mode ->
                 if (mode == 0) {
