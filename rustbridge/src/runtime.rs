@@ -35,6 +35,7 @@ pub struct BridgeRuntime {
     pub bot_abort: RwLock<Option<tokio::task::AbortHandle>>,
 
     pub shutting_down: AtomicBool,
+    pub session_gen: AtomicU64,
     pub runner_alive: AtomicBool,
     pub last_init_ms: AtomicI64,
     pub connected: AtomicBool,
@@ -96,6 +97,7 @@ impl BridgeRuntime {
             shared_db: RwLock::new(None),
             bot_abort: RwLock::new(None),
             shutting_down: AtomicBool::new(false),
+            session_gen: AtomicU64::new(1),
             runner_alive: AtomicBool::new(false),
             last_init_ms: AtomicI64::new(0),
             connected: AtomicBool::new(false),
@@ -257,6 +259,30 @@ impl BridgeRuntime {
             .unwrap_or_else(|e| e.into_inner())
             .as_ref()
             .is_some_and(|cur| Arc::ptr_eq(cur, client))
+    }
+
+    pub fn bump_session_gen(&self) -> u64 {
+        self.session_gen.fetch_add(1, Ordering::SeqCst) + 1
+    }
+
+    pub fn current_session_gen(&self) -> u64 {
+        self.session_gen.load(Ordering::Acquire)
+    }
+
+    /// Returns `true` only when the bridge is fully authenticated (`Event::Connected`) on a live
+    /// runner and not shutting down — prevents background tasks from firing IQs onto unlinked or
+    /// mid-pairing sockets.
+    pub fn is_authenticated_now(&self) -> bool {
+        !self.shutting_down.load(Ordering::Acquire)
+            && self.runner_alive.load(Ordering::Acquire)
+            && self.connected.load(Ordering::Acquire)
+            && self.logged_in.load(Ordering::Acquire)
+    }
+
+    /// Session-fenced variant of [`Self::is_authenticated_now`] that also guarantees the task
+    /// still belongs to the exact client session (`expected_gen`) that spawned it.
+    pub fn is_session_authenticated(&self, expected_gen: u64) -> bool {
+        self.current_session_gen() == expected_gen && self.is_authenticated_now()
     }
 
     pub fn shared_db_arc(&self) -> Option<SharedSqlite> {

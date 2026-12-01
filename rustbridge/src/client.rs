@@ -237,6 +237,7 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
     runtime.terminal_stop.store(false, Ordering::SeqCst);
     runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
     runtime.shutting_down.store(false, Ordering::SeqCst);
+    runtime.bump_session_gen();
     runtime.runner_alive.store(true, Ordering::SeqCst);
     runtime.last_init_ms.store(now_millis(), Ordering::SeqCst);
     *runtime.client.write().unwrap_or_else(|e| e.into_inner()) = Some(Arc::clone(&client));
@@ -299,12 +300,23 @@ pub async fn disconnect_client(runtime: &BridgeRuntime) {
 
 /// Cleanly logs out the current linked session on WhatsApp servers (bounded by a short timeout)
 /// and shuts down the active Bot so the account can re-link cleanly.
-/// Marks `shutting_down = true` BEFORE calling `client.logout()` so the voluntary `Event::LoggedOut`
-/// cannot race and poison `terminal_stop` for the incoming re-link session.
+/// Marks `shutting_down = true` and bumps `session_gen` BEFORE calling `client.logout()` so
+/// queued background tasks halt immediately and voluntary `Event::LoggedOut` cannot race.
 pub async fn logout_client(runtime: &BridgeRuntime) {
     runtime.shutting_down.store(true, Ordering::SeqCst);
+    runtime.bump_session_gen();
     if let Some(client) = runtime.client_arc() {
-        let _ = tokio::time::timeout(Duration::from_secs(3), client.logout()).await;
+        match tokio::time::timeout(Duration::from_secs(4), client.logout()).await {
+            Ok(report) => {
+                runtime.emit_log(format!(
+                    "[DIAG] LOGOUT_RESULT deregistration={:?}",
+                    report.deregistration
+                ));
+            }
+            Err(_) => {
+                runtime.emit_log("[DIAG] LOGOUT_RESULT timeout_after_4s");
+            }
+        }
     }
     shutdown_client(runtime).await;
 }
@@ -313,6 +325,7 @@ pub async fn logout_client(runtime: &BridgeRuntime) {
 /// account directory or connection mode can be opened cleanly inside the same process.
 pub async fn shutdown_client(runtime: &BridgeRuntime) {
     runtime.shutting_down.store(true, Ordering::SeqCst);
+    runtime.bump_session_gen();
     runtime.runner_alive.store(false, Ordering::SeqCst);
     runtime.last_init_ms.store(0, Ordering::SeqCst);
     if let Some(abort) = runtime
@@ -405,7 +418,7 @@ pub async fn reset_socket(runtime: &BridgeRuntime) {
 
 pub async fn set_ghost_presence(runtime: &BridgeRuntime, enabled: bool) {
     runtime.ghost_presence.store(enabled, Ordering::SeqCst);
-    if !runtime.connected.load(Ordering::Relaxed) {
+    if !runtime.is_authenticated_now() {
         return;
     }
     if let Some(client) = runtime.client_arc() {
@@ -428,9 +441,11 @@ pub fn is_logged_in(runtime: &BridgeRuntime) -> bool {
 }
 
 pub fn is_connected(runtime: &BridgeRuntime) -> bool {
-    runtime
-        .client_arc()
-        .is_some_and(|c| c.is_socket_connected() || runtime.connected.load(Ordering::Relaxed))
+    runtime.runner_alive.load(Ordering::Acquire)
+        && runtime.connected.load(Ordering::Acquire)
+        && runtime
+            .client_arc()
+            .is_some_and(|c| c.is_socket_connected())
 }
 
 pub fn get_own_jid(runtime: &BridgeRuntime) -> String {

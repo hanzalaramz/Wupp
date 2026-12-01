@@ -252,6 +252,7 @@ class WaRealtimeService : Service() {
     private var lastStatusSweepElapsedMs: Long = 0L
     private val typingExpiryJobs = ConcurrentHashMap<String, Job>()
     private var postConnectSyncJob: Job? = null
+    private var missingAvatarSyncJob: Job? = null
     private val pendingReactions = ConcurrentHashMap<String, MutableList<JSONObject>>()
     private val pendingPins = ConcurrentHashMap<String, JSONObject>()
     private val pendingRevokes = ConcurrentHashMap<String, JSONObject>()
@@ -660,6 +661,8 @@ class WaRealtimeService : Service() {
     internal fun clearSessionCachesBeforeSwitch() {
         postConnectSyncJob?.cancel()
         postConnectSyncJob = null
+        missingAvatarSyncJob?.cancel()
+        missingAvatarSyncJob = null
         synchronized(avatarBatchLock) {
             avatarBatchFlushJob?.cancel()
             avatarBatchFlushJob = null
@@ -702,14 +705,18 @@ class WaRealtimeService : Service() {
         }
     }
 
-    private suspend fun reinitBridgeLocked() {
+    private suspend fun reinitBridgeLocked(wipeSessionFiles: Boolean = false) {
         terminalSyncHalted = false
         rateLimitedUntilElapsedMs = 0L
         runCatching { Whatsbridge.shutdownClient() }
             .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+        if (wipeSessionFiles) {
+            deleteRustSessionFiles(AccountManager.dataDir(applicationContext))
+        }
         val androidMode = isAndroidCompanionEnabled(applicationContext)
         _bridgeStatus.value = _bridgeStatus.value.copy(
             engineReady = false,
+            isLoggedIn = if (wipeSessionFiles) false else _bridgeStatus.value.isLoggedIn,
             connectionState = "REINITIALIZING",
             latestQrCode = null,
             latestPairCode = null,
@@ -729,7 +736,13 @@ class WaRealtimeService : Service() {
             ACTION_RECONNECT -> serviceScope.launch(Dispatchers.IO) {
                 StealthMatrixManager.init(applicationContext)
                 val curState = _bridgeStatus.value.connectionState
-                val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                val statusLoggedIn = _bridgeStatus.value.isLoggedIn
+                val forceUnlinkedReset = !statusLoggedIn && (curState == "LOGGED_OUT" || curState == "PAIRED")
+                val loggedIn = if (forceUnlinkedReset) {
+                    false
+                } else {
+                    runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                }
                 if (loggedIn && terminalSyncHalted && curState != "STREAM_REPLACED") {
                     return@launch
                 }
@@ -752,9 +765,9 @@ class WaRealtimeService : Service() {
                         lastError = null,
                         connectionState = "RECONNECTING"
                     )
-                    if (shouldReinitForUnlinkedReload(curState)) {
+                    if (forceUnlinkedReset || shouldReinitForUnlinkedReload(curState)) {
                         bridgeLifecycleMutex.withLock {
-                            reinitBridgeLocked()
+                            reinitBridgeLocked(wipeSessionFiles = forceUnlinkedReset)
                         }
                     } else {
                         runCatching { Whatsbridge.connectClient() }
@@ -1179,6 +1192,7 @@ class WaRealtimeService : Service() {
             "CONNECTION_STATE" -> {
                 val st = json.optString("state", "DISCONNECTED")
                 val reason = json.optString("reason", "")
+                val code = json.optString("code", "")
                 val own = json.optString("ownJid", _bridgeStatus.value.ownJid)
                 val ownLid = json.optString("ownLid", _bridgeStatus.value.ownLid)
                 if (own.endsWith("@s.whatsapp.net") && ownLid.endsWith("@lid")) {
@@ -1223,18 +1237,25 @@ class WaRealtimeService : Service() {
                         rateLimitedUntilElapsedMs = SystemClock.elapsedRealtime() + (backoffSec * 1000L)
                     }
                 }
+                // Keep `isLoggedIn = false` across `PAIRED` and the subsequent `515` restart
+                // (`DISCONNECTED`/`RECONNECTING`) until genuine `CONNECTED` arrives, so HomeScreen
+                // and post-connect sync IQs never run on an unauthenticated pairing socket.
                 val nextLoggedIn = when (st) {
-                    "LOGGED_OUT", "QR_EXPIRED" -> false
-                    "PAIRED", "CONNECTED" -> true
-                    else -> _bridgeStatus.value.isLoggedIn || runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                    "LOGGED_OUT", "QR_EXPIRED", "PAIRED" -> false
+                    "CONNECTED" -> true
+                    else -> _bridgeStatus.value.isLoggedIn
                 }
                 val offlinePaused = nextLoggedIn && StealthMatrixManager.config.value.offlineMode
-                val effectiveState = if (offlinePaused && (st == "DISCONNECTED" || st == "RECONNECTING" || st == "CONNECTING")) {
-                    "OFFLINE_PAUSED"
-                } else {
-                    st
+                val keepingPairFinish = !nextLoggedIn &&
+                    _bridgeStatus.value.connectionState == "PAIRED" &&
+                    (st == "DISCONNECTED" || st == "RECONNECTING" || st == "CONNECTING")
+                val effectiveState = when {
+                    offlinePaused && (st == "DISCONNECTED" || st == "RECONNECTING" || st == "CONNECTING") -> "OFFLINE_PAUSED"
+                    keepingPairFinish -> "PAIRED"
+                    else -> st
                 }
                 val errSummary = when (st) {
+                    "LOGGED_OUT" -> formatLoggedOutErrorSummary(code, reason)
                     "TEMPORARY_BAN" -> "Temporary ban ($reason)"
                     "CLIENT_OUTDATED" -> "Update required (405 ClientOutdated)"
                     "RATE_LIMITED" -> "Rate limited ($reason) — cooling down"
@@ -1248,16 +1269,35 @@ class WaRealtimeService : Service() {
                     connectionState = effectiveState,
                     ownJid = if (st == "LOGGED_OUT") "" else own,
                     ownLid = if (st == "LOGGED_OUT") "" else ownLid,
-                    latestQrCode = if (nextLoggedIn || st == "QR_EXPIRED" || st == "CLIENT_OUTDATED") null else _bridgeStatus.value.latestQrCode,
-                    latestPairCode = if (nextLoggedIn) null else _bridgeStatus.value.latestPairCode,
-                    lastError = errSummary ?: if (st == "CONNECTED" || st == "QR_EXPIRED") null else _bridgeStatus.value.lastError
+                    latestQrCode = if (nextLoggedIn || st == "PAIRED" || st == "LOGGED_OUT" || st == "QR_EXPIRED" || st == "CLIENT_OUTDATED") {
+                        null
+                    } else {
+                        _bridgeStatus.value.latestQrCode
+                    },
+                    latestPairCode = if (nextLoggedIn || st == "PAIRED" || st == "LOGGED_OUT") null else _bridgeStatus.value.latestPairCode,
+                    lastError = errSummary ?: if (st == "CONNECTED" || st == "PAIRED" || st == "QR_EXPIRED") null else _bridgeStatus.value.lastError
                 )
                 if (st == "LOGGED_OUT") {
+                    clearSessionCachesBeforeSwitch()
+                    _downloadingMediaIds.value = emptySet()
+                    _failedMediaIds.value = emptyMap()
                     AccountManager.clearActiveIdentity(applicationContext)
-                } else if (own.isNotBlank()) {
+                    // Wipe dead Rust credentials (e.g. after 516 device-removed during pairing) so
+                    // Reload QR or app restart starts cleanly unlinked while keeping chats, Vault,
+                    // and `android_companion_mode.json` intact.
+                    serviceScope.launch(Dispatchers.IO) {
+                        bridgeLifecycleMutex.withLock {
+                            if (_bridgeStatus.value.connectionState == "LOGGED_OUT") {
+                                runCatching { Whatsbridge.shutdownClient() }
+                                deleteRustSessionFiles(AccountManager.dataDir(applicationContext))
+                            }
+                        }
+                    }
+                } else if (nextLoggedIn && own.isNotBlank()) {
                     AccountManager.updateActiveIdentity(applicationContext, ownJid = own)
                 }
                 val statusLine = when {
+                    effectiveState == "PAIRED" -> "Finishing WhatsApp link…"
                     !nextLoggedIn -> "Waiting to link WhatsApp"
                     effectiveState == "OFFLINE_PAUSED" -> "Offline mode (sync paused)"
                     effectiveState == "TEMPORARY_BAN" -> "Account temp-banned — sync halted"
@@ -1705,7 +1745,7 @@ class WaRealtimeService : Service() {
                             batch.add(next)
                         }
                     }
-                    if (batch.isNotEmpty() && runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                    if (batch.isNotEmpty() && runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) {
                         triggerContactsAndAvatarsSync("avatars:" + batch.joinToString(","))
                     }
                     val done = synchronized(avatarBatchLock) {
@@ -1729,8 +1769,9 @@ class WaRealtimeService : Service() {
             return
         }
         lastAvatarSyncElapsedMs = elapsed
-        serviceScope.launch(Dispatchers.IO) {
-            if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) return@launch
+        missingAvatarSyncJob?.cancel()
+        missingAvatarSyncJob = serviceScope.launch(Dispatchers.IO) {
+            if (!runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) return@launch
             val missing = LinkedHashSet<String>()
             if (includeStatuses) {
                 val statuses = runCatching { dao.getAllStatusesOnce() }.getOrDefault(emptyList())
@@ -1762,7 +1803,7 @@ class WaRealtimeService : Service() {
             val waves = missing.chunked(35).take(4)
             waves.forEachIndexed { idx, batch ->
                 if (idx > 0) delay(8_500L + (idx * 750L))
-                if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) return@launch
+                if (!runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) return@launch
                 triggerContactsAndAvatarsSync("avatars:" + batch.joinToString(","))
             }
         }
@@ -2094,7 +2135,14 @@ class WaRealtimeService : Service() {
             msg.mimeType.startsWith("video/", ignoreCase = true) ||
             msg.mimeType.startsWith("audio/", ignoreCase = true) ||
             msg.mimeType.startsWith("application/", ignoreCase = true)
-        if (insertedNew && isMedia && msg.localMediaPath.isNullOrBlank() && !msg.isFromMe && !isViewOnceBlockedDownload(msg, userInitiated = false)) {
+        if (shouldAutoDownloadIncomingMessage(
+                insertedNew = insertedNew,
+                isSync = isSync,
+                isMedia = isMedia,
+                isFromMe = msg.isFromMe,
+                localMediaPathBlank = msg.localMediaPath.isNullOrBlank()
+            ) && !isViewOnceBlockedDownload(msg, userInitiated = false)
+        ) {
             if (msg.isViewOnce ||
                 StealthMatrixManager.isAutoDownloadAllowed(applicationContext, msg.msgType, msg.mimeType, chatJid = msg.chatJid)
             ) {
@@ -3414,6 +3462,25 @@ class WaRealtimeService : Service() {
             )
         }
 
+        internal fun formatLoggedOutErrorSummary(code: String, reason: String): String {
+            return when (code.trim()) {
+                "516" -> "WhatsApp rejected this link (516 device removed). Remove unused linked devices in Official WhatsApp, wait a minute, and tap Reload QR."
+                "401" -> "Session rejected (401 unauthorized) — tap Reload QR to link again."
+                else -> {
+                    val detail = reason.trim().ifBlank { "logged out" }
+                    "Session signed out ($detail) — tap Reload QR to link again."
+                }
+            }
+        }
+
+        internal fun shouldAutoDownloadIncomingMessage(
+            insertedNew: Boolean,
+            isSync: Boolean,
+            isMedia: Boolean,
+            isFromMe: Boolean,
+            localMediaPathBlank: Boolean
+        ): Boolean = insertedNew && !isSync && isMedia && !isFromMe && localMediaPathBlank
+
         private fun deleteRustSessionFiles(dataRoot: File) {
             listOf("wa_rust.db", "wa_rust.db-wal", "wa_rust.db-shm").forEach { name ->
                 runCatching {
@@ -3565,6 +3632,8 @@ class WaRealtimeService : Service() {
             }
             try {
                 bridgeLifecycleMutex.withLock {
+                    val wasLoggedIn = _bridgeStatus.value.isLoggedIn ||
+                        runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
                     try {
                         Whatsbridge.logoutClient()
                     } catch (_: UnsatisfiedLinkError) {
@@ -3585,6 +3654,12 @@ class WaRealtimeService : Service() {
                     val dataRoot = AccountManager.dataDir(appCtx)
                     dataRoot.mkdirs()
                     deleteRustSessionFiles(dataRoot)
+
+                    if (wasLoggedIn) {
+                        // Give WhatsApp's servers a brief settle window to finish deregistering
+                        // the previous device slot before opening a brand-new Noise pairing socket.
+                        delay(1_500L)
+                    }
 
                     val cfgFile = File(dataRoot, "android_companion_mode.json")
                     if (enableViewOnce) {
@@ -4565,7 +4640,7 @@ class WaRealtimeService : Service() {
                 } else {
                     dao.clearLocalUnread(chatJid)
                 }
-                if (!offline && runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                if (!offline && runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) {
                     if (chatJid.endsWith("@newsletter")) {
                         runCatching {
                             Whatsbridge.fetchNewsletterMessages(chatJid)
@@ -4813,7 +4888,7 @@ class WaRealtimeService : Service() {
                     }
                     return@launch
                 }
-                if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                if (!runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) {
                     markOpenedAfterDownloadIds.remove(msg.id)
                     downloadingStartedAtMs.remove(msg.id)
                     _downloadingMediaIds.value = _downloadingMediaIds.value - msg.id
@@ -4872,7 +4947,7 @@ class WaRealtimeService : Service() {
                 _failedMediaIds.value = _failedMediaIds.value - status.id
             }
             companionScope.launch {
-                if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                if (!runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) {
                     _downloadingMediaIds.value = _downloadingMediaIds.value - status.id
                     return@launch
                 }

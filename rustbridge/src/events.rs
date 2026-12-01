@@ -74,6 +74,10 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.emit_log(format!("Pairing code error: {}", err.error));
         }
         Event::PairSuccess(ok) => {
+            // Do NOT mark `connected` or emit `CONNECTED` yet — WhatsApp still needs to send
+            // `515` (restart required) and complete the Noise IK login (`gen=2`). Emitting
+            // `PAIRED` keeps the UI on "Finishing link..." and prevents premature HomeScreen
+            // or background IQ traffic from hitting the unauthenticated pairing socket.
             runtime.logged_in.store(true, Ordering::SeqCst);
             runtime.emit_log(format!(
                 "[DIAG] PAIR_SUCCESS platform={} deviceSlot={}",
@@ -83,9 +87,9 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
-                    "state": "CONNECTED",
+                    "state": "PAIRED",
                     "ownJid": own_jid,
-                    "isLoggedIn": true,
+                    "isLoggedIn": false,
                 }),
             );
         }
@@ -172,12 +176,42 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.logged_in.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
-            runtime.emit_log(format!("[DIAG] LOGGED_OUT reason={:?}", out.reason));
+            runtime.bump_session_gen();
+            let wire_code = out
+                .raw
+                .as_ref()
+                .and_then(|n| n.attrs.get("code"))
+                .map(|v| v.to_string())
+                .unwrap_or_default();
+            let raw_children: String = out
+                .raw
+                .as_ref()
+                .and_then(|n| n.children())
+                .map(|children| {
+                    children
+                        .iter()
+                        .map(|c| {
+                            let ctype = c
+                                .attrs
+                                .get("type")
+                                .map(|v| format!("(type={v})"))
+                                .unwrap_or_default();
+                            format!("{}{}", c.tag, ctype)
+                        })
+                        .collect::<Vec<_>>()
+                        .join(",")
+                })
+                .unwrap_or_default();
+            runtime.emit_log(format!(
+                "[DIAG] LOGGED_OUT reason={:?} code={} onConnect={} children=[{}]",
+                out.reason, wire_code, out.on_connect, raw_children
+            ));
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
                     "state": "LOGGED_OUT",
                     "reason": format!("{:?}", out.reason),
+                    "code": wire_code,
                     "isLoggedIn": false,
                 }),
             );
@@ -196,6 +230,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         Event::TemporaryBan(ban) => {
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
+            runtime.bump_session_gen();
             let expire_secs = ban.expire.as_secs();
             runtime.emit_log(format!(
                 "[DIAG] TEMPORARY_BAN code={} expireSecs={} msg={}",
@@ -431,7 +466,11 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             } else {
                 let rt_c = Arc::clone(&runtime);
                 let jid_c = pic.jid.clone();
+                let session_gen = runtime.current_session_gen();
                 runtime.rt.spawn(async move {
+                    if !rt_c.is_session_authenticated(session_gen) {
+                        return;
+                    }
                     let _ = fetch_and_cache_avatar_if_needed(&rt_c, &jid_c, true).await;
                 });
             }

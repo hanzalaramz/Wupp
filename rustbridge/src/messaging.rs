@@ -1,5 +1,4 @@
 use std::path::Path;
-use std::sync::atomic::Ordering;
 use std::sync::Arc;
 
 use serde_json::{json, Value};
@@ -1056,6 +1055,10 @@ fn spawn_auto_download(
     recovery_ts_ms: Option<i64>,
     express: bool,
 ) {
+    let session_gen = runtime.current_session_gen();
+    if !runtime.is_session_authenticated(session_gen) {
+        return;
+    }
     let msg_id = meta.message_id.clone();
     if !runtime.try_begin_download(&msg_id) {
         return;
@@ -1077,12 +1080,15 @@ fn spawn_auto_download(
             Arc::clone(&rt_dl.auto_dl_sem)
         };
         let _permit = sem.acquire().await;
-        if rt_dl.shutting_down.load(Ordering::Acquire) {
+        if !rt_dl.is_session_authenticated(session_gen) {
             rt_dl.finish_download(&meta.message_id);
             return;
         }
-        let res = download_and_save_media(&rt_dl, &meta).await;
+        let res = download_and_save_media(&rt_dl, &meta, session_gen).await;
         rt_dl.finish_download(&meta.message_id);
+        if !rt_dl.is_session_authenticated(session_gen) {
+            return;
+        }
         match res {
             Ok((path, file_size, wf)) => {
                 rt_dl.emit_json(
@@ -1117,6 +1123,7 @@ fn spawn_auto_download(
                             meta.message_id.clone(),
                             meta.is_from_me != 0,
                             ts_ms,
+                            session_gen,
                         )
                         .await
                         {
@@ -1157,7 +1164,11 @@ fn spawn_auto_download(
 async fn download_and_save_media(
     runtime: &BridgeRuntime,
     meta: &MediaMetaRow,
+    expected_gen: u64,
 ) -> Result<(String, usize, String), String> {
+    if !runtime.is_session_authenticated(expected_gen) {
+        return Err("session changed or not connected".to_string());
+    }
     let client = runtime
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
@@ -1194,6 +1205,9 @@ async fn download_and_save_media(
         let http = UreqHttpClient::new();
         download_cdn_bytes(&http, &meta.direct_path).await?
     } else {
+        if !runtime.is_session_authenticated(expected_gen) {
+            return Err("session changed before download".to_string());
+        }
         let first_try = client.download(meta, DownloadLimits::default()).await;
         match first_try {
             Ok(b) => b,
@@ -1201,6 +1215,9 @@ async fn download_and_save_media(
                 if (meta.media_key.len() != 32 || meta.chat_jid.ends_with("@newsletter"))
                     && !meta.direct_path.is_empty() =>
             {
+                if !runtime.is_session_authenticated(expected_gen) {
+                    return Err("session changed before cdn fallback".to_string());
+                }
                 let http = UreqHttpClient::new();
                 download_cdn_bytes(&http, &meta.direct_path)
                     .await
@@ -1211,6 +1228,9 @@ async fn download_and_save_media(
                     && !meta.chat_jid.ends_with("@newsletter")
                     && meta.media_key.len() == 32 =>
             {
+                if !runtime.is_session_authenticated(expected_gen) {
+                    return Err("session changed before reupload".to_string());
+                }
                 if let (Ok(chat), Ok(mid)) = (
                     parse_jid_flexible(&meta.chat_jid),
                     MessageId::new(&meta.message_id),
@@ -1235,6 +1255,9 @@ async fn download_and_save_media(
                         ..
                     }) = client.media_reupload().request(&reupload_req).await
                     {
+                        if !runtime.is_session_authenticated(expected_gen) {
+                            return Err("session changed after reupload".to_string());
+                        }
                         if let Ok(reupload_params) = whatsapp_rust::download::DownloadParams::reupload(
                             new_path.clone(),
                             &meta.media_key,
@@ -1290,8 +1313,9 @@ async fn request_peer_media_recovery(
     message_id: String,
     is_from_me: bool,
     ts_ms: i64,
+    expected_gen: u64,
 ) -> bool {
-    if runtime.is_rate_limited() {
+    if runtime.is_rate_limited() || !runtime.is_session_authenticated(expected_gen) {
         return false;
     }
     let Some(client) = runtime.client_arc() else {
@@ -1446,6 +1470,10 @@ pub async fn request_media_download(
     if message_id.trim().is_empty() {
         return Ok(());
     }
+    if !runtime.is_authenticated_now() {
+        return Err("client not authenticated".to_string());
+    }
+    let session_gen = runtime.current_session_gen();
     runtime.mark_wanted_media(message_id);
 
     let shared = runtime
@@ -1538,6 +1566,9 @@ pub async fn request_media_download(
     let sender_owned = sender_jid.to_string();
     let msg_owned = message_id.to_string();
     runtime.rt.spawn(async move {
+        if !rt_rec.is_session_authenticated(session_gen) {
+            return;
+        }
         let dispatched = request_peer_media_recovery(
             Arc::clone(&rt_rec),
             chat_owned.clone(),
@@ -1545,8 +1576,12 @@ pub async fn request_media_download(
             msg_owned.clone(),
             false,
             ts_ms,
+            session_gen,
         )
         .await;
+        if !rt_rec.is_session_authenticated(session_gen) {
+            return;
+        }
         if !dispatched {
             rt_rec.emit_json(
                 "MEDIA_DOWNLOAD_STATUS",
@@ -1569,7 +1604,7 @@ pub async fn request_group_history_backfill(
     anchor_from_me: bool,
     anchor_ts_ms: i64,
 ) {
-    if runtime.is_rate_limited() {
+    if runtime.is_rate_limited() || !runtime.is_authenticated_now() {
         return;
     }
     let chat_canon = canonical_jid_str(&chat_jid_str);

@@ -100,7 +100,7 @@ impl Downloadable for MediaMetaRow {
     }
 
     fn file_length(&self) -> Option<u64> {
-        u64::try_from(self.file_length).ok()
+        (self.file_length > 0).then_some(self.file_length as u64)
     }
 
     fn app_info(&self) -> MediaType {
@@ -720,6 +720,31 @@ mod tests {
         assert_eq!(row_after.app_version_last_fetched_ms, 0);
 
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[test]
+    fn media_meta_file_length_ignores_zero_and_negative() {
+        use super::MediaMetaRow;
+        use whatsapp_rust::wacore::download::Downloadable;
+
+        let make_row = |len: i64| MediaMetaRow {
+            message_id: "m1".into(),
+            chat_jid: "123@s.whatsapp.net".into(),
+            sender_jid: "123@s.whatsapp.net".into(),
+            msg_type: "IMAGE".into(),
+            direct_path: "/v/test".into(),
+            media_key: vec![1u8; 32],
+            file_enc_sha256: vec![2u8; 32],
+            file_sha256: vec![3u8; 32],
+            file_length: len,
+            mime_type: "image/jpeg".into(),
+            file_name: String::new(),
+            is_from_me: 0,
+        };
+
+        assert_eq!(make_row(0).file_length(), None);
+        assert_eq!(make_row(-5).file_length(), None);
+        assert_eq!(make_row(4096).file_length(), Some(4096));
     }
 }
 

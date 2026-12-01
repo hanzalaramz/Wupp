@@ -50,5 +50,70 @@ class ConnectionModeConfigTest {
         assertFalse(WaRealtimeService.shouldReinitForUnlinkedReload("CONNECTED"))
         assertFalse(WaRealtimeService.shouldReinitForUnlinkedReload("INITIALIZING"))
     }
+
+    @Test
+    fun formatLoggedOutErrorSummaryExplains516And401Clearly() {
+        val err516 = WaRealtimeService.formatLoggedOutErrorSummary("516", "DeviceRemoved")
+        assertTrue(err516.contains("516"))
+        assertTrue(err516.contains("Reload QR"))
+
+        val err401 = WaRealtimeService.formatLoggedOutErrorSummary("401", "LoggedOut")
+        assertTrue(err401.contains("401"))
+        assertTrue(err401.contains("Reload QR"))
+
+        val errGeneric = WaRealtimeService.formatLoggedOutErrorSummary("", "LoggedOut")
+        assertTrue(errGeneric.contains("LoggedOut"))
+        assertTrue(errGeneric.contains("Reload QR"))
+    }
+
+    @Test
+    fun shouldAutoDownloadIncomingMessageSkipsHistorySyncAndAllowsLiveIncomingMedia() {
+        assertTrue(
+            WaRealtimeService.shouldAutoDownloadIncomingMessage(
+                insertedNew = true,
+                isSync = false,
+                isMedia = true,
+                isFromMe = false,
+                localMediaPathBlank = true
+            )
+        )
+        assertFalse(
+            WaRealtimeService.shouldAutoDownloadIncomingMessage(
+                insertedNew = true,
+                isSync = true,
+                isMedia = true,
+                isFromMe = false,
+                localMediaPathBlank = true
+            )
+        )
+        assertFalse(
+            WaRealtimeService.shouldAutoDownloadIncomingMessage(
+                insertedNew = false,
+                isSync = false,
+                isMedia = true,
+                isFromMe = false,
+                localMediaPathBlank = true
+            )
+        )
+        assertFalse(
+            WaRealtimeService.shouldAutoDownloadIncomingMessage(
+                insertedNew = true,
+                isSync = false,
+                isMedia = true,
+                isFromMe = true,
+                localMediaPathBlank = true
+            )
+        )
+        assertFalse(
+            WaRealtimeService.shouldAutoDownloadIncomingMessage(
+                insertedNew = true,
+                isSync = false,
+                isMedia = true,
+                isFromMe = false,
+                localMediaPathBlank = false
+            )
+        )
+    }
 }
+
 

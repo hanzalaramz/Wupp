@@ -234,6 +234,9 @@ pub async fn fetch_and_cache_avatar_if_needed(
     if !full_res && runtime.is_rate_limited() {
         return Ok(String::new());
     }
+    if !runtime.is_authenticated_now() {
+        return Err("client not authenticated".to_string());
+    }
 
     let http = UreqHttpClient::new();
     if jid.is_newsletter() {
@@ -386,9 +389,10 @@ pub async fn fetch_and_cache_avatar_if_needed(
 }
 
 pub async fn sync_contacts_and_avatars(runtime: Arc<BridgeRuntime>, filter_csv: &str) {
-    if runtime.is_rate_limited() {
+    if runtime.is_rate_limited() || !runtime.is_authenticated_now() {
         return;
     }
+    let session_gen = runtime.current_session_gen();
     let trimmed = filter_csv.trim();
     let raw_csv = trimmed.strip_prefix("avatars:").unwrap_or(trimmed).trim();
     let is_explicit = !raw_csv.is_empty();
@@ -410,23 +414,32 @@ pub async fn sync_contacts_and_avatars(runtime: Arc<BridgeRuntime>, filter_csv: 
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
     {
-        if !is_explicit || waited_ms >= 12_000 {
+        if !is_explicit || waited_ms >= 12_000 || !runtime.is_session_authenticated(session_gen) {
             return;
         }
         tokio::time::sleep(Duration::from_millis(500)).await;
         waited_ms += 500;
     }
 
-    if let Err(e) = sync_inner(&runtime, filter_csv).await {
-        runtime.emit_log(format!("Contact/group sync warning: {e}"));
-    }
-    if !is_explicit {
-        runtime.last_sync_unix.store(now_secs(), Ordering::SeqCst);
+    if runtime.is_session_authenticated(session_gen) {
+        if let Err(e) = sync_inner(&runtime, filter_csv, session_gen).await {
+            runtime.emit_log(format!("Contact/group sync warning: {e}"));
+        }
+        if !is_explicit && runtime.is_session_authenticated(session_gen) {
+            runtime.last_sync_unix.store(now_secs(), Ordering::SeqCst);
+        }
     }
     runtime.contact_sync_active.store(false, Ordering::SeqCst);
 }
 
-async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<(), String> {
+async fn sync_inner(
+    runtime: &Arc<BridgeRuntime>,
+    filter_csv: &str,
+    session_gen: u64,
+) -> Result<(), String> {
+    if !runtime.is_session_authenticated(session_gen) {
+        return Ok(());
+    }
     let client = runtime
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
@@ -446,6 +459,9 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
 
     if explicit_jids.is_empty() {
         if let Ok(groups) = client.groups().list_participating().await {
+            if !runtime.is_session_authenticated(session_gen) {
+                return Ok(());
+            }
             let mut group_batch = Vec::with_capacity(groups.len());
             for g in groups {
                 let g_jid = canonical_jid_str(&g.id.to_string());
@@ -466,7 +482,13 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
             }
         }
 
+        if !runtime.is_session_authenticated(session_gen) {
+            return Ok(());
+        }
         if let Ok(newsletters) = client.newsletter().list_subscribed().await {
+            if !runtime.is_session_authenticated(session_gen) {
+                return Ok(());
+            }
             let files_dir = runtime.files_dir_string();
             let mut ch_batch = Vec::with_capacity(newsletters.len());
             let mut nl_tasks: Vec<(String, Option<String>, Option<String>)> = Vec::with_capacity(newsletters.len());
@@ -498,6 +520,9 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
                     let dir = rt_nl.files_dir_string();
                     let mut synced_count = 0usize;
                     for (nl_jid, prev_url, pic_url) in nl_tasks {
+                        if !rt_nl.is_session_authenticated(session_gen) {
+                            break;
+                        }
                         if !dir.is_empty() {
                             let out_path = avatar_file_path(&dir, &nl_jid);
                             let already_cached = out_path.exists()
@@ -509,7 +534,13 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
                                     .filter(|u| !u.trim().is_empty())
                                     .collect();
                                 for u in urls {
+                                    if !rt_nl.is_session_authenticated(session_gen) {
+                                        break;
+                                    }
                                     if let Ok(bytes) = download_cdn_bytes(&http, &u).await {
+                                        if !rt_nl.is_session_authenticated(session_gen) {
+                                            break;
+                                        }
                                         if let Some(parent) = out_path.parent() {
                                             let _ = fs::create_dir_all(parent);
                                         }
@@ -534,7 +565,7 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
                                 tokio::time::sleep(jitter_ms(150, 300)).await;
                             }
                         }
-                        if rt_nl.is_rate_limited() {
+                        if rt_nl.is_rate_limited() || !rt_nl.is_session_authenticated(session_gen) {
                             break;
                         }
                         let should_sync = match rt_nl.shared_db_arc() {
@@ -547,7 +578,7 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
                         if synced_count > 0 {
                             tokio::time::sleep(jitter_ms(500, 900)).await;
                         }
-                        if rt_nl.is_rate_limited() {
+                        if rt_nl.is_rate_limited() || !rt_nl.is_session_authenticated(session_gen) {
                             break;
                         }
                         fetch_newsletter_messages_inner(Arc::clone(&rt_nl), &nl_jid, 15, true, 3).await;
@@ -573,11 +604,14 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
         if !contact_jids.is_empty() {
             let mut contact_batch = Vec::new();
             for (idx, chunk) in contact_jids.chunks(50).enumerate() {
-                if runtime.is_rate_limited() {
+                if runtime.is_rate_limited() || !runtime.is_session_authenticated(session_gen) {
                     break;
                 }
                 if idx > 0 {
                     tokio::time::sleep(jitter_ms(250, 450)).await;
+                }
+                if !runtime.is_session_authenticated(session_gen) {
+                    break;
                 }
                 match client.contacts().get_user_info(chunk).await {
                     Ok(info_map) => {
@@ -664,7 +698,7 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
                     }
                 }
             }
-            if !contact_batch.is_empty() {
+            if !contact_batch.is_empty() && runtime.is_session_authenticated(session_gen) {
                 runtime.emit_json("CONTACTS_SYNC_BATCH", json!({ "contacts": contact_batch }));
             }
         }
@@ -673,7 +707,7 @@ async fn sync_inner(runtime: &Arc<BridgeRuntime>, filter_csv: &str) -> Result<()
     let files_dir = runtime.files_dir_string();
     let mut fetched_uncached = 0usize;
     for target in avatar_targets {
-        if runtime.is_rate_limited() {
+        if runtime.is_rate_limited() || !runtime.is_session_authenticated(session_gen) {
             break;
         }
         if target.is_newsletter() {
@@ -1159,7 +1193,7 @@ pub async fn fetch_newsletter_messages_inner(
     is_sync: bool,
     max_auto_dl: usize,
 ) {
-    if is_sync && runtime.is_rate_limited() {
+    if !runtime.is_authenticated_now() || (is_sync && runtime.is_rate_limited()) {
         return;
     }
     let Some(client) = runtime.client_arc() else {

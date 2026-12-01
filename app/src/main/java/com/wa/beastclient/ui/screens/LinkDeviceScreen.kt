@@ -387,7 +387,11 @@ fun LinkDeviceScreen(
                                         modifier = Modifier.size(34.dp)
                                     )
                                     Text(
-                                        text = "Couldn't load QR code",
+                                        text = if (bridgeStatus.connectionState == "LOGGED_OUT") {
+                                            "Couldn't finish linking"
+                                        } else {
+                                            "Couldn't load QR code"
+                                        },
                                         color = Color(0xFF111B21),
                                         fontSize = WuppTextSize.Body,
                                         fontWeight = FontWeight.SemiBold,
