@@ -358,41 +358,47 @@ object WuppUpdater {
                 for (attempt in 1..2) {
                     try {
                         if (tmpFile.exists()) tmpFile.delete()
-                        val conn = openFollowingRedirects(downloadUrl)
-                        try {
-                            val code = conn.responseCode
-                            if (code !in 200..299) {
-                                throw IllegalStateException("Download error (HTTP $code)")
-                            }
-                            val total = conn.contentLengthLong.takeIf { it > 0L } ?: release.apkSizeBytes
-                            conn.inputStream.use { input ->
-                                FileOutputStream(tmpFile).use { output ->
-                                    val buf = ByteArray(16 * 1024)
-                                    var downloaded = 0L
-                                    var lastEmitMs = 0L
-                                    while (true) {
-                                        val read = input.read(buf)
-                                        if (read <= 0) break
-                                        output.write(buf, 0, read)
-                                        downloaded += read
-                                        val now = System.currentTimeMillis()
-                                        if (now - lastEmitMs >= 120L || (total > 0 && downloaded >= total)) {
-                                            lastEmitMs = now
-                                            val pct = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else -1
-                                            _state.value = UpdateUiState.Downloading(
-                                                release = release,
-                                                progressPercent = pct,
-                                                downloadedBytes = downloaded,
-                                                totalBytes = total
-                                            )
+                        val req = okhttp3.Request.Builder()
+                            .url(downloadUrl)
+                            .header("Accept", "application/octet-stream, */*")
+                            .header("User-Agent", "Wupp-Android/${BuildConfig.VERSION_NAME}")
+                            .build()
+                        com.wa.beastclient.core.network.WuppHttpClient.updaterDownloadClient
+                            .newCall(req)
+                            .execute()
+                            .use { response ->
+                                val code = response.code
+                                if (!response.isSuccessful) {
+                                    throw IllegalStateException("Download error (HTTP $code)")
+                                }
+                                val body = response.body
+                                val total = body.contentLength().takeIf { it > 0L } ?: release.apkSizeBytes
+                                body.byteStream().use { input ->
+                                    FileOutputStream(tmpFile).use { output ->
+                                        val buf = ByteArray(16 * 1024)
+                                        var downloaded = 0L
+                                        var lastEmitMs = 0L
+                                        while (true) {
+                                            val read = input.read(buf)
+                                            if (read <= 0) break
+                                            output.write(buf, 0, read)
+                                            downloaded += read
+                                            val now = System.currentTimeMillis()
+                                            if (now - lastEmitMs >= 120L || (total > 0 && downloaded >= total)) {
+                                                lastEmitMs = now
+                                                val pct = if (total > 0L) ((downloaded * 100L) / total).toInt().coerceIn(0, 100) else -1
+                                                _state.value = UpdateUiState.Downloading(
+                                                    release = release,
+                                                    progressPercent = pct,
+                                                    downloadedBytes = downloaded,
+                                                    totalBytes = total
+                                                )
+                                            }
                                         }
+                                        output.flush()
                                     }
-                                    output.flush()
                                 }
                             }
-                        } finally {
-                            conn.disconnect()
-                        }
 
                         if (!tmpFile.exists() || tmpFile.length() < 100_000L) {
                             throw IllegalStateException("Downloaded APK is incomplete")
@@ -601,35 +607,34 @@ object WuppUpdater {
             return@runCatching fetchLatestFromReleasesList(repoSlug, includePreReleases = true)
         }
         val latestUrl = "https://api.github.com/repos/$repoSlug/releases/latest"
-        val conn = (URL(latestUrl).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 12_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Wupp-Android/${BuildConfig.VERSION_NAME}")
-        }
-        try {
-            val code = conn.responseCode
-            when (code) {
-                200 -> {
-                    val body = conn.inputStream.bufferedReader().use { it.readText() }
-                    parseReleaseJson(JSONObject(body), allowPreRelease = false)
-                }
-                404 -> {
-                    // No stable /releases/latest found; check list for non-prerelease published releases.
-                    fetchLatestFromReleasesList(repoSlug, includePreReleases = false)
-                }
-                else -> {
-                    val errText = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                    val apiMsg = runCatching { JSONObject(errText).optString("message") }.getOrDefault("")
-                    throw IllegalStateException(
-                        if (apiMsg.isNotBlank()) "GitHub API ($code): $apiMsg" else "GitHub API returned HTTP $code"
-                    )
+        val req = okhttp3.Request.Builder()
+            .url(latestUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Wupp-Android/${BuildConfig.VERSION_NAME}")
+            .build()
+        com.wa.beastclient.core.network.WuppHttpClient.updaterApiClient
+            .newCall(req)
+            .execute()
+            .use { resp ->
+                val code = resp.code
+                when (code) {
+                    200 -> {
+                        val body = resp.body.string()
+                        parseReleaseJson(JSONObject(body), allowPreRelease = false)
+                    }
+                    404 -> {
+                        // No stable /releases/latest found; check list for non-prerelease published releases.
+                        fetchLatestFromReleasesList(repoSlug, includePreReleases = false)
+                    }
+                    else -> {
+                        val errText = resp.body.string()
+                        val apiMsg = runCatching { JSONObject(errText).optString("message") }.getOrDefault("")
+                        throw IllegalStateException(
+                            if (apiMsg.isNotBlank()) "GitHub API ($code): $apiMsg" else "GitHub API returned HTTP $code"
+                        )
+                    }
                 }
             }
-        } finally {
-            conn.disconnect()
-        }
     }
 
     private fun fetchLatestFromReleasesList(
@@ -637,37 +642,36 @@ object WuppUpdater {
         includePreReleases: Boolean
     ): AppReleaseInfo? {
         val listUrl = "https://api.github.com/repos/$repoSlug/releases?per_page=10"
-        val conn = (URL(listUrl).openConnection() as HttpURLConnection).apply {
-            requestMethod = "GET"
-            connectTimeout = 10_000
-            readTimeout = 12_000
-            setRequestProperty("Accept", "application/vnd.github+json")
-            setRequestProperty("User-Agent", "Wupp-Android/${BuildConfig.VERSION_NAME}")
-        }
-        try {
-            val code = conn.responseCode
-            if (code == 404) return null
-            if (code !in 200..299) {
-                val errText = conn.errorStream?.bufferedReader()?.use { it.readText() }.orEmpty()
-                val apiMsg = runCatching { JSONObject(errText).optString("message") }.getOrDefault("")
-                throw IllegalStateException(
-                    if (apiMsg.isNotBlank()) "GitHub API ($code): $apiMsg" else "GitHub API returned HTTP $code"
-                )
-            }
-            val body = conn.inputStream.bufferedReader().use { it.readText() }
-            val arr = JSONArray(body)
-            var best: AppReleaseInfo? = null
-            for (i in 0 until arr.length()) {
-                val obj = arr.optJSONObject(i) ?: continue
-                val candidate = parseReleaseJson(obj, allowPreRelease = includePreReleases) ?: continue
-                if (best == null || isNewerVersion(candidate.versionName, best.versionName)) {
-                    best = candidate
+        val req = okhttp3.Request.Builder()
+            .url(listUrl)
+            .header("Accept", "application/vnd.github+json")
+            .header("User-Agent", "Wupp-Android/${BuildConfig.VERSION_NAME}")
+            .build()
+        com.wa.beastclient.core.network.WuppHttpClient.updaterApiClient
+            .newCall(req)
+            .execute()
+            .use { resp ->
+                val code = resp.code
+                if (code == 404) return null
+                if (!resp.isSuccessful) {
+                    val errText = resp.body.string()
+                    val apiMsg = runCatching { JSONObject(errText).optString("message") }.getOrDefault("")
+                    throw IllegalStateException(
+                        if (apiMsg.isNotBlank()) "GitHub API ($code): $apiMsg" else "GitHub API returned HTTP $code"
+                    )
                 }
+                val body = resp.body.string()
+                val arr = JSONArray(body)
+                var best: AppReleaseInfo? = null
+                for (i in 0 until arr.length()) {
+                    val obj = arr.optJSONObject(i) ?: continue
+                    val candidate = parseReleaseJson(obj, allowPreRelease = includePreReleases) ?: continue
+                    if (best == null || isNewerVersion(candidate.versionName, best.versionName)) {
+                        best = candidate
+                    }
+                }
+                return best
             }
-            return best
-        } finally {
-            conn.disconnect()
-        }
     }
 
     private fun parseReleaseJson(obj: JSONObject, allowPreRelease: Boolean = true): AppReleaseInfo? {
@@ -730,31 +734,6 @@ object WuppUpdater {
             apkSizeBytes = bestApkSize,
             isPreRelease = isPreRelease
         )
-    }
-
-    private fun openFollowingRedirects(urlStr: String): HttpURLConnection {
-        var currentUrl = urlStr
-        repeat(8) {
-            val conn = (URL(currentUrl).openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
-                connectTimeout = 20_000
-                readTimeout = 45_000
-                setRequestProperty("Accept", "application/octet-stream, */*")
-                setRequestProperty("User-Agent", "Wupp-Android/${BuildConfig.VERSION_NAME}")
-            }
-            val code = conn.responseCode
-            if (code in 300..399) {
-                val location = conn.getHeaderField("Location")
-                conn.disconnect()
-                if (location.isNullOrBlank()) {
-                    throw IllegalStateException("Redirect missing Location header")
-                }
-                currentUrl = URL(URL(currentUrl), location).toString()
-            } else {
-                return conn
-            }
-        }
-        throw IllegalStateException("Too many redirects while downloading update")
     }
 
     private fun postUpdateNotification(context: Context, release: AppReleaseInfo) {

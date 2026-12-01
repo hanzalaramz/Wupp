@@ -181,45 +181,44 @@ object LinkPreviewFetcher {
         repeat(5) {
             val u = URL(current)
             if (u.protocol != "http" && u.protocol != "https") return null
-            val conn = (u.openConnection() as HttpURLConnection).apply {
-                instanceFollowRedirects = false
-                connectTimeout = TIMEOUT_MS
-                readTimeout = TIMEOUT_MS
-                setRequestProperty("User-Agent", USER_AGENT)
-                setRequestProperty(
-                    "Accept",
-                    when {
-                        acceptHtml -> "text/html,application/xhtml+xml"
-                        acceptJson -> "application/json"
-                        else -> "image/*"
+            val acceptHeader = when {
+                acceptHtml -> "text/html,application/xhtml+xml"
+                acceptJson -> "application/json"
+                else -> "image/*"
+            }
+            val request = okhttp3.Request.Builder()
+                .url(current)
+                .header("User-Agent", USER_AGENT)
+                .header("Accept", acceptHeader)
+                .build()
+            com.wa.beastclient.core.network.WuppHttpClient.linkPreviewClient
+                .newCall(request)
+                .execute()
+                .use { response ->
+                    val code = response.code
+                    if (code in 300..399) {
+                        val loc = response.header("Location") ?: return null
+                        current = URL(u, loc).toString()
+                        return@repeat
                     }
-                )
-            }
-            try {
-                val code = conn.responseCode
-                if (code in 300..399) {
-                    val loc = conn.getHeaderField("Location") ?: return null
-                    current = URL(u, loc).toString()
-                    return@repeat
+                    if (code !in 200..299) {
+                        Log.i(TAG, "HTTP $code from ${u.host}")
+                        return null
+                    }
+                    val type = response.header("Content-Type").orEmpty().lowercase()
+                    if (acceptHtml && type.isNotEmpty() && !type.contains("html")) {
+                        Log.i(TAG, "not a web page (${type.substringBefore(';')}) from ${u.host}")
+                        return null
+                    }
+                    if (acceptJson && type.isNotEmpty() && !type.contains("json")) return null
+                    if (!acceptHtml && !acceptJson && type.isNotEmpty() && !type.startsWith("image/")) return null
+                    val charset = Regex("charset=([\\w-]+)").find(type)?.groupValues?.get(1)
+                        ?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
+                    val bytes = response.body.byteStream().use {
+                        readCapped(it, maxBytes, allowTruncate = acceptHtml)
+                    } ?: return null
+                    return current to Body(bytes, charset)
                 }
-                if (code !in 200..299) {
-                    Log.i(TAG, "HTTP $code from ${u.host}")
-                    return null
-                }
-                val type = conn.contentType.orEmpty().lowercase()
-                if (acceptHtml && type.isNotEmpty() && !type.contains("html")) {
-                    Log.i(TAG, "not a web page (${type.substringBefore(';')}) from ${u.host}")
-                    return null
-                }
-                if (acceptJson && type.isNotEmpty() && !type.contains("json")) return null
-                if (!acceptHtml && !acceptJson && type.isNotEmpty() && !type.startsWith("image/")) return null
-                val charset = Regex("charset=([\\w-]+)").find(type)?.groupValues?.get(1)
-                    ?.let { runCatching { Charset.forName(it) }.getOrNull() } ?: Charsets.UTF_8
-                val bytes = conn.inputStream.use { readCapped(it, maxBytes, allowTruncate = acceptHtml) } ?: return null
-                return current to Body(bytes, charset)
-            } finally {
-                conn.disconnect()
-            }
         }
         return null
     }

@@ -189,6 +189,7 @@ dependencies {
     implementation("androidx.media3:media3-transformer:1.4.1")
 
     implementation("com.airbnb.android:lottie-compose:6.4.0")
+    implementation("com.squareup.okhttp3:okhttp:5.5.1")
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("io.coil-kt:coil-gif:2.7.0")
     implementation("com.google.zxing:core:3.5.3")

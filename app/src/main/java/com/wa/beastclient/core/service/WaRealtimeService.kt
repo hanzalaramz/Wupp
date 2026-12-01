@@ -3734,21 +3734,20 @@ class WaRealtimeService : Service() {
                     return@runCatching null
                 }
                 lastExpVersionAutoCheckElapsedMs = now
-                val conn = (java.net.URL(EXP_VERSION_JSON_URL).openConnection() as java.net.HttpURLConnection).apply {
-                    connectTimeout = 5_000
-                    readTimeout = 5_000
-                    requestMethod = "GET"
-                    useCaches = false
-                    setRequestProperty("Accept", "application/json")
-                }
-                val body = try {
-                    if (conn.responseCode !in 200..299) {
-                        error("Version manifest HTTP ${conn.responseCode}")
+                val req = okhttp3.Request.Builder()
+                    .url(EXP_VERSION_JSON_URL)
+                    .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
+                    .header("Accept", "application/json")
+                    .build()
+                val body = com.wa.beastclient.core.network.WuppHttpClient.versionManifestClient
+                    .newCall(req)
+                    .execute()
+                    .use { resp ->
+                        if (!resp.isSuccessful) {
+                            error("Version manifest HTTP ${resp.code}")
+                        }
+                        resp.body.string()
                     }
-                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-                } finally {
-                    runCatching { conn.disconnect() }
-                }
                 val arr = JSONObject(body).optJSONArray("androidVersion")
                     ?: error("Missing androidVersion array")
                 require(arr.length() == 4) { "Invalid androidVersion length" }

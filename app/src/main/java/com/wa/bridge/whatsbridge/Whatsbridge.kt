@@ -1,5 +1,8 @@
 package com.wa.bridge.whatsbridge
 
+import okhttp3.MediaType.Companion.toMediaTypeOrNull
+import okhttp3.RequestBody.Companion.toRequestBody
+
 /**
  * Kotlin JNI singleton binding directly to `libwhatsbridge_rs.so` (`whatsapp-rust` + native VoIP).
  *
@@ -44,78 +47,58 @@ object Whatsbridge {
         body: ByteArray?
     ): ByteArray {
         val maxBodyBytes = 64 * 1024 * 1024
-        var conn: java.net.HttpURLConnection? = null
         return try {
-            val connection = (java.net.URL(url).openConnection() as java.net.HttpURLConnection).apply {
-                instanceFollowRedirects = false
-                connectTimeout = 20_000
-                readTimeout = 60_000
-                requestMethod = method
-                useCaches = false
-                if (headersJson.isNotBlank()) {
-                    val hdrs = org.json.JSONObject(headersJson)
-                    val keys = hdrs.keys()
-                    while (keys.hasNext()) {
-                        val k = keys.next()
-                        val v = hdrs.optString(k, "")
-                        if (k.isNotBlank() && v.isNotBlank()) {
-                            setRequestProperty(k, v)
+            val reqBuilder = okhttp3.Request.Builder()
+                .url(url)
+                .cacheControl(okhttp3.CacheControl.FORCE_NETWORK)
+            var contentTypeHeader: String? = null
+            for ((k, v) in com.wa.beastclient.core.network.WuppHttpClient.parseHeadersJson(headersJson)) {
+                if (k.equals("Content-Type", ignoreCase = true)) {
+                    contentTypeHeader = v
+                }
+                reqBuilder.header(k, v)
+            }
+            val upperMethod = method.uppercase(java.util.Locale.ROOT)
+            val requestBody = when {
+                body != null -> body.toRequestBody(contentTypeHeader?.toMediaTypeOrNull())
+                upperMethod in setOf("POST", "PUT", "PATCH") -> ByteArray(0).toRequestBody(null)
+                else -> null
+            }
+            reqBuilder.method(upperMethod, requestBody)
+
+            com.wa.beastclient.core.network.WuppHttpClient.nativeBridgeClient
+                .newCall(reqBuilder.build())
+                .execute()
+                .use { response ->
+                    val status = response.code
+                    val out = java.io.ByteArrayOutputStream()
+                    out.write((status ushr 8) and 0xFF)
+                    out.write(status and 0xFF)
+                    response.body.byteStream().use { input ->
+                        val buf = ByteArray(16 * 1024)
+                        var total = 0
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            total += n
+                            if (total > maxBodyBytes) {
+                                throw java.io.IOException("HTTP response exceeded $maxBodyBytes bytes")
+                            }
+                            out.write(buf, 0, n)
                         }
                     }
+                    out.toByteArray()
                 }
-                if (body != null) {
-                    doOutput = true
-                    setFixedLengthStreamingMode(body.size)
-                }
-            }
-            conn = connection
-            if (body != null) {
-                connection.outputStream.use { out ->
-                    out.write(body)
-                    out.flush()
-                }
-            }
-            val status = connection.responseCode
-            val stream = if (status in 200..399) {
-                connection.inputStream
-            } else {
-                connection.errorStream
-            }
-            val out = java.io.ByteArrayOutputStream()
-            out.write((status ushr 8) and 0xFF)
-            out.write(status and 0xFF)
-            if (stream != null) {
-                stream.use { input ->
-                    val buf = ByteArray(16 * 1024)
-                    var total = 0
-                    while (true) {
-                        val n = input.read(buf)
-                        if (n <= 0) break
-                        total += n
-                        if (total > maxBodyBytes) {
-                            throw java.io.IOException("HTTP response exceeded $maxBodyBytes bytes")
-                        }
-                        out.write(buf, 0, n)
-                    }
-                }
-            }
-            out.toByteArray()
         } catch (t: java.net.SocketTimeoutException) {
-            val msg = (t.message ?: "socket timeout").toByteArray(Charsets.UTF_8)
-            ByteArray(2 + msg.size).also { arr ->
-                arr[0] = 0xFF.toByte()
-                arr[1] = 0xFF.toByte()
-                System.arraycopy(msg, 0, arr, 2, msg.size)
-            }
+            com.wa.beastclient.core.network.WuppHttpClient.encodeNativeHttpError(
+                isTimeout = true,
+                message = t.message ?: "socket timeout"
+            )
         } catch (t: Throwable) {
-            val msg = (t.message ?: t.javaClass.simpleName).toByteArray(Charsets.UTF_8)
-            ByteArray(2 + msg.size).also { arr ->
-                arr[0] = 0x00
-                arr[1] = 0x00
-                System.arraycopy(msg, 0, arr, 2, msg.size)
-            }
-        } finally {
-            runCatching { conn?.disconnect() }
+            com.wa.beastclient.core.network.WuppHttpClient.encodeNativeHttpError(
+                isTimeout = false,
+                message = t.message ?: t.javaClass.simpleName
+            )
         }
     }
 
