@@ -1075,12 +1075,14 @@ fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
                                     matches!(state, VideoState::Enabled | VideoState::UpgradeAccept)
                                 });
                             call_clone.is_video.store(either_video, Ordering::SeqCst);
+                            let normalized_orientation =
+                                orientation.map(|o| (o & 0x03).wrapping_neg() & 0x03);
                             rt_clone.emit_json(
                                 "CALL_VIDEO_STATE",
                                 serde_json::json!({
                                     "callId": call_clone.call_id,
                                     "state": format!("{state:?}"),
-                                    "orientation": orientation,
+                                    "orientation": normalized_orientation,
                                     "hasToken": has_token,
                                     "isVideo": either_video,
                                 }),

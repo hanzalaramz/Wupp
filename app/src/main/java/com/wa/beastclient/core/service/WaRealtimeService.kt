@@ -2343,6 +2343,12 @@ class WaRealtimeService : Service() {
                 .ifBlank { pushName.takeIf { DeviceContactFallbackResolver.isUsableDisplayName(it, senderJid, altSender) }.orEmpty() }
         }
 
+        val unavailableType = json.optString("unavailableType")
+        val stubBody = if (unavailableType == "bot") {
+            "Couldn't open this Meta AI reply."
+        } else {
+            "Waiting for this message. This may take a while."
+        }
         val msg = MessageEntity(
             id = id,
             chatJid = canonicalChat,
@@ -2350,7 +2356,7 @@ class WaRealtimeService : Service() {
             senderName = resolvedSenderName,
             isFromMe = isFromMe,
             timestamp = ts,
-            body = "Waiting for this message. This may take a while.",
+            body = stubBody,
             msgType = "UNDECRYPTABLE",
             deliveryStatus = "DELIVERED"
         )

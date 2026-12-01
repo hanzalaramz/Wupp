@@ -4,7 +4,7 @@ use std::sync::Arc;
 
 use serde_json::{json, Value};
 use whatsapp_rust::client::Client;
-use whatsapp_rust::types::events::{Event, LazyHistorySync, UnavailableType};
+use whatsapp_rust::types::events::{DecryptFailMode, Event, LazyHistorySync, UnavailableType};
 use whatsapp_rust::wacore::types::presence::{ChatActivity, PresenceStatus, ReceiptType};
 use whatsapp_rust::wacore_binary::{Jid, JidExt};
 use whatsapp_rust::waproto::whatsapp as wa;
@@ -617,23 +617,37 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                     }),
                 );
             } else if !und.is_unavailable {
-                runtime.emit_log(format!(
-                    "Undecryptable message {} in {chat_jid} (type={:?})",
-                    und.info.id, und.unavailable_type
-                ));
-                runtime.emit_json(
-                    "UNDECRYPTABLE_STUB",
-                    json!({
-                        "id": und.info.id.to_string(),
-                        "chatJid": chat_jid,
-                        "altChatJid": alt_chat_jid,
-                        "senderJid": sender_jid,
-                        "altSenderJid": alt_sender_jid,
-                        "pushName": und.info.push_name.as_str(),
-                        "isFromMe": und.info.source.is_from_me,
-                        "timestamp": und.info.timestamp.as_millis(),
-                    }),
-                );
+                if und.decrypt_fail_mode == DecryptFailMode::Hide {
+                    runtime.emit_log(format!(
+                        "Undecryptable message {} in {chat_jid} hidden per decrypt-fail=hide (type={:?})",
+                        und.info.id, und.unavailable_type
+                    ));
+                } else {
+                    let unavailable_type = match und.unavailable_type {
+                        UnavailableType::Bot => "bot",
+                        UnavailableType::Hosted => "hosted",
+                        UnavailableType::ViewOnce => "view_once",
+                        UnavailableType::Unknown => "unknown",
+                    };
+                    runtime.emit_log(format!(
+                        "Undecryptable message {} in {chat_jid} (type={:?})",
+                        und.info.id, und.unavailable_type
+                    ));
+                    runtime.emit_json(
+                        "UNDECRYPTABLE_STUB",
+                        json!({
+                            "id": und.info.id.to_string(),
+                            "chatJid": chat_jid,
+                            "altChatJid": alt_chat_jid,
+                            "senderJid": sender_jid,
+                            "altSenderJid": alt_sender_jid,
+                            "pushName": und.info.push_name.as_str(),
+                            "isFromMe": und.info.source.is_from_me,
+                            "timestamp": und.info.timestamp.as_millis(),
+                            "unavailableType": unavailable_type,
+                        }),
+                    );
+                }
             }
         }
         Event::SelfPushNameUpdated(_) => {

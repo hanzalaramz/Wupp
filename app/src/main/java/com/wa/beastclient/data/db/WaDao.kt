@@ -1955,7 +1955,7 @@ interface WaDao {
                     if (label.isNotBlank()) "📍 $label" else "📍 Location"
                 }
                 msg.msgType == "STICKER" -> "💟 Sticker"
-                msg.msgType == "UNDECRYPTABLE" -> "⏳ Waiting for this message"
+                msg.msgType == "UNDECRYPTABLE" -> if (msg.body.startsWith("Couldn't open")) msg.body else "⏳ Waiting for this message"
                 else -> msg.body
             }
         }

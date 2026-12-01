@@ -1167,7 +1167,6 @@ class NativeVoipVideoPipeline(
         var cachedIdrFrame: ByteArray? = null
         var cachedIdrTs90k = 0L
         var lastOrientation = -1
-        var lastKeyframeOrientation = -1
         remoteFirstFrameReported = false
         configuredSpsPps = null
         var deltasSinceIdr = 0
@@ -1245,22 +1244,12 @@ class NativeVoipVideoPipeline(
                 val payload = packet.copyOfRange(8, packet.size)
                 val isKey = annexBContainsNalType(payload, 5)
                 if (isKey) deltasSinceIdr = 0 else deltasSinceIdr++
-                if (isKey) {
-                    lastKeyframeOrientation = rawOrientation
-                    if (payload.isNotEmpty()) {
-                        cachedIdrFrame = payload.copyOf()
-                    }
+                if (isKey && payload.isNotEmpty()) {
+                    cachedIdrFrame = payload.copyOf()
                 }
-                // Keep keyframe orientation across delta packets whose RTP extension omitted rotation,
-                // preventing the image from jumping between upright and sideways over time.
-                val effectiveOri = if (!isKey && rawOrientation == 0 && lastKeyframeOrientation > 0) {
-                    lastKeyframeOrientation
-                } else {
-                    rawOrientation
-                }
-                if (effectiveOri != lastOrientation) {
-                    lastOrientation = effectiveOri
-                    onRemoteOrientationDegrees(whatsappOrientationToClockwiseDegrees(effectiveOri))
+                if (rawOrientation != lastOrientation) {
+                    lastOrientation = rawOrientation
+                    onRemoteOrientationDegrees(whatsappOrientationToClockwiseDegrees(rawOrientation))
                 }
 
                 val ts90k = ByteBuffer.wrap(packet, 4, 4)
