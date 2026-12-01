@@ -753,8 +753,12 @@ private fun CallScreenContent(
                                         boundSurface = s
                                         val sizer: (Int, Int) -> Unit = { camW, camH ->
                                             val (bw, bh) = previewBufferSizeForCapture(camW, camH)
-                                            runCatching { st.setDefaultBufferSize(bw, bh) }
-                                            tag = bw to bh
+                                            this@apply.post {
+                                                if (this@apply.isAvailable && this@apply.surfaceTexture === st) {
+                                                    runCatching { st.setDefaultBufferSize(bw, bh) }
+                                                    this@apply.tag = bw to bh
+                                                }
+                                            }
                                         }
                                         boundSizer = sizer
                                         CallStateManager.localPreviewBufferSizer = sizer

@@ -88,8 +88,14 @@ internal fun resolveRemoteOrientation(currentDegrees: Int, reportedQuarterTurns:
     if (reportedQuarterTurns in 0..3) whatsappOrientationToClockwiseDegrees(reportedQuarterTurns) else currentDegrees
 
 /**
- * Computes the final clockwise display rotation for remote video, preventing stale wire
- * device-orientation turns from rotating an already-upright portrait frame sideways.
+ * Computes the final clockwise display rotation for remote video:
+ * - Android's `MediaCodec -> SurfaceTexture -> TextureView` automatically applies any non-zero
+ *   `MediaFormat.KEY_ROTATION` (`codecRotationDegrees`). When the peer also signals the same
+ *   rotation via RTP/signaling (`wireOrientationDegrees`), subtract `codecRotationDegrees` instead
+ *   of adding it so 90°+90° or 270°+270° never double-rotate to 180° upside down.
+ * - When `wireOrientationDegrees == 0` and `codecRotationDegrees != 0`, leave the codec's own
+ *   rotation untouched (`0` extra Matrix rotation).
+ * - Prevents stale 90°/270° wire quarter-turns from rotating an already-portrait frame sideways.
  */
 internal fun resolveEffectiveRemoteDisplayRotation(
     videoWidth: Int,
@@ -98,11 +104,19 @@ internal fun resolveEffectiveRemoteDisplayRotation(
     codecRotationDegrees: Int = 0,
     manualOffsetDegrees: Int = 0
 ): Int {
-    val combinedWireAndCodec = ((wireOrientationDegrees + codecRotationDegrees) % 360 + 360) % 360
-    val normalized = if (videoWidth in 1 until videoHeight && (combinedWireAndCodec == 90 || combinedWireAndCodec == 270)) {
+    val normWire = ((wireOrientationDegrees % 360) + 360) % 360
+    val normCodec = ((codecRotationDegrees % 360) + 360) % 360
+    val remainingWire = if (normWire == 0) {
         0
     } else {
-        combinedWireAndCodec
+        ((normWire - normCodec) % 360 + 360) % 360
+    }
+    val effectiveW = if (normCodec == 90 || normCodec == 270) videoHeight else videoWidth
+    val effectiveH = if (normCodec == 90 || normCodec == 270) videoWidth else videoHeight
+    val normalized = if (effectiveW in 1 until effectiveH && (remainingWire == 90 || remainingWire == 270)) {
+        0
+    } else {
+        remainingWire
     }
     return ((normalized + manualOffsetDegrees) % 360 + 360) % 360
 }

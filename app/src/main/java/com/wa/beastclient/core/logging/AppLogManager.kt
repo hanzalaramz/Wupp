@@ -1,5 +1,7 @@
 package com.wa.beastclient.core.logging
 
+import android.app.ActivityManager
+import android.app.ApplicationExitInfo
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
@@ -228,6 +230,12 @@ object AppLogManager {
                     appendLine("--- Latest Crash Report ---")
                     appendLine(runCatching { crashFile.readText() }.getOrDefault(""))
                 }
+                val osExits = collectRecentProcessExitLines(ctx)
+                if (osExits.isNotEmpty()) {
+                    appendLine()
+                    appendLine("--- Recent OS Process Exits (${osExits.size}) ---")
+                    osExits.forEach { appendLine(it) }
+                }
                 val sessionLines = buildList {
                     if (prevFile.exists()) {
                         runCatching { addAll(prevFile.readLines().takeLast(maxSessionLines / 2)) }
@@ -245,6 +253,38 @@ object AppLogManager {
                 }
             }
         }
+    }
+
+    internal fun formatExitReasonName(reason: Int): String = when (reason) {
+        ApplicationExitInfo.REASON_CRASH -> "CRASH"
+        ApplicationExitInfo.REASON_CRASH_NATIVE -> "CRASH_NATIVE"
+        ApplicationExitInfo.REASON_ANR -> "ANR"
+        ApplicationExitInfo.REASON_SIGNALED -> "SIGNALED"
+        ApplicationExitInfo.REASON_LOW_MEMORY -> "LOW_MEMORY"
+        ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE -> "EXCESSIVE_RESOURCE_USAGE"
+        ApplicationExitInfo.REASON_PERMISSION_CHANGE -> "PERMISSION_CHANGE"
+        ApplicationExitInfo.REASON_USER_REQUESTED -> "USER_REQUESTED"
+        ApplicationExitInfo.REASON_EXIT_SELF -> "EXIT_SELF"
+        else -> "REASON_$reason"
+    }
+
+    private fun collectRecentProcessExitLines(context: Context): List<String> {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return emptyList()
+        return runCatching {
+            val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return emptyList()
+            val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 5)
+            val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss", Locale.US)
+            exits.map { info ->
+                val ts = fmt.format(Date(info.timestamp))
+                val reason = formatExitReasonName(info.reason)
+                val desc = info.description?.trim()?.take(180).orEmpty()
+                if (desc.isNotEmpty()) {
+                    "$ts reason=$reason status=${info.status} pssKb=${info.pss} desc=$desc"
+                } else {
+                    "$ts reason=$reason status=${info.status} pssKb=${info.pss}"
+                }
+            }
+        }.getOrDefault(emptyList())
     }
 
     fun readLogPreview(context: Context, maxLines: Int = 120): String =

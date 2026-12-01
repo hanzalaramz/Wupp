@@ -91,6 +91,11 @@ internal fun isCaptureSessionCallbackStale(
     activeSessionGen: Long
 ): Boolean = !running || !sendEnabled || !sameCameraInstance || callbackSessionGen != activeSessionGen
 
+internal fun shouldDeferCaptureSessionRestart(
+    sessionConfiguring: Boolean,
+    hasActiveCamera: Boolean
+): Boolean = sessionConfiguring && hasActiveCamera
+
 internal fun shouldContinueEncoderDrain(
     running: Boolean,
     sendEnabled: Boolean,
@@ -307,6 +312,15 @@ class NativeVoipVideoPipeline(
     private val sessionGeneration = AtomicLong(0L)
     private val encoderGeneration = AtomicLong(0L)
     private var startedEncoderGen: Long = 0L
+    private var sessionConfiguring: Boolean = false
+    private var pendingSessionRestart: Boolean = false
+    private val pendingDetachedCallbacks = ArrayList<() -> Unit>(2)
+
+    private fun flushDetachedCallbacksOutsideLock(callbacks: List<() -> Unit>) {
+        for (cb in callbacks) {
+            runCatching { cb() }
+        }
+    }
 
     private fun submitControl(onRejected: (() -> Unit)? = null, block: () -> Unit) {
         val submitted = runCatching {
@@ -366,19 +380,37 @@ class NativeVoipVideoPipeline(
         if (prev === surface && onPreviousDetached == null) return
         if (running.get() || onPreviousDetached != null) {
             submitControl(onRejected = onPreviousDetached) {
+                var deferRelease = false
                 if (prev !== surface && running.get() && sendEnabled.get()) {
-                    restartCaptureSessionOnly()
+                    deferRelease = restartCaptureSessionOnly(onPreviousDetached)
                 } else if (surface == null && localSurfaceRef.get() == null && !sendEnabled.get()) {
-                    synchronized(cameraLock) {
-                        val prevSession = captureSession
+                    val prevSession = synchronized(cameraLock) {
+                        val s = captureSession
                         captureSession = null
-                        if (prevSession != null) {
-                            runCatching { prevSession.stopRepeating() }
-                            runCatching { prevSession.close() }
+                        if (s != null && onPreviousDetached != null) {
+                            pendingDetachedCallbacks.add(onPreviousDetached)
+                            deferRelease = true
+                        }
+                        s
+                    }
+                    if (prevSession != null) {
+                        runCatching { prevSession.stopRepeating() }
+                        runCatching { prevSession.abortCaptures() }
+                        runCatching { prevSession.close() }
+                        if (deferRelease) {
+                            scheduleControl(450L) {
+                                val leftover = synchronized(cameraLock) {
+                                    if (pendingDetachedCallbacks.isEmpty()) emptyList()
+                                    else pendingDetachedCallbacks.toList().also { pendingDetachedCallbacks.clear() }
+                                }
+                                flushDetachedCallbacksOutsideLock(leftover)
+                            }
                         }
                     }
                 }
-                onPreviousDetached?.invoke()
+                if (!deferRelease) {
+                    onPreviousDetached?.invoke()
+                }
             }
         }
     }
@@ -522,10 +554,13 @@ class NativeVoipVideoPipeline(
                     } else {
                         0
                     }
-                    // MediaCodec rendering directly to a SurfaceTexture/TextureView
-                    // already applies MediaFormat.KEY_ROTATION automatically on API 21+;
-                    // avoid double-rotating on top of TextureView's implicit transform.
-                    onRemoteCodecRotationDegrees(0)
+                    val codecRot = if (outFmt.containsKey(MediaFormat.KEY_ROTATION)) {
+                        runCatching { outFmt.getInteger(MediaFormat.KEY_ROTATION) }.getOrDefault(0)
+                    } else {
+                        0
+                    }
+                    Log.i(TAG, "Remote decoder output format: ${w}x$h codecRot=$codecRot")
+                    onRemoteCodecRotationDegrees(codecRot)
                     if (w > 0 && h > 0) {
                         onRemoteVideoSizeChanged(w, h)
                     }
@@ -808,19 +843,50 @@ class NativeVoipVideoPipeline(
         }
     }
 
-    private fun restartCaptureSessionOnly() {
+    private fun restartCaptureSessionOnly(onPreviousDetached: (() -> Unit)? = null): Boolean {
+        var deferRelease = false
+        val prevSession: CameraCaptureSession?
+        val camToRestart: CameraDevice?
         synchronized(cameraLock) {
-            if (!running.get() || !sendEnabled.get()) return
-            val cam = cameraDevice ?: return
-            sessionGeneration.incrementAndGet()
-            val prevSession = captureSession
-            captureSession = null
-            if (prevSession != null) {
-                runCatching { prevSession.stopRepeating() }
-                runCatching { prevSession.close() }
+            if (!running.get() || !sendEnabled.get()) return false
+            val cam = cameraDevice ?: return false
+            if (shouldDeferCaptureSessionRestart(sessionConfiguring, true)) {
+                pendingSessionRestart = true
+                if (onPreviousDetached != null) {
+                    pendingDetachedCallbacks.add(onPreviousDetached)
+                    deferRelease = true
+                }
+                return deferRelease
             }
-            createCaptureSessionLocked(cam)
+            sessionGeneration.incrementAndGet()
+            prevSession = captureSession
+            captureSession = null
+            if (prevSession != null && onPreviousDetached != null) {
+                pendingDetachedCallbacks.add(onPreviousDetached)
+                deferRelease = true
+            }
+            camToRestart = cam
         }
+        if (prevSession != null) {
+            runCatching { prevSession.stopRepeating() }
+            runCatching { prevSession.abortCaptures() }
+            runCatching { prevSession.close() }
+            if (deferRelease) {
+                scheduleControl(450L) {
+                    val leftover = synchronized(cameraLock) {
+                        if (pendingDetachedCallbacks.isEmpty()) emptyList()
+                        else pendingDetachedCallbacks.toList().also { pendingDetachedCallbacks.clear() }
+                    }
+                    flushDetachedCallbacksOutsideLock(leftover)
+                }
+            }
+        }
+        synchronized(cameraLock) {
+            if (running.get() && sendEnabled.get() && cameraDevice === camToRestart) {
+                createCaptureSessionLocked(camToRestart)
+            }
+        }
+        return deferRelease
     }
 
     private fun currentDisplayRotationDegrees(): Int {
@@ -850,12 +916,16 @@ class NativeVoipVideoPipeline(
             }
         }
         val mySessionGen = sessionGeneration.incrementAndGet()
+        sessionConfiguring = true
+        pendingSessionRestart = false
         runCatching {
             camera.createCaptureSession(
                 targets,
                 object : CameraCaptureSession.StateCallback() {
                     override fun onConfigured(session: CameraCaptureSession) {
+                        var shouldRestartNow = false
                         synchronized(cameraLock) {
+                            sessionConfiguring = false
                             if (isCaptureSessionCallbackStale(
                                     running = running.get(),
                                     sendEnabled = sendEnabled.get(),
@@ -866,6 +936,12 @@ class NativeVoipVideoPipeline(
                             ) {
                                 runCatching { session.close() }
                                 return
+                            }
+                            if (pendingSessionRestart) {
+                                pendingSessionRestart = false
+                                runCatching { session.close() }
+                                shouldRestartNow = true
+                                return@synchronized
                             }
                             val activeTargets = targets.filter { it.isValid }
                             val activeHandler = cameraHandler
@@ -913,10 +989,15 @@ class NativeVoipVideoPipeline(
                                 }
                             }
                         }
+                        if (shouldRestartNow) {
+                            submitControl { restartCaptureSessionOnly() }
+                        }
                     }
 
                     override fun onConfigureFailed(session: CameraCaptureSession) {
+                        var shouldRestartNow = false
                         synchronized(cameraLock) {
+                            sessionConfiguring = false
                             runCatching { session.close() }
                             if (captureSession === session) {
                                 captureSession = null
@@ -931,6 +1012,11 @@ class NativeVoipVideoPipeline(
                             ) {
                                 return
                             }
+                            if (pendingSessionRestart) {
+                                pendingSessionRestart = false
+                                shouldRestartNow = true
+                                return@synchronized
+                            }
                             Log.w(TAG, "Camera capture session configure failed (targets=${targets.size})")
                             AppLogManager.log(
                                 "WARN",
@@ -941,19 +1027,26 @@ class NativeVoipVideoPipeline(
                                 createCaptureSessionLocked(camera, includeLocalSurface = false)
                             }
                         }
+                        if (shouldRestartNow) {
+                            submitControl { restartCaptureSessionOnly() }
+                        }
                     }
 
                     override fun onClosed(session: CameraCaptureSession) {
-                        synchronized(cameraLock) {
+                        val detached = synchronized(cameraLock) {
                             if (captureSession === session) {
                                 captureSession = null
                             }
+                            if (pendingDetachedCallbacks.isEmpty()) emptyList()
+                            else pendingDetachedCallbacks.toList().also { pendingDetachedCallbacks.clear() }
                         }
+                        flushDetachedCallbacksOutsideLock(detached)
                     }
                 },
                 handler
             )
         }.onFailure { err ->
+            sessionConfiguring = false
             Log.w(TAG, "createCaptureSession failed (targets=${targets.size}): ${err.message}")
             AppLogManager.log(
                 "WARN",
@@ -984,6 +1077,7 @@ class NativeVoipVideoPipeline(
         val prevEnc: MediaCodec?
         val prevDrain: Thread?
         val prevInputSurf: Surface?
+        val pendingDetached: List<() -> Unit>
 
         synchronized(cameraLock) {
             cameraGeneration.incrementAndGet()
@@ -991,6 +1085,8 @@ class NativeVoipVideoPipeline(
             encoderGeneration.incrementAndGet()
             startedEncoderGen = 0L
             cameraOpening.set(false)
+            sessionConfiguring = false
+            pendingSessionRestart = false
 
             prevSession = captureSession
             captureSession = null
@@ -1011,6 +1107,11 @@ class NativeVoipVideoPipeline(
             prevInputSurf = encoderInputSurface
             encoderInputSurface = null
             codecConfigAnnexB = null
+            pendingDetached = if (pendingDetachedCallbacks.isEmpty()) {
+                emptyList()
+            } else {
+                pendingDetachedCallbacks.toList().also { pendingDetachedCallbacks.clear() }
+            }
         }
 
         // Perform blocking HAL/GL/MediaCodec teardown OUTSIDE cameraLock so CameraDevice.onClosed
@@ -1018,6 +1119,7 @@ class NativeVoipVideoPipeline(
         // producer slot before switchCamera() opens the other lens.
         if (prevSession != null) {
             runCatching { prevSession.stopRepeating() }
+            runCatching { prevSession.abortCaptures() }
             runCatching { prevSession.close() }
         }
         if (prevCam != null) {
@@ -1026,6 +1128,7 @@ class NativeVoipVideoPipeline(
                 runCatching { prevClosedLatch.await(1000, TimeUnit.MILLISECONDS) }
             }
         }
+        flushDetachedCallbacksOutsideLock(pendingDetached)
         runCatching { prevThread?.quitSafely() }
         runCatching { prevRelay?.stop() }
 

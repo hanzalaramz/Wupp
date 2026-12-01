@@ -101,6 +101,24 @@ pub(crate) fn init_android_logger() {
         );
         let _ = log::set_boxed_logger(Box::new(DualBridgeLogger { android }));
         log::set_max_level(log::LevelFilter::Info);
+        std::panic::set_hook(Box::new(|info| {
+            let loc = info
+                .location()
+                .map(|l| format!("{}:{}:{}", l.file(), l.line(), l.column()))
+                .unwrap_or_else(|| "unknown".to_string());
+            let payload = if let Some(s) = info.payload().downcast_ref::<&str>() {
+                (*s).to_string()
+            } else if let Some(s) = info.payload().downcast_ref::<String>() {
+                s.clone()
+            } else {
+                "non-string panic payload".to_string()
+            };
+            let msg = format!("[CRASH/Rust] panic at {loc}: {}", redact_long_digits(&payload));
+            log::error!("{msg}");
+            if let Some(rt) = crate::runtime::BridgeRuntime::get() {
+                rt.emit_log(msg);
+            }
+        }));
     });
 }
 

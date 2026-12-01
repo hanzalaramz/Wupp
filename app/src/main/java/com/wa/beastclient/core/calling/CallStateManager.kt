@@ -71,6 +71,7 @@ object CallStateManager {
     private var callTimerJob: Job? = null
     private var failedDismissJob: Job? = null
     private var outgoingDialJob: Job? = null
+    private var videoUpgradeJob: Job? = null
 
     @Synchronized
     fun init(context: Context) {
@@ -701,6 +702,10 @@ object CallStateManager {
     fun toggleCamera() {
         val cur = _uiState.value
         if (!cur.isInProgress) return
+        if (!cur.isVideo) {
+            upgradeToVideo()
+            return
+        }
         val nextOff = !cur.isCameraOff
         val enable = !nextOff
         _uiState.update {
@@ -742,6 +747,9 @@ object CallStateManager {
     fun upgradeToVideo() {
         val cur = _uiState.value
         if (!cur.isInProgress) return
+        if (videoUpgradeJob?.isActive == true) return
+        val wasVideo = cur.isVideo
+        val targetCallId = cur.callId
         _uiState.update {
             it.copy(
                 isVideo = true,
@@ -751,25 +759,59 @@ object CallStateManager {
         }
         audioController?.updateVideoState(true)
         appContext?.let { CallForegroundService.sync(it, _uiState.value) }
-        if (cur.callId.isNotBlank()) {
-            if (videoPipeline == null) {
-                ensureMediaPipelinesStarted(cur.callId, startVideo = true)
-            } else {
-                videoPipeline?.setCameraEnabled(hasCameraPermission())
-            }
-            ioScope.launch {
-                val res = runCatching { Whatsbridge.setCallVideoEnabled(cur.callId, true) }
-                res.onFailure { err ->
-                    Log.w(TAG, "upgradeToVideo setCallVideoEnabled(true) failed: ${err.message}")
-                    AppLogManager.log("WARN", TAG, "upgradeToVideo setCallVideoEnabled(true) failed: ${err.message}")
-                }
+        if (targetCallId.isBlank()) return
+
+        videoUpgradeJob = ioScope.launch {
+            // Attach Rust video channels & send <video state=11> FIRST so the FGS promotes to
+            // FOREGROUND_SERVICE_TYPE_CAMERA, Compose mounts TextureView, and the video pipeline
+            // never races ahead of Rust's video channel setup or drops its first IDR.
+            val res = runCatching { Whatsbridge.setCallVideoEnabled(targetCallId, true) }
+            if (res.isFailure) {
+                val err = res.exceptionOrNull()
+                Log.w(TAG, "upgradeToVideo setCallVideoEnabled(true) failed: ${err?.message}", err)
+                AppLogManager.log(
+                    "ERROR",
+                    TAG,
+                    "upgradeToVideo setCallVideoEnabled(true) failed: ${err?.message}",
+                    err
+                )
                 mainScope.launch {
-                    if (_uiState.value.isInProgress && !_uiState.value.isCameraOff) {
-                        videoPipeline?.requestSyncKeyframeBurst()
+                    val latest = _uiState.value
+                    if (latest.isInProgress && latest.callId == targetCallId && !latest.hasRemoteVideo && !wasVideo) {
+                        _uiState.update {
+                            it.copy(
+                                isVideo = false,
+                                isCameraOff = true,
+                                pendingVideoUpgrade = false
+                            )
+                        }
+                        audioController?.updateVideoState(false)
+                        appContext?.let { ctx ->
+                            CallForegroundService.sync(ctx, _uiState.value)
+                            Toast.makeText(
+                                ctx,
+                                err?.message?.ifBlank { null } ?: "Could not switch to video call",
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
                     }
                 }
-                runCatching { Whatsbridge.requestPeerKeyframe(cur.callId) }
+                return@launch
             }
+
+            mainScope.launch {
+                val latest = _uiState.value
+                if (!latest.isInProgress || latest.callId != targetCallId || latest.isCameraOff) {
+                    return@launch
+                }
+                if (videoPipeline == null) {
+                    ensureMediaPipelinesStarted(targetCallId, startVideo = true)
+                } else {
+                    videoPipeline?.setCameraEnabled(hasCameraPermission())
+                }
+                videoPipeline?.requestSyncKeyframeBurst()
+            }
+            runCatching { Whatsbridge.requestPeerKeyframe(targetCallId) }
         }
     }
 
@@ -1091,6 +1133,8 @@ object CallStateManager {
         AppLogManager.log("WARN", "VoIP", "Call ended/failed: $reason")
         outgoingDialJob?.cancel()
         outgoingDialJob = null
+        videoUpgradeJob?.cancel()
+        videoUpgradeJob = null
         callTimerJob?.cancel()
         callTimerJob = null
         stopPipelines()
@@ -1118,6 +1162,8 @@ object CallStateManager {
     private fun resetToIdle(telecomDisconnectCause: Int = DisconnectCause.LOCAL) {
         outgoingDialJob?.cancel()
         outgoingDialJob = null
+        videoUpgradeJob?.cancel()
+        videoUpgradeJob = null
         callTimerJob?.cancel()
         callTimerJob = null
         failedDismissJob?.cancel()

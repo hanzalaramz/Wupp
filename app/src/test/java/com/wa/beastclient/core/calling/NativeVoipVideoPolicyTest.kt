@@ -127,6 +127,13 @@ class NativeVoipVideoPolicyTest {
     }
 
     @Test
+    fun shouldDeferCaptureSessionRestartOnlyWhileSessionIsConfiguring() {
+        assertTrue(shouldDeferCaptureSessionRestart(sessionConfiguring = true, hasActiveCamera = true))
+        assertFalse(shouldDeferCaptureSessionRestart(sessionConfiguring = false, hasActiveCamera = true))
+        assertFalse(shouldDeferCaptureSessionRestart(sessionConfiguring = true, hasActiveCamera = false))
+    }
+
+    @Test
     fun shouldContinueEncoderDrainStopsImmediatelyOnStaleGenerationOrCameraOff() {
         assertTrue(
             shouldContinueEncoderDrain(

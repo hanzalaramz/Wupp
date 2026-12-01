@@ -770,39 +770,42 @@ impl VoipRegistry {
 
         let res = match action {
             EnableVideoAction::AcceptPeerUpgrade => {
-                let tok = token.take().expect("token checked above");
-                match call.handle.accept_video(tok, vsrc, vsink).await {
-                    Ok(()) => Ok(()),
-                    Err(first_err) => {
-                        // If the peer's upgrade token expired while the user tapped, fall back cleanly
-                        // to resuming or initiating a fresh video upgrade with fresh channels.
-                        let fallback = resolve_enable_video_action(false, call.handle.video_states());
-                        match fallback {
-                            EnableVideoAction::AlreadySending => Ok(()),
-                            EnableVideoAction::Resume | EnableVideoAction::StartUpgrade => {
-                                let (vtx2, vrx2, vsrc2, vsink2) = new_video_channels();
-                                *call
-                                    .video_capture_tx
-                                    .write()
-                                    .unwrap_or_else(|e| e.into_inner()) = Some(vtx2);
-                                *call
-                                    .video_playout_rx
-                                    .write()
-                                    .unwrap_or_else(|e| e.into_inner()) = Some(vrx2);
-                                if fallback == EnableVideoAction::Resume {
-                                    call.handle.resume_video(vsrc2, vsink2).await
-                                } else {
-                                    call.handle.start_video(vsrc2, vsink2).await
+                if let Some(tok) = token.take() {
+                    match call.handle.accept_video(tok, vsrc, vsink).await {
+                        Ok(()) => Ok(()),
+                        Err(first_err) => {
+                            // If the peer's upgrade token expired while the user tapped, fall back cleanly
+                            // to resuming or initiating a fresh video upgrade with fresh channels.
+                            let fallback = resolve_enable_video_action(false, call.handle.video_states());
+                            match fallback {
+                                EnableVideoAction::AlreadySending => Ok(()),
+                                EnableVideoAction::Resume | EnableVideoAction::StartUpgrade => {
+                                    let (vtx2, vrx2, vsrc2, vsink2) = new_video_channels();
+                                    *call
+                                        .video_capture_tx
+                                        .write()
+                                        .unwrap_or_else(|e| e.into_inner()) = Some(vtx2);
+                                    *call
+                                        .video_playout_rx
+                                        .write()
+                                        .unwrap_or_else(|e| e.into_inner()) = Some(vrx2);
+                                    if fallback == EnableVideoAction::Resume {
+                                        call.handle.resume_video(vsrc2, vsink2).await
+                                    } else {
+                                        call.handle.start_video(vsrc2, vsink2).await
+                                    }
                                 }
+                                _ => Err(first_err),
                             }
-                            _ => Err(first_err),
                         }
                     }
+                } else {
+                    call.handle.start_video(vsrc, vsink).await
                 }
             }
             EnableVideoAction::Resume => call.handle.resume_video(vsrc, vsink).await,
             EnableVideoAction::StartUpgrade => call.handle.start_video(vsrc, vsink).await,
-            EnableVideoAction::AlreadySending | EnableVideoAction::ReRequestUpgrade => unreachable!(),
+            EnableVideoAction::AlreadySending | EnableVideoAction::ReRequestUpgrade => Ok(()),
         };
 
         if let Err(e) = res {

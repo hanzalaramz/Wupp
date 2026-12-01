@@ -43,6 +43,36 @@ class CallingEnginePolicyTest {
                 manualOffsetDegrees = 90
             )
         )
+        // Double-signaled 90°/270° (both MediaFormat.KEY_ROTATION and RTP wire) must cancel out
+        // instead of summing to 180° upside down (#370).
+        assertEquals(
+            0,
+            resolveEffectiveRemoteDisplayRotation(
+                videoWidth = 640,
+                videoHeight = 480,
+                wireOrientationDegrees = 270,
+                codecRotationDegrees = 270
+            )
+        )
+        assertEquals(
+            0,
+            resolveEffectiveRemoteDisplayRotation(
+                videoWidth = 640,
+                videoHeight = 480,
+                wireOrientationDegrees = 90,
+                codecRotationDegrees = 90
+            )
+        )
+        // Codec-only rotation with wire=0 keeps extra Matrix rotation at 0.
+        assertEquals(
+            0,
+            resolveEffectiveRemoteDisplayRotation(
+                videoWidth = 640,
+                videoHeight = 480,
+                wireOrientationDegrees = 0,
+                codecRotationDegrees = 270
+            )
+        )
     }
 
     @Test
