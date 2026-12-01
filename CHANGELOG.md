@@ -2,16 +2,14 @@
 
 ## [Unreleased]
 
-### 🛠️ Fixes
-- If WhatsApp won't let your account start group calls from a linked device, Wupp now says so clearly and waits 4 hours before trying again (#307).
-
-## [0.4.4-pre.2] - 2026-12-01
+## [0.4.4-pre.3] - 2026-12-01
 
 ### ✨ Features
 - Added **Blue Ticks After Reply** under Privacy & Stealth so opening a chat keeps messages unread until you send a reply or reaction.
 - Refined the Settings screen with color-coded section icons, category subtitles, and a clean back header instead of the top section-switcher bar.
 
 ### 🛠️ Fixes
+- If WhatsApp won't let your account start group calls from a linked device, Wupp now says so clearly and waits 4 hours before trying again (#307).
 - Wired the **New community** button in the Communities tab to explain companion-device limits and open Official WhatsApp to create a community (#334).
 - Improved Meta AI chat syncing from Official WhatsApp so fresh `@bot` chats named "Meta AI" promote cleanly during history sync (Refs #333).
 - The emoji and sticker panel opens at your keyboard's height again instead of shrinking to a short strip, and Recent stickers now show only stickers you sent, each one once.
