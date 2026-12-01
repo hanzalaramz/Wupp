@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.4.4-pre.6] - 2026-12-01
+
+### 🛠️ Fixes
+- Fixed Standard QR linking getting stuck spinning after cancelling View Once mode or hitting a stale version error.
+- Fixed **Reload QR** so it generates a fresh code cleanly after the QR expires.
+- Stopped Wupp from dropping its first connection right at startup, and added clear "QR code expired" and error messages on the Link screen.
+
 ## [0.4.4-pre.5] - 2026-12-01
 
 ### 🛠️ Fixes
