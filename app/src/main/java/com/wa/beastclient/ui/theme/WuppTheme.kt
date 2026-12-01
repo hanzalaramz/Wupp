@@ -48,7 +48,10 @@ enum class WuppThemeMode(
     PAPER_INK("paper_ink", "Paper & Ink", "Warm editorial cream & forest"),
     MATCHA("matcha", "Matcha", "Botanical sage green daylight"),
     GLACIER("glacier", "Glacier", "Arctic frost slate & ice cyan"),
-    IOS("ios", "iOS Style", "Apple iOS blue accents & clean light layout");
+    IOS("ios", "iOS Style", "Apple iOS blue accents & clean light layout"),
+    EMBER("ember", "Crimson Ember", "Warm charcoal & glowing ember orange"),
+    DEEP_SEA("deep_sea", "Deep Sea", "Midnight teal depths & bright aqua"),
+    LAVENDER("lavender", "Lavender", "Soft daylight lilac & royal violet");
 
     companion object {
         fun fromStorageKey(key: String?, legacyDarkFallback: Boolean): WuppThemeMode {
@@ -481,6 +484,81 @@ val WaiOSColors = WaColors(
     doodleTintAlpha = 0.10f
 )
 
+val WaEmberColors = WaColors(
+    themeMode = WuppThemeMode.EMBER,
+    isDark = true,
+    chatCanvas = Color(0xFF140A0A),
+    appSurface = Color(0xFF160B0B),
+    elevatedBar = Color(0xFF241414),
+    outgoingBubble = Color(0xFF5A2418),
+    incomingBubble = Color(0xFF221717),
+    accentGreen = Color(0xFFE2541F),
+    brightGreen = Color(0xFFFF6B3D),
+    blueTick = Color(0xFF4FB3E8),
+    textPrimary = Color(0xFFF8EFEC),
+    textSecondary = Color(0xFFB39A95),
+    pillActiveBg = Color(0xFF3A1A12),
+    pillActiveText = Color(0xFFFF7A4D),
+    pillInactiveBg = Color(0xFF221615),
+    antiDeleteRed = Color(0xFFFF5C72),
+    warningAmber = Color(0xFFFFB74D),
+    quotedBg = Color(0x40000000),
+    divider = Color(0xFF2C1C1A),
+    mediaScrim = Color(0x80000000),
+    doodleColor = Color(0xFFE8B9A8),
+    doodleTintAlpha = 0.06f
+)
+
+val WaDeepSeaColors = WaColors(
+    themeMode = WuppThemeMode.DEEP_SEA,
+    isDark = true,
+    chatCanvas = Color(0xFF06121A),
+    appSurface = Color(0xFF07141C),
+    elevatedBar = Color(0xFF0E2430),
+    outgoingBubble = Color(0xFF114A52),
+    incomingBubble = Color(0xFF112530),
+    accentGreen = Color(0xFF12A5B8),
+    brightGreen = Color(0xFF2BD4E0),
+    blueTick = Color(0xFF6FD6FF),
+    textPrimary = Color(0xFFEAF6FA),
+    textSecondary = Color(0xFF8CA7B3),
+    pillActiveBg = Color(0xFF0B3540),
+    pillActiveText = Color(0xFF2BD4E0),
+    pillInactiveBg = Color(0xFF11232E),
+    antiDeleteRed = Color(0xFFFF6B8B),
+    warningAmber = Color(0xFFFFC86B),
+    quotedBg = Color(0x38000000),
+    divider = Color(0xFF14303C),
+    mediaScrim = Color(0x73050B11),
+    doodleColor = Color(0xFF8FD4E6),
+    doodleTintAlpha = 0.07f
+)
+
+val WaLavenderColors = WaColors(
+    themeMode = WuppThemeMode.LAVENDER,
+    isDark = false,
+    chatCanvas = Color(0xFFF2EEFB),
+    appSurface = Color(0xFFFBFAFF),
+    elevatedBar = Color(0xFFF1EDFA),
+    outgoingBubble = Color(0xFFE7DEFB),
+    incomingBubble = Color(0xFFFFFFFF),
+    accentGreen = Color(0xFF7C4DD6),
+    brightGreen = Color(0xFF9361E8),
+    blueTick = Color(0xFF4FB3E8),
+    textPrimary = Color(0xFF1E1830),
+    textSecondary = Color(0xFF726A86),
+    pillActiveBg = Color(0xFFEADFFC),
+    pillActiveText = Color(0xFF5B36A8),
+    pillInactiveBg = Color(0xFFF1EDFA),
+    antiDeleteRed = Color(0xFFD32F2F),
+    warningAmber = Color(0xFFE65100),
+    quotedBg = Color(0x14000000),
+    divider = Color(0xFFE7E1F2),
+    mediaScrim = Color(0x66000000),
+    doodleColor = Color(0xFF9A8CB8),
+    doodleTintAlpha = 0.16f
+)
+
 fun colorsForTheme(
     mode: WuppThemeMode,
     accent: WuppAccentColor = WuppAccentColor.DEFAULT,
@@ -501,6 +579,9 @@ fun colorsForTheme(
         WuppThemeMode.MATCHA -> WaMatchaColors
         WuppThemeMode.GLACIER -> WaGlacierColors
         WuppThemeMode.IOS -> WaiOSColors
+        WuppThemeMode.EMBER -> WaEmberColors
+        WuppThemeMode.DEEP_SEA -> WaDeepSeaColors
+        WuppThemeMode.LAVENDER -> WaLavenderColors
     }
     var resolved = when {
         dynamicScheme != null -> applyDynamicColorSchemeToWaColors(base, dynamicScheme)

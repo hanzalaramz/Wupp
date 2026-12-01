@@ -38,6 +38,9 @@ import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.PhoneIphone
+import androidx.compose.material.icons.rounded.LocalFireDepartment
+import androidx.compose.material.icons.rounded.Water
+import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.TextFields
 import androidx.compose.material.icons.rounded.WorkspacePremium
@@ -590,6 +593,9 @@ private fun ThemePreviewCard(
         WuppThemeMode.MATCHA -> Icons.Rounded.Eco
         WuppThemeMode.GLACIER -> Icons.Rounded.AcUnit
         WuppThemeMode.IOS -> Icons.Rounded.PhoneIphone
+        WuppThemeMode.EMBER -> Icons.Rounded.LocalFireDepartment
+        WuppThemeMode.DEEP_SEA -> Icons.Rounded.Water
+        WuppThemeMode.LAVENDER -> Icons.Rounded.Spa
     }
 
     Surface(
