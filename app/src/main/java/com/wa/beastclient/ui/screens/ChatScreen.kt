@@ -6965,7 +6965,7 @@ private fun MessageBubbleRow(
                         ) {
                             if (localFile != null) {
                                 if (isImageGif) {
-                                    coil.compose.AsyncImage(
+                                    coil3.compose.AsyncImage(
                                         model = localFile,
                                         contentDescription = msg.body.ifBlank { "GIF" },
                                         contentScale = ContentScale.Crop,

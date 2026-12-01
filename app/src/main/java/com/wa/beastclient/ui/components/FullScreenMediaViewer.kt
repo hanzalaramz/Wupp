@@ -548,7 +548,7 @@ private fun MediaLightboxPage(
         }
 
         isImageGif && mediaFile != null -> {
-            coil.compose.AsyncImage(
+            coil3.compose.AsyncImage(
                 model = mediaFile,
                 contentDescription = msg.body,
                 contentScale = ContentScale.Fit,
