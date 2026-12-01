@@ -34,6 +34,7 @@ import androidx.compose.material.icons.rounded.ManageAccounts
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.QrCode2
 import androidx.compose.material.icons.rounded.Refresh
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ButtonGroupDefaults
@@ -49,6 +50,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.material3.ToggleButtonDefaults
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -90,6 +92,7 @@ fun LinkDeviceScreen(
     bridgeStatus: BridgeStatus,
     onPairPhone: (String, (String) -> Unit) -> Unit,
     onRefreshConnection: () -> Unit,
+    onSelectAndroidCompanion: (Boolean) -> Unit = {},
     accounts: List<WuppAccount> = emptyList(),
     activeAccountId: String = AccountManager.DEFAULT_ACCOUNT_ID,
     isSwitchingAccount: Boolean = false,
@@ -103,12 +106,22 @@ fun LinkDeviceScreen(
     val context = LocalContext.current
     val clipboard = LocalClipboardManager.current
     var showAccountSwitcherSheet by remember { mutableStateOf(false) }
+    var showAndroidModeWarning by remember { mutableStateOf(false) }
 
-    // 0 = QR code, 1 = Phone number
+    // 0 = QR code, 1 = Phone number (Web mode only)
     var selectedMode by rememberSaveable { mutableIntStateOf(0) }
     var phoneInput by rememberSaveable { mutableStateOf("") }
     var requestedCode by rememberSaveable { mutableStateOf<String?>(null) }
     var awaitingCode by remember { mutableStateOf(false) }
+
+    val isAndroidMode = bridgeStatus.isAndroidCompanion
+    LaunchedEffect(isAndroidMode) {
+        if (isAndroidMode) {
+            selectedMode = 0
+            requestedCode = null
+            awaitingCode = false
+        }
+    }
 
     val activePairCode = requestedCode?.takeIf { it.isNotBlank() }
         ?: bridgeStatus.latestPairCode?.takeIf { it.isNotBlank() }
@@ -215,9 +228,9 @@ fun LinkDeviceScreen(
                 )
             }
 
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(12.dp))
 
-            // Clean segmented pill control (QR code vs Phone number)
+            // Per-account connection mode selector (locked once paired)
             val segBorder = if (colors.isDark) Color.White.copy(alpha = 0.08f) else colors.divider
             Row(
                 modifier = Modifier
@@ -228,12 +241,12 @@ fun LinkDeviceScreen(
                     .padding(4.dp),
                 horizontalArrangement = Arrangement.spacedBy(4.dp)
             ) {
-                val modes = listOf(
-                    Triple(0, Icons.Rounded.QrCode2, stringResource(R.string.link_mode_qr)),
-                    Triple(1, Icons.Rounded.PhoneAndroid, stringResource(R.string.link_mode_phone))
+                val connModes = listOf(
+                    false to "Standard (Web)",
+                    true to "Android (Exp)"
                 )
-                modes.forEach { (idx, icon, label) ->
-                    val active = selectedMode == idx
+                connModes.forEach { (wantAndroid, label) ->
+                    val active = isAndroidMode == wantAndroid
                     Row(
                         modifier = Modifier
                             .weight(1f)
@@ -242,26 +255,143 @@ fun LinkDeviceScreen(
                                 if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
                                 else Color.Transparent
                             )
-                            .clickable { selectedMode = idx }
-                            .padding(vertical = 10.dp),
+                            .clickable(enabled = !isSwitchingAccount) {
+                                if (wantAndroid && !isAndroidMode) {
+                                    showAndroidModeWarning = true
+                                } else if (!wantAndroid && isAndroidMode) {
+                                    onSelectAndroidCompanion(false)
+                                }
+                            }
+                            .padding(vertical = 8.dp),
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Icon(
-                            imageVector = icon,
-                            contentDescription = null,
-                            tint = if (active) colors.accentGreen else colors.textSecondary,
-                            modifier = Modifier.size(17.dp)
-                        )
-                        Spacer(modifier = Modifier.width(6.dp))
                         Text(
                             text = label,
                             color = if (active) colors.accentGreen else colors.textSecondary,
-                            fontSize = WuppTextSize.Body,
+                            fontSize = WuppTextSize.BodySmall,
                             fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
                             maxLines = 1
                         )
                     }
+                }
+            }
+
+            if (showAndroidModeWarning) {
+                AlertDialog(
+                    onDismissRequest = { showAndroidModeWarning = false },
+                    containerColor = colors.elevatedBar,
+                    title = {
+                        Text(
+                            text = "Switch to Android Mode (Experimental)?",
+                            color = colors.textPrimary,
+                            fontSize = WuppTextSize.Title,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                    },
+                    text = {
+                        Text(
+                            text = "Android Companion connects directly like a linked Android device and receives View Once media natively.\n\n" +
+                                "• QR-code linking only (phone-number linking is disabled).\n" +
+                                "• Locked to this account once linked (unlink or add another account to switch back).\n" +
+                                "• Experimental mode can carry higher WhatsApp account-flag risk than Standard Web.",
+                            color = colors.textSecondary,
+                            fontSize = WuppTextSize.BodySmall,
+                            lineHeight = 19.sp
+                        )
+                    },
+                    confirmButton = {
+                        TextButton(
+                            onClick = {
+                                showAndroidModeWarning = false
+                                onSelectAndroidCompanion(true)
+                            }
+                        ) {
+                            Text("Use Android Mode", color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showAndroidModeWarning = false }) {
+                            Text("Keep Standard Web", color = colors.textSecondary)
+                        }
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(12.dp))
+
+            // Clean segmented pill control (QR code vs Phone number — Web mode only)
+            if (!isAndroidMode) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WuppRadius.Large))
+                        .background(colors.elevatedBar)
+                        .border(0.65.dp, segBorder, RoundedCornerShape(WuppRadius.Large))
+                        .padding(4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    val modes = listOf(
+                        Triple(0, Icons.Rounded.QrCode2, stringResource(R.string.link_mode_qr)),
+                        Triple(1, Icons.Rounded.PhoneAndroid, stringResource(R.string.link_mode_phone))
+                    )
+                    modes.forEach { (idx, icon, label) ->
+                        val active = selectedMode == idx
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
+                                .background(
+                                    if (active) colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.16f)
+                                    else Color.Transparent
+                                )
+                                .clickable { selectedMode = idx }
+                                .padding(vertical = 10.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Icon(
+                                imageVector = icon,
+                                contentDescription = null,
+                                tint = if (active) colors.accentGreen else colors.textSecondary,
+                                modifier = Modifier.size(17.dp)
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = label,
+                                color = if (active) colors.accentGreen else colors.textSecondary,
+                                fontSize = WuppTextSize.Body,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+            } else {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WuppRadius.Large))
+                        .background(colors.elevatedBar)
+                        .border(0.65.dp, segBorder, RoundedCornerShape(WuppRadius.Large))
+                        .padding(vertical = 10.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.QrCode2,
+                        contentDescription = null,
+                        tint = colors.accentGreen,
+                        modifier = Modifier.size(17.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Text(
+                        text = "${stringResource(R.string.link_mode_qr)} · Android Companion",
+                        color = colors.accentGreen,
+                        fontSize = WuppTextSize.Body,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1
+                    )
                 }
             }
 

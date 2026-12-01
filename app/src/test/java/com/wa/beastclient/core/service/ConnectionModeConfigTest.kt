@@ -1,0 +1,40 @@
+package com.wa.beastclient.core.service
+
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
+import org.junit.Test
+
+class ConnectionModeConfigTest {
+
+    @Test
+    fun parseAndroidVersionPartsValidatesFourSegmentBounds() {
+        assertEquals(listOf(2, 26, 47, 72), WaRealtimeService.parseAndroidVersionParts("2.26.47.72"))
+        assertEquals(listOf(2, 27, 1, 0), WaRealtimeService.parseAndroidVersionParts("  2.27.1.0  "))
+        assertNull(WaRealtimeService.parseAndroidVersionParts("2.26.47"))
+        assertNull(WaRealtimeService.parseAndroidVersionParts("2.26.47.72.1"))
+        assertNull(WaRealtimeService.parseAndroidVersionParts("2.26.xx.72"))
+        assertNull(WaRealtimeService.parseAndroidVersionParts("2.-1.47.72"))
+        assertNull(WaRealtimeService.parseAndroidVersionParts("2.26.10000.72"))
+    }
+
+    @Test
+    fun isRemoteVersionNewerComparesLexicographically() {
+        assertTrue(WaRealtimeService.isRemoteVersionNewer(listOf(2, 26, 48, 0), listOf(2, 26, 47, 72)))
+        assertTrue(WaRealtimeService.isRemoteVersionNewer(listOf(2, 26, 47, 73), listOf(2, 26, 47, 72)))
+        assertFalse(WaRealtimeService.isRemoteVersionNewer(listOf(2, 26, 47, 72), listOf(2, 26, 47, 72)))
+        assertFalse(WaRealtimeService.isRemoteVersionNewer(listOf(2, 26, 46, 99), listOf(2, 26, 47, 72)))
+        assertTrue(WaRealtimeService.isRemoteVersionNewer(listOf(2, 26, 47, 72), emptyList()))
+    }
+
+    @Test
+    fun parseOperatorMccMncHandlesFiveAndSixDigitOperatorsAndFallbacks() {
+        assertEquals("310" to "260", WaRealtimeService.parseOperatorMccMnc("310260"))
+        assertEquals("410" to "01", WaRealtimeService.parseOperatorMccMnc("41001"))
+        assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc(""))
+        assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc(null))
+        assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc("1234"))
+        assertEquals("000" to "000", WaRealtimeService.parseOperatorMccMnc("31026a"))
+    }
+}

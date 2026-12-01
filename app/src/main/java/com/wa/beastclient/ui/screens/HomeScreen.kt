@@ -7390,8 +7390,18 @@ private fun ToolsVaultTab(
                         ExpressiveSegmentedActionRow(
                             icon = Icons.Rounded.BugReport,
                             title = "Diagnostics & Crash Logs",
-                            subtitle = if (hasPendingCrash) "Crash report available — save or share with developers" else "Save or share app and runtime log files",
-                            badgeText = if (hasPendingCrash) "Crash Log" else null,
+                            subtitle = if (hasPendingCrash) {
+                                "Crash report available — save or share with developers"
+                            } else if (bridgeStatus.isAndroidCompanion) {
+                                "Linked in Android Companion mode · Save logs or adjust version"
+                            } else {
+                                "Save or share app and runtime log files"
+                            },
+                            badgeText = when {
+                                hasPendingCrash -> "Crash Log"
+                                bridgeStatus.isAndroidCompanion -> "Android Mode"
+                                else -> null
+                            },
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { showDiagnosticsLogsDialog = true }
                         )

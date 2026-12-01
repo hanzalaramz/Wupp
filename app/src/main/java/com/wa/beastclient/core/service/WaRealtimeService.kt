@@ -86,7 +86,8 @@ data class BridgeStatus(
     val latestPairCode: String? = null,
     val syncProgressPct: Int = 0,
     val isSyncing: Boolean = false,
-    val lastError: String? = null
+    val lastError: String? = null,
+    val isAndroidCompanion: Boolean = false
 )
 
 data class UnreadDividerState(
@@ -691,6 +692,25 @@ class WaRealtimeService : Service() {
         initializeGoBridge()
     }
 
+    internal fun reinitBridgeForConfigChange() {
+        serviceScope.launch(Dispatchers.IO) {
+            terminalSyncHalted = false
+            rateLimitedUntilElapsedMs = 0L
+            runCatching { Whatsbridge.shutdownClient() }
+                .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+            val androidMode = isAndroidCompanionEnabled(applicationContext)
+            _bridgeStatus.value = _bridgeStatus.value.copy(
+                engineReady = false,
+                connectionState = "REINITIALIZING",
+                latestQrCode = null,
+                latestPairCode = null,
+                lastError = null,
+                isAndroidCompanion = androidMode
+            )
+            initializeGoBridge()
+        }
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
             ACTION_RECONNECT -> serviceScope.launch {
@@ -919,13 +939,14 @@ class WaRealtimeService : Service() {
                         runCatching {
                             val json = JSONObject(payloadJson)
                             val lvl = json.optString("level", "INFO")
-                            val mod = json.optString("module", "Go")
+                            val mod = json.optString("module", "Rust")
                             val msg = json.optString("msg")
                             if (lvl == "ERROR" || lvl == "WARN") {
                                 Log.w("WaBridgeRs", "[$lvl/$mod] $msg")
                             } else {
                                 Log.i("WaBridgeRs", "[$mod] $msg")
                             }
+                            com.wa.beastclient.core.logging.AppLogManager.log(lvl, "Bridge/$mod", msg)
                         }
                         return@NativeBridgeCallback
                     }
@@ -938,6 +959,7 @@ class WaRealtimeService : Service() {
                     target.trySend(eventType to payloadJson)
                 }
                 val dataRoot = AccountManager.dataDir(applicationContext)
+                val androidMode = refreshAndroidCompanionConfigIfEnabled(dataRoot)
                 Whatsbridge.initClient(dataRoot.absolutePath, callback)
                 Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
                 syncAutoDownloadPolicy(applicationContext)
@@ -951,9 +973,10 @@ class WaRealtimeService : Service() {
                         nativeLoggedIn = true,
                         nativeOwnJid = own,
                         offlineMode = true
-                    )
+                    ).copy(isAndroidCompanion = androidMode)
                     promoteForeground("Offline mode (sync paused)")
                 } else {
+                    _bridgeStatus.value = _bridgeStatus.value.copy(isAndroidCompanion = androidMode)
                     // Always connect cleanly so paired sessions sync immediately and fresh installs stream QR right away.
                     Whatsbridge.connectClient()
                 }
@@ -962,10 +985,69 @@ class WaRealtimeService : Service() {
                 _bridgeStatus.value = _bridgeStatus.value.copy(
                     engineReady = true,
                     connectionState = "OFFLINE_READY",
-                    lastError = err.message
+                    lastError = err.message,
+                    isAndroidCompanion = isAndroidCompanionEnabled(applicationContext)
                 )
             }
         }
+    }
+
+    /**
+     * Refreshes OS/build/SIM metadata and applies default version upgrades ONLY when the active
+     * account has explicitly opted into Android Companion mode (`enabled == true`).
+     * Standard Web accounts are never modified and never get an Android config file.
+     */
+    private fun refreshAndroidCompanionConfigIfEnabled(dataRoot: File): Boolean {
+        val cfgFile = File(dataRoot, "android_companion_mode.json")
+        if (!cfgFile.exists() || cfgFile.length() == 0L) {
+            return false
+        }
+        return runCatching {
+            val existing = JSONObject(cfgFile.readText())
+            if (!existing.optBoolean("enabled", false)) {
+                return@runCatching false
+            }
+            val currentVersion = DEFAULT_ANDROID_COMPANION_VERSION
+            val arr = existing.optJSONArray("appVersion")
+            val saved = if (arr != null && arr.length() == 4) {
+                (0 until 4).map { arr.optInt(it, 0) }
+            } else {
+                emptyList()
+            }
+            val isManual = existing.optBoolean("manualVersionOverride", false)
+            val isOlder = saved.size != 4 || isRemoteVersionNewer(currentVersion, saved)
+            val liveOs = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14"
+            val liveBuild = Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007"
+            val (liveMcc, liveMnc) = readSimMccMnc(applicationContext)
+            var dirty = false
+            if (!isManual && isOlder) {
+                existing.put("appVersion", JSONArray(currentVersion))
+                dirty = true
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "INFO",
+                    "AndroidMode",
+                    "Upgraded android_companion_mode.json appVersion from $saved to $currentVersion"
+                )
+            }
+            if (existing.optString("osVersion") != liveOs || existing.optString("osBuildNumber") != liveBuild) {
+                existing.put("osVersion", liveOs)
+                existing.put("osBuildNumber", liveBuild)
+                dirty = true
+            }
+            if (existing.optString("mcc") != liveMcc || existing.optString("mnc") != liveMnc) {
+                existing.put("mcc", liveMcc)
+                existing.put("mnc", liveMnc)
+                dirty = true
+            }
+            if (existing.optString("phoneId").isBlank()) {
+                existing.put("phoneId", UUID.randomUUID().toString())
+                dirty = true
+            }
+            if (dirty) {
+                cfgFile.writeText(existing.toString(2))
+            }
+            true
+        }.getOrDefault(false)
     }
 
     private fun startEventConsumer() {
@@ -1012,6 +1094,7 @@ class WaRealtimeService : Service() {
             "ENGINE_READY" -> {
                 val nativeLoggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
                 val nativeOwn = if (nativeLoggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
+                val isAndroid = json.optBoolean("isAndroidCompanion", isAndroidCompanionEnabled(applicationContext))
                 val resolved = resolveEngineReadyBridgeStatus(
                     current = _bridgeStatus.value,
                     eventLoggedIn = json.optBoolean("isLoggedIn", false),
@@ -1019,7 +1102,7 @@ class WaRealtimeService : Service() {
                     nativeLoggedIn = nativeLoggedIn,
                     nativeOwnJid = nativeOwn,
                     offlineMode = StealthMatrixManager.config.value.offlineMode
-                )
+                ).copy(isAndroidCompanion = isAndroid)
                 _bridgeStatus.value = resolved
                 if (resolved.isLoggedIn && resolved.ownJid.isNotBlank()) {
                     AccountManager.updateActiveIdentity(applicationContext, ownJid = resolved.ownJid)
@@ -1055,8 +1138,16 @@ class WaRealtimeService : Service() {
                         terminalSyncHalted = false
                         rateLimitedUntilElapsedMs = 0L
                     }
-                    "LOGGED_OUT", "TEMPORARY_BAN", "CLIENT_OUTDATED", "STREAM_REPLACED" -> {
+                    "LOGGED_OUT", "TEMPORARY_BAN", "STREAM_REPLACED" -> {
                         terminalSyncHalted = true
+                    }
+                    "CLIENT_OUTDATED" -> {
+                        terminalSyncHalted = true
+                        if (isAndroidCompanionEnabled(applicationContext)) {
+                            serviceScope.launch(Dispatchers.IO) {
+                                fetchLatestExpAndroidVersionAndReconnectIfNewer(applicationContext, force = false)
+                            }
+                        }
                     }
                     "CONNECT_FAILURE" -> {
                         if (!json.optBoolean("shouldReconnect", false)) {
@@ -3237,6 +3328,211 @@ class WaRealtimeService : Service() {
         const val OFFLINE_OUTBOUND_ERROR = "Wupp is in Offline mode — tap Offline to go Live"
         const val MAX_FORWARD_RECIPIENTS = 5
         const val META_AI_BOT_JID = "13135550002@bot"
+        internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 47, 72)
+        private const val EXP_VERSION_JSON_URL =
+            "https://raw.githubusercontent.com/hanzalaramz/Wupp/main/exp_android_version.json"
+        private const val EXP_VERSION_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L
+        @Volatile
+        private var lastExpVersionAutoCheckElapsedMs: Long = 0L
+
+        internal fun parseAndroidVersionParts(rawVersion: String): List<Int>? {
+            val parts = rawVersion.trim().split(".")
+            if (parts.size != 4) return null
+            val nums = parts.map { it.toIntOrNull() ?: return null }
+            return if (nums.all { it in 0..9999 }) nums else null
+        }
+
+        internal fun isRemoteVersionNewer(remote: List<Int>, current: List<Int>): Boolean {
+            if (remote.size != 4) return false
+            if (current.size != 4) return true
+            val diff = remote.zip(current).firstOrNull { (r, c) -> r != c } ?: return false
+            return diff.first > diff.second
+        }
+
+        internal fun parseOperatorMccMnc(operator: String?): Pair<String, String> {
+            val clean = operator?.trim().orEmpty()
+            return if (clean.length in 5..6 && clean.all(Char::isDigit)) {
+                clean.substring(0, 3) to clean.substring(3)
+            } else {
+                "000" to "000"
+            }
+        }
+
+        internal fun readSimMccMnc(context: Context): Pair<String, String> {
+            return runCatching {
+                val tm = context.getSystemService(Context.TELEPHONY_SERVICE) as? android.telephony.TelephonyManager
+                val netOp = tm?.networkOperator?.takeIf { it.length in 5..6 && it.all(Char::isDigit) }
+                val simOp = tm?.simOperator?.takeIf { it.length in 5..6 && it.all(Char::isDigit) }
+                parseOperatorMccMnc(netOp ?: simOp)
+            }.getOrDefault("000" to "000")
+        }
+
+        fun isAndroidCompanionEnabled(context: Context): Boolean {
+            return runCatching {
+                val cfgFile = File(AccountManager.dataDir(context), "android_companion_mode.json")
+                if (!cfgFile.exists() || cfgFile.length() == 0L) return false
+                JSONObject(cfgFile.readText()).optBoolean("enabled", false)
+            }.getOrDefault(false)
+        }
+
+        /**
+         * Switches the active unlinked account between Standard Web (default) and Native Android
+         * Companion mode, then cleanly tears down and rebuilds the Rust client.
+         * Locked once an account is paired so Web and Android sessions can never mix.
+         */
+        fun setAccountConnectionMode(context: Context, androidCompanion: Boolean): Result<Boolean> {
+            return runCatching {
+                val alreadyLoggedIn = _bridgeStatus.value.isLoggedIn ||
+                    runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                check(!alreadyLoggedIn) {
+                    "Unlink this account or add another account to change connection mode"
+                }
+                val dataRoot = AccountManager.dataDir(context)
+                dataRoot.mkdirs()
+                val cfgFile = File(dataRoot, "android_companion_mode.json")
+                if (androidCompanion) {
+                    val (liveMcc, liveMnc) = readSimMccMnc(context)
+                    val locale = java.util.Locale.getDefault()
+                    val existing = if (cfgFile.exists() && cfgFile.length() > 0L) {
+                        runCatching { JSONObject(cfgFile.readText()) }.getOrNull()
+                    } else null
+                    val phoneId = existing?.optString("phoneId")?.takeIf { it.isNotBlank() }
+                        ?: UUID.randomUUID().toString()
+                    val json = JSONObject().apply {
+                        put("enabled", true)
+                        put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
+                        put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
+                        put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
+                        put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
+                        put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+                        put("phoneId", phoneId)
+                        put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
+                        put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
+                        put("mcc", liveMcc)
+                        put("mnc", liveMnc)
+                    }
+                    cfgFile.writeText(json.toString(2))
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "ConnectionMode",
+                        "[DIAG] Switched unlinked account to Android Companion mode"
+                    )
+                } else {
+                    if (cfgFile.exists()) {
+                        cfgFile.delete()
+                    }
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "ConnectionMode",
+                        "[DIAG] Switched unlinked account to Standard Web mode"
+                    )
+                }
+                instance?.reinitBridgeForConfigChange()
+                androidCompanion
+            }
+        }
+
+        fun fetchLatestExpAndroidVersionAndReconnectIfNewer(
+            context: Context,
+            force: Boolean = false
+        ): Result<String?> {
+            return runCatching {
+                if (!isAndroidCompanionEnabled(context)) {
+                    return@runCatching null
+                }
+                val now = SystemClock.elapsedRealtime()
+                if (!force && lastExpVersionAutoCheckElapsedMs > 0L &&
+                    (now - lastExpVersionAutoCheckElapsedMs) < EXP_VERSION_CHECK_COOLDOWN_MS
+                ) {
+                    return@runCatching null
+                }
+                lastExpVersionAutoCheckElapsedMs = now
+                val conn = (java.net.URL(EXP_VERSION_JSON_URL).openConnection() as java.net.HttpURLConnection).apply {
+                    connectTimeout = 5_000
+                    readTimeout = 5_000
+                    requestMethod = "GET"
+                    useCaches = false
+                    setRequestProperty("Accept", "application/json")
+                }
+                val body = try {
+                    if (conn.responseCode !in 200..299) {
+                        error("Version manifest HTTP ${conn.responseCode}")
+                    }
+                    conn.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+                } finally {
+                    runCatching { conn.disconnect() }
+                }
+                val arr = JSONObject(body).optJSONArray("androidVersion")
+                    ?: error("Missing androidVersion array")
+                require(arr.length() == 4) { "Invalid androidVersion length" }
+                val remote = (0 until 4).map { arr.optInt(it, -1) }
+                require(remote.all { it in 0..9999 }) { "Invalid androidVersion numbers" }
+
+                val current = parseAndroidVersionParts(readAndroidCompanionVersion(context)).orEmpty()
+                if (!isRemoteVersionNewer(remote, current)) {
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "AndroidMode",
+                        "[DIAG] Version check: local ${current.joinToString(".")} is already up to date (remote ${remote.joinToString(".")})"
+                    )
+                    return@runCatching null
+                }
+                val formatted = remote.joinToString(".")
+                updateAndroidCompanionVersionAndReconnect(context, formatted).getOrThrow()
+                formatted
+            }
+        }
+
+        fun readAndroidCompanionVersion(context: Context): String {
+            return runCatching {
+                val cfgFile = File(AccountManager.dataDir(context), "android_companion_mode.json")
+                if (!cfgFile.exists() || cfgFile.length() == 0L) {
+                    return DEFAULT_ANDROID_COMPANION_VERSION.joinToString(".")
+                }
+                val arr = JSONObject(cfgFile.readText()).optJSONArray("appVersion")
+                if (arr != null && arr.length() == 4) {
+                    (0 until 4).joinToString(".") { arr.optInt(it, 0).toString() }
+                } else {
+                    DEFAULT_ANDROID_COMPANION_VERSION.joinToString(".")
+                }
+            }.getOrDefault(DEFAULT_ANDROID_COMPANION_VERSION.joinToString("."))
+        }
+
+        fun updateAndroidCompanionVersionAndReconnect(context: Context, rawVersion: String): Result<String> {
+            return runCatching {
+                check(isAndroidCompanionEnabled(context)) {
+                    "Android version override is only available for Android Companion accounts"
+                }
+                val nums = parseAndroidVersionParts(rawVersion)
+                    ?: throw IllegalArgumentException("Use 4 numbers like 2.26.47.72")
+                val dataRoot = AccountManager.dataDir(context)
+                dataRoot.mkdirs()
+                val cfgFile = File(dataRoot, "android_companion_mode.json")
+                val (liveMcc, liveMnc) = readSimMccMnc(context)
+                val json = if (cfgFile.exists() && cfgFile.length() > 0L) {
+                    runCatching { JSONObject(cfgFile.readText()) }.getOrElse { JSONObject() }
+                } else {
+                    JSONObject()
+                }
+                json.put("enabled", true)
+                json.put("appVersion", JSONArray(nums))
+                json.put("manualVersionOverride", true)
+                if (json.optString("phoneId").isBlank()) {
+                    json.put("phoneId", UUID.randomUUID().toString())
+                }
+                json.put("mcc", liveMcc)
+                json.put("mnc", liveMnc)
+                cfgFile.writeText(json.toString(2))
+                val formatted = nums.joinToString(".")
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "INFO",
+                    "AndroidMode",
+                    "[DIAG] Android version set -> $formatted (reconnecting)"
+                )
+                instance?.reinitBridgeForConfigChange()
+                formatted
+            }
+        }
 
         internal fun canonicalMetaAiJid(rawJid: String): String {
             val clean = rawJid.trim().substringBefore(":")
@@ -6127,7 +6423,8 @@ class WaRealtimeService : Service() {
                 reloadGroupLocks(appCtx)
                 _bridgeStatus.value = BridgeStatus(
                     engineReady = false,
-                    connectionState = "SWITCHING_ACCOUNT"
+                    connectionState = "SWITCHING_ACCOUNT",
+                    isAndroidCompanion = isAndroidCompanionEnabled(appCtx)
                 )
 
                 val svc = instance

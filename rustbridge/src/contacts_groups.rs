@@ -37,7 +37,9 @@ pub fn normalize_whatsapp_cdn_url(raw: &str, default_host: &str) -> String {
 }
 
 /// Downloads public/signed WhatsApp CDN bytes (avatars, channel icons, unencrypted channel media)
-/// using WhatsApp Web headers and host fallbacks when given a relative CDN path.
+/// Downloads CDN media/avatar bytes using the active connection mode's HTTP stack and headers:
+/// Android Companion uses Android's native BoringSSL stack + mobile User-Agent (zero Web Origin),
+/// while Standard Web stays on `UreqHttpClient` + WhatsApp Web Chrome headers.
 pub async fn download_cdn_bytes(http: &UreqHttpClient, url_or_path: &str) -> Result<Vec<u8>, String> {
     let trimmed = url_or_path.trim();
     if trimmed.is_empty() {
@@ -52,20 +54,48 @@ pub async fn download_cdn_bytes(http: &UreqHttpClient, url_or_path: &str) -> Res
         ]
     };
 
+    let rt_opt = BridgeRuntime::get();
+    let android_ctx = rt_opt.as_ref().and_then(|rt| {
+        if !rt.is_android_companion() {
+            return None;
+        }
+        let ua = rt
+            .android_media_ua
+            .read()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone()?;
+        let native_http = if rt.has_http_bridge_class() {
+            Some(crate::android_http::AndroidNativeHttpClient::new(Arc::clone(rt)))
+        } else {
+            None
+        };
+        Some((ua, native_http))
+    });
+
     let mut last_err = String::from("CDN download failed");
     for url in candidates {
-        let req = HttpRequest::get(&url)
-            .with_header(
-                "User-Agent",
-                "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
-            )
-            .with_header(
-                "Accept",
-                "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-            )
-            .with_header("Origin", "https://web.whatsapp.com")
-            .with_header("Referer", "https://web.whatsapp.com/");
-        match http.execute(req).await {
+        let req = if let Some((ref ua, _)) = android_ctx {
+            HttpRequest::get(&url)
+                .with_header("User-Agent", ua)
+                .with_header("Accept", "*/*")
+        } else {
+            HttpRequest::get(&url)
+                .with_header(
+                    "User-Agent",
+                    "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",
+                )
+                .with_header(
+                    "Accept",
+                    "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+                )
+                .with_header("Origin", "https://web.whatsapp.com")
+                .with_header("Referer", "https://web.whatsapp.com/")
+        };
+        let resp_res = match android_ctx.as_ref().and_then(|(_, h)| h.as_ref()) {
+            Some(native_http) => native_http.execute(req).await,
+            None => http.execute(req).await,
+        };
+        match resp_res {
             Ok(resp) if resp.status_code < 400 && !resp.body.is_empty() => {
                 return Ok(resp.body);
             }

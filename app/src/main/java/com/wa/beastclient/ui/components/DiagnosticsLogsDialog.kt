@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.BugReport
@@ -32,6 +33,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -49,10 +52,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.DialogProperties
 import com.wa.beastclient.core.logging.AppLogManager
+import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.contrastingContentColor
@@ -77,6 +82,12 @@ fun DiagnosticsLogsDialog(
     var refreshNonce by remember { mutableIntStateOf(0) }
     var previewText by remember { mutableStateOf("Loading logs...") }
     var hasCrash by remember { mutableStateOf(false) }
+    val isAndroidMode = remember(context) { WaRealtimeService.isAndroidCompanionEnabled(context) }
+    var expVersionInput by remember(isAndroidMode) {
+        mutableStateOf(
+            if (isAndroidMode) WaRealtimeService.readAndroidCompanionVersion(context) else ""
+        )
+    }
 
     LaunchedEffect(refreshNonce) {
         val (text, crashExists) = withContext(Dispatchers.IO) {
@@ -156,6 +167,53 @@ fun DiagnosticsLogsDialog(
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.BodySmall
                     )
+                }
+
+                if (isAndroidMode) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        OutlinedTextField(
+                            value = expVersionInput,
+                            onValueChange = { expVersionInput = it },
+                            singleLine = true,
+                            label = { Text("Android version (Exp)", fontSize = WuppTextSize.Caption) },
+                            placeholder = { Text("2.26.47.72", fontSize = WuppTextSize.BodySmall) },
+                            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
+                            colors = OutlinedTextFieldDefaults.colors(
+                                focusedTextColor = colors.textPrimary,
+                                unfocusedTextColor = colors.textPrimary,
+                                focusedBorderColor = colors.brightGreen,
+                                unfocusedBorderColor = colors.divider,
+                                focusedLabelColor = colors.brightGreen,
+                                unfocusedLabelColor = colors.textSecondary
+                            ),
+                            modifier = Modifier.weight(1f)
+                        )
+                        Button(
+                            onClick = {
+                                WaRealtimeService
+                                    .updateAndroidCompanionVersionAndReconnect(context, expVersionInput)
+                                    .onSuccess { ver ->
+                                        expVersionInput = ver
+                                        refreshNonce++
+                                        Toast.makeText(context, "Version set to $ver — reconnecting", Toast.LENGTH_SHORT).show()
+                                    }
+                                    .onFailure { err ->
+                                        Toast.makeText(context, err.message ?: "Invalid version", Toast.LENGTH_SHORT).show()
+                                    }
+                            },
+                            colors = ButtonDefaults.buttonColors(
+                                containerColor = colors.brightGreen,
+                                contentColor = colors.brightGreen.contrastingContentColor()
+                            ),
+                            shape = RoundedCornerShape(WuppRadius.Medium)
+                        ) {
+                            Text("Apply", fontSize = WuppTextSize.BodySmall, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
                 }
 
                 Box(

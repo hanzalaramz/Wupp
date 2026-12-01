@@ -3,21 +3,86 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
+use serde::Deserialize;
 use whatsapp_rust::bot::Bot;
 use whatsapp_rust::features::{PresencePolicy, PresenceStatus};
 use whatsapp_rust::pair_code::PairCodeOptions;
+use whatsapp_rust::runtime_impl::TokioRuntime;
 use whatsapp_rust::store::{SqliteDatabase, SqliteDatabaseConfig};
 use whatsapp_rust::wacore::client_profile::ClientProfile;
 use whatsapp_rust::wacore::store::DevicePropsOverride;
 use whatsapp_rust::waproto::whatsapp::device_props::{AppVersion, PlatformType};
+use whatsapp_rust::AndroidCompanionConfig;
 
+use crate::android_http::AndroidNativeHttpClient;
 use crate::events::handle_sdk_event;
 use crate::jid_helpers::canonical_jid_str;
 use crate::meta_db::init_storage;
-use crate::runtime::{now_secs, BridgeRuntime};
+use crate::runtime::{now_secs, BridgeRuntime, ConnectionMode};
 
-/// Opens `filesDir/wa_rust.db`, initializes bridge metadata tables, builds the WhatsApp Web
-/// `Bot`, and spawns the background event/socket loop.
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct AndroidCompanionFileConfig {
+    #[serde(default)]
+    enabled: bool,
+    app_version: [u32; 4],
+    os_version: String,
+    os_build_number: String,
+    manufacturer: String,
+    device: String,
+    phone_id: String,
+    #[serde(default = "default_lang")]
+    locale_language: String,
+    #[serde(default = "default_country")]
+    locale_country: String,
+    #[serde(default)]
+    mcc: Option<String>,
+    #[serde(default)]
+    mnc: Option<String>,
+}
+
+fn default_lang() -> String {
+    "en".to_string()
+}
+
+fn default_country() -> String {
+    "US".to_string()
+}
+
+fn load_android_companion_config(files_dir: &str) -> Option<AndroidCompanionConfig> {
+    let path = Path::new(files_dir).join("android_companion_mode.json");
+    let raw = std::fs::read_to_string(&path).ok()?;
+    let parsed: AndroidCompanionFileConfig = serde_json::from_str(&raw).ok()?;
+    if !parsed.enabled || parsed.phone_id.trim().is_empty() {
+        return None;
+    }
+    let [p, s, t, q] = parsed.app_version;
+    let mut cfg = AndroidCompanionConfig::new(
+        (p, s, t, q),
+        parsed.os_version,
+        parsed.os_build_number,
+        parsed.manufacturer,
+        parsed.device,
+        parsed.phone_id,
+    )
+    .with_locale(parsed.locale_language, parsed.locale_country);
+    if let (Some(mcc), Some(mnc)) = (parsed.mcc, parsed.mnc) {
+        let mcc = mcc.trim();
+        let mnc = mnc.trim();
+        if mcc.len() == 3
+            && (2..=3).contains(&mnc.len())
+            && mcc.bytes().all(|b| b.is_ascii_digit())
+            && mnc.bytes().all(|b| b.is_ascii_digit())
+        {
+            cfg = cfg.with_mcc_mnc(mcc, mnc);
+        }
+    }
+    Some(cfg)
+}
+
+/// Opens `filesDir/wa_rust.db`, initializes bridge metadata tables, builds either the Standard
+/// WhatsApp Web `Bot` (default) or the isolated Native Android Companion `Bot` (only when
+/// `filesDir/android_companion_mode.json` has `"enabled": true`), and spawns the event/socket loop.
 pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Result<(), String> {
     if runtime.client_arc().is_some() {
         return Ok(());
@@ -37,36 +102,119 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
     init_storage(&files_dir, &shared).await?;
     *runtime.shared_db.write().unwrap_or_else(|e| e.into_inner()) = Some(shared);
 
+    let android_companion = load_android_companion_config(&files_dir);
+    let use_android_http = android_companion.is_some() && runtime.has_http_bridge_class();
     let rt_events = Arc::clone(&runtime);
-    let mut device_os_ver = AppVersion::default();
-    device_os_ver.primary = Some(10);
-    device_os_ver.secondary = Some(0);
-    device_os_ver.tertiary = Some(0);
-    let bot = Bot::builder()
-        .with_backend(backend)
-        .with_presence_policy(PresencePolicy::Manual)
-        .with_device_props(
-            DevicePropsOverride::new()
-                .with_os("Windows")
-                .with_version(device_os_ver)
-                .with_platform_type(PlatformType::CHROME),
-        )
-        .on_event(move |event, client| {
-            let rt_clone = Arc::clone(&rt_events);
-            async move {
-                handle_sdk_event(rt_clone, event, client).await;
-            }
-        })
-        .build()
-        .await
-        .map_err(|e| format!("failed to build whatsapp bot: {e}"))?;
+    let bot = if let Some(ref cfg) = android_companion {
+        let tcp_factory = cfg
+            .build_tcp_transport_factory(Arc::new(TokioRuntime))
+            .map_err(|e| format!("failed to configure native TCP transport: {e}"))?;
+        let base_builder = Bot::builder()
+            .with_backend(backend)
+            .with_presence_policy(PresencePolicy::Manual)
+            .with_transport_factory_arc(tcp_factory)
+            .with_android_companion(cfg)
+            .map_err(|e| format!("failed to configure Android companion profile: {e}"))?;
+        if use_android_http {
+            base_builder
+                .with_http_client(AndroidNativeHttpClient::new(Arc::clone(&runtime)))
+                .on_event(move |event, client| {
+                    let rt_clone = Arc::clone(&rt_events);
+                    async move {
+                        handle_sdk_event(rt_clone, event, client).await;
+                    }
+                })
+                .build()
+                .await
+                .map_err(|e| format!("failed to build Android companion bot: {e}"))?
+        } else {
+            base_builder
+                .on_event(move |event, client| {
+                    let rt_clone = Arc::clone(&rt_events);
+                    async move {
+                        handle_sdk_event(rt_clone, event, client).await;
+                    }
+                })
+                .build()
+                .await
+                .map_err(|e| format!("failed to build Android companion bot: {e}"))?
+        }
+    } else {
+        let mut device_os_ver = AppVersion::default();
+        device_os_ver.primary = Some(10);
+        device_os_ver.secondary = Some(0);
+        device_os_ver.tertiary = Some(0);
+        Bot::builder()
+            .with_backend(backend)
+            .with_presence_policy(PresencePolicy::Manual)
+            .with_device_props(
+                DevicePropsOverride::new()
+                    .with_os("Windows")
+                    .with_version(device_os_ver)
+                    .with_platform_type(PlatformType::CHROME),
+            )
+            .on_event(move |event, client| {
+                let rt_clone = Arc::clone(&rt_events);
+                async move {
+                    handle_sdk_event(rt_clone, event, client).await;
+                }
+            })
+            .build()
+            .await
+            .map_err(|e| format!("failed to build whatsapp bot: {e}"))?
+    };
 
     let client = bot.client();
-    let mut profile = ClientProfile::web();
-    profile.os_version = "10.0.0".to_string();
-    client.set_client_profile(profile).await;
     let snap = client.persistence_manager().get_device_snapshot();
     let is_logged_in = snap.pn.is_some() || snap.lid.is_some();
+    let device_slot = snap.pn.as_ref().map(|j| j.device).unwrap_or(0);
+    let is_android_mode = android_companion.is_some();
+    if let Some(ref cfg) = android_companion {
+        let media_ua = cfg.media_user_agent();
+        *runtime
+            .active_mode
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = ConnectionMode::AndroidCompanion;
+        *runtime
+            .android_media_ua
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = Some(media_ua.clone());
+        let (p, s, t, q) = cfg.app_version;
+        let phone_id_prefix: String = cfg.phone_id.chars().take(8).collect();
+        let mcc = cfg.mcc.as_deref().unwrap_or("000");
+        let mnc = cfg.mnc.as_deref().unwrap_or("000");
+        let http_stack = if use_android_http {
+            "ANDROID_BORINGSSL"
+        } else {
+            "RUSTLS_FALLBACK"
+        };
+        runtime.emit_log(format!(
+            "[DIAG] INIT mode=ANDROID_COMPANION_TCP host={}:{}|{} version={p}.{s}.{t}.{q} os=Android/{} build={} device={}/{} mcc={mcc} mnc={mnc} http={http_stack} phoneId={phone_id_prefix}... loggedIn={is_logged_in} deviceSlot={device_slot}",
+            cfg.tcp_host,
+            cfg.tcp_port_primary,
+            cfg.tcp_port_fallback,
+            cfg.os_version,
+            cfg.os_build_number,
+            cfg.manufacturer,
+            cfg.device,
+        ));
+    } else {
+        *runtime
+            .active_mode
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = ConnectionMode::Web;
+        *runtime
+            .android_media_ua
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = None;
+        let mut profile = ClientProfile::web();
+        profile.os_version = "10.0.0".to_string();
+        client.set_client_profile(profile).await;
+        runtime.emit_log(format!(
+            "[DIAG] INIT mode=WEB_COMPANION_WS loggedIn={is_logged_in} deviceSlot={device_slot}"
+        ));
+    }
+
     runtime.logged_in.store(is_logged_in, Ordering::SeqCst);
     let own_jid = snap
         .pn
@@ -94,6 +242,7 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
             "ready": true,
             "isLoggedIn": is_logged_in,
             "ownJid": own_jid,
+            "isAndroidCompanion": is_android_mode,
         }),
     );
     runtime.emit_log("Rust whatsapp-rust client initialized");
@@ -125,8 +274,8 @@ pub async fn disconnect_client(runtime: &BridgeRuntime) {
     runtime.connected.store(false, Ordering::SeqCst);
 }
 
-/// Cleanly halts the active account's Bot loop and releases SQLite handles so another account
-/// directory can be opened inside the same process without restarting the app.
+/// Cleanly halts the active account's Bot loop and releases SQLite handles + mode state so another
+/// account directory or connection mode can be opened cleanly inside the same process.
 pub async fn shutdown_client(runtime: &BridgeRuntime) {
     runtime.shutting_down.store(true, Ordering::SeqCst);
     if let Some(abort) = runtime
@@ -151,6 +300,14 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
         .unwrap_or_else(|e| e.into_inner())
         .take();
     *runtime.files_dir.write().unwrap_or_else(|e| e.into_inner()) = String::new();
+    *runtime
+        .active_mode
+        .write()
+        .unwrap_or_else(|e| e.into_inner()) = ConnectionMode::Web;
+    *runtime
+        .android_media_ua
+        .write()
+        .unwrap_or_else(|e| e.into_inner()) = None;
     runtime.voip.clear_all();
     runtime.connected.store(false, Ordering::SeqCst);
     runtime.logged_in.store(false, Ordering::SeqCst);
@@ -246,6 +403,12 @@ pub fn get_own_jid(runtime: &BridgeRuntime) -> String {
 }
 
 pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Result<String, String> {
+    if runtime.is_android_companion() {
+        return Err(
+            "Phone number pairing is unavailable in Android Companion mode — link with QR code"
+                .to_string(),
+        );
+    }
     runtime.terminal_stop.store(false, Ordering::SeqCst);
     runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
     let client = runtime
@@ -265,4 +428,50 @@ pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Res
         .pair_with_code(opts)
         .await
         .map_err(|e| format!("pair_with_code failed: {e}"))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::load_android_companion_config;
+
+    #[test]
+    fn android_companion_config_is_opt_in_and_validates_mcc_mnc() {
+        let dir = std::env::temp_dir().join(format!(
+            "wupp_android_cfg_test_{}",
+            std::process::id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let dir_str = dir.to_string_lossy().into_owned();
+
+        assert!(load_android_companion_config(&dir_str).is_none());
+
+        std::fs::write(
+            dir.join("android_companion_mode.json"),
+            r#"{"enabled":false,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123"}"#,
+        )
+        .unwrap();
+        assert!(load_android_companion_config(&dir_str).is_none());
+
+        std::fs::write(
+            dir.join("android_companion_mode.json"),
+            r#"{"enabled":true,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123","mcc":"310","mnc":"260"}"#,
+        )
+        .unwrap();
+        let cfg = load_android_companion_config(&dir_str).expect("expected Android config");
+        assert_eq!(cfg.app_version, (2, 26, 47, 72));
+        assert_eq!(cfg.mcc.as_deref(), Some("310"));
+        assert_eq!(cfg.mnc.as_deref(), Some("260"));
+
+        std::fs::write(
+            dir.join("android_companion_mode.json"),
+            r#"{"enabled":true,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123","mcc":"xx","mnc":"1"}"#,
+        )
+        .unwrap();
+        let cfg = load_android_companion_config(&dir_str).expect("expected Android config");
+        assert!(cfg.mcc.is_none());
+        assert!(cfg.mnc.is_none());
+
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 }

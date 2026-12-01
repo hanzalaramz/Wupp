@@ -1480,6 +1480,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setUnlinkedConnectionMode(androidCompanion: Boolean) {
+        viewModelScope.launch {
+            WaRealtimeService.setAccountConnectionMode(appContext, androidCompanion)
+                .onSuccess { enabled ->
+                    showToast(
+                        if (enabled) "Switched to Android Companion mode (QR only)"
+                        else "Switched to Standard Web mode"
+                    )
+                }
+                .onFailure { err ->
+                    showToast(err.message ?: "Unable to switch connection mode")
+                }
+        }
+    }
+
     private var lastOfflineToggleMs: Long = 0L
 
     fun setOfflineMode(enabled: Boolean) {

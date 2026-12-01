@@ -376,6 +376,7 @@ class MainActivity : FragmentActivity() {
                         bridgeStatus = bridgeStatus,
                         onPairPhone = { phone, onCode -> vm.pairWithPhoneNumber(phone, onCode) },
                         onRefreshConnection = { vm.reconnectSocket() },
+                        onSelectAndroidCompanion = { vm.setUnlinkedConnectionMode(it) },
                         accounts = accounts,
                         activeAccountId = activeAccountId,
                         isSwitchingAccount = isSwitchingAccount,

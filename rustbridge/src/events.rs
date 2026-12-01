@@ -121,6 +121,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         }
         Event::Disconnected(disc) => {
             runtime.connected.store(false, Ordering::SeqCst);
+            runtime.emit_log(format!("[DIAG] DISCONNECTED reason={:?}", disc.reason));
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
@@ -134,6 +135,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.logged_in.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
+            runtime.emit_log(format!("[DIAG] LOGGED_OUT reason={:?}", out.reason));
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
@@ -145,6 +147,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         }
         Event::StreamReplaced(_) => {
             runtime.connected.store(false, Ordering::SeqCst);
+            runtime.emit_log("[DIAG] STREAM_REPLACED");
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
@@ -158,7 +161,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             runtime.terminal_stop.store(true, Ordering::SeqCst);
             let expire_secs = ban.expire.as_secs();
             runtime.emit_log(format!(
-                "WhatsApp TemporaryBan ({}, expire={}s): {}",
+                "[DIAG] TEMPORARY_BAN code={} expireSecs={} msg={}",
                 ban.code,
                 expire_secs,
                 ban.message.as_deref().unwrap_or("")
@@ -176,7 +179,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         Event::ClientOutdated(_) => {
             runtime.connected.store(false, Ordering::SeqCst);
             runtime.terminal_stop.store(true, Ordering::SeqCst);
-            runtime.emit_log("WhatsApp returned 405 ClientOutdated — update whatsapp-rust");
+            runtime.emit_log("[DIAG] CLIENT_OUTDATED code=405");
             runtime.emit_json(
                 "CONNECTION_STATE",
                 json!({
@@ -194,6 +197,12 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             if !cf.reason.should_reconnect() {
                 runtime.terminal_stop.store(true, Ordering::SeqCst);
             }
+            runtime.emit_log(format!(
+                "[DIAG] CONNECT_FAILURE reason={:?} shouldReconnect={} msg={}",
+                cf.reason,
+                cf.reason.should_reconnect(),
+                cf.message.as_deref().unwrap_or("")
+            ));
             let st = if cf.reason.is_logged_out() {
                 "LOGGED_OUT"
             } else {
@@ -211,6 +220,11 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             );
         }
         Event::StreamError(se) => {
+            runtime.emit_log(format!(
+                "[DIAG] STREAM_ERROR code={} tag={}",
+                se.code,
+                se.raw.as_ref().map(|n| &*n.tag).unwrap_or("")
+            ));
             if se.code == "429" || se.code == "503" {
                 let wait_secs = if se.code == "429" { 180 } else { 60 };
                 runtime
@@ -218,8 +232,8 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                     .store(now_secs() + wait_secs, Ordering::SeqCst);
                 runtime.connected.store(false, Ordering::SeqCst);
                 runtime.emit_log(format!(
-                    "WhatsApp stream error code={} — backing off {}s",
-                    se.code, wait_secs
+                    "[DIAG] RATE_LIMITED code={} backoffSecs={wait_secs}",
+                    se.code
                 ));
                 runtime.emit_json(
                     "CONNECTION_STATE",
@@ -233,7 +247,15 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             }
         }
         Event::Messages(batch) => {
+            use whatsapp_rust::wacore::proto_helpers::MessageExt;
             for inbound in batch.iter() {
+                if inbound.message.is_view_once() {
+                    runtime.emit_log(format!(
+                        "[DIAG] VIEW_ONCE_RECEIVED fromMe={} isGroup={}",
+                        inbound.info.source.is_from_me,
+                        inbound.info.source.chat.is_group()
+                    ));
+                }
                 let _ = normalize_message(&runtime, &inbound.info, &inbound.message, false).await;
             }
         }
