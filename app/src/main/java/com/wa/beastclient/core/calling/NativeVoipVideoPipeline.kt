@@ -846,7 +846,7 @@ class NativeVoipVideoPipeline(
     private fun restartCaptureSessionOnly(onPreviousDetached: (() -> Unit)? = null): Boolean {
         var deferRelease = false
         val prevSession: CameraCaptureSession?
-        val camToRestart: CameraDevice?
+        val camToRestart: CameraDevice
         synchronized(cameraLock) {
             if (!running.get() || !sendEnabled.get()) return false
             val cam = cameraDevice ?: return false
