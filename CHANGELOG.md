@@ -11,6 +11,7 @@
 ### 🛠️ Fixes
 - Removed the duplicate **Settings** row in the home menu (#324).
 - Turning a tab off in **Customize Navigation Bar** now applies straight away, even when you hide the tab you're currently on (#324).
+- Meta AI no longer gets stuck on the dead "This AI is no longer available" chat; the working Meta AI chat is kept and the old one merges into it instead of the other way around (#322).
 
 ## [0.4.3] - 2026-12-01
 

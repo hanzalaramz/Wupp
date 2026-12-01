@@ -291,7 +291,17 @@ class WaRealtimeService : Service() {
         val isMetaAiJid = MetaAiJids.isMetaAi(jid, pushnameCache[jid], activeMeta) ||
             (alt.isNotBlank() && MetaAiJids.isMetaAi(alt, pushnameCache[alt], activeMeta))
         if (isMetaAiJid) {
-            val target = getActiveMetaAiJid()
+            var target = getActiveMetaAiJid()
+            // Legacy Meta AI is a dead endpoint. If a working @bot id is in play, adopt it as the
+            // canonical target so the live chat is never merged into (buried behind) the dead one.
+            if (MetaAiJids.isLegacy(target)) {
+                val freshIncoming = listOf(jid, alt)
+                    .firstOrNull { it.isNotBlank() && MetaAiJids.isFreshBotJid(it) }
+                if (freshIncoming != null) {
+                    target = MetaAiJids.normalizeBot(freshIncoming)
+                    setActiveMetaAiJid(target)
+                }
+            }
             listOf(jid, alt)
                 .filter { it.isNotBlank() && it != target }
                 .distinct()
