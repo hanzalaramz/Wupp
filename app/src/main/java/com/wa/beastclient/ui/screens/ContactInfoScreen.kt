@@ -36,6 +36,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Chat
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
+import androidx.compose.material.icons.rounded.AddToHomeScreen
 import androidx.compose.material.icons.rounded.Block
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Clear
@@ -514,6 +515,25 @@ fun ContactInfoScreen(
                                     showGhostPrivacySheet = true
                                 }
                             )
+                            if (chat != null && !chat.isLocked && !chat.jid.endsWith("@newsletter") &&
+                                com.wa.beastclient.core.shortcuts.AppShortcutManager.isPinShortcutSupported(context)
+                            ) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Rounded.AddToHomeScreen, null) },
+                                    text = { Text(stringResource(R.string.ui_contact_info_add_shortcut)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        val pinned = com.wa.beastclient.core.shortcuts.AppShortcutManager.requestPinChatShortcut(
+                                            context = context,
+                                            accountId = viewModel.activeAccountId.value,
+                                            chat = chat
+                                        )
+                                        if (!pinned) {
+                                            Toast.makeText(context, "Unable to pin shortcut", Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Clear, null, tint = colors.antiDeleteRed) },
                                 text = { Text(stringResource(R.string.ui_contact_info_clear_chat), color = colors.antiDeleteRed) },
@@ -1512,6 +1532,30 @@ fun ContactInfoScreen(
                             colors = colors,
                             onClick = { showGhostPrivacySheet = true }
                         )
+                    }
+
+                    // Pin chat shortcut to Home screen
+                    if (chat != null && !chat.isLocked && !chat.jid.endsWith("@newsletter") &&
+                        com.wa.beastclient.core.shortcuts.AppShortcutManager.isPinShortcutSupported(context)
+                    ) {
+                        item(key = "settings_add_home_shortcut") {
+                            SettingsCard(
+                                title = stringResource(R.string.ui_contact_info_add_shortcut),
+                                subtitle = stringResource(R.string.ui_contact_info_add_shortcut_subtitle),
+                                icon = Icons.Rounded.AddToHomeScreen,
+                                colors = colors,
+                                onClick = {
+                                    val pinned = com.wa.beastclient.core.shortcuts.AppShortcutManager.requestPinChatShortcut(
+                                        context = context,
+                                        accountId = viewModel.activeAccountId.value,
+                                        chat = chat
+                                    )
+                                    if (!pinned) {
+                                        Toast.makeText(context, "Unable to pin shortcut", Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            )
+                        }
                     }
 
                     // Export chat

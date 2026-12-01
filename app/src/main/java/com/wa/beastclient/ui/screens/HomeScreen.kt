@@ -423,7 +423,9 @@ fun HomeScreen(
     callsListState: LazyListState = rememberLazyListState(),
     toolsListState: LazyListState = rememberLazyListState(),
     highlightTelegramInSettings: Boolean = false,
-    onTelegramSettingsHighlightConsumed: () -> Unit = {}
+    onTelegramSettingsHighlightConsumed: () -> Unit = {},
+    pendingShortcutAction: com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction? = null,
+    onShortcutActionConsumed: () -> Unit = {}
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -745,6 +747,27 @@ fun HomeScreen(
         if (settingsScreenOpen && 3 in activeTabOrder) {
             settingsScreenOpen = false
             onSelectTab(3)
+        }
+    }
+    LaunchedEffect(pendingShortcutAction, activeTabOrder) {
+        when (pendingShortcutAction) {
+            com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.NEW_CHAT -> {
+                settingsScreenOpen = false
+                showQuickContactPicker = true
+                com.wa.beastclient.core.shortcuts.AppShortcutManager.reportNewChatUsed(context)
+                onShortcutActionConsumed()
+            }
+            com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.SETTINGS -> {
+                if (3 in activeTabOrder) {
+                    settingsScreenOpen = false
+                    onSelectTab(3)
+                } else {
+                    settingsScreenOpen = true
+                }
+                com.wa.beastclient.core.shortcuts.AppShortcutManager.reportSettingsUsed(context)
+                onShortcutActionConsumed()
+            }
+            null -> Unit
         }
     }
     BackHandler(enabled = settingsScreenOpen) {

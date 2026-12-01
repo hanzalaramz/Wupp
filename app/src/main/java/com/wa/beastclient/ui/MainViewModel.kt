@@ -1174,6 +1174,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dao.updateChatLock(chatJid, locked)
             if (locked) {
                 WaRealtimeService.cancelChatNotification(appContext, chatJid)
+                com.wa.beastclient.core.shortcuts.AppShortcutManager.disableChatShortcuts(
+                    context = appContext,
+                    accountId = activeAccountId.value,
+                    chatJids = listOf(chatJid)
+                )
             }
         }
     }
@@ -1347,6 +1352,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun deleteChats(jids: Collection<String>, syncToWhatsApp: Boolean) {
         if (jids.isEmpty()) return
+        com.wa.beastclient.core.shortcuts.AppShortcutManager.disableChatShortcuts(
+            context = appContext,
+            accountId = activeAccountId.value,
+            chatJids = jids
+        )
         viewModelScope.launch {
             WaRealtimeService.deleteChats(appContext, jids, syncToWhatsApp)
                 .onSuccess {

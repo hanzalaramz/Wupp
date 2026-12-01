@@ -666,4 +666,12 @@
     <string name="chat_text_direction_ltr">Left to right</string>
     <string name="chat_open_link_action">Open link: %1$s</string>
     <string name="chat_paste_image">Paste image</string>
+    <!-- App Shortcuts -->
+    <string name="shortcut_new_chat_short">New chat</string>
+    <string name="shortcut_new_chat_long">Start a new chat</string>
+    <string name="shortcut_settings_short">Settings</string>
+    <string name="shortcut_settings_long">Open Wupp settings</string>
+    <string name="shortcut_unavailable">This shortcut is no longer available</string>
+    <string name="ui_contact_info_add_shortcut">Add to Home screen</string>
+    <string name="ui_contact_info_add_shortcut_subtitle">Pin a direct shortcut to this chat</string>
 </resources>

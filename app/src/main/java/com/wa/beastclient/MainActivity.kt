@@ -83,7 +83,10 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.launch
+import com.wa.beastclient.core.shortcuts.AppShortcutManager
 import com.wa.beastclient.ui.theme.WuppRadius
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 data class IncomingShareData(
     val text: String? = null,
@@ -93,7 +96,27 @@ data class IncomingShareData(
 
 class MainActivity : FragmentActivity() {
     private val pendingOpenChatJid = MutableStateFlow<String?>(null)
+    private val pendingOpenChatAccountId = MutableStateFlow<String?>(null)
+    private val pendingShortcutAction = MutableStateFlow<AppShortcutManager.StaticShortcutAction?>(null)
     private val pendingShareData = MutableStateFlow<IncomingShareData?>(null)
+
+    private fun handleShortcutAndChatIntent(targetIntent: Intent?) {
+        if (targetIntent == null) return
+        val openJid = targetIntent.getStringExtra("open_chat_jid")?.takeIf { it.isNotBlank() }
+        if (openJid != null) {
+            pendingOpenChatJid.value = openJid
+            pendingOpenChatAccountId.value = targetIntent
+                .getStringExtra(AppShortcutManager.EXTRA_SHORTCUT_ACCOUNT_ID)
+                ?.takeIf { it.isNotBlank() }
+            targetIntent.removeExtra("open_chat_jid")
+            targetIntent.removeExtra(AppShortcutManager.EXTRA_SHORTCUT_ACCOUNT_ID)
+            return
+        }
+        AppShortcutManager.parseStaticShortcutAction(targetIntent)?.let { action ->
+            pendingShortcutAction.value = action
+            targetIntent.action = Intent.ACTION_MAIN
+        }
+    }
 
     private fun handleIncomingShareIntent(targetIntent: Intent?) {
         if (targetIntent == null) return
@@ -156,10 +179,7 @@ class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
-        intent?.getStringExtra("open_chat_jid")?.takeIf { it.isNotBlank() }?.let { jid ->
-            pendingOpenChatJid.value = jid
-            intent?.removeExtra("open_chat_jid")
-        }
+        handleShortcutAndChatIntent(intent)
         handleIncomingShareIntent(intent)
 
         val setupPrefs = getSharedPreferences("wupp_setup_prefs", Context.MODE_PRIVATE)
@@ -206,6 +226,7 @@ class MainActivity : FragmentActivity() {
             val appLockConfig by vm.appLockConfig.collectAsState()
             val isAppLocked by vm.isAppLocked.collectAsState()
             val bridgeStatus by vm.bridgeStatus.collectAsState()
+            val allChats by vm.allChats.collectAsState()
             val accounts by vm.accounts.collectAsState()
             val activeAccountId by vm.activeAccountId.collectAsState()
             val accountGeneration by vm.accountGeneration.collectAsState()
@@ -217,6 +238,8 @@ class MainActivity : FragmentActivity() {
             var selectedChatJid by rememberSaveable { mutableStateOf<String?>(null) }
             var activeContactInfoJid by rememberSaveable { mutableStateOf<String?>(null) }
             val requestedChatJid by pendingOpenChatJid.collectAsState()
+            val requestedChatAccountId by pendingOpenChatAccountId.collectAsState()
+            val requestedShortcutAction by pendingShortcutAction.collectAsState()
             var officialCoexistenceDismissed by remember {
                 mutableStateOf(setupPrefs.getBoolean("official_call_coexistence_prompted_v1", false))
             }
@@ -271,13 +294,60 @@ class MainActivity : FragmentActivity() {
                 AppLockManager.applyWindowSecureFlag(this@MainActivity, appLockConfig)
             }
 
+            LaunchedEffect(allChats, bridgeStatus.isLoggedIn, appLockConfig.enabled, activeAccountId) {
+                kotlinx.coroutines.delay(250L)
+                withContext(Dispatchers.IO) {
+                    AppShortcutManager.syncDynamicShortcuts(
+                        context = this@MainActivity,
+                        accountId = activeAccountId,
+                        chats = allChats,
+                        isLoggedIn = bridgeStatus.isLoggedIn,
+                        appLockEnabled = appLockConfig.enabled
+                    )
+                }
+            }
+
+            LaunchedEffect(selectedChatJid, activeAccountId) {
+                val jid = selectedChatJid
+                if (!jid.isNullOrBlank()) {
+                    AppShortcutManager.reportChatOpened(this@MainActivity, activeAccountId, jid)
+                }
+            }
+
+            LaunchedEffect(requestedShortcutAction, setupDone, bridgeStatus.isLoggedIn, isAppLocked) {
+                if (requestedShortcutAction != null && setupDone && bridgeStatus.isLoggedIn && !isAppLocked) {
+                    activeContactInfoJid = null
+                    selectedChatJid = null
+                }
+            }
+
             LaunchedEffect(stealth.offlineMode, stealth.callBackendMode) {
                 CallStateManager.onConfigChanged(stealth)
             }
 
-            LaunchedEffect(requestedChatJid, setupDone, bridgeStatus.isLoggedIn, isAppLocked) {
+            LaunchedEffect(
+                requestedChatJid,
+                requestedChatAccountId,
+                activeAccountId,
+                accounts,
+                isSwitchingAccount,
+                setupDone,
+                bridgeStatus.isLoggedIn,
+                isAppLocked
+            ) {
                 val target = requestedChatJid
-                if (!target.isNullOrBlank() && setupDone && bridgeStatus.isLoggedIn && !isAppLocked) {
+                if (!target.isNullOrBlank() && setupDone && !isAppLocked) {
+                    val targetAccount = requestedChatAccountId
+                    if (!targetAccount.isNullOrBlank() &&
+                        targetAccount != activeAccountId &&
+                        accounts.any { it.id == targetAccount }
+                    ) {
+                        if (!isSwitchingAccount) {
+                            vm.switchAccount(targetAccount)
+                        }
+                        return@LaunchedEffect
+                    }
+                    if (!bridgeStatus.isLoggedIn) return@LaunchedEffect
                     val chat = vm.observeChat(target).first()
                     if (vm.isAppLocked.value || pendingOpenChatJid.value != target) return@LaunchedEffect
                     val hidden = AppLockManager.shouldSuppressAlertsForChat(
@@ -295,6 +365,7 @@ class MainActivity : FragmentActivity() {
                         ).show()
                     }
                     pendingOpenChatJid.value = null
+                    pendingOpenChatAccountId.value = null
                 }
             }
 
@@ -492,7 +563,9 @@ class MainActivity : FragmentActivity() {
                                                     .putBoolean(PREF_TELEGRAM_SETTINGS_HIGHLIGHT_DONE, true)
                                                     .apply()
                                                 telegramSettingsHighlightDone = true
-                                            }
+                                            },
+                                            pendingShortcutAction = requestedShortcutAction.takeIf { !isAppLocked },
+                                            onShortcutActionConsumed = { pendingShortcutAction.value = null }
                                         )
                                     } else {
                                         ChatScreen(
@@ -611,10 +684,7 @@ class MainActivity : FragmentActivity() {
         if (intent.getBooleanExtra("open_update_prompt", false)) {
             WuppUpdater.openPromptDialog()
         }
-        intent.getStringExtra("open_chat_jid")?.takeIf { it.isNotBlank() }?.let { jid ->
-            pendingOpenChatJid.value = jid
-            intent.removeExtra("open_chat_jid")
-        }
+        handleShortcutAndChatIntent(intent)
         handleIncomingShareIntent(intent)
     }
 
