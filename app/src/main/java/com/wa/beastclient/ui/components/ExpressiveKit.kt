@@ -43,6 +43,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.asComposePath
+import androidx.graphics.shapes.toPath
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
@@ -581,3 +583,77 @@ fun expressiveTileShape(index: Int): Shape = when (index % 4) {
     2 -> MaterialShapes.Clover4Leaf.toShape()
     else -> MaterialShapes.SoftBurst.toShape()
 }
+
+internal fun clampMorphProgress(progress: Float): Float = progress.coerceIn(0f, 1f)
+
+/**
+ * Compose [Shape] backed by `androidx.graphics.shapes.Morph` for smooth M3 Expressive
+ * polygon morphing (normalized `[0..1]` MaterialShapes coordinates scaled to layout bounds).
+ */
+class MorphPolygonShape(
+    private val morph: androidx.graphics.shapes.Morph,
+    private val progress: Float
+) : Shape {
+    private val matrix = android.graphics.Matrix()
+
+    override fun createOutline(
+        size: androidx.compose.ui.geometry.Size,
+        layoutDirection: androidx.compose.ui.unit.LayoutDirection,
+        density: androidx.compose.ui.unit.Density
+    ): androidx.compose.ui.graphics.Outline {
+        val androidPath = morph.toPath(progress = clampMorphProgress(progress))
+        matrix.reset()
+        matrix.setScale(size.width, size.height)
+        androidPath.transform(matrix)
+        return androidx.compose.ui.graphics.Outline.Generic(
+            androidx.compose.ui.graphics.Path().apply {
+                addPath(androidPath.asComposePath())
+            }
+        )
+    }
+}
+
+@Composable
+fun rememberExpressiveMorphShape(
+    start: androidx.graphics.shapes.RoundedPolygon,
+    end: androidx.graphics.shapes.RoundedPolygon,
+    progress: Float
+): Shape {
+    val morph = remember(start, end) { androidx.graphics.shapes.Morph(start, end) }
+    val clamped = clampMorphProgress(progress)
+    return remember(morph, clamped) { MorphPolygonShape(morph, clamped) }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun rememberAvatarSelectionMorphShape(selected: Boolean): Shape {
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (selected) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "avatar_selection_morph"
+    )
+    return rememberExpressiveMorphShape(
+        start = MaterialShapes.Circle,
+        end = MaterialShapes.Cookie9Sided,
+        progress = progress
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun rememberFabMorphShape(
+    active: Boolean,
+    endPolygon: androidx.graphics.shapes.RoundedPolygon = MaterialShapes.SoftBurst
+): Shape {
+    val progress by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (active) 1f else 0f,
+        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
+        label = "fab_morph"
+    )
+    return rememberExpressiveMorphShape(
+        start = MaterialShapes.Circle,
+        end = endPolygon,
+        progress = progress
+    )
+}
+

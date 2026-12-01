@@ -45,6 +45,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.interaction.PressInteraction
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -3548,11 +3549,15 @@ fun ChatScreen(
                                     }
 
                                     val sendVoiceInteraction = remember { MutableInteractionSource() }
+                                    val voiceSendShape = com.wa.beastclient.ui.components.rememberFabMorphShape(
+                                        active = !isVoiceRecordingPaused,
+                                        endPolygon = androidx.compose.material3.MaterialShapes.Clover4Leaf
+                                    )
                                     Box(
                                         modifier = Modifier
                                             .size(46.dp)
                                             .expressivePressScale(sendVoiceInteraction, pressedScale = 0.88f)
-                                            .clip(CircleShape)
+                                            .clip(voiceSendShape)
                                             .background(colors.brightGreen)
                                             .clickable(
                                                 interactionSource = sendVoiceInteraction,
@@ -4056,12 +4061,17 @@ fun ChatScreen(
                                 ) { typing ->
                                     if (typing) {
                                         val sendInteraction = remember { MutableInteractionSource() }
+                                        val sendPressed by sendInteraction.collectIsPressedAsState()
+                                        val sendMorphShape = com.wa.beastclient.ui.components.rememberFabMorphShape(
+                                            active = sendPressed,
+                                            endPolygon = androidx.compose.material3.MaterialShapes.SoftBurst
+                                        )
                                         Box(
                                             modifier = Modifier
                                                 .padding(bottom = 1.dp)
                                                 .size(38.dp)
                                                 .expressivePressScale(sendInteraction, pressedScale = 0.88f)
-                                                .clip(CircleShape)
+                                                .clip(sendMorphShape)
                                                 .background(if (canSendOutbound) colors.brightGreen else colors.textSecondary)
                                                 .combinedClickable(
                                                     enabled = canSendOutbound,
