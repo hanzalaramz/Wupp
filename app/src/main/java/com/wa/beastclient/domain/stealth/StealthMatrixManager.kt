@@ -587,7 +587,7 @@ object StealthMatrixManager {
             // The imported font file is not on this phone; keep the current font instead.
             parsed = parsed.copy(fontStyle = current.fontStyle, useSystemFont = current.useSystemFont)
         }
-        if (parsed.appLanguage !in setOf(LocaleHelper.LANG_SYSTEM, LocaleHelper.LANG_EN, LocaleHelper.LANG_TR)) {
+        if (parsed.appLanguage != LocaleHelper.LANG_SYSTEM && parsed.appLanguage !in LocaleHelper.SUPPORTED_LANGUAGES) {
             parsed = parsed.copy(appLanguage = current.appLanguage)
         }
         updateConfig { parsed }

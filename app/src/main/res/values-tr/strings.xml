@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Wupp</string>
     <string name="channel_realtime_name">Gerçek Zamanlı Senkronizasyon</string>
-    <string name="channel_realtime_desc">WhatsApp mesajlarını, durumları ve silinen içerikleri arka planda sürekli senkronize eder.</string>
+    <string name="channel_realtime_desc">Şifreli bağlı cihaz oturumunu ve yerel medya kasasını açık tutar</string>
 
     <!-- Common -->
     <string name="common_cancel">İptal</string>
@@ -41,7 +40,7 @@
     <string name="home_archived_groups_empty">Arşivlenmiş grup yok</string>
     <string name="home_locked_chats_banner">Kilitli sohbetler (%1$d gizli)</string>
     <string name="home_locked_chats_unlock_action">Görmek için aç</string>
-    <string name="home_locked_chats_unlocked_banner">Kilitli sohbetler görünür (gizlemek için dokun)</string>
+    <string name="home_locked_chats_unlocked_banner">Kilitli sohbetler görünür (gizlemek için dokunun)</string>
     <string name="home_filter_all">Tümü</string>
     <string name="home_filter_unread">Okunmamış</string>
     <string name="home_filter_groups">Gruplar</string>
@@ -66,7 +65,7 @@
     <string name="pin_duration_30d">30 gün</string>
     <string name="pinned_message_banner_label">Sabitlenmiş mesaj</string>
     <string name="chat_action_mute">Bildirimleri sessize al</string>
-    <string name="chat_action_unmute">Sesi aç</string>
+    <string name="chat_action_unmute">Bildirimlerin sesini aç</string>
     <string name="chat_action_archive">Yerel olarak arşivle</string>
     <string name="chat_action_unarchive">Arşivden çıkar</string>
     <string name="chat_action_delete_local">Yerel kopyayı sil</string>
@@ -99,7 +98,7 @@
 
     <!-- Reaction Customizer (#24) -->
     <string name="reaction_dialog_title">Hızlı Tepki Emojileri</string>
-    <string name="reaction_dialog_subtitle">Değiştirmek için #%1$d yuvasına dokun veya aşağıdan bir emoji seç/yaz.</string>
+    <string name="reaction_dialog_subtitle">Değiştirmek için %1$d. yuvaya dokunun veya aşağıdan bir emoji seçin ya da yazın.</string>
     <string name="reaction_custom_hint">İstediğiniz emojiyi yazın veya yapıştırın…</string>
     <string name="reaction_presets_label">Popüler emojiler</string>
     <string name="reaction_reset_defaults">Varsayılanlara sıfırla</string>
@@ -130,7 +129,7 @@
     <string name="settings_allow_screenshots_title">Ekran Görüntüsüne İzin Ver</string>
     <string name="settings_allow_screenshots_subtitle">Wupp içinde her yerde ekran görüntüsü alınmasına izin verir</string>
     <string name="applock_hide_locked_chats_title">Kilitli Sohbetleri Kilit Arkasında Gizle</string>
-    <string name="applock_hide_locked_chats_subtitle">WhatsApp kilitli sohbetlerini yerel olarak açılana kadar Ana Ekranda gizler</string>
+    <string name="applock_hide_locked_chats_subtitle">Kilit açılana kadar kilitli sohbetleri gizler, bildirimlerini ve aramalarını susturur</string>
     <string name="applock_set_pin_title">Özel PIN Belirle</string>
     <string name="applock_pin_enter_label">PIN girin (4–8 rakam)</string>
     <string name="applock_pin_confirm_label">PIN kodunu doğrulayın</string>
@@ -142,11 +141,14 @@
     <string name="language_system">Sistem Dilini Takip Et</string>
     <string name="language_english">English (İngilizce)</string>
     <string name="language_turkish">Türkçe</string>
+    <string name="language_spanish">Español (İspanyolca)</string>
+    <string name="language_french">Français (Fransızca)</string>
+    <string name="language_italian">Italiano (İtalyanca)</string>
 
     <!-- Settings / Appearance / Looks (#14, #16, #17, #18, #21, #24) -->
     <string name="settings_section_security">GÜVENLİK VE KİLİT</string>
     <string name="settings_applock_row_title">Uygulama Kilidi ve Kilitli Sohbetler</string>
-    <string name="settings_applock_row_subtitle_off">Kapalı · Cihaz Kilidi veya Özel PIN ayarlamak için dokun</string>
+    <string name="settings_applock_row_subtitle_off">Kapalı · Uygulama Kilidi veya Gizli Kod ayarlamak için dokunun</string>
     <string name="settings_applock_row_subtitle_device">Cihaz Kilidi aktif · Yerel koruma</string>
     <string name="settings_applock_row_subtitle_pin">Özel PIN aktif · Yerel koruma</string>
     <string name="settings_lock_now_title">Wupp\'ı Şimdi Kilitle</string>
@@ -174,7 +176,7 @@
     <string name="settings_look_seconds_title">Saatlerde Saniyeyi Göster</string>
     <string name="settings_look_seconds_subtitle">Mesajlarda ve sohbet satırlarında SS:DD:sn biçimini gösterir</string>
     <string name="settings_look_refresh_title">Akıcı kaydırma (yüksek yenileme hızı)</string>
-    <string name="settings_look_refresh_subtitle">Ekranının desteklediği en yüksek yenileme hızını (90 veya 120 Hz gibi) kullanır. Biraz daha fazla pil harcayabilir. Kapatırsan sistem varsayılanı kullanılır.</string>
+    <string name="settings_look_refresh_subtitle">Ekranınızın desteklediği en yüksek yenileme hızını (90 veya 120 Hz gibi) kullanır. Biraz daha fazla pil harcayabilir. Kapatırsanız sistem varsayılanı kullanılır.</string>
     <string name="settings_look_hide_camera_title">Ana Sayfa Kamera Kısayolunu Gizle</string>
     <string name="settings_look_hide_camera_subtitle">Sohbetler sekmesindeki üst çubuğu sadeleştirir</string>
     <string name="settings_look_hide_badges_title">Gizlilik Durum Rozetlerini Gizle</string>
@@ -202,11 +204,11 @@
 
     <!-- Status Viewer & Composer (#39) -->
     <string name="status_loading_media">Durum medyası indiriliyor…</string>
-    <string name="status_tap_to_retry">Medya yerel olarak bulunamadı — tekrar denemek için dokun</string>
+    <string name="status_tap_to_retry">Medya yerel olarak bulunamadı — tekrar denemek için dokunun</string>
     <string name="status_my_status">Durumum</string>
     <string name="status_viewers_title">Görüntüleyenler</string>
-    <string name="status_viewers_empty">İnsanlar durumunu görünce burada görünür. Okundu bilgisini kapattıysan kimin görüntülediğini göremezsin.</string>
-    <string name="status_add_update">Durum güncellemesi eklemek için dokun</string>
+    <string name="status_viewers_empty">Durumunuzu görenler burada listelenir. Okundu bilgisini kapattıysanız kimin görüntülediğini göremezsiniz.</string>
+    <string name="status_add_update">Durum güncellemesi eklemek için dokunun</string>
     <string name="status_composer_title">Durum Paylaş</string>
     <string name="status_composer_text_tab">Metin</string>
     <string name="status_composer_media_tab">Fotoğraf / Video</string>
@@ -243,7 +245,7 @@
     <string name="settings_notify_group_title">Grup Mesaj Bildirimleri</string>
     <string name="settings_notify_group_subtitle">Sessize alınmamış grup mesajları için bildirim göster</string>
     <string name="settings_notify_preview_title">Bildirim Önizlemelerini Göster</string>
-    <string name="settings_notify_preview_subtitle">Kilit ekranı gizliliği için mesaj içeriğini göster veya gizle</string>
+    <string name="settings_notify_preview_subtitle">Bildirimlerde göndereni ve mesaj metnini gösterir (kilit ekranı gizliliği için kapatın)</string>
     <string name="settings_notify_vibrate_title">Bildirimlerde Titreşim</string>
     <string name="settings_notify_vibrate_subtitle">Yeni mesaj geldiğinde titreşim kullan</string>
     <string name="settings_manage_storage_title">Depolama ve Önbelleği Yönet</string>
@@ -289,10 +291,10 @@
     <string name="restore_nothing">Bu dosyadan geri yüklenecek bir şey yok</string>
     <string name="restore_chats_pending">Sohbet ayarlarının %1$d tanesi, sohbetler eşitlendikten sonra uygulanacak.</string>
     <string name="backup_copy_failed">JSON kopyalanamadı. Bunun yerine bir dosyaya kaydetmeyi deneyin.</string>
-    <string name="restore_locked_skipped">%1$d kilitli sohbet, kilidi açmak bu telefonda çalışmayacağı için kilitlenmedi.</string>
+    <string name="restore_locked_skipped">Kilit açma bu telefonda çalışmayacağı için %1$d sohbet kilitsiz bırakıldı.</string>
     <string name="restore_chats_skipped_toast">Yedek başka bir hesaba ait olduğu için sohbet ayarları atlandı.</string>
     <string name="restore_failed">Geri yükleme başarısız oldu</string>
-    <!-- Giden video dönüştürme (#285) -->
+    <!-- Outgoing video conversion (#285) -->
     <string name="video_optimizing">Video gönderim için hazırlanıyor…</string>
     <string name="video_sent_as_file">Bu video dönüştürülemedi, dosya olarak gönderiliyor</string>
 

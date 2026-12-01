@@ -40,7 +40,10 @@ fun AppLanguageDialog(
     val options = listOf(
         LocaleHelper.LANG_SYSTEM to stringResource(R.string.language_system),
         LocaleHelper.LANG_EN to stringResource(R.string.language_english),
-        LocaleHelper.LANG_TR to stringResource(R.string.language_turkish)
+        LocaleHelper.LANG_TR to stringResource(R.string.language_turkish),
+        LocaleHelper.LANG_ES to stringResource(R.string.language_spanish),
+        LocaleHelper.LANG_FR to stringResource(R.string.language_french),
+        LocaleHelper.LANG_IT to stringResource(R.string.language_italian)
     )
 
     AlertDialog(

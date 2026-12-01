@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Added Spanish, French and Italian. Pick one under **App Language**.
+
 ## [0.4.4-pre.3] - 2026-12-01
 
 ### ✨ Features

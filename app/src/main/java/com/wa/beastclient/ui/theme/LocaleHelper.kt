@@ -13,6 +13,12 @@ object LocaleHelper {
     const val LANG_SYSTEM = "system"
     const val LANG_EN = "en"
     const val LANG_TR = "tr"
+    const val LANG_ES = "es"
+    const val LANG_FR = "fr"
+    const val LANG_IT = "it"
+
+    /** Languages the in-app picker offers, besides following the system. */
+    val SUPPORTED_LANGUAGES = setOf(LANG_EN, LANG_TR, LANG_ES, LANG_FR, LANG_IT)
 
     fun getSavedLanguage(context: Context): String {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

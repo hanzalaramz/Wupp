@@ -6817,6 +6817,9 @@ private fun ToolsVaultTab(
                         val langSubtitle = when (stealth.appLanguage) {
                             LocaleHelper.LANG_TR -> stringResource(R.string.language_turkish)
                             LocaleHelper.LANG_EN -> stringResource(R.string.language_english)
+                            LocaleHelper.LANG_ES -> stringResource(R.string.language_spanish)
+                            LocaleHelper.LANG_FR -> stringResource(R.string.language_french)
+                            LocaleHelper.LANG_IT -> stringResource(R.string.language_italian)
                             else -> stringResource(R.string.language_system)
                         }
                         val reactionPreview = stealth.quickReactionEmojis

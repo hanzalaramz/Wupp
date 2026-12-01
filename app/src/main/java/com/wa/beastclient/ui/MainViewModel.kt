@@ -992,7 +992,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun setAppLanguage(languageCode: String) {
         val normalized = when (languageCode) {
-            LocaleHelper.LANG_EN, LocaleHelper.LANG_TR -> languageCode
+            in LocaleHelper.SUPPORTED_LANGUAGES -> languageCode
             else -> LocaleHelper.LANG_SYSTEM
         }
         StealthMatrixManager.updateConfig { it.copy(appLanguage = normalized) }

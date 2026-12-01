@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Wupp</string>
+    <string name="app_name" translatable="false">Wupp</string>
     <string name="channel_realtime_name">Wupp Realtime Sync</string>
     <string name="channel_realtime_desc">Maintains encrypted companion session and local media vault</string>
     <!-- Common -->
@@ -166,6 +166,9 @@
     <string name="language_system">Follow System Language</string>
     <string name="language_english">English</string>
     <string name="language_turkish">Türkçe (Turkish)</string>
+    <string name="language_spanish">Español (Spanish)</string>
+    <string name="language_french">Français (French)</string>
+    <string name="language_italian">Italiano (Italian)</string>
 
     <!-- Settings / Appearance / Looks (#14, #16, #17, #18, #21, #24) -->
     <string name="settings_section_security">SECURITY &amp; LOCK</string>
@@ -415,7 +418,7 @@
     <string name="ui_message_info_receipts_by_member">Receipts by member</string>
     <string name="ui_message_info_no_individual_receipts_recorded_for">No individual receipts recorded for this message yet.</string>
     <string name="ui_message_info_message_id">Message ID</string>
-    <string name="ui_outbound_media_preview_aa">Aa</string>
+    <string name="ui_outbound_media_preview_aa" translatable="false">Aa</string>
     <string name="ui_per_chat_quick_controls_privacy_for_this_chat">Privacy for This Chat</string>
     <string name="ui_per_chat_quick_controls_send_read_receipts_blue_ticks">Send Read Receipts (Blue Ticks)</string>
     <string name="ui_per_chat_quick_controls_send_audio_played_receipts">Send Audio Played Receipts</string>
@@ -444,12 +447,12 @@
     <string name="ui_scheduled_messages_compose_a_message_and_set">Compose a message and set it to send automatically at any date or recurring interval.</string>
     <string name="ui_scheduled_messages_schedule_a_message">Schedule a message</string>
     <string name="ui_settings_backup_export_import_settings">Export / Import Settings</string>
-    <string name="ui_settings_backup_save_your_current_settings_as">Save your current settings as a JSON file, or load settings from one. </string>
+    <string name="ui_settings_backup_save_your_current_settings_as">Save your current settings as a JSON file, or load settings from one.</string>
     <string name="ui_settings_backup_save_file">Save file</string>
     <string name="ui_settings_backup_copy_json">Copy JSON</string>
     <string name="ui_settings_backup_choose_json_file">Choose JSON file</string>
     <string name="ui_settings_backup_or_paste_settings_json">Or paste settings JSON</string>
-    <string name="ui_settings_backup_format_wupp_settings">{ \"format\": \"wupp-settings\", ... }</string>
+    <string name="ui_settings_backup_format_wupp_settings" translatable="false">{ \"format\": \"wupp-settings\", ... }</string>
     <string name="ui_settings_backup_import_pasted_json">Import pasted JSON</string>
     <string name="ui_settings_backup_replace_your_settings">Replace your settings?</string>
     <string name="ui_settings_backup_replace">Replace</string>
@@ -513,9 +516,9 @@
     <string name="ui_chat_no_matches_found">No matches found</string>
     <string name="ui_chat_unsaved_number_0_prior_messages">Unsaved number · 0 prior messages. First message carries Error 463 risk.</string>
     <string name="ui_chat_has_read_your_message">Has read your message</string>
-    <string name="ui_chat_everyone">\@everyone</string>
+    <string name="ui_chat_everyone" translatable="false">\@everyone</string>
     <string name="ui_chat_notify_all_group_members">Notify all group members</string>
-    <string name="ui_chat_all">\@all</string>
+    <string name="ui_chat_all" translatable="false">\@all</string>
     <string name="ui_chat_sticker">Sticker</string>
     <string name="ui_chat_no_reactions_yet">No reactions yet</string>
     <string name="ui_chat_tap_to_remove">Tap to remove</string>
@@ -534,7 +537,7 @@
     <string name="ui_chat_this_number_isn_t_saved_2">This number isn\'t saved in your contacts and has zero prior chat history. Placing unsolicited calls to unsaved accounts increases WhatsApp spam/ban risk.</string>
     <string name="ui_chat_place_call_anyway">Place Call Anyway</string>
     <string name="ui_chat_choose_how_to_delete_the">Choose how to delete the selected messages.</string>
-    <string name="ui_chat_hd">HD</string>
+    <string name="ui_chat_hd" translatable="false">HD</string>
     <string name="ui_chat_contact_info">Contact info</string>
     <string name="ui_contact_info_wallpaper_sound">Wallpaper &amp; sound</string>
     <string name="ui_contact_info_privacy_overrides">Privacy overrides</string>
