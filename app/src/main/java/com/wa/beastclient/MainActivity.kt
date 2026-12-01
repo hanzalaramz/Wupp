@@ -85,7 +85,12 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import kotlinx.coroutines.launch
+import androidx.navigation3.runtime.entryProvider
+import androidx.navigation3.runtime.rememberNavBackStack
+import androidx.navigation3.ui.NavDisplay
 import com.wa.beastclient.core.shortcuts.AppShortcutManager
+import com.wa.beastclient.ui.navigation.WuppBackStackOps
+import com.wa.beastclient.ui.navigation.WuppRoute
 import com.wa.beastclient.ui.theme.WuppRadius
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -237,8 +242,8 @@ class MainActivity : FragmentActivity() {
             val updateState by vm.updateState.collectAsState()
             val showUpdatePrompt by vm.showUpdatePrompt.collectAsState()
             var setupDone by remember { mutableStateOf(initialSetupDone) }
-            var selectedChatJid by rememberSaveable { mutableStateOf<String?>(null) }
-            var activeContactInfoJid by rememberSaveable { mutableStateOf<String?>(null) }
+            val backStack = rememberNavBackStack(WuppRoute.Home)
+            val currentChatJid = WuppBackStackOps.activeChatJid(backStack)
             val requestedChatJid by pendingOpenChatJid.collectAsState()
             val requestedChatAccountId by pendingOpenChatAccountId.collectAsState()
             val requestedShortcutAction by pendingShortcutAction.collectAsState()
@@ -273,7 +278,7 @@ class MainActivity : FragmentActivity() {
                 isLoggedIn = bridgeStatus.isLoggedIn,
                 isAppLocked = isAppLocked,
                 alreadyPrompted = telegramCommunityDismissed,
-                hasActiveChatOpen = selectedChatJid != null,
+                hasActiveChatOpen = WuppBackStackOps.hasActiveConversationRoute(backStack),
                 isCallActive = callUiState.phase != CallPhase.IDLE,
                 hasHigherPriorityDialog = showOfficialCoexistenceDialog || showUpdatePrompt
             )
@@ -288,8 +293,7 @@ class MainActivity : FragmentActivity() {
             }
 
             LaunchedEffect(accountGeneration) {
-                selectedChatJid = null
-                activeContactInfoJid = null
+                WuppBackStackOps.resetToHome(backStack)
             }
 
             LaunchedEffect(appLockConfig) {
@@ -310,8 +314,8 @@ class MainActivity : FragmentActivity() {
                 }
             }
 
-            LaunchedEffect(selectedChatJid, activeAccountId) {
-                val jid = selectedChatJid
+            LaunchedEffect(currentChatJid, activeAccountId) {
+                val jid = currentChatJid
                 if (!jid.isNullOrBlank()) {
                     AppShortcutManager.reportChatOpened(this@MainActivity, activeAccountId, jid)
                 }
@@ -319,8 +323,7 @@ class MainActivity : FragmentActivity() {
 
             LaunchedEffect(requestedShortcutAction, setupDone, bridgeStatus.isLoggedIn, isAppLocked) {
                 if (requestedShortcutAction != null && setupDone && bridgeStatus.isLoggedIn && !isAppLocked) {
-                    activeContactInfoJid = null
-                    selectedChatJid = null
+                    WuppBackStackOps.resetToHome(backStack)
                 }
             }
 
@@ -358,14 +361,15 @@ class MainActivity : FragmentActivity() {
                         cfg = vm.appLockConfig.value,
                         revealed = vm.lockedChatsRevealed.value
                     )
-                    activeContactInfoJid = null
-                    selectedChatJid = target.takeUnless { hidden }
                     if (hidden) {
+                        WuppBackStackOps.resetToHome(backStack)
                         android.widget.Toast.makeText(
                             this@MainActivity,
                             appString(R.string.main_unlock_locked_chats_to_open_this),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
+                    } else {
+                        WuppBackStackOps.openChat(backStack, target)
                     }
                     pendingOpenChatJid.value = null
                     pendingOpenChatAccountId.value = null
@@ -376,14 +380,6 @@ class MainActivity : FragmentActivity() {
                 if (intent?.getBooleanExtra("open_update_prompt", false) == true) {
                     intent?.removeExtra("open_update_prompt")
                     vm.openUpdatePrompt()
-                }
-            }
-
-            BackHandler(enabled = setupDone && bridgeStatus.isLoggedIn && (activeContactInfoJid != null || selectedChatJid != null) && !isAppLocked) {
-                if (activeContactInfoJid != null) {
-                    activeContactInfoJid = null
-                } else {
-                    selectedChatJid = null
                 }
             }
 
@@ -470,118 +466,99 @@ class MainActivity : FragmentActivity() {
                         val toolsListState = rememberLazyListState()
 
                         @OptIn(ExperimentalMaterial3ExpressiveApi::class)
-                        AnimatedContent(
-                            targetState = activeContactInfoJid,
-                            transitionSpec = {
-                                if (targetState != null) {
-                                    (slideInHorizontally(
-                                        animationSpec = motionScheme.defaultSpatialSpec()
-                                    ) { it / 3 } + scaleIn(
-                                        initialScale = 0.96f,
-                                        animationSpec = motionScheme.defaultSpatialSpec()
-                                    ) + fadeIn(
-                                        animationSpec = motionScheme.fastEffectsSpec()
-                                    )) togetherWith (slideOutHorizontally(
-                                        animationSpec = motionScheme.defaultSpatialSpec()
-                                    ) { -it / 6 } + fadeOut(
-                                        animationSpec = motionScheme.fastEffectsSpec()
-                                    ))
-                                } else {
-                                    (slideInHorizontally(
-                                        animationSpec = motionScheme.defaultSpatialSpec()
-                                    ) { -it / 6 } + fadeIn(
-                                        animationSpec = motionScheme.fastEffectsSpec()
-                                    )) togetherWith (slideOutHorizontally(
-                                        animationSpec = motionScheme.defaultSpatialSpec()
-                                    ) { it / 3 } + scaleOut(
-                                        targetScale = 0.96f,
-                                        animationSpec = motionScheme.defaultSpatialSpec()
-                                    ) + fadeOut(
-                                        animationSpec = motionScheme.fastEffectsSpec()
-                                    ))
+                        NavDisplay(
+                            backStack = backStack,
+                            onBack = {
+                                if (!isAppLocked) {
+                                    WuppBackStackOps.popBack(backStack)
                                 }
                             },
-                            label = "contact_info_route"
-                        ) { infoJid ->
-                            if (infoJid != null) {
-                                ContactInfoScreen(
-                                    chatJid = infoJid,
-                                    viewModel = vm,
-                                    onBack = { activeContactInfoJid = null },
-                                    onOpenChat = { jid ->
-                                        activeContactInfoJid = null
-                                        selectedChatJid = jid
-                                    }
-                                )
-                            } else {
-                                AnimatedContent(
-                                    targetState = selectedChatJid,
-                                    transitionSpec = {
-                                        if (targetState != null) {
-                                            (slideInHorizontally(
-                                                animationSpec = motionScheme.defaultSpatialSpec()
-                                            ) { it / 3 } + scaleIn(
-                                                initialScale = 0.96f,
-                                                animationSpec = motionScheme.defaultSpatialSpec()
-                                            ) + fadeIn(
-                                                animationSpec = motionScheme.fastEffectsSpec()
-                                            )) togetherWith (slideOutHorizontally(
-                                                animationSpec = motionScheme.defaultSpatialSpec()
-                                            ) { -it / 6 } + fadeOut(
-                                                animationSpec = motionScheme.fastEffectsSpec()
-                                            ))
-                                        } else {
-                                            (slideInHorizontally(
-                                                animationSpec = motionScheme.defaultSpatialSpec()
-                                            ) { -it / 6 } + fadeIn(
-                                                animationSpec = motionScheme.fastEffectsSpec()
-                                            )) togetherWith (slideOutHorizontally(
-                                                animationSpec = motionScheme.defaultSpatialSpec()
-                                            ) { it / 3 } + scaleOut(
-                                                targetScale = 0.96f,
-                                                animationSpec = motionScheme.defaultSpatialSpec()
-                                            ) + fadeOut(
-                                                animationSpec = motionScheme.fastEffectsSpec()
-                                            ))
-                                        }
-                                    },
-                                    label = "home_chat_route"
-                                ) { activeJid ->
-                                    if (activeJid == null) {
-                                        HomeScreen(
-                                            viewModel = vm,
-                                            onOpenChat = { jid -> selectedChatJid = jid },
-                                            onOpenContactInfo = { jid -> activeContactInfoJid = jid },
-                                            currentTab = homeTab,
-                                            onSelectTab = { homeTab = it },
-                                            chatsListState = chatsListState,
-                                            groupsListState = groupsListState,
-                                            updatesListState = updatesListState,
-                                            communitiesListState = communitiesListState,
-                                            callsListState = callsListState,
-                                            toolsListState = toolsListState,
-                                            highlightTelegramInSettings = highlightTelegramInSettings,
-                                            onTelegramSettingsHighlightConsumed = {
-                                                setupPrefs.edit()
-                                                    .putBoolean(PREF_TELEGRAM_SETTINGS_HIGHLIGHT_DONE, true)
-                                                    .apply()
-                                                telegramSettingsHighlightDone = true
-                                            },
-                                            pendingShortcutAction = requestedShortcutAction.takeIf { !isAppLocked },
-                                            onShortcutActionConsumed = { pendingShortcutAction.value = null }
-                                        )
-                                    } else {
-                                        ChatScreen(
-                                            chatJid = activeJid,
-                                            viewModel = vm,
-                                            onBack = { selectedChatJid = null },
-                                            onOpenContactInfo = { jid -> activeContactInfoJid = jid },
-                                            onNavigateToChat = { jid -> selectedChatJid = jid }
-                                        )
-                                    }
+                            transitionSpec = {
+                                (slideInHorizontally(
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) { it / 3 } + scaleIn(
+                                    initialScale = 0.96f,
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) + fadeIn(
+                                    animationSpec = motionScheme.fastEffectsSpec()
+                                )) togetherWith (slideOutHorizontally(
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) { -it / 6 } + fadeOut(
+                                    animationSpec = motionScheme.fastEffectsSpec()
+                                ))
+                            },
+                            popTransitionSpec = {
+                                (slideInHorizontally(
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) { -it / 6 } + fadeIn(
+                                    animationSpec = motionScheme.fastEffectsSpec()
+                                )) togetherWith (slideOutHorizontally(
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) { it / 3 } + scaleOut(
+                                    targetScale = 0.96f,
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) + fadeOut(
+                                    animationSpec = motionScheme.fastEffectsSpec()
+                                ))
+                            },
+                            predictivePopTransitionSpec = {
+                                (slideInHorizontally(
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) { -it / 6 } + fadeIn(
+                                    animationSpec = motionScheme.fastEffectsSpec()
+                                )) togetherWith (slideOutHorizontally(
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) { it / 3 } + scaleOut(
+                                    targetScale = 0.96f,
+                                    animationSpec = motionScheme.defaultSpatialSpec()
+                                ) + fadeOut(
+                                    animationSpec = motionScheme.fastEffectsSpec()
+                                ))
+                            },
+                            entryProvider = entryProvider {
+                                entry<WuppRoute.Home> {
+                                    HomeScreen(
+                                        viewModel = vm,
+                                        onOpenChat = { jid -> WuppBackStackOps.openChat(backStack, jid) },
+                                        onOpenContactInfo = { jid -> WuppBackStackOps.openContactInfo(backStack, jid) },
+                                        currentTab = homeTab,
+                                        onSelectTab = { homeTab = it },
+                                        chatsListState = chatsListState,
+                                        groupsListState = groupsListState,
+                                        updatesListState = updatesListState,
+                                        communitiesListState = communitiesListState,
+                                        callsListState = callsListState,
+                                        toolsListState = toolsListState,
+                                        highlightTelegramInSettings = highlightTelegramInSettings,
+                                        onTelegramSettingsHighlightConsumed = {
+                                            setupPrefs.edit()
+                                                .putBoolean(PREF_TELEGRAM_SETTINGS_HIGHLIGHT_DONE, true)
+                                                .apply()
+                                            telegramSettingsHighlightDone = true
+                                        },
+                                        pendingShortcutAction = requestedShortcutAction.takeIf { !isAppLocked },
+                                        onShortcutActionConsumed = { pendingShortcutAction.value = null }
+                                    )
+                                }
+                                entry<WuppRoute.Chat> { route ->
+                                    ChatScreen(
+                                        chatJid = route.chatJid,
+                                        viewModel = vm,
+                                        onBack = { WuppBackStackOps.popBack(backStack) },
+                                        onOpenContactInfo = { jid -> WuppBackStackOps.openContactInfo(backStack, jid) },
+                                        onNavigateToChat = { jid -> WuppBackStackOps.openChat(backStack, jid) }
+                                    )
+                                }
+                                entry<WuppRoute.ContactInfo> { route ->
+                                    ContactInfoScreen(
+                                        chatJid = route.chatJid,
+                                        viewModel = vm,
+                                        onBack = { WuppBackStackOps.popBack(backStack) },
+                                        onOpenChat = { jid -> WuppBackStackOps.openChat(backStack, jid) }
+                                    )
                                 }
                             }
-                        }
+                        )
                     }
                 }
 
@@ -671,7 +648,7 @@ class MainActivity : FragmentActivity() {
                                         )
                                     }
                                 }
-                                selectedChatJid = targetJids.first()
+                                WuppBackStackOps.openChat(backStack, targetJids.first())
                             }
                         }
                     )
