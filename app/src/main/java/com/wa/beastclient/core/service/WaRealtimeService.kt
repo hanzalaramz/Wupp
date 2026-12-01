@@ -1748,22 +1748,21 @@ class WaRealtimeService : Service() {
             return
         }
         val isSync = json.optBoolean("isSync", false)
-        // Promote a working @bot JID from either live messages or Official WhatsApp history sync
-        // whenever it is named "Meta AI" OR we are still stuck on the deprecated legacy bot ID.
-        val liveBotJid = listOf(msg.chatJid, json.optString("altChatJid"))
-            .map { stripJidDevice(it) }
-            .firstOrNull { MetaAiJids.isFreshBotJid(it) }
-        if (liveBotJid != null) {
-            val names = listOf(
-                dao.getChat(liveBotJid)?.name,
-                dao.getContact(liveBotJid)?.name,
-                msg.senderName,
-                pushnameCache[liveBotJid]
-            )
-            val isStuckOnLegacy = MetaAiJids.isLegacy(getActiveMetaAiJid()) &&
-                !msg.body.contains("no longer available", ignoreCase = true)
-            if (MetaAiJids.canPromote(liveBotJid, names) || isStuckOnLegacy) {
-                setActiveMetaAiJid(MetaAiJids.normalizeBot(liveBotJid))
+        // Promote a working @bot JID only on live messages named "Meta AI" so synced or non-Meta AI bots never hijack the slot.
+        if (!isSync) {
+            val liveBotJid = listOf(msg.chatJid, json.optString("altChatJid"))
+                .map { stripJidDevice(it) }
+                .firstOrNull { MetaAiJids.isFreshBotJid(it) }
+            if (liveBotJid != null) {
+                val names = listOf(
+                    dao.getChat(liveBotJid)?.name,
+                    dao.getContact(liveBotJid)?.name,
+                    msg.senderName,
+                    pushnameCache[liveBotJid]
+                )
+                if (MetaAiJids.canPromote(liveBotJid, names)) {
+                    setActiveMetaAiJid(MetaAiJids.normalizeBot(liveBotJid))
+                }
             }
         }
         val canonicalChat = canonicalizeAndMergeAlias(msg.chatJid, json.optString("altChatJid"), nameHint = msg.senderName)

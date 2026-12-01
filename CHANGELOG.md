@@ -4,7 +4,7 @@
 
 ### 🛠️ Fixes
 - Wired the **New community** button in the Communities tab to explain companion-device limits and open Official WhatsApp to create a community (#334).
-- Fixed Meta AI syncing from Official WhatsApp and promoted working `@bot` IDs during history sync and live messages so dead `13135550002@bot` chats merge cleanly (#333).
+- Improved Meta AI chat syncing from Official WhatsApp so fresh `@bot` chats named "Meta AI" promote cleanly during history sync (Refs #333).
 - The emoji and sticker panel opens at your keyboard's height again instead of shrinking to a short strip, and Recent stickers now show only stickers you sent, each one once.
 - Hiding the **You** tab now sticks: opening Settings from the home menu shows Settings on its own screen instead of turning the tab back on (#335).
 
