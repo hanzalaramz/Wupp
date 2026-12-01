@@ -169,7 +169,8 @@ object OutboundVideoPreparer {
                     }
                     if (limitFps) videoEffects += FrameDropEffect.createDefaultFrameDropEffect(VideoSendPolicy.MAX_FRAME_RATE.toFloat())
                     if (videoEffects.isNotEmpty()) itemBuilder.setEffects(Effects(emptyList(), videoEffects))
-                    val composition = Composition.Builder(listOf(EditedMediaItemSequence(listOf(itemBuilder.build()))))
+                    val sequence = EditedMediaItemSequence.Builder(itemBuilder.build()).build()
+                    val composition = Composition.Builder(listOf(sequence))
                         .setHdrMode(Composition.HDR_MODE_TONE_MAP_HDR_TO_SDR_USING_OPEN_GL)
                         .build()
                     transformer.start(composition, dest.absolutePath)
