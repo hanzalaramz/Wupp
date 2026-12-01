@@ -65,7 +65,8 @@ object Whatsbridge {
         quotedSender: String,
         quotedBody: String,
         mentionsCsv: String,
-        ghostTyping: Boolean
+        ghostTyping: Boolean,
+        linkPreviewJson: String = ""
     ): String = nativeSendTextMessage(
         chatJid,
         text,
@@ -73,7 +74,8 @@ object Whatsbridge {
         quotedSender,
         quotedBody,
         mentionsCsv,
-        ghostTyping
+        ghostTyping,
+        linkPreviewJson
     ).orEmpty()
 
     @JvmStatic
@@ -397,7 +399,8 @@ object Whatsbridge {
         quotedSender: String,
         quotedBody: String,
         mentionsCsv: String,
-        ghostTyping: Boolean
+        ghostTyping: Boolean,
+        linkPreviewJson: String
     ): String?
     private external fun nativeSendContactMessage(
         chatJid: String,

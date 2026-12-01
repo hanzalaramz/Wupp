@@ -51,9 +51,13 @@ object MetaAiJids {
      * "Meta AI" (other than the legacy one), otherwise the legacy one.
      */
     fun pickActive(persisted: String?, localChats: Collection<Pair<String, String?>>): String {
-        if (!persisted.isNullOrBlank()) return persisted
-        return localChats.firstOrNull { (jid, name) -> isFreshBotJid(jid) && isNamedMetaAi(name) }
-            ?.first?.let(::normalizeBot) ?: LEGACY_BOT_JID
+        // A saved choice wins only if it is itself a working @bot id. The legacy address is a dead
+        // endpoint, so a fresh @bot named "Meta AI" always outranks a persisted legacy value —
+        // otherwise a stale legacy id keeps winning and the working chat is merged into the dead one.
+        if (!persisted.isNullOrBlank() && !isLegacy(persisted)) return persisted
+        val freshLocal = localChats.firstOrNull { (jid, name) -> isFreshBotJid(jid) && isNamedMetaAi(name) }
+            ?.first?.let(::normalizeBot)
+        return freshLocal ?: persisted?.takeIf { it.isNotBlank() } ?: LEGACY_BOT_JID
     }
 
     /** Where outgoing messages to a Meta AI address should go, or the input when unknown. */

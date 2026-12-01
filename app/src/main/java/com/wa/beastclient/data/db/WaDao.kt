@@ -1663,7 +1663,11 @@ interface WaDao {
                     localMediaPath = effectiveMessage.localMediaPath ?: existing.localMediaPath,
                     waveformCsv = effectiveMessage.waveformCsv.ifBlank { existing.waveformCsv },
                     audioTranscript = effectiveMessage.audioTranscript ?: existing.audioTranscript,
-                    reactionSummary = effectiveMessage.reactionSummary.ifBlank { existing.reactionSummary }
+                    reactionSummary = effectiveMessage.reactionSummary.ifBlank { existing.reactionSummary },
+                    linkUrl = effectiveMessage.linkUrl.ifBlank { existing.linkUrl },
+                    linkTitle = effectiveMessage.linkTitle.ifBlank { existing.linkTitle },
+                    linkDescription = effectiveMessage.linkDescription.ifBlank { existing.linkDescription },
+                    linkThumbPath = effectiveMessage.linkThumbPath.ifBlank { existing.linkThumbPath }
                 )
             )
         } else {

@@ -177,6 +177,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
     quoted_body: JString<'a>,
     mentions_csv: JString<'a>,
     ghost_typing: jboolean,
+    link_preview_json: JString<'a>,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let t = jstr(&mut env, &text);
@@ -184,6 +185,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
     let qs = jstr(&mut env, &quoted_sender);
     let qb = jstr(&mut env, &quoted_body);
     let mc = jstr(&mut env, &mentions_csv);
+    let lp = jstr(&mut env, &link_preview_json);
     let Some(rt) = get_rt(&mut env) else {
         return std::ptr::null_mut();
     };
@@ -196,6 +198,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
         &qb,
         &mc,
         ghost_typing != JNI_FALSE,
+        &lp,
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {

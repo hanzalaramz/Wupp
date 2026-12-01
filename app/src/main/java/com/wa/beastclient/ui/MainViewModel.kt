@@ -1504,7 +1504,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         quoted: MessageEntity?,
         ghostMentionEveryone: Boolean,
         allowUnsavedColdStart: Boolean = false,
-        explicitMentionsCsv: String = ""
+        explicitMentionsCsv: String = "",
+        linkPreview: com.wa.beastclient.core.linkpreview.LinkPreviewData? = null
     ) {
         if (text.isBlank()) return
         viewModelScope.launch {
@@ -1515,7 +1516,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 quoted = quoted,
                 ghostMentionEveryone = ghostMentionEveryone,
                 allowUnsavedColdStart = allowUnsavedColdStart,
-                explicitMentionsCsv = explicitMentionsCsv
+                explicitMentionsCsv = explicitMentionsCsv,
+                linkPreview = linkPreview
             )
                 .onFailure { err ->
                     showToast(err.message ?: "Send failed")

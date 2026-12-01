@@ -247,6 +247,8 @@ import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.calling.extractDialablePhoneDigits
 import com.wa.beastclient.core.calling.isColdCallBlocked
+import com.wa.beastclient.core.linkpreview.LinkPreviewData
+import com.wa.beastclient.core.linkpreview.LinkPreviewFetcher
 import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
@@ -261,12 +263,15 @@ import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.QuotedSenderMeta
 import com.wa.beastclient.ui.ResolvedParticipantUi
+import com.wa.beastclient.ui.components.LinkPreviewCard
+import com.wa.beastclient.ui.components.rememberLinkThumb
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.calling.ActiveCallFloatingBar
 import com.wa.beastclient.ui.calling.CallingSetupDialog
 import com.wa.beastclient.ui.components.KeyboardImageReceiver
 import com.wa.beastclient.ui.components.AnimatedStickerImage
 import com.wa.beastclient.ui.components.ChatEmojiPickerDock
+import com.wa.beastclient.ui.components.ReactionQuickAddDialog
 import com.wa.beastclient.ui.components.ChatMediaVisibilitySelector
 import com.wa.beastclient.ui.components.DeletedTimestampBadge
 import com.wa.beastclient.ui.components.DocumentMessageCard
@@ -964,6 +969,23 @@ fun ChatScreen(
     }
     var replyTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var ghostMentionEveryone by remember { mutableStateOf(false) }
+    // Link preview for the first link in the draft. Fetched from the website itself
+    // after a short pause in typing; the user can remove it before sending.
+    val draftLinkUrl = remember(draftValue.text) { LinkPreviewFetcher.firstUrl(draftValue.text) }
+    var draftLinkPreview by remember(chatJid) { mutableStateOf<LinkPreviewData?>(null) }
+    var dismissedLinkUrl by remember(chatJid) { mutableStateOf<String?>(null) }
+    LaunchedEffect(draftLinkUrl, dismissedLinkUrl) {
+        if (draftLinkPreview?.url != draftLinkUrl) draftLinkPreview = null
+        if (draftLinkUrl == null || draftLinkUrl == dismissedLinkUrl) {
+            draftLinkPreview = null
+            return@LaunchedEffect
+        }
+        delay(700)
+        draftLinkPreview = LinkPreviewFetcher.fetch(draftLinkUrl)
+    }
+    val activeDraftLinkPreview = draftLinkPreview?.takeIf {
+        it.url == draftLinkUrl && draftLinkUrl != dismissedLinkUrl
+    }
     val isGroupThread = chat?.isGroup == true || chatJid.endsWith("@g.us")
     val pendingMentions = remember(chatJid) { mutableMapOf<String, String>() }
     var groupMembers by remember(chatJid) { mutableStateOf<List<String>>(emptyList()) }
@@ -1110,6 +1132,7 @@ fun ChatScreen(
     var deleteConfirmTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var forwardTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var showMoreReactionEmojis by remember { mutableStateOf(false) }
+    var showReactionEmojiInput by remember { mutableStateOf(false) }
     var editMessageDialogTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var mediaLightboxTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var pendingViewOnceSheetTarget by remember { mutableStateOf<MessageEntity?>(null) }
@@ -2619,7 +2642,11 @@ fun ChatScreen(
                 // Bubble-Anchored Emoji Reaction Pill + Floating Liquid Glass Context Menu Column
                 var lastReactionTarget by remember { mutableStateOf<MessageEntity?>(null) }
                 LaunchedEffect(actionMenuTarget) {
-                    if (actionMenuTarget != null) lastReactionTarget = actionMenuTarget
+                    if (actionMenuTarget != null) {
+                        lastReactionTarget = actionMenuTarget
+                    } else {
+                        showReactionEmojiInput = false
+                    }
                 }
                 val reactionMotion = MaterialTheme.motionScheme
                 androidx.compose.animation.AnimatedVisibility(
@@ -2857,37 +2884,93 @@ fun ChatScreen(
                                             val extraRows = listOf(
                                                 listOf("😍", "🔥", "👏", "🎉", "💯", "🤣"),
                                                 listOf("🥳", "🤝", "🙌", "✨", "👀", "🫡"),
-                                                listOf("😭", "😡", "👌", "✅", "💔", "🤔")
+                                                listOf("😭", "😡", "👌", "✅", "💔", "🤔"),
+                                                listOf("😅", "😎", "🥰", "😘", "🤗", "🫶"),
+                                                listOf("😏", "😴", "🤤", "🤯", "🥶", "😤"),
+                                                listOf("🙈", "💀", "🤡", "👻", "🎯", "⚡"),
+                                                listOf("🫢", "🫣", "😬", "🙃", "😇", "🤩")
                                             )
-                                            extraRows.forEach { rowEmojis ->
-                                                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                    rowEmojis.forEach { emoji ->
-                                                        val extraInteraction = remember(emoji) { MutableInteractionSource() }
-                                                        Text(
-                                                            text = emoji,
-                                                            fontSize = WuppTextSize.HeadlineLarge,
-                                                            modifier = Modifier
-                                                                .expressivePressScale(extraInteraction, pressedScale = 0.80f)
-                                                                .clip(CircleShape)
-                                                                .clickable(
-                                                                    interactionSource = extraInteraction,
-                                                                    indication = null
-                                                                ) {
-                                                                    runWithOutboundGuard {
-                                                                        viewModel.sendReaction(chatJid, target, emoji)
+                                            Column(
+                                                modifier = Modifier
+                                                    .heightIn(max = 210.dp)
+                                                    .verticalScroll(rememberScrollState()),
+                                                verticalArrangement = Arrangement.spacedBy(8.dp)
+                                            ) {
+                                                extraRows.forEach { rowEmojis ->
+                                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                                                        rowEmojis.forEach { emoji ->
+                                                            val extraInteraction = remember(emoji) { MutableInteractionSource() }
+                                                            Text(
+                                                                text = emoji,
+                                                                fontSize = WuppTextSize.HeadlineLarge,
+                                                                modifier = Modifier
+                                                                    .expressivePressScale(extraInteraction, pressedScale = 0.80f)
+                                                                    .clip(CircleShape)
+                                                                    .clickable(
+                                                                        interactionSource = extraInteraction,
+                                                                        indication = null
+                                                                    ) {
+                                                                        runWithOutboundGuard {
+                                                                            viewModel.sendReaction(chatJid, target, emoji)
+                                                                        }
+                                                                        actionMenuTarget = null
+                                                                        showMoreReactionEmojis = false
+                                                                        showSelectionOverflow = false
                                                                     }
-                                                                    actionMenuTarget = null
-                                                                    showMoreReactionEmojis = false
-                                                                    showSelectionOverflow = false
-                                                                }
-                                                                .padding(4.dp)
-                                                        )
+                                                                    .padding(4.dp)
+                                                            )
+                                                        }
                                                     }
+                                                }
+                                            }
+                                            // Permanent "React with any emoji" button, bottom-right.
+                                            Row(
+                                                modifier = Modifier.fillMaxWidth(),
+                                                horizontalArrangement = Arrangement.End,
+                                                verticalAlignment = Alignment.CenterVertically
+                                            ) {
+                                                val anyEmojiInteraction = remember { MutableInteractionSource() }
+                                                Box(
+                                                    modifier = Modifier
+                                                        .size(40.dp)
+                                                        .expressivePressScale(anyEmojiInteraction, pressedScale = 0.84f)
+                                                        .clip(CircleShape)
+                                                        .background(
+                                                            if (colors.isDark) Color.White.copy(alpha = 0.14f)
+                                                            else Color.Black.copy(alpha = 0.08f)
+                                                        )
+                                                        .clickable(
+                                                            interactionSource = anyEmojiInteraction,
+                                                            indication = null
+                                                        ) { showReactionEmojiInput = true },
+                                                    contentAlignment = Alignment.Center
+                                                ) {
+                                                    Icon(
+                                                        imageVector = Icons.Rounded.Add,
+                                                        contentDescription = "React with any emoji",
+                                                        tint = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary,
+                                                        modifier = Modifier.size(22.dp)
+                                                    )
                                                 }
                                             }
                                         }
                                     }
                                 }
+                            }
+
+                            if (showReactionEmojiInput) {
+                                ReactionQuickAddDialog(
+                                    onPick = { emoji ->
+                                        runWithOutboundGuard {
+                                            viewModel.sendReaction(chatJid, target, emoji)
+                                        }
+                                        showReactionEmojiInput = false
+                                        actionMenuTarget = null
+                                        showMoreReactionEmojis = false
+                                        showSelectionOverflow = false
+                                    },
+                                    onDismiss = { showReactionEmojiInput = false }
+                                )
                             }
 
                             // 2. Anchored Floating Translucent Liquid Glass Message Options Column
@@ -3790,6 +3873,19 @@ fun ChatScreen(
                                             }
                                         }
 
+                                        androidx.compose.animation.AnimatedVisibility(visible = activeDraftLinkPreview != null) {
+                                            activeDraftLinkPreview?.let { lp ->
+                                                LinkPreviewCard(
+                                                    url = lp.url,
+                                                    title = lp.title,
+                                                    description = lp.description,
+                                                    thumbnail = rememberLinkThumb(lp.thumbJpeg),
+                                                    modifier = Modifier.padding(start = 6.dp, end = 6.dp, top = 6.dp, bottom = 2.dp),
+                                                    onDismiss = { dismissedLinkUrl = lp.url }
+                                                )
+                                            }
+                                        }
+
                                         // Text Entry Row: Message input LEFT + Sticker/Emoji icon INSIDE RIGHT
                                         Row(
                                             modifier = Modifier
@@ -3840,9 +3936,12 @@ fun ChatScreen(
                                                                 quoted = replyTarget,
                                                                 ghostMentionEveryone = ghostMentionEveryone,
                                                                 allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                                                                explicitMentionsCsv = explicitCsv
+                                                                explicitMentionsCsv = explicitCsv,
+                                                                linkPreview = activeDraftLinkPreview
                                                             )
                                                             draftValue = TextFieldValue("")
+                                                            draftLinkPreview = null
+                                                            dismissedLinkUrl = null
                                                             pendingMentions.clear()
                                                             viewModel.saveChatDraft(chatJid, "")
                                                             replyTarget = null
@@ -3977,9 +4076,12 @@ fun ChatScreen(
                                                                 quoted = replyTarget,
                                                                 ghostMentionEveryone = ghostMentionEveryone,
                                                                 allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                                                                explicitMentionsCsv = explicitCsv
+                                                                explicitMentionsCsv = explicitCsv,
+                                                                linkPreview = activeDraftLinkPreview
                                                             )
                                                             draftValue = TextFieldValue("")
+                                                            draftLinkPreview = null
+                                                            dismissedLinkUrl = null
                                                             pendingMentions.clear()
                                                             viewModel.saveChatDraft(chatJid, "")
                                                             replyTarget = null

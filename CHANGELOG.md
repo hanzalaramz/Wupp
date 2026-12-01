@@ -2,8 +2,18 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Tap a contact's name or photo while watching their status to open their contact card, with Message, call and info shortcuts (#323).
+- Links in chats and groups now show a preview card with the page title, description and image, and links you send get one too (you can remove it before sending).
+
 ### ⚡ Improvements
 - Settings now open on a clean sectioned landing — tap a category (Account, Privacy, Calls, Media, Appearance, Notifications, Help & updates) to see just those settings, instead of one long scrolling page. Search still looks across everything.
+- React to any message with any emoji: the expanded reaction menu now scrolls, holds more emoji, and has a **+** button to type or paste your own (#321).
+
+### 🛠️ Fixes
+- Removed the duplicate **Settings** row in the home menu (#324).
+- Turning a tab off in **Customize Navigation Bar** now applies straight away, even when you hide the tab you're currently on (#324).
+- Meta AI no longer gets stuck on the dead "This AI is no longer available" chat; the working Meta AI chat is kept and the old one merges into it instead of the other way around (#322).
 
 ## [0.4.3] - 2026-12-01
 
