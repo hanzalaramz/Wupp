@@ -1,5 +1,11 @@
 # Changelog
 
+## [0.4.4-pre.5] - 2026-12-01
+
+### 🛠️ Fixes
+- Fixed View Once Mode re-linking so switching from Settings always opens the QR code screen (never the phone number form) and connects cleanly after signing out.
+- Fixed the **Reload QR** button while unlinked and added a **View Diagnostics** button on the Link screen when View Once Mode or a connection error is active.
+
 ## [0.4.4-pre.4] - 2026-12-01
 
 ### ✨ Features
