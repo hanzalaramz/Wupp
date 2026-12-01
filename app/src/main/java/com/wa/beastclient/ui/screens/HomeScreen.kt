@@ -737,6 +737,18 @@ fun HomeScreen(
             onSelectTab(activeTabOrder.first())
         }
     }
+    // Settings normally lives on the You tab. When that tab is hidden, the menu opens Settings
+    // as its own screen instead of un-hiding the tab (#335).
+    var settingsScreenOpen by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(activeTabOrder, settingsScreenOpen) {
+        if (settingsScreenOpen && 3 in activeTabOrder) {
+            settingsScreenOpen = false
+            onSelectTab(3)
+        }
+    }
+    BackHandler(enabled = settingsScreenOpen) {
+        settingsScreenOpen = false
+    }
     var showNavBarEditor by remember { mutableStateOf(false) }
     if (showNavBarEditor) {
         NavBarEditorDialog(
@@ -780,6 +792,7 @@ fun HomeScreen(
             Column(modifier = Modifier.background(colors.appSurface)) {
                 val selectionTabActive = currentTab in listOf(0, 1, 2, 4, 6)
                 val topBarState = when {
+                    settingsScreenOpen -> 4
                     selectionTabActive && chatSelectionState.multiSelectedJids.isNotEmpty() -> 2
                     selectionTabActive && liveSingleSelectedChat != null -> 1
                     archivedScreenOpen -> 3
@@ -795,6 +808,35 @@ fun HomeScreen(
                     label = "home_topbar_mode"
                 ) { barState ->
                 when (barState) {
+                4 -> {
+                    WuppGlassTopBar(
+                        backdropState = backdropState,
+                        classicMode = stealth.classicFlatLook,
+                        showBottomDivider = false,
+                        height = 56.dp,
+                        leading = {
+                            IconButton(
+                                onClick = { settingsScreenOpen = false },
+                                modifier = Modifier.size(40.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
+                                    contentDescription = "Back",
+                                    tint = colors.textPrimary,
+                                    modifier = Modifier.size(23.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = stringResource(R.string.nav_settings),
+                                fontSize = WuppTextSize.Headline,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.textPrimary,
+                                maxLines = 1
+                            )
+                        }
+                    )
+                }
                 3 -> {
                     WuppGlassTopBar(
                         backdropState = backdropState,
@@ -1138,12 +1180,12 @@ fun HomeScreen(
                                         leadingIcon = { Icon(Icons.Rounded.Settings, null) },
                                         onClick = {
                                             overflowExpanded = false
-                                            if (3 !in activeTabOrder) {
-                                                HomeAppearanceManager.update { cfg ->
-                                                    cfg.copy(hiddenNavTabs = cfg.hiddenNavTabs - 3)
-                                                }
+                                            if (3 in activeTabOrder) {
+                                                onSelectTab(3)
+                                            } else {
+                                                chatSelectionState = ChatSelectionState()
+                                                settingsScreenOpen = true
                                             }
-                                            onSelectTab(3)
                                         }
                                     )
                                     DropdownMenuItem(
@@ -1421,6 +1463,7 @@ fun HomeScreen(
         floatingActionButton = {
             val showFab = (currentTab == 0 || currentTab == 4) &&
                 !archivedScreenOpen &&
+                !settingsScreenOpen &&
                 !chatSelectionState.hasAnySelection &&
                 (homeAppearance.newChatButtonStyle == HomeNewChatStyle.FLOATING_CIRCLE ||
                     homeAppearance.newChatButtonStyle == HomeNewChatStyle.EXTENDED_PILL ||
@@ -1448,7 +1491,7 @@ fun HomeScreen(
             }
         },
         bottomBar = {
-            if (!archivedScreenOpen) WuppGlassNavBar(
+            if (!archivedScreenOpen && !settingsScreenOpen) WuppGlassNavBar(
                 currentTab = currentTab,
                 unreadChatsCount = unreadChatsCount,
                 onSelectTab = onSelectTab,
@@ -1522,6 +1565,37 @@ fun HomeScreen(
                 requestRevealLockedChats()
             }
         }
+        // Same Settings page for the You tab and for the stand-alone screen used while that tab is hidden.
+        val settingsPage: @Composable (isActive: Boolean) -> Unit = { isActive ->
+            ToolsVaultTab(
+                viewModel = viewModel,
+                listState = toolsListState,
+                bottomPadding = contentBottomPad,
+                savedHistoryCount = (deletedHistory.asSequence().map { it.id } + editedHistory.asSequence().map { it.id }).toSet().size,
+                customStickerCount = customStickers.size,
+                editProfileRequestNonce = editProfileRequestNonce,
+                isTabActive = isActive,
+                highlightTelegramInSettings = highlightTelegramInSettings,
+                onTelegramHighlightConsumed = onTelegramSettingsHighlightConsumed,
+                onOpenStarredChats = {
+                    settingsScreenOpen = false
+                    viewModel.selectFilter(HomeFilterChip.FAVORITES)
+                    onSelectTab(0)
+                },
+                onOpenMessageHistory = {
+                    messageHistoryChatFilter = null
+                    showMessageHistorySheet = true
+                },
+                onOpenMediaVault = { showMediaVaultSheet = true },
+                onOpenStickerStudio = { showStickerStudioDialog = true },
+                onOpenContactQr = {
+                    contactQrInitialTab = 0
+                    showContactQrSheet = true
+                },
+                onOpenNavBarEditor = { showNavBarEditor = true },
+                onOpenFeedback = { activeFeedbackType = it }
+            )
+        }
 
         Box(
             modifier = Modifier
@@ -1578,7 +1652,8 @@ fun HomeScreen(
                     HorizontalPager(
                         state = pagerState,
                         beyondViewportPageCount = 1,
-                        userScrollEnabled = !chatSelectionState.hasAnySelection && peekChat == null && !archivedScreenOpen,
+                        userScrollEnabled = !chatSelectionState.hasAnySelection && peekChat == null &&
+                            !archivedScreenOpen && !settingsScreenOpen,
                         key = { pageIndex -> resolveTabIdForPagerIndex(tabOrder, pageIndex) },
                         modifier = Modifier
                             .weight(1f)
@@ -1702,35 +1777,23 @@ fun HomeScreen(
                                 onOpenCallingSettings = { showHomeCallingSetupDialog = true }
                             )
 
-                            else -> ToolsVaultTab(
-                                viewModel = viewModel,
-                                listState = toolsListState,
-                                bottomPadding = contentBottomPad,
-                                savedHistoryCount = (deletedHistory.asSequence().map { it.id } + editedHistory.asSequence().map { it.id }).toSet().size,
-                                customStickerCount = customStickers.size,
-                                editProfileRequestNonce = editProfileRequestNonce,
-                                isTabActive = pagerState.settledPage == pageIndex,
-                                highlightTelegramInSettings = highlightTelegramInSettings,
-                                onTelegramHighlightConsumed = onTelegramSettingsHighlightConsumed,
-                                onOpenStarredChats = {
-                                    viewModel.selectFilter(HomeFilterChip.FAVORITES)
-                                    onSelectTab(0)
-                                },
-                                onOpenMessageHistory = {
-                                    messageHistoryChatFilter = null
-                                    showMessageHistorySheet = true
-                                },
-                                onOpenMediaVault = { showMediaVaultSheet = true },
-                                onOpenStickerStudio = { showStickerStudioDialog = true },
-                                onOpenContactQr = {
-                                    contactQrInitialTab = 0
-                                    showContactQrSheet = true
-                                },
-                                onOpenNavBarEditor = { showNavBarEditor = true },
-                                onOpenFeedback = { activeFeedbackType = it }
-                            )
+                            else -> settingsPage(pagerState.settledPage == pageIndex)
                         }
                     }
+                }
+            }
+
+            AnimatedVisibility(
+                visible = settingsScreenOpen,
+                enter = if (isReducedMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
+                exit = if (isReducedMotion) fadeOut() else slideOutHorizontally { it } + fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(effectiveAppSurface)
+                ) {
+                    settingsPage(true)
                 }
             }
 

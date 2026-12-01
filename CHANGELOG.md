@@ -4,6 +4,7 @@
 
 ### 🛠️ Fixes
 - The emoji and sticker panel opens at your keyboard's height again instead of shrinking to a short strip, and Recent stickers now show only stickers you sent, each one once.
+- Hiding the **You** tab now sticks: opening Settings from the home menu shows Settings on its own screen instead of turning the tab back on (#335).
 
 ## [0.4.4-pre.1] - 2026-12-01
 
