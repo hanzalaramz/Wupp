@@ -1545,14 +1545,10 @@
     <string name="wupp_theme_mode_noir_gold_tagline">أسود سبجي وذهبي دافئ عيار 24</string>
     <string name="wupp_theme_mode_paper_ink_label">ورق وحبر</string>
     <string name="wupp_theme_mode_paper_ink_tagline">كريمي دافئ وأخضر غابات</string>
-    <string name="wupp_theme_mode_matcha_label">ماتشا</string>
-    <string name="wupp_theme_mode_matcha_tagline">أخضر مريمي نباتي نهاري</string>
     <string name="wupp_theme_mode_glacier_label">جليدي</string>
     <string name="wupp_theme_mode_glacier_tagline">رمادي صقيعي وسماوي جليدي</string>
     <string name="wupp_theme_mode_ember_label">الجمر القرمزي</string>
     <string name="wupp_theme_mode_ember_tagline">فحمي دافئ وبرتقالي متوهج كالجمر</string>
-    <string name="wupp_theme_mode_deep_sea_label">أعماق البحر</string>
-    <string name="wupp_theme_mode_deep_sea_tagline">أعماق فيروزية داكنة وأزرق مائي ساطع</string>
     <string name="wupp_font_style_robo_clean_label">خط نظيف</string>
     <string name="wupp_font_style_robo_clean_subtitle">خط عصري متوازن</string>
     <string name="wupp_font_style_system_label">خط الجهاز</string>
