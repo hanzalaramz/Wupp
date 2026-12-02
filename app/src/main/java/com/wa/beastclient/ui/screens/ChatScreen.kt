@@ -158,7 +158,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -304,6 +304,9 @@ import com.wa.beastclient.ui.components.VoiceNoteBubble
 import com.wa.beastclient.ui.components.WallpaperPickerDialog
 import com.wa.beastclient.ui.components.TypingDots
 import com.wa.beastclient.ui.components.TailBubbleShape
+import com.wa.beastclient.ui.components.styledBubbleShape
+import com.wa.beastclient.ui.components.CallMessageCard
+import com.wa.beastclient.ui.components.parseCallLog
 import com.wa.beastclient.ui.components.WuppGlassBottomBar
 import com.wa.beastclient.ui.components.WuppGlassCircleButton
 import com.wa.beastclient.ui.components.WuppGlassContainer
@@ -2483,6 +2486,8 @@ fun ChatScreen(
                                         isChannel = isChannel,
                                         channelDisplayName = channelDisplayName,
                                         showTail = if (isChannel) false else isLastInCluster && stealthConfig.bubbleTails,
+                                        isFirstInCluster = isFirstInCluster,
+                                        isLastInCluster = isLastInCluster,
                                         showSenderHeader = if (isChannel) false else showSenderForRow,
                                         isSenderAdmin = isGroupChat && isGroupAnnounceLocked && !msg.isFromMe,
                                         senderDisplay = senderDisplay,
@@ -2538,6 +2543,8 @@ fun ChatScreen(
                                             isChannel = false,
                                             channelDisplayName = channelDisplayName,
                                             showTail = isLastInCluster && stealthConfig.bubbleTails,
+                                            isFirstInCluster = isFirstInCluster,
+                                            isLastInCluster = isLastInCluster,
                                             showSenderHeader = showSenderForRow,
                                             senderDisplay = senderDisplay,
                                             senderAvatarPath = senderAvatarPath,
@@ -6023,6 +6030,8 @@ private fun MessageBubbleRow(
     channelDisplayName: String = "",
     showTail: Boolean,
     showSenderHeader: Boolean = showTail,
+    isFirstInCluster: Boolean = true,
+    isLastInCluster: Boolean = showTail,
     isSenderAdmin: Boolean = false,
     senderDisplay: SenderDisplayInfo? = null,
     senderAvatarPath: String? = null,
@@ -6068,16 +6077,34 @@ private fun MessageBubbleRow(
     val context = LocalContext.current
     val effectiveOutgoing = msg.isFromMe && !isChannel
     val isSticker = msg.msgType == "STICKER" && !msg.isDeletedBySender
+    val bubbleStyle = com.wa.beastclient.ui.theme.LocalWuppBubbleStyle.current
+    val classicBubbles = bubbleStyle == com.wa.beastclient.ui.theme.WuppBubbleStyle.CLASSIC ||
+        bubbleStyle == com.wa.beastclient.ui.theme.WuppBubbleStyle.AUTO
+    val outlineBubbles = bubbleStyle == com.wa.beastclient.ui.theme.WuppBubbleStyle.OUTLINE && !isSticker && !isChannel
+    // Only the classic style draws a tail; the others keep the same footprint without one.
+    val drawTail = showTail && classicBubbles
     val bubbleColor = when {
         isSticker -> Color.Transparent
+        outlineBubbles -> colors.chatCanvas.copy(alpha = 0.88f)
         effectiveOutgoing -> colors.outgoingBubble
         else -> colors.incomingBubble
+    }
+    val bubbleBorderColor = when {
+        !outlineBubbles -> Color.Transparent
+        effectiveOutgoing -> colors.accentGreen.copy(alpha = 0.75f)
+        else -> colors.textSecondary.copy(alpha = 0.38f)
     }
     val shape = when {
         isSticker -> RoundedCornerShape(0.dp)
         isChannel -> RoundedCornerShape(WuppRadius.Medium)
-        showTail -> TailBubbleShape(effectiveOutgoing, true, LocalWuppBubbleRadiusDp.current)
-        else -> whatsAppClusterInnerShape(LocalWuppBubbleRadiusDp.current)
+        else -> styledBubbleShape(
+            style = bubbleStyle,
+            isFromMe = effectiveOutgoing,
+            showTail = drawTail,
+            isFirstInCluster = isFirstInCluster,
+            isLastInCluster = isLastInCluster,
+            cornerRadiusDp = LocalWuppBubbleRadiusDp.current
+        )
     }
 
     val hasVaultFile = remember(msg.localMediaPath) {
@@ -6129,15 +6156,15 @@ private fun MessageBubbleRow(
     val tailOffsetDp = 5.5.dp
     val sideStartPad = when {
         isSticker -> 0.dp
-        isMediaCard || isLocationCard -> if (!isChannel && showTail && !effectiveOutgoing) 8.5.dp else 3.dp
-        isDocCard || isContactCard -> if (!isChannel && showTail && !effectiveOutgoing) 11.5.dp else 6.dp
-        else -> if (!isChannel && showTail && !effectiveOutgoing) 15.5.dp else 10.dp
+        isMediaCard || isLocationCard -> if (!isChannel && drawTail && !effectiveOutgoing) 8.5.dp else 3.dp
+        isDocCard || isContactCard -> if (!isChannel && drawTail && !effectiveOutgoing) 11.5.dp else 6.dp
+        else -> if (!isChannel && drawTail && !effectiveOutgoing) 15.5.dp else 10.dp
     }
     val sideEndPad = when {
         isSticker -> 0.dp
-        isMediaCard || isLocationCard -> if (!isChannel && showTail && effectiveOutgoing) 8.5.dp else 3.dp
-        isDocCard || isContactCard -> if (!isChannel && showTail && effectiveOutgoing) 11.5.dp else 6.dp
-        else -> if (!isChannel && showTail && effectiveOutgoing) 15.5.dp else 10.dp
+        isMediaCard || isLocationCard -> if (!isChannel && drawTail && effectiveOutgoing) 8.5.dp else 3.dp
+        isDocCard || isContactCard -> if (!isChannel && drawTail && effectiveOutgoing) 11.5.dp else 6.dp
+        else -> if (!isChannel && drawTail && effectiveOutgoing) 15.5.dp else 10.dp
     }
     val topBottomPad = when {
         isSticker -> 0.dp
@@ -6154,8 +6181,8 @@ private fun MessageBubbleRow(
         else -> 305.dp
     }
     val showGroupGutter = isGroup && !effectiveOutgoing
-    val nonTailStartAlign = if (!isChannel && !isSticker && !effectiveOutgoing && !showTail) tailOffsetDp else 0.dp
-    val nonTailEndAlign = if (!isChannel && !isSticker && effectiveOutgoing && !showTail) tailOffsetDp else 0.dp
+    val nonTailStartAlign = if (classicBubbles && !isChannel && !isSticker && !effectiveOutgoing && !showTail) tailOffsetDp else 0.dp
+    val nonTailEndAlign = if (classicBubbles && !isChannel && !isSticker && effectiveOutgoing && !showTail) tailOffsetDp else 0.dp
 
     Row(
         modifier = Modifier
@@ -6250,6 +6277,7 @@ private fun MessageBubbleRow(
                 }
                 .clip(shape)
                 .background(bubbleColor)
+                .then(if (outlineBubbles) Modifier.border(1.2.dp, bubbleBorderColor, shape) else Modifier)
                 .combinedClickable(
                     onClick = {
                         if (isSelectionMode) {
@@ -6767,91 +6795,21 @@ private fun MessageBubbleRow(
                         }
                     }
 
-                    // Call Log Bubble ("Voice call · No answer / 1 min / 39 sec")
+                    // Call entry: what happened, and a tap to call back the same way
                     msg.msgType == "CALL" -> {
-                        val parts = msg.body.split("|", limit = 2)
-                        val callTitle = parts.getOrNull(0)?.ifBlank { appString(R.string.chat_voice_call) } ?: appString(R.string.chat_voice_call)
-                        val callSubtitle = parts.getOrNull(1)?.ifBlank {
-                            when {
-                                msg.durationSec in 1..59 -> appString(R.string.chat_sec, msg.durationSec)
-                                msg.durationSec >= 60 -> appString(R.string.chat_min, (msg.durationSec + 30) / 60)
-                                else -> "No answer"
-                            }
-                        } ?: "No answer"
-                        val isVideoCall = resolveCallMessageIsVideo(msg.body)
-                        val isMissed = callTitle.contains("Missed", ignoreCase = true) ||
-                            callTitle.contains("Silenced", ignoreCase = true) ||
-                            callSubtitle.contains("No answer", ignoreCase = true) ||
-                            callSubtitle.contains("Missed", ignoreCase = true) ||
-                            callSubtitle.contains("Declined", ignoreCase = true) ||
-                            callSubtitle.contains("Do Not Disturb", ignoreCase = true) ||
-                            callSubtitle.contains("Unknown caller", ignoreCase = true)
-                        val callCardBg = if (msg.isFromMe) {
-                            if (colors.isDark) Color(0xFF0A4D3E) else Color(0xFFC5F2C0)
-                        } else {
-                            if (colors.isDark) Color(0xFF19232A) else Color(0xFFF3F5F7)
-                        }
-                        val badgeBg = if (msg.isFromMe) {
-                            if (colors.isDark) Color(0xFF1B6151) else Color(0xFFB3E6AE)
-                        } else {
-                            if (colors.isDark) Color(0xFF28353D) else Color(0xFFE1E6EA)
-                        }
-                        val iconVec = when {
-                            isVideoCall -> Icons.Rounded.Videocam
-                            isMissed && !msg.isFromMe -> Icons.Rounded.CallMissed
-                            msg.isFromMe -> Icons.Rounded.CallMade
-                            else -> Icons.Rounded.CallReceived
-                        }
-                        val iconTint = if (isMissed && !msg.isFromMe) colors.antiDeleteRed else colors.textPrimary
-
-                        Column(modifier = Modifier.widthIn(min = 195.dp, max = 250.dp)) {
-                            Row(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .clip(RoundedCornerShape(WuppRadius.Medium))
-                                    .background(callCardBg)
-                                    .combinedClickable(
-                                        onClick = {
-                                            if (isSelectionMode) onToggleSelect()
-                                            else onCallBackMessage(isVideoCall)
-                                        },
-                                        onLongClick = {
-                                            if (isSelectionMode) onLongPress()
-                                            else (onLongClickCallMessage ?: onLongPress).invoke()
-                                        }
-                                    )
-                                    .padding(horizontal = 10.dp, vertical = 10.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(38.dp)
-                                        .clip(CircleShape)
-                                        .background(badgeBg),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        imageVector = iconVec,
-                                        contentDescription = callTitle,
-                                        tint = iconTint,
-                                        modifier = Modifier.size(19.dp)
-                                    )
+                        val callInfo = remember(msg.id, msg.body, msg.durationSec, msg.isFromMe) { parseCallLog(msg) }
+                        Column(modifier = Modifier.widthIn(min = 210.dp, max = 260.dp)) {
+                            CallMessageCard(
+                                info = callInfo,
+                                onClick = {
+                                    if (isSelectionMode) onToggleSelect()
+                                    else onCallBackMessage(callInfo.isVideo)
+                                },
+                                onLongClick = {
+                                    if (isSelectionMode) onLongPress()
+                                    else (onLongClickCallMessage ?: onLongPress).invoke()
                                 }
-                                Spacer(modifier = Modifier.width(10.dp))
-                                Column {
-                                    Text(
-                                        text = callTitle,
-                                        color = colors.textPrimary,
-                                        fontWeight = FontWeight.SemiBold,
-                                        fontSize = WuppTextSize.BodyLarge
-                                    )
-                                    Text(
-                                        text = callSubtitle,
-                                        color = colors.textSecondary,
-                                        fontSize = WuppTextSize.BodySmall
-                                    )
-                                }
-                            }
+                            )
                             Spacer(modifier = Modifier.height(3.dp))
                             Row(modifier = Modifier.align(Alignment.End).padding(horizontal = 2.dp)) {
                                 MessageMetaCluster(

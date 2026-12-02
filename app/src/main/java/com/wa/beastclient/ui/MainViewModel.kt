@@ -947,6 +947,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         StealthMatrixManager.updateConfig { it.copy(bubbleTails = enabled) }
     }
 
+    fun setBubbleStyle(style: com.wa.beastclient.ui.theme.WuppBubbleStyle) {
+        StealthMatrixManager.updateConfig { it.copy(bubbleStyle = style) }
+    }
+
+    fun setTickStyle(style: com.wa.beastclient.ui.theme.WuppTickStyle) {
+        StealthMatrixManager.updateConfig { it.copy(tickStyle = style) }
+    }
+
+    fun setIconPack(pack: com.wa.beastclient.ui.icons.WuppIconPack) {
+        StealthMatrixManager.updateConfig { it.copy(iconPack = pack) }
+    }
+
     fun setCustomBubbleColors(outgoingArgb: Long, incomingArgb: Long) {
         StealthMatrixManager.updateConfig {
             it.copy(

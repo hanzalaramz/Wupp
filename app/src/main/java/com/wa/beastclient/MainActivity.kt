@@ -398,6 +398,9 @@ open class MainActivity : FragmentActivity() {
                 use24HourFormat = StealthMatrixManager.is24HourEnabled(this, stealth.clockFormat),
                 chatFontScale = stealth.chatFontScale,
                 classicUi = stealth.classicFlatLook,
+                iconPack = stealth.iconPack,
+                tickStyle = stealth.tickStyle,
+                bubbleStyle = stealth.bubbleStyle,
                 assetManager = assets
             ) {
                 @OptIn(ExperimentalMaterial3ExpressiveApi::class)

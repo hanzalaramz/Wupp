@@ -80,3 +80,52 @@ val ClusterInnerShape = RoundedCornerShape(WuppRadius.Large)
 
 fun whatsAppClusterInnerShape(cornerRadiusDp: Int): RoundedCornerShape =
     RoundedCornerShape(cornerRadiusDp.coerceIn(4, 24).dp)
+
+/**
+ * Bubble outline for the chosen [WuppBubbleStyle]. [isFromMe] decides which side is the
+ * sender's; first/last tell where the bubble sits in a run of messages from one person.
+ */
+fun styledBubbleShape(
+    style: com.wa.beastclient.ui.theme.WuppBubbleStyle,
+    isFromMe: Boolean,
+    showTail: Boolean,
+    isFirstInCluster: Boolean,
+    isLastInCluster: Boolean,
+    cornerRadiusDp: Int
+): Shape {
+    val r = cornerRadiusDp.coerceIn(4, 24).dp
+    return when (style) {
+        com.wa.beastclient.ui.theme.WuppBubbleStyle.AUTO,
+        com.wa.beastclient.ui.theme.WuppBubbleStyle.CLASSIC ->
+            if (showTail) TailBubbleShape(isFromMe, true, cornerRadiusDp) else whatsAppClusterInnerShape(cornerRadiusDp)
+
+        com.wa.beastclient.ui.theme.WuppBubbleStyle.ROUND -> RoundedCornerShape(maxOf(r, 20.dp))
+
+        com.wa.beastclient.ui.theme.WuppBubbleStyle.STACK -> {
+            // Joined corners on the sender's side, so a run of messages reads as one block.
+            val big = maxOf(r, 18.dp)
+            val joined = 5.dp
+            val senderTop = if (isFirstInCluster) big else joined
+            val senderBottom = if (isLastInCluster) big else joined
+            if (isFromMe) {
+                RoundedCornerShape(topStart = big, topEnd = senderTop, bottomEnd = senderBottom, bottomStart = big)
+            } else {
+                RoundedCornerShape(topStart = senderTop, topEnd = big, bottomEnd = big, bottomStart = senderBottom)
+            }
+        }
+
+        com.wa.beastclient.ui.theme.WuppBubbleStyle.LEAF -> {
+            val big = maxOf(r, 18.dp)
+            val small = 4.dp
+            if (isFromMe) {
+                RoundedCornerShape(topStart = big, topEnd = small, bottomEnd = big, bottomStart = small)
+            } else {
+                RoundedCornerShape(topStart = small, topEnd = big, bottomEnd = small, bottomStart = big)
+            }
+        }
+
+        com.wa.beastclient.ui.theme.WuppBubbleStyle.SQUARE -> RoundedCornerShape(3.dp)
+
+        com.wa.beastclient.ui.theme.WuppBubbleStyle.OUTLINE -> RoundedCornerShape(r)
+    }
+}

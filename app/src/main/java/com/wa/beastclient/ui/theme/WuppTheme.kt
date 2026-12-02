@@ -50,11 +50,9 @@ enum class WuppThemeMode(
     SAKURA("sakura", R.string.wupp_theme_mode_sakura_label, R.string.wupp_theme_mode_sakura_tagline),
     NOIR_GOLD("noir_gold", R.string.wupp_theme_mode_noir_gold_label, R.string.wupp_theme_mode_noir_gold_tagline),
     PAPER_INK("paper_ink", R.string.wupp_theme_mode_paper_ink_label, R.string.wupp_theme_mode_paper_ink_tagline),
-    MATCHA("matcha", R.string.wupp_theme_mode_matcha_label, R.string.wupp_theme_mode_matcha_tagline),
     GLACIER("glacier", R.string.wupp_theme_mode_glacier_label, R.string.wupp_theme_mode_glacier_tagline),
     IOS("ios", R.string.wupp_theme_mode_ios_label, R.string.wupp_theme_mode_ios_tagline),
     EMBER("ember", R.string.wupp_theme_mode_ember_label, R.string.wupp_theme_mode_ember_tagline),
-    DEEP_SEA("deep_sea", R.string.wupp_theme_mode_deep_sea_label, R.string.wupp_theme_mode_deep_sea_tagline),
     LAVENDER("lavender", R.string.wupp_theme_mode_lavender_label, R.string.wupp_theme_mode_lavender_tagline);
 
     val label: String get() = appString(labelRes)
@@ -63,6 +61,11 @@ enum class WuppThemeMode(
 
     companion object {
         fun fromStorageKey(key: String?, legacyDarkFallback: Boolean): WuppThemeMode {
+            // Matcha and Deep Sea were near copies of Paper & Ink and Glacier, so they were folded in.
+            when (key?.lowercase()) {
+                "matcha" -> return PAPER_INK
+                "deep_sea" -> return GLACIER
+            }
             entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) }?.let { return it }
             return if (legacyDarkFallback) AMOLED else LIGHT
         }
@@ -427,30 +430,6 @@ val WaPaperInkColors = WaColors(
     doodleTintAlpha = 0.14f
 )
 
-val WaMatchaColors = WaColors(
-    themeMode = WuppThemeMode.MATCHA,
-    isDark = false,
-    chatCanvas = Color(0xFFEAF2EA),
-    appSurface = Color(0xFFF6FAF6),
-    elevatedBar = Color(0xFFE1ECE1),
-    outgoingBubble = Color(0xFFCDE7CC),
-    incomingBubble = Color(0xFFFFFFFF),
-    accentGreen = Color(0xFF2E7D32),
-    brightGreen = Color(0xFF43A047),
-    blueTick = Color(0xFF0288D1),
-    textPrimary = Color(0xFF112313),
-    textSecondary = Color(0xFF556E57),
-    pillActiveBg = Color(0xFFD2E9D1),
-    pillActiveText = Color(0xFF1B5E20),
-    pillInactiveBg = Color(0xFFE0ECE0),
-    antiDeleteRed = Color(0xFFD32F2F),
-    warningAmber = Color(0xFFEF6C00),
-    quotedBg = Color(0x141B5E20),
-    divider = Color(0xFFD0DFD0),
-    mediaScrim = Color(0x66000000),
-    doodleColor = Color(0xFF4D724F),
-    doodleTintAlpha = 0.14f
-)
 
 val WaGlacierColors = WaColors(
     themeMode = WuppThemeMode.GLACIER,
@@ -527,30 +506,6 @@ val WaEmberColors = WaColors(
     doodleTintAlpha = 0.06f
 )
 
-val WaDeepSeaColors = WaColors(
-    themeMode = WuppThemeMode.DEEP_SEA,
-    isDark = true,
-    chatCanvas = Color(0xFF06121A),
-    appSurface = Color(0xFF07141C),
-    elevatedBar = Color(0xFF0E2430),
-    outgoingBubble = Color(0xFF114A52),
-    incomingBubble = Color(0xFF112530),
-    accentGreen = Color(0xFF12A5B8),
-    brightGreen = Color(0xFF2BD4E0),
-    blueTick = Color(0xFF6FD6FF),
-    textPrimary = Color(0xFFEAF6FA),
-    textSecondary = Color(0xFF8CA7B3),
-    pillActiveBg = Color(0xFF0B3540),
-    pillActiveText = Color(0xFF2BD4E0),
-    pillInactiveBg = Color(0xFF11232E),
-    antiDeleteRed = Color(0xFFFF6B8B),
-    warningAmber = Color(0xFFFFC86B),
-    quotedBg = Color(0x38000000),
-    divider = Color(0xFF14303C),
-    mediaScrim = Color(0x73050B11),
-    doodleColor = Color(0xFF8FD4E6),
-    doodleTintAlpha = 0.07f
-)
 
 val WaLavenderColors = WaColors(
     themeMode = WuppThemeMode.LAVENDER,
@@ -594,11 +549,9 @@ fun colorsForTheme(
         WuppThemeMode.SAKURA -> WaSakuraColors
         WuppThemeMode.NOIR_GOLD -> WaNoirGoldColors
         WuppThemeMode.PAPER_INK -> WaPaperInkColors
-        WuppThemeMode.MATCHA -> WaMatchaColors
         WuppThemeMode.GLACIER -> WaGlacierColors
         WuppThemeMode.IOS -> WaiOSColors
         WuppThemeMode.EMBER -> WaEmberColors
-        WuppThemeMode.DEEP_SEA -> WaDeepSeaColors
         WuppThemeMode.LAVENDER -> WaLavenderColors
     }
     var resolved = when {
@@ -683,6 +636,9 @@ fun WuppTheme(
     use24HourFormat: Boolean = false,
     chatFontScale: Float = 1.0f,
     classicUi: Boolean = false,
+    iconPack: com.wa.beastclient.ui.icons.WuppIconPack = com.wa.beastclient.ui.icons.WuppIconPack.AUTO,
+    tickStyle: WuppTickStyle = WuppTickStyle.AUTO,
+    bubbleStyle: WuppBubbleStyle = WuppBubbleStyle.AUTO,
     assetManager: AssetManager,
     content: @Composable () -> Unit
 ) {
@@ -699,6 +655,7 @@ fun WuppTheme(
         customIncomingBubbleArgb = customIncomingBubbleArgb,
         dynamicScheme = dynamicScheme
     )
+    val look = resolveThemeLook(themeMode, iconPack, tickStyle, bubbleStyle)
     val view = LocalView.current
     if (!view.isInEditMode) {
         SideEffect {
@@ -816,7 +773,10 @@ fun WuppTheme(
         LocalWuppUse24Hour provides use24HourFormat,
         LocalWuppChatFontScale provides chatFontScale.coerceIn(0.85f, 1.25f),
         LocalWuppClassicUi provides classicUi,
-        LocalWuppBubbleRadiusDp provides bubbleCornerRadiusDp.coerceIn(4, 24)
+        LocalWuppBubbleRadiusDp provides bubbleCornerRadiusDp.coerceIn(4, 24),
+        com.wa.beastclient.ui.icons.LocalWuppIconPack provides look.iconPack,
+        LocalWuppTickStyle provides look.tickStyle,
+        LocalWuppBubbleStyle provides look.bubbleStyle
     ) {
         MaterialExpressiveTheme(
             colorScheme = m3Scheme,

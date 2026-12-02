@@ -16,7 +16,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.PushPin
-import androidx.compose.material3.Icon
+import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -367,6 +367,20 @@ fun DeliveryTickIcon(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
+    val tickStyle = com.wa.beastclient.ui.theme.LocalWuppTickStyle.current
+    if (tickStyle != com.wa.beastclient.ui.theme.WuppTickStyle.CLASSIC &&
+        tickStyle != com.wa.beastclient.ui.theme.WuppTickStyle.AUTO
+    ) {
+        val level = receiptLevelOf(status)
+        ReceiptGlyph(
+            level = level,
+            style = tickStyle,
+            tint = if (level == ReceiptLevel.READ) colors.blueTick else mutedColor,
+            description = status,
+            modifier = modifier
+        )
+        return
+    }
     val (resId, tint) = when (status.uppercase()) {
         "READ", "PLAYED" -> R.drawable.ic_msg_delivered to colors.blueTick
         "DELIVERED" -> R.drawable.ic_msg_delivered to mutedColor

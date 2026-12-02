@@ -1220,16 +1220,12 @@
     <string name="wupp_theme_mode_noir_gold_tagline">Obsidyen siyahı ve sıcak 24 ayar altın</string>
     <string name="wupp_theme_mode_paper_ink_label">Kağıt ve Mürekkep</string>
     <string name="wupp_theme_mode_paper_ink_tagline">Sıcak editoryal krem ve orman yeşili</string>
-    <string name="wupp_theme_mode_matcha_label">Matcha</string>
-    <string name="wupp_theme_mode_matcha_tagline">Botanik adaçayı yeşili gün ışığı</string>
     <string name="wupp_theme_mode_glacier_label">Buzul</string>
     <string name="wupp_theme_mode_glacier_tagline">Kırağı arduvaz ve buz camgöbeği</string>
     <string name="wupp_theme_mode_ios_label">iOS stili</string>
     <string name="wupp_theme_mode_ios_tagline">Apple iOS mavisi vurgular ve temiz açık düzen</string>
     <string name="wupp_theme_mode_ember_label">Kızıl Kor</string>
     <string name="wupp_theme_mode_ember_tagline">Sıcak kömür ve parlayan kor turuncusu</string>
-    <string name="wupp_theme_mode_deep_sea_label">Derin Deniz</string>
-    <string name="wupp_theme_mode_deep_sea_tagline">Gece camgöbeği derinlikleri ve parlak su mavisi</string>
     <string name="wupp_theme_mode_lavender_label">Lavanta</string>
     <string name="wupp_theme_mode_lavender_tagline">Yumuşak gün ışığı leylağı ve kraliyet moru</string>
     <string name="wupp_font_style_robo_clean_label">Sade Sans</string>

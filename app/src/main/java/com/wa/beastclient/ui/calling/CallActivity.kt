@@ -84,7 +84,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.Icon
+import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
@@ -305,6 +305,9 @@ class CallActivity : ComponentActivity() {
                 use24HourFormat = StealthMatrixManager.is24HourEnabled(this, stealth.clockFormat),
                 chatFontScale = stealth.chatFontScale,
                 classicUi = stealth.classicFlatLook,
+                iconPack = stealth.iconPack,
+                tickStyle = stealth.tickStyle,
+                bubbleStyle = stealth.bubbleStyle,
                 assetManager = assets
             ) {
                 CallScreenContent(

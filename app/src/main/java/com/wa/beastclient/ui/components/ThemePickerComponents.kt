@@ -34,14 +34,12 @@ import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.DarkMode
 import androidx.compose.material.icons.rounded.Description
-import androidx.compose.material.icons.rounded.Eco
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.LightMode
 import androidx.compose.material.icons.rounded.LocalFlorist
 import androidx.compose.material.icons.rounded.NightlightRound
 import androidx.compose.material.icons.rounded.PhoneIphone
 import androidx.compose.material.icons.rounded.LocalFireDepartment
-import androidx.compose.material.icons.rounded.Water
 import androidx.compose.material.icons.rounded.Spa
 import androidx.compose.material.icons.rounded.RestartAlt
 import androidx.compose.material.icons.rounded.TextFields
@@ -52,7 +50,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
+import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
@@ -86,6 +84,7 @@ import com.wa.beastclient.ui.theme.WuppAccentColor
 import com.wa.beastclient.ui.theme.WuppFontStyle
 import com.wa.beastclient.ui.theme.WuppThemeMode
 import com.wa.beastclient.ui.theme.colorsForTheme
+import com.wa.beastclient.ui.theme.look
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.resolvePlatformDynamicColorScheme
 import com.wa.beastclient.ui.theme.WuppTextSize
@@ -116,7 +115,8 @@ fun ThemeSelectorGrid(
     selectedFontStyle: WuppFontStyle = WuppFontStyle.ROBO_CLEAN,
     hasImportedFont: Boolean = false,
     onSelectFontStyle: ((WuppFontStyle) -> Unit)? = null,
-    onImportCustomFontUri: ((Uri) -> Unit)? = null
+    onImportCustomFontUri: ((Uri) -> Unit)? = null,
+    extraContent: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
     val fontPickerLauncher = rememberLauncherForActivityResult(
@@ -152,17 +152,24 @@ fun ThemeSelectorGrid(
                 horizontalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 rowModes.forEach { mode ->
-                    ThemePreviewCard(
-                        mode = mode,
-                        selected = mode == selectedTheme,
-                        pureBlackOled = pureBlackOled,
-                        dynamicMaterialYou = dynamicMaterialYou,
-                        onClick = { onSelectTheme(mode) },
-                        modifier = Modifier.weight(1f)
-                    )
+                    // Each card shows its theme's own icon pack, so the look is visible before picking.
+                    androidx.compose.runtime.CompositionLocalProvider(
+                        com.wa.beastclient.ui.icons.LocalWuppIconPack provides mode.look().iconPack
+                    ) {
+                        ThemePreviewCard(
+                            mode = mode,
+                            selected = mode == selectedTheme,
+                            pureBlackOled = pureBlackOled,
+                            dynamicMaterialYou = dynamicMaterialYou,
+                            onClick = { onSelectTheme(mode) },
+                            modifier = Modifier.weight(1f)
+                        )
+                    }
                 }
             }
         }
+
+        extraContent?.invoke()
 
         if (onToggleDynamicMaterialYou != null) {
             val dynamicSupported = Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
@@ -501,7 +508,8 @@ fun ThemePickerDialog(
     selectedFontStyle: WuppFontStyle = WuppFontStyle.ROBO_CLEAN,
     hasImportedFont: Boolean = false,
     onSelectFontStyle: ((WuppFontStyle) -> Unit)? = null,
-    onImportCustomFontUri: ((Uri) -> Unit)? = null
+    onImportCustomFontUri: ((Uri) -> Unit)? = null,
+    extraContent: (@Composable () -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
     AlertDialog(
@@ -542,7 +550,8 @@ fun ThemePickerDialog(
                     selectedFontStyle = selectedFontStyle,
                     hasImportedFont = hasImportedFont,
                     onSelectFontStyle = onSelectFontStyle,
-                    onImportCustomFontUri = onImportCustomFontUri
+                    onImportCustomFontUri = onImportCustomFontUri,
+                    extraContent = extraContent
                 )
             }
         },
@@ -592,11 +601,9 @@ private fun ThemePreviewCard(
         WuppThemeMode.SAKURA -> Icons.Rounded.LocalFlorist
         WuppThemeMode.NOIR_GOLD -> Icons.Rounded.WorkspacePremium
         WuppThemeMode.PAPER_INK -> Icons.Rounded.Description
-        WuppThemeMode.MATCHA -> Icons.Rounded.Eco
         WuppThemeMode.GLACIER -> Icons.Rounded.AcUnit
         WuppThemeMode.IOS -> Icons.Rounded.PhoneIphone
         WuppThemeMode.EMBER -> Icons.Rounded.LocalFireDepartment
-        WuppThemeMode.DEEP_SEA -> Icons.Rounded.Water
         WuppThemeMode.LAVENDER -> Icons.Rounded.Spa
     }
 

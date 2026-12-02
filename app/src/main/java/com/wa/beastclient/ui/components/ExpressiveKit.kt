@@ -32,7 +32,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.Icon
+import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -68,10 +68,10 @@ enum class ExpressiveSegmentPosition {
 }
 
 fun expressiveSegmentShape(position: ExpressiveSegmentPosition): RoundedCornerShape = when (position) {
-    ExpressiveSegmentPosition.SINGLE -> RoundedCornerShape(WuppRadius.XLarge)
+    ExpressiveSegmentPosition.SINGLE -> RoundedCornerShape(WuppRadius.Large)
     ExpressiveSegmentPosition.TOP -> RoundedCornerShape(
-        topStart = 18.dp,
-        topEnd = 18.dp,
+        topStart = WuppRadius.Large,
+        topEnd = WuppRadius.Large,
         bottomStart = 0.dp,
         bottomEnd = 0.dp
     )
@@ -79,8 +79,8 @@ fun expressiveSegmentShape(position: ExpressiveSegmentPosition): RoundedCornerSh
     ExpressiveSegmentPosition.BOTTOM -> RoundedCornerShape(
         topStart = 0.dp,
         topEnd = 0.dp,
-        bottomStart = 18.dp,
-        bottomEnd = 18.dp
+        bottomStart = WuppRadius.Large,
+        bottomEnd = WuppRadius.Large
     )
 }
 
@@ -111,12 +111,11 @@ fun ExpressiveSegmentedGroup(
     val colors = LocalWaColors.current
     Column(modifier = modifier.fillMaxWidth()) {
         Text(
-            text = title.uppercase(),
+            text = title,
             color = colors.textSecondary,
-            fontSize = WuppTextSize.Label,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 0.7.sp,
-            modifier = Modifier.padding(start = 14.dp, bottom = 7.dp)
+            fontSize = WuppTextSize.BodySmall,
+            fontWeight = FontWeight.Medium,
+            modifier = Modifier.padding(start = 16.dp, bottom = 6.dp)
         )
         Column(
             modifier = Modifier.fillMaxWidth(),
@@ -136,17 +135,6 @@ fun ExpressiveIconBadge(
     tintOverride: Color? = null
 ) {
     val colors = LocalWaColors.current
-    val badgeShape = RoundedCornerShape(WuppRadius.Small)
-
-    val bg by animateColorAsState(
-        targetValue = when {
-            tintOverride != null -> tintOverride.copy(alpha = if (colors.isDark) 0.22f else 0.14f)
-            active -> colors.accentGreen.copy(alpha = if (colors.isDark) 0.24f else 0.16f)
-            else -> colors.textSecondary.copy(alpha = if (colors.isDark) 0.14f else 0.10f)
-        },
-        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
-        label = "badge_bg"
-    )
     val iconTint by animateColorAsState(
         targetValue = when {
             tintOverride != null -> tintOverride
@@ -156,28 +144,16 @@ fun ExpressiveIconBadge(
         animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
         label = "badge_tint"
     )
-    val scale by animateFloatAsState(
-        targetValue = if (active) 1.03f else 1f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "badge_scale"
-    )
-
+    // A bare glyph reads lighter than a tinted tile on every row.
     Box(
-        modifier = modifier
-            .size(32.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
-            .clip(badgeShape)
-            .background(bg),
+        modifier = modifier.size(24.dp),
         contentAlignment = Alignment.Center
     ) {
         Icon(
             imageVector = icon,
             contentDescription = contentDescription,
             tint = iconTint,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(21.dp)
         )
     }
 }
@@ -203,7 +179,7 @@ fun ExpressiveSwitch(
         label = "pill_switch_track"
     )
     val thumbOffset by animateDpAsState(
-        targetValue = if (checked) 20.dp else 2.dp,
+        targetValue = if (checked) 18.dp else 2.dp,
         animationSpec = spring(dampingRatio = 0.72f, stiffness = 520f),
         label = "pill_switch_thumb"
     )
@@ -211,7 +187,7 @@ fun ExpressiveSwitch(
 
     Box(
         modifier = Modifier
-            .size(width = 48.dp, height = 28.dp)
+            .size(width = 40.dp, height = 24.dp)
             .clip(CircleShape)
             .background(trackColor)
             .clickable(
@@ -224,7 +200,7 @@ fun ExpressiveSwitch(
         Box(
             modifier = Modifier
                 .offset(x = thumbOffset)
-                .size(24.dp)
+                .size(20.dp)
                 .shadow(
                     elevation = 2.dp,
                     shape = CircleShape,
@@ -279,7 +255,7 @@ fun ExpressiveSegmentedContainer(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 58.dp)
+                        .padding(start = 54.dp)
                         .height(0.5.dp)
                         .background(
                             if (colors.isDark) Color.White.copy(alpha = 0.08f)
@@ -324,7 +300,7 @@ fun ExpressiveSegmentedSwitchRow(
                     indication = null,
                     onClick = { onCheckedChange(!checked) }
                 )
-                .padding(horizontal = 14.dp, vertical = if (subtitle.isBlank()) 11.dp else 13.dp),
+                .padding(horizontal = 16.dp, vertical = if (subtitle.isBlank()) 10.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ExpressiveIconBadge(
@@ -332,7 +308,7 @@ fun ExpressiveSegmentedSwitchRow(
                 contentDescription = null,
                 active = checked && enabled
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -342,7 +318,7 @@ fun ExpressiveSegmentedSwitchRow(
                         text = title,
                         color = colors.textPrimary,
                         fontSize = WuppTextSize.BodyLarge,
-                        fontWeight = FontWeight.SemiBold,
+                        fontWeight = FontWeight.Normal,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -365,12 +341,12 @@ fun ExpressiveSegmentedSwitchRow(
                     }
                 }
                 if (subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = subtitle,
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Label,
-                        lineHeight = 16.sp,
+                        lineHeight = 15.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -434,7 +410,7 @@ fun ExpressiveSegmentedActionRow(
                     indication = null,
                     onClick = onClick
                 )
-                .padding(horizontal = 14.dp, vertical = if (subtitle.isBlank()) 12.dp else 13.dp),
+                .padding(horizontal = 16.dp, vertical = if (subtitle.isBlank()) 10.dp else 9.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             ExpressiveIconBadge(
@@ -442,7 +418,7 @@ fun ExpressiveSegmentedActionRow(
                 contentDescription = null,
                 active = highlighted
             )
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -452,7 +428,7 @@ fun ExpressiveSegmentedActionRow(
                         text = title,
                         color = colors.textPrimary,
                         fontSize = WuppTextSize.BodyLarge,
-                        fontWeight = FontWeight.Medium,
+                        fontWeight = FontWeight.Normal,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
@@ -475,12 +451,12 @@ fun ExpressiveSegmentedActionRow(
                     }
                 }
                 if (subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(2.dp))
+                    Spacer(modifier = Modifier.height(1.dp))
                     Text(
                         text = subtitle,
                         color = colors.textSecondary,
                         fontSize = WuppTextSize.Label,
-                        lineHeight = 16.sp,
+                        lineHeight = 15.sp,
                         maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
@@ -533,7 +509,7 @@ fun ExpressiveSegmentedSliderRow(
                 .fillMaxWidth()
                 .clip(shape)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 14.dp, vertical = 12.dp)
+                .padding(horizontal = 16.dp, vertical = 10.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -544,13 +520,13 @@ fun ExpressiveSegmentedSliderRow(
                     contentDescription = title,
                     active = true
                 )
-                Spacer(modifier = Modifier.width(12.dp))
+                Spacer(modifier = Modifier.width(14.dp))
                 Column(modifier = Modifier.weight(1f)) {
                     Text(
                         text = title,
                         color = colors.textPrimary,
                         fontSize = WuppTextSize.BodyLarge,
-                        fontWeight = FontWeight.SemiBold
+                        fontWeight = FontWeight.Normal
                     )
                     Text(
                         text = valueLabel,
@@ -573,7 +549,7 @@ fun ExpressiveSegmentedSliderRow(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 54.dp)
+                    .padding(start = 38.dp)
             )
         }
     }

@@ -14,10 +14,13 @@ import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.settings.MapBackedPreferences
 import com.wa.beastclient.ui.theme.LocaleHelper
+import com.wa.beastclient.ui.icons.WuppIconPack
 import com.wa.beastclient.ui.theme.WuppAccentColor
+import com.wa.beastclient.ui.theme.WuppBubbleStyle
 import com.wa.beastclient.ui.theme.WuppClockFormat
 import com.wa.beastclient.ui.theme.WuppFontStyle
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import com.wa.beastclient.ui.theme.WuppTickStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -201,6 +204,9 @@ data class GlobalStealthConfig(
     val customFontPath: String = "",
     val bubbleCornerRadiusDp: Int = 15,
     val bubbleTails: Boolean = true,
+    val bubbleStyle: WuppBubbleStyle = WuppBubbleStyle.AUTO,
+    val tickStyle: WuppTickStyle = WuppTickStyle.AUTO,
+    val iconPack: WuppIconPack = WuppIconPack.AUTO,
     val customOutgoingBubbleArgb: Long = 0L,
     val customIncomingBubbleArgb: Long = 0L,
     val vaultLockEnabled: Boolean = false,
@@ -306,6 +312,9 @@ object StealthMatrixManager {
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_BUBBLE_CORNER_RADIUS_DP = "bubble_corner_radius_dp"
     private const val KEY_BUBBLE_TAILS = "bubble_tails"
+    private const val KEY_BUBBLE_STYLE = "bubble_style"
+    private const val KEY_TICK_STYLE = "tick_style"
+    private const val KEY_ICON_PACK = "icon_pack"
     private const val KEY_CUSTOM_OUTGOING_BUBBLE_ARGB = "custom_outgoing_bubble_argb"
     private const val KEY_CUSTOM_INCOMING_BUBBLE_ARGB = "custom_incoming_bubble_argb"
     private const val KEY_VAULT_LOCK_ENABLED = "vault_lock_enabled"
@@ -442,6 +451,9 @@ object StealthMatrixManager {
             customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: "",
             bubbleCornerRadiusDp = prefs.getInt(KEY_BUBBLE_CORNER_RADIUS_DP, 15).coerceIn(4, 24),
             bubbleTails = prefs.getBoolean(KEY_BUBBLE_TAILS, true),
+            bubbleStyle = WuppBubbleStyle.fromStorageKey(prefs.getString(KEY_BUBBLE_STYLE, null)),
+            tickStyle = WuppTickStyle.fromStorageKey(prefs.getString(KEY_TICK_STYLE, null)),
+            iconPack = WuppIconPack.fromStorageKey(prefs.getString(KEY_ICON_PACK, null)),
             customOutgoingBubbleArgb = prefs.getLong(KEY_CUSTOM_OUTGOING_BUBBLE_ARGB, 0L),
             customIncomingBubbleArgb = prefs.getLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, 0L),
             vaultLockEnabled = prefs.getBoolean(KEY_VAULT_LOCK_ENABLED, false),
@@ -529,6 +541,9 @@ object StealthMatrixManager {
                 .putString(KEY_CUSTOM_FONT_PATH, updated.customFontPath)
                 .putInt(KEY_BUBBLE_CORNER_RADIUS_DP, updated.bubbleCornerRadiusDp.coerceIn(4, 24))
                 .putBoolean(KEY_BUBBLE_TAILS, updated.bubbleTails)
+                .putString(KEY_BUBBLE_STYLE, updated.bubbleStyle.storageKey)
+                .putString(KEY_TICK_STYLE, updated.tickStyle.storageKey)
+                .putString(KEY_ICON_PACK, updated.iconPack.storageKey)
                 .putLong(KEY_CUSTOM_OUTGOING_BUBBLE_ARGB, updated.customOutgoingBubbleArgb)
                 .putLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, updated.customIncomingBubbleArgb)
                 .putBoolean(KEY_VAULT_LOCK_ENABLED, updated.vaultLockEnabled)

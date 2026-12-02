@@ -1574,16 +1574,12 @@
     <string name="wupp_theme_mode_noir_gold_tagline">Noir obsidienne et or chaud 24 carats</string>
     <string name="wupp_theme_mode_paper_ink_label">Papier et encre</string>
     <string name="wupp_theme_mode_paper_ink_tagline">Crème éditorial chaleureux et vert forêt</string>
-    <string name="wupp_theme_mode_matcha_label">Matcha</string>
-    <string name="wupp_theme_mode_matcha_tagline">Vert sauge botanique en journée</string>
     <string name="wupp_theme_mode_glacier_label">Glacier</string>
     <string name="wupp_theme_mode_glacier_tagline">Ardoise givrée et cyan glacé</string>
     <string name="wupp_theme_mode_ios_label">Style iOS</string>
     <string name="wupp_theme_mode_ios_tagline">Accents bleus façon iOS d’Apple et mise en page claire et épurée</string>
     <string name="wupp_theme_mode_ember_label">Braise pourpre</string>
     <string name="wupp_theme_mode_ember_tagline">Anthracite chaud et orange braise</string>
-    <string name="wupp_theme_mode_deep_sea_label">Grand bleu</string>
-    <string name="wupp_theme_mode_deep_sea_tagline">Profondeurs turquoise nuit et aqua lumineux</string>
     <string name="wupp_theme_mode_lavender_label">Lavande</string>
     <string name="wupp_theme_mode_lavender_tagline">Lilas doux en journée et violet royal</string>
     <string name="wupp_font_style_robo_clean_label">Sans épurée</string>

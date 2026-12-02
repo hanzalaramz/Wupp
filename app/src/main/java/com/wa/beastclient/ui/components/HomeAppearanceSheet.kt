@@ -43,7 +43,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
-import androidx.compose.material3.Icon
+import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedButton
@@ -309,7 +309,10 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
             // Mini Top Bar matching selected preset
             when (cfg.layoutPreset) {
-                HomeLayoutPreset.IOS_INSPIRED -> {
+                HomeLayoutPreset.IOS_INSPIRED,
+                HomeLayoutPreset.AIRY,
+                HomeLayoutPreset.CARDS,
+                HomeLayoutPreset.EDITORIAL -> {
                     Row(
                         modifier = Modifier.fillMaxWidth(),
                         horizontalArrangement = Arrangement.SpaceBetween,

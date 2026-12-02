@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Added six icon packs, including Thread and Pixel, two sets drawn just for Wupp.
+- Added six read receipt styles: Classic, Thread, Dots, Rings, Diamonds and Bars.
+- Added six bubble shapes: Classic, Round, Stack, Leaf, Square and Outline.
+- Added three new Home layouts: Airy, Cards and Editorial.
+- Each theme now brings its own icon pack, receipt style and bubble shape. Pick "Match theme" or choose your own.
+- Every Settings option now has its own icon, drawn in the style of your icon pack.
+- Redesigned the Calls tab with All, Missed and Favorites filters, day headers and repeat calls grouped into one row.
+- Redesigned call entries inside chats so you can tell at a glance what happened and tap to call back.
+
+### ⚡ Improvements
+- Settings rows are lighter and take less space.
+- Removed the Matcha and Deep Sea themes because they looked almost the same as Paper & Ink and Glacier. If you used one, Wupp switches you to the closest match.
+
 ## [0.4.4-pre.8] - 2026-12-01
 
 ### ✨ Features

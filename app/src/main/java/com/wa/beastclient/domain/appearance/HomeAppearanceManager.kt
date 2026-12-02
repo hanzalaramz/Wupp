@@ -15,7 +15,10 @@ import kotlinx.coroutines.flow.asStateFlow
 enum class HomeLayoutPreset(val key: String, @androidx.annotation.StringRes val labelRes: Int, @androidx.annotation.StringRes val subtitleRes: Int) {
     CLASSIC("classic", R.string.home_layout_preset_classic_label, R.string.home_layout_preset_classic_subtitle),
     IOS_INSPIRED("ios_inspired", R.string.home_layout_preset_ios_inspired_label, R.string.home_layout_preset_ios_inspired_subtitle),
-    COMPACT("compact", R.string.home_layout_preset_compact_label, R.string.home_layout_preset_compact_subtitle);
+    COMPACT("compact", R.string.home_layout_preset_compact_label, R.string.home_layout_preset_compact_subtitle),
+    AIRY("airy", R.string.home_layout_preset_airy_label, R.string.home_layout_preset_airy_subtitle),
+    CARDS("cards", R.string.home_layout_preset_cards_label, R.string.home_layout_preset_cards_subtitle),
+    EDITORIAL("editorial", R.string.home_layout_preset_editorial_label, R.string.home_layout_preset_editorial_subtitle);
 
     val subtitle: String get() = appString(subtitleRes)
 
@@ -223,6 +226,45 @@ fun presetDefaultsFor(layout: HomeLayoutPreset): HomeAppearanceConfig = when (la
         showNavLabels = false,
         newChatButtonStyle = HomeNewChatStyle.TOP_BAR_ONLY,
         reducedMotion = false
+    )
+
+    HomeLayoutPreset.AIRY -> HomeAppearanceConfig(
+        layoutPreset = HomeLayoutPreset.AIRY,
+        unreadBadgeStyle = HomeBadgeStyle.MINIMAL_DOT,
+        surfaceTone = HomeSurfaceTone.ADAPTIVE,
+        boldUnreadTitles = false,
+        rowDensity = HomeRowDensity.COZY,
+        avatarSizeDp = 40,
+        showRowDividers = false,
+        showFilterChips = false,
+        navBarStyle = HomeNavStyle.COMPACT_ICONS,
+        showNavLabels = false,
+        newChatButtonStyle = HomeNewChatStyle.FLOATING_CIRCLE
+    )
+
+    HomeLayoutPreset.CARDS -> HomeAppearanceConfig(
+        layoutPreset = HomeLayoutPreset.CARDS,
+        unreadBadgeStyle = HomeBadgeStyle.SOFT_TINT,
+        surfaceTone = HomeSurfaceTone.ELEVATED_CARDS,
+        rowDensity = HomeRowDensity.STANDARD,
+        avatarSizeDp = 46,
+        showRowDividers = false,
+        previewMaxLines = 2,
+        navBarStyle = HomeNavStyle.FLOATING_PILL,
+        newChatButtonStyle = HomeNewChatStyle.EXTENDED_PILL
+    )
+
+    HomeLayoutPreset.EDITORIAL -> HomeAppearanceConfig(
+        layoutPreset = HomeLayoutPreset.EDITORIAL,
+        unreadBadgeStyle = HomeBadgeStyle.SOLID_PILL,
+        surfaceTone = HomeSurfaceTone.ADAPTIVE,
+        titleScale = 1.1f,
+        rowDensity = HomeRowDensity.STANDARD,
+        showRowDividers = true,
+        previewMaxLines = 1,
+        navBarStyle = HomeNavStyle.DOCKED_BAR,
+        showNavLabels = true,
+        newChatButtonStyle = HomeNewChatStyle.TOP_BAR_ONLY
     )
 }
 

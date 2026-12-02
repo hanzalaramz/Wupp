@@ -1574,16 +1574,12 @@
     <string name="wupp_theme_mode_noir_gold_tagline">Negro obsidiana y oro cálido de 24 k</string>
     <string name="wupp_theme_mode_paper_ink_label">Papel y tinta</string>
     <string name="wupp_theme_mode_paper_ink_tagline">Crema editorial cálido y verde bosque</string>
-    <string name="wupp_theme_mode_matcha_label">Matcha</string>
-    <string name="wupp_theme_mode_matcha_tagline">Verde salvia botánico diurno</string>
     <string name="wupp_theme_mode_glacier_label">Glaciar</string>
     <string name="wupp_theme_mode_glacier_tagline">Pizarra helada y cian hielo</string>
     <string name="wupp_theme_mode_ios_label">Estilo iOS</string>
     <string name="wupp_theme_mode_ios_tagline">Acentos azules al estilo iOS de Apple y diseño claro y limpio</string>
     <string name="wupp_theme_mode_ember_label">Brasa carmesí</string>
     <string name="wupp_theme_mode_ember_tagline">Carbón cálido y naranja brasa</string>
-    <string name="wupp_theme_mode_deep_sea_label">Mar profundo</string>
-    <string name="wupp_theme_mode_deep_sea_tagline">Turquesa de medianoche y aguamarina brillante</string>
     <string name="wupp_theme_mode_lavender_label">Lavanda</string>
     <string name="wupp_theme_mode_lavender_tagline">Lila suave diurno y violeta real</string>
     <string name="wupp_font_style_robo_clean_label">Sans limpia</string>

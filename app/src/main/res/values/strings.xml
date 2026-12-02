@@ -1635,16 +1635,12 @@
     <string name="wupp_theme_mode_noir_gold_tagline">Obsidian black &amp; warm 24k gold</string>
     <string name="wupp_theme_mode_paper_ink_label">Paper &amp; Ink</string>
     <string name="wupp_theme_mode_paper_ink_tagline">Warm editorial cream &amp; forest</string>
-    <string name="wupp_theme_mode_matcha_label">Matcha</string>
-    <string name="wupp_theme_mode_matcha_tagline">Botanical sage green daylight</string>
     <string name="wupp_theme_mode_glacier_label">Glacier</string>
     <string name="wupp_theme_mode_glacier_tagline">Arctic frost slate &amp; ice cyan</string>
     <string name="wupp_theme_mode_ios_label">iOS Style</string>
     <string name="wupp_theme_mode_ios_tagline">Apple iOS blue accents &amp; clean light layout</string>
     <string name="wupp_theme_mode_ember_label">Crimson Ember</string>
     <string name="wupp_theme_mode_ember_tagline">Warm charcoal &amp; glowing ember orange</string>
-    <string name="wupp_theme_mode_deep_sea_label">Deep Sea</string>
-    <string name="wupp_theme_mode_deep_sea_tagline">Midnight teal depths &amp; bright aqua</string>
     <string name="wupp_theme_mode_lavender_label">Lavender</string>
     <string name="wupp_theme_mode_lavender_tagline">Soft daylight lilac &amp; royal violet</string>
     <string name="wupp_theme_mode_amoled_label" translatable="false">AMOLED</string>
@@ -1910,4 +1906,49 @@
     <string name="home_chats_hidden">%1$s chats hidden</string>
     <string name="home_follow_device_clock">Follow device (%1$s)</string>
     <string name="link_device_account_switch">%1$s · Switch (%2$s)</string>
+    <!-- Style picker: icon packs, receipt ticks, bubble shapes -->
+    <string name="style_auto_label">Match theme</string>
+    <string name="style_auto_tagline">Each theme brings its own</string>
+    <string name="style_studio_icons">Icon pack</string>
+    <string name="style_studio_ticks">Read receipts</string>
+    <string name="style_studio_bubbles">Bubble shape</string>
+    <string name="icon_pack_classic_label">Classic</string>
+    <string name="icon_pack_classic_tagline">Soft, filled and familiar</string>
+    <string name="icon_pack_thread_label">Thread</string>
+    <string name="icon_pack_thread_tagline">Hairline strokes drawn for Wupp</string>
+    <string name="icon_pack_pixel_label">Pixel</string>
+    <string name="icon_pack_pixel_tagline">Chunky 12-bit grid</string>
+    <string name="icon_pack_outline_label">Outline</string>
+    <string name="icon_pack_outline_tagline">Open shapes, light weight</string>
+    <string name="icon_pack_sharp_label">Sharp</string>
+    <string name="icon_pack_sharp_tagline">Square corners, crisp edges</string>
+    <string name="icon_pack_duotone_label">Duotone</string>
+    <string name="icon_pack_duotone_tagline">Two tones with a soft fill</string>
+    <string name="tick_style_classic">Classic</string>
+    <string name="tick_style_thread">Thread</string>
+    <string name="tick_style_dots">Dots</string>
+    <string name="tick_style_rings">Rings</string>
+    <string name="tick_style_diamonds">Diamonds</string>
+    <string name="tick_style_bars">Bars</string>
+    <string name="bubble_style_classic">Classic</string>
+    <string name="bubble_style_round">Round</string>
+    <string name="bubble_style_stack">Stack</string>
+    <string name="bubble_style_leaf">Leaf</string>
+    <string name="bubble_style_square">Square</string>
+    <string name="bubble_style_outline">Outline</string>
+    <string name="home_layout_preset_airy_label">Airy</string>
+    <string name="home_layout_preset_airy_subtitle">Light names, small avatars, room to breathe</string>
+    <string name="home_layout_preset_cards_label">Cards</string>
+    <string name="home_layout_preset_cards_subtitle">Every chat on its own card with a 2-line preview</string>
+    <string name="home_layout_preset_editorial_label">Editorial</string>
+    <string name="home_layout_preset_editorial_subtitle">No avatars, big serif names, a bar marks unread</string>
+    <!-- Call log -->
+    <string name="call_log_filter_all">All</string>
+    <string name="call_log_filter_missed">Missed</string>
+    <string name="call_log_filter_favorites">Favorites</string>
+    <string name="call_log_new_call">New call</string>
+    <string name="call_log_today">Today</string>
+    <string name="call_log_yesterday">Yesterday</string>
+    <string name="call_log_no_missed">No missed calls</string>
+    <string name="call_log_call_back">Call back</string>
 </resources>
