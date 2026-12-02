@@ -1,5 +1,15 @@
 # Changelog
 
+## [0.4.4-pre.14] - 2026-12-02
+
+### ⚡ Improvements
+- Upgraded the WhatsApp engine (`whatsapp-rust` `3aedaaaa`) for faster message encryption, lower upload memory use, and more reliable View Once (Android Companion) linking (#432).
+- Existing View Once sessions migrate automatically on startup so you stay linked without scanning again (#432).
+
+### 🛠️ Fixes
+- Fixed View Once (Android Companion) linking and reconnecting with the official mobile handshake and Android WhatsApp `2.26.48.5` profile to prevent 516 rejections (#432).
+- Fixed a rare hang when shutting down or switching accounts (#432).
+
 ## [0.4.4-pre.13] - 2026-12-02
 
 ### ✨ Features
