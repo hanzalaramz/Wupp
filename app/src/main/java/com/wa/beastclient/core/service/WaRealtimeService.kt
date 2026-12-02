@@ -40,6 +40,9 @@ import com.wa.beastclient.core.linkpreview.withLinkPreview
 import com.wa.beastclient.core.shortcuts.AppShortcutManager
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.ContactEntity
+import com.wa.beastclient.data.db.ContactUsernameEntity
+import com.wa.beastclient.data.db.PollEntity
+import com.wa.beastclient.data.db.PollVoteEntity
 import com.wa.beastclient.data.db.GroupReceiptEntity
 import com.wa.beastclient.data.db.MessageEditEntity
 import com.wa.beastclient.data.db.MessageEntity
@@ -1706,6 +1709,8 @@ class WaRealtimeService : Service() {
             "MESSAGE_REVOKE" -> handleMessageRevoke(json)
             "MESSAGE_EDIT" -> handleMessageEdit(json)
             "MESSAGE_REACTION" -> handleReaction(json)
+            "POLL_VOTE" -> handlePollVote(json)
+            "USERNAMES_UPDATE" -> handleUsernamesUpdate(json)
             "MESSAGE_PIN_IN_CHAT" -> handleMessagePinInChat(json)
             "VIEW_ONCE_STRIPPED" -> handleViewOnceStripped(json)
             "VIEW_ONCE_EXPIRED" -> handleViewOnceExpired(json)
@@ -1915,6 +1920,7 @@ class WaRealtimeService : Service() {
                     if (canonMsgChat != entity.chatJid) {
                         entity = entity.copy(chatJid = canonMsgChat)
                     }
+                    rememberPollDefinition(m, entity.chatJid)
                     val isGrpMsg = m.optBoolean("isGroup", entity.chatJid.endsWith("@g.us"))
                     val altS = stripJidDevice(m.optString("altSenderJid"))
                     if (isGrpMsg && DeviceContactFallbackResolver.isGroupJidLikeIdentifier(entity.senderJid, entity.chatJid)) {
@@ -2350,6 +2356,7 @@ class WaRealtimeService : Service() {
         if (canonicalChat != msg.chatJid) {
             msg = msg.copy(chatJid = canonicalChat)
         }
+        rememberPollDefinition(json, msg.chatJid)
         val isGrp = json.optBoolean("isGroup", msg.chatJid.endsWith("@g.us"))
         val altSender = stripJidDevice(json.optString("altSenderJid"))
         if (isGrp && DeviceContactFallbackResolver.isGroupJidLikeIdentifier(msg.senderJid, msg.chatJid)) {
@@ -2579,6 +2586,7 @@ class WaRealtimeService : Service() {
                 "PTT", "AUDIO" -> appString(R.string.wa_realtime_view_once_voice_message)
                 else -> appString(R.string.wa_realtime_view_once_photo)
             }
+            msg.msgType == "POLL" -> "📊 " + msg.body.ifBlank { appString(R.string.poll_label) }
             msg.body.isNotBlank() -> msg.body
             msg.msgType == "IMAGE" -> appString(R.string.chat_photo)
             msg.msgType == "VIDEO" -> "Video"
@@ -2764,6 +2772,73 @@ class WaRealtimeService : Service() {
                 keepHistory = chatJid.isBlank() || StealthMatrixManager.config.value.keepsHistoryFor(chatJid)
             )
         }
+    }
+
+    /** Saves a poll's options when a poll message arrives (#443). */
+    private suspend fun rememberPollDefinition(json: JSONObject, chatJid: String) {
+        if (json.optString("msgType") != "POLL") return
+        val options = json.optJSONArray("pollOptions") ?: return
+        val id = json.optString("id").ifBlank { return }
+        val names = (0 until options.length()).mapNotNull { options.optString(it).takeIf(String::isNotBlank) }
+        if (names.isEmpty()) return
+        dao.upsertPoll(
+            PollEntity(
+                messageId = id,
+                chatJid = chatJid,
+                optionsJson = JSONArray(names).toString(),
+                selectableCount = json.optInt("pollSelectable", 1).coerceIn(1, names.size)
+            )
+        )
+    }
+
+    /** One person's latest choice on a poll (#443). An empty list means they took their vote back. */
+    private suspend fun handlePollVote(json: JSONObject) {
+        val pollId = json.optString("pollId").ifBlank { return }
+        val rawVoter = stripJidDevice(json.optString("voterJid"))
+        val altVoter = stripJidDevice(json.optString("voterAltJid"))
+        val status = _bridgeStatus.value
+        val isFromMe = json.optBoolean("isFromMe", false) ||
+            json.optString("voter") == PollVoteEntity.ME ||
+            ParticipantDisplayResolver.isSelfParticipant(
+                rawJid = rawVoter,
+                altJid = altVoter,
+                ownJid = status.ownJid,
+                ownLid = status.ownLid,
+                lidToPn = persistedLidToPn
+            )
+        val voterJid = if (isFromMe) status.ownJid else canonicalizeAndMergeAlias(rawVoter, altVoter).ifBlank { rawVoter }
+        val key = if (isFromMe) PollVoteEntity.ME else voterJid.ifBlank { json.optString("voter") }
+        if (key.isBlank()) return
+        val picked = json.optJSONArray("options") ?: JSONArray()
+        dao.applyPollVote(
+            PollVoteEntity(
+                pollId = pollId,
+                voter = key,
+                voterJid = voterJid,
+                optionsJson = picked.toString(),
+                updatedAt = json.optLong("timestamp", System.currentTimeMillis())
+            )
+        )
+    }
+
+    /** Contacts' WhatsApp @usernames (#98). A blank username means it was removed. */
+    private suspend fun handleUsernamesUpdate(json: JSONObject) {
+        val users = json.optJSONArray("users") ?: return
+        val now = System.currentTimeMillis()
+        val upserts = ArrayList<ContactUsernameEntity>()
+        val removals = ArrayList<String>()
+        for (i in 0 until users.length()) {
+            val u = users.optJSONObject(i) ?: continue
+            val ids = listOf(u.optString("jid"), u.optString("altJid"))
+                .map { stripJidDevice(it) }
+                .filter { it.isNotBlank() }
+                .distinct()
+            val username = u.optString("username").trim().removePrefix("@")
+            if (username.isBlank()) removals += ids
+            else ids.forEach { upserts += ContactUsernameEntity(it, username, now) }
+        }
+        if (removals.isNotEmpty()) dao.deleteContactUsernames(removals)
+        if (upserts.isNotEmpty()) dao.upsertContactUsernames(upserts)
     }
 
     private suspend fun handleReaction(json: JSONObject) {
@@ -6209,6 +6284,98 @@ class WaRealtimeService : Service() {
             }
         }
 
+        /** Sends a poll (#443). [options] must hold 2 to 12 different, non-blank names. */
+        suspend fun sendPoll(
+            context: Context,
+            chatJid: String,
+            question: String,
+            options: List<String>,
+            multipleAnswers: Boolean
+        ): Result<MessageEntity> = withContext(Dispatchers.IO) {
+            runCatching {
+                ensureOnlineForOutbound()
+                val cleanOptions = options.map { it.trim() }.filter { it.isNotEmpty() }.distinct()
+                require(question.isNotBlank() && cleanOptions.size in 2..12) { "Invalid poll" }
+                val dao = WaUiDatabase.getInstance(context).waDao()
+                val effectiveChatJid = resolveCanonicalOutboundChatJid(context, dao, chatJid)
+                val aliases = findKnownAliasesFor(context, effectiveChatJid)
+                if (!StealthMatrixManager.canInitiateOutboundMessage(
+                        dao = dao,
+                        chatJid = effectiveChatJid,
+                        ownJid = _bridgeStatus.value.ownJid,
+                        context = context,
+                        aliasJids = aliases
+                    )
+                ) {
+                    error("ERROR_463_GUARD: First message to unsaved contact blocked to protect companion Error 463 ban. Confirm cold-start send first.")
+                }
+                if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_replying))
+                }
+                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
+                val optionsJson = JSONArray(cleanOptions).toString()
+                val stanzaId = Whatsbridge.sendPoll(effectiveChatJid, question.trim(), optionsJson, multipleAnswers)
+                if (stanzaId.isBlank()) error("send poll failed")
+                val selectable = if (multipleAnswers) cleanOptions.size else 1
+                dao.upsertPoll(PollEntity(stanzaId, effectiveChatJid, optionsJson, selectable))
+                val entity = MessageEntity(
+                    id = stanzaId,
+                    chatJid = effectiveChatJid,
+                    senderJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" },
+                    senderName = "You",
+                    isFromMe = true,
+                    timestamp = System.currentTimeMillis(),
+                    body = question.trim(),
+                    msgType = "POLL",
+                    deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT"
+                )
+                dao.upsertIncomingMessageAndRefreshChat(
+                    message = entity,
+                    chatNameHint = "",
+                    isGroup = effectiveChatJid.endsWith("@g.us"),
+                    incrementUnread = false
+                )
+                SoundPoolManager.playSend()
+                entity
+            }
+        }
+
+        /**
+         * Votes on a poll (#443), or takes the vote back when [options] is empty. The new choice
+         * shows right away; the bridge also reports it back as a normal vote event.
+         */
+        suspend fun votePoll(context: Context, pollId: String, options: List<String>): Result<Unit> =
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    ensureOnlineForOutbound()
+                    if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                        error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_replying))
+                    }
+                    Whatsbridge.votePoll(pollId, JSONArray(options).toString())
+                    WaUiDatabase.getInstance(context).waDao().applyPollVote(
+                        PollVoteEntity(
+                            pollId = pollId,
+                            voter = PollVoteEntity.ME,
+                            voterJid = _bridgeStatus.value.ownJid,
+                            optionsJson = JSONArray(options).toString(),
+                            updatedAt = System.currentTimeMillis()
+                        )
+                    )
+                    Unit
+                }
+            }
+
+        /** Looks someone up by WhatsApp @username (#98). See [Whatsbridge.findByUsername]. */
+        suspend fun findByUsername(username: String, key: String): Result<JSONObject> = withContext(Dispatchers.IO) {
+            runCatching {
+                ensureOnlineForOutbound()
+                if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_replying))
+                }
+                JSONObject(Whatsbridge.findByUsername(username, key))
+            }
+        }
+
         suspend fun sendContactMessage(
             context: Context,
             chatJid: String,
@@ -7078,6 +7245,31 @@ class WaRealtimeService : Service() {
                     deleteMessagePermanentlyInternal(appCtx, dao, id)
                 }
             }
+        }
+
+        /**
+         * "Clear history when I close Wupp" (#272). Removes deleted messages, old edit versions,
+         * and disappearing messages kept past their timer, but only ones logged at or before
+         * [cutoffMs] (when Wupp was last closed). Anything logged while Wupp was closed stays for
+         * the next visit. Runs on this phone only.
+         */
+        suspend fun clearHistoryLoggedBefore(context: Context, cutoffMs: Long): Int = withContext(Dispatchers.IO) {
+            if (cutoffMs <= 0L) return@withContext 0
+            val appCtx = context.applicationContext
+            val dao = WaUiDatabase.getInstance(appCtx).waDao()
+            var removed = 0
+            dao.getSenderDeletedMessageIdsBefore(cutoffMs).forEach { id ->
+                deleteMessagePermanentlyInternal(appCtx, dao, id)
+                removed++
+            }
+            dao.deleteMessageEditsBefore(cutoffMs)
+            removed += dao.clearEditedFlagsBefore(cutoffMs)
+            dao.getExpiredEphemeralMessageIds(cutoffMs).forEach { id ->
+                deleteMessagePermanentlyInternal(appCtx, dao, id)
+                removed++
+            }
+            dao.refreshChatHistoryFlags()
+            removed
         }
 
         suspend fun toggleChannelMute(context: Context, chatJid: String, muted: Boolean): Result<Unit> =

@@ -436,6 +436,7 @@ object WuppGlyphs {
     )
     val AttachContact = glyph("AttachContact", c(11f, 9f, 3.2f), "M4.5 20a6.5 6.5 0 0 1 13 0", "M18.5 5.5h4", "M20.5 3.5v4")
     val AttachAudio = glyph("AttachAudio", "M9 18V6l10-2v12", c(6.5f, 18f, 2.5f), c(16.5f, 16f, 2.5f))
+    val AttachPoll = glyph("AttachPoll", "M6 19.5v-8", "M12 19.5v-14", "M18 19.5v-5", "M3.5 20.5h17")
     val AttachLocation = glyph(
         "AttachLocation", "M12 13.5s-4.5-3.9-4.5-7.5a4.5 4.5 0 0 1 9 0c0 3.6-4.5 7.5-4.5 7.5z", c(12f, 6f, 1.5f),
         "M7 14.5L3.5 16v4.5l5-2l7 2l5-2V14l-3.5 1"

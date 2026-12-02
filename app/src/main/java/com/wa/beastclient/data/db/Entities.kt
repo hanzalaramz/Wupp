@@ -336,6 +336,61 @@ data class GroupReceiptEntity(
     val timestamp: Long
 )
 
+/** The options of a poll message (#443). The question is the message body. */
+@Entity(tableName = "polls")
+data class PollEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "message_id")
+    val messageId: String,
+    @ColumnInfo(name = "chat_jid")
+    val chatJid: String,
+    /** JSON array of option names, in the order the creator wrote them. */
+    @ColumnInfo(name = "options_json")
+    val optionsJson: String,
+    /** 1 = one answer; more = several answers allowed. */
+    @ColumnInfo(name = "selectable_count")
+    val selectableCount: Int = 1
+)
+
+/**
+ * One row per (poll, voter): the options that voter picked last. `voter` is
+ * [PollVoteEntity.ME] for this account. An empty option list means they took their vote back.
+ */
+@Entity(
+    tableName = "poll_votes",
+    primaryKeys = ["poll_id", "voter"],
+    indices = [Index(value = ["poll_id"])]
+)
+data class PollVoteEntity(
+    @ColumnInfo(name = "poll_id")
+    val pollId: String,
+    @ColumnInfo(name = "voter")
+    val voter: String,
+    /** The voter's id as WhatsApp sent it, used to show their name. */
+    @ColumnInfo(name = "voter_jid")
+    val voterJid: String,
+    @ColumnInfo(name = "options_json")
+    val optionsJson: String,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long
+) {
+    companion object {
+        const val ME = "me"
+    }
+}
+
+/** A contact's WhatsApp @username (#98), learned from the normal contact sync. */
+@Entity(tableName = "contact_usernames")
+data class ContactUsernameEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "jid")
+    val jid: String,
+    @ColumnInfo(name = "username")
+    val username: String,
+    @ColumnInfo(name = "updated_at")
+    val updatedAt: Long
+)
+
 @Entity(tableName = "contacts")
 data class ContactEntity(
     @PrimaryKey

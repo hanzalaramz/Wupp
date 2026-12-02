@@ -604,6 +604,8 @@ async fn sync_inner(
             .collect();
         if !contact_jids.is_empty() {
             let mut contact_batch = Vec::new();
+            // Usernames (#98) come back on the same user-info answer, so they cost no extra request.
+            let mut username_batch = Vec::new();
             for (idx, chunk) in contact_jids.chunks(50).enumerate() {
                 if runtime.is_rate_limited() || !runtime.is_session_authenticated(session_gen) {
                     break;
@@ -668,6 +670,15 @@ async fn sync_inner(
                                 &biz
                             };
                             let is_custom = !saved_full_name.is_empty();
+                            // A username subprotocol error says nothing either way, so only a clean
+                            // answer (a username, or none = removed) updates what the app shows.
+                            if ui.username.is_some() || ui.username_error.is_none() {
+                                username_batch.push(json!({
+                                    "jid": jid_s,
+                                    "altJid": alt_s,
+                                    "username": ui.username.as_deref().unwrap_or(""),
+                                }));
+                            }
                             if !emit_name.is_empty() || !alt_s.is_empty() {
                                 contact_batch.push(json!({
                                     "jid": jid_s,
@@ -701,6 +712,9 @@ async fn sync_inner(
             }
             if !contact_batch.is_empty() && runtime.is_session_authenticated(session_gen) {
                 runtime.emit_json("CONTACTS_SYNC_BATCH", json!({ "contacts": contact_batch }));
+            }
+            if !username_batch.is_empty() && runtime.is_session_authenticated(session_gen) {
+                runtime.emit_json("USERNAMES_UPDATE", json!({ "users": username_batch }));
             }
         }
     }
@@ -1359,11 +1373,13 @@ pub async fn get_own_profile_json(runtime: &BridgeRuntime) -> Result<String, Str
         .unwrap_or_default();
     let mut about = String::new();
     let mut avatar_path = String::new();
+    let mut username = String::new();
 
     if let Some(ref pn) = own_pn {
         if let Ok(infos) = client.contacts().get_user_info(std::slice::from_ref(pn)).await {
             if let Some(ui) = infos.values().next() {
                 about = ui.status.clone().unwrap_or_default();
+                username = ui.username.as_deref().unwrap_or("").to_string();
             }
         }
         avatar_path = fetch_and_cache_avatar_if_needed(runtime, pn, true)
@@ -1377,8 +1393,70 @@ pub async fn get_own_profile_json(runtime: &BridgeRuntime) -> Result<String, Str
         "pushName": snap.push_name,
         "about": about,
         "avatarPath": avatar_path,
+        "username": username,
     })
     .to_string())
+}
+
+/// Shortest time between two username searches. One search is one small request, the same one
+/// the official apps send when you type a username, but repeated guessing is what spam bots do.
+const USERNAME_LOOKUP_COOLDOWN_SECS: i64 = 5;
+
+/// Looks up who has a WhatsApp username (#98). `key` is the optional 4-digit username key some
+/// people require before their account is shown. Returns JSON with a `status` of `found`,
+/// `not_found`, `key_required` or `error`.
+pub async fn find_by_username(runtime: &BridgeRuntime, username: &str, key: &str) -> Result<String, String> {
+    use whatsapp_rust::features::UsernameLookup;
+    let bare = username.trim().trim_start_matches('@').trim().to_lowercase();
+    let len = bare.chars().count();
+    if !(3..=35).contains(&len) {
+        return Ok(json!({ "status": "invalid" }).to_string());
+    }
+    let now = now_secs();
+    let prev = runtime.last_username_lookup_unix.load(Ordering::Acquire);
+    if prev > 0 && now - prev < USERNAME_LOOKUP_COOLDOWN_SECS {
+        return Ok(json!({ "status": "cooldown", "waitSecs": USERNAME_LOOKUP_COOLDOWN_SECS - (now - prev) }).to_string());
+    }
+    if runtime.is_rate_limited() {
+        return Ok(json!({ "status": "cooldown", "waitSecs": 60 }).to_string());
+    }
+    let client = runtime
+        .client_arc()
+        .ok_or_else(|| "client not connected".to_string())?;
+    runtime.last_username_lookup_unix.store(now, Ordering::SeqCst);
+    let key_opt = Some(key.trim()).filter(|k| !k.is_empty());
+    let lookup = match client.contacts().find_by_username(&bare, key_opt).await {
+        Ok(l) => l,
+        Err(e) => {
+            let msg = e.to_string();
+            if looks_like_rate_limit_error(&msg) {
+                runtime.trip_rate_limit(60);
+            }
+            return Ok(json!({ "status": "error", "message": crate::redact_long_digits(&msg) }).to_string());
+        }
+    };
+    let out = match lookup {
+        UsernameLookup::NotFound => json!({ "status": "not_found" }),
+        UsernameLookup::KeyRequired { .. } => json!({ "status": "key_required" }),
+        UsernameLookup::Found(user) => {
+            let jid = canonical_jid_str(&user.jid.to_string());
+            let pn = user.pn_jid.as_ref().map(|p| canonical_jid_str(&p.to_string())).unwrap_or_default();
+            let biz = user.verified_name.as_ref().and_then(|v| v.name.clone()).unwrap_or_default();
+            if let Some(shared) = runtime.shared_db_arc() {
+                let (row_jid, row_lid) = if !pn.is_empty() { (pn.as_str(), jid.as_str()) } else { (jid.as_str(), jid.as_str()) };
+                let _ = upsert_contact_meta(&shared, row_jid, if row_lid.ends_with("@lid") { row_lid } else { "" }, "", "", &biz).await;
+            }
+            json!({
+                "status": "found",
+                "jid": jid,
+                "pnJid": pn,
+                "username": user.username.as_deref().unwrap_or(bare.as_str()),
+                "businessName": biz,
+            })
+        }
+        _ => json!({ "status": "not_found" }),
+    };
+    Ok(out.to_string())
 }
 
 pub async fn set_own_push_name(runtime: &BridgeRuntime, name: &str) -> Result<(), String> {

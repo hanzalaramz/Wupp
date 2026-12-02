@@ -1384,7 +1384,7 @@
     <string name="home_replaces_contact_group_and_sender_names">Replaces contact, group, and sender names with neutral labels inside open chat screens.</string>
     <string name="home_hide_contact_names_in_chats">Hide Contact Names in Chats</string>
     <string name="home_turns_on_both_contact_name_masking">Turns on both contact name masking and profile picture hiding inside chat conversations.</string>
-    <string name="home_prevents_ephemeral_timers_from_expiring_messages">Prevents ephemeral timers from expiring messages in your local chats.</string>
+    <string name="home_prevents_ephemeral_timers_from_expiring_messages">Keeps disappearing messages after their timer runs out. Turn it off to let them disappear on time, even ones kept in Message History.</string>
     <string name="home_disappearing_message_immunity">Disappearing Message Immunity</string>
     <string name="home_receives_opens_and_saves_view_once">Receives, opens, and saves View Once photos, videos, and voice notes. Turning this on or off requires re-linking your account.</string>
     <string name="home_view_once_media">View Once Media</string>
@@ -2131,4 +2131,67 @@
         <item quantity="other">%1$d selected</item>
     </plurals>
     <!-- in-app camera end -->
+    <!-- polls, chat lists, usernames, history clear (#443 #279 #98 #272) -->
+    <string name="chat_lists_new_title">New list</string>
+    <string name="chat_lists_edit_title">Edit list</string>
+    <string name="chat_lists_delete">Delete list</string>
+    <string name="chat_lists_name_label">List name</string>
+    <string name="chat_lists_name_hint">Family, Work, Friends…</string>
+    <string name="chat_lists_search_chats">Search chats</string>
+    <plurals name="chat_lists_selected_count">
+        <item quantity="one">%1$d chat selected</item>
+        <item quantity="other">%1$d chats selected</item>
+    </plurals>
+    <string name="chat_lists_no_chats_found">No chats found</string>
+    <string name="chat_lists_save">Save</string>
+    <string name="chat_lists_delete_confirm_title">Delete “%1$s”?</string>
+    <string name="chat_lists_delete_confirm_body">Only the list is deleted. Your chats stay as they are.</string>
+    <string name="chat_lists_new_chip">New list</string>
+    <string name="chat_lists_limit_reached">You can have up to %1$d lists</string>
+    <string name="history_clear_on_close_title">Clear history when I close Wupp</string>
+    <string name="history_clear_on_close_desc">Deleted and edited messages, and kept disappearing messages, show until you close and reopen Wupp. Then they\'re cleared.</string>
+    <string name="git_hub_logs_title">Add logs to your report</string>
+    <string name="git_hub_logs_desc">GitHub links can’t carry files. Share the log file, then drag it into the issue on GitHub.</string>
+    <string name="poll_label">Poll</string>
+    <string name="poll_options_unavailable">Open this poll on your phone to see its options</string>
+    <string name="poll_select_one_or_more">Select one or more</string>
+    <string name="poll_select_one">Select one</string>
+    <string name="poll_state_selected">Selected</string>
+    <string name="poll_state_not_selected">Not selected</string>
+    <string name="poll_view_votes">View votes</string>
+    <string name="poll_no_votes_yet">No votes yet</string>
+    <plurals name="poll_voters_count">
+        <item quantity="one">%1$d person voted</item>
+        <item quantity="other">%1$d people voted</item>
+    </plurals>
+    <plurals name="poll_votes_count">
+        <item quantity="one">%1$d vote</item>
+        <item quantity="other">%1$d votes</item>
+    </plurals>
+    <string name="poll_create_title">Create poll</string>
+    <string name="poll_question_label">Question</string>
+    <string name="poll_question_hint">Ask a question</string>
+    <string name="poll_options_label">Options</string>
+    <string name="poll_option_hint">Option %1$d</string>
+    <string name="poll_duplicate_options">Each option must be different</string>
+    <string name="poll_allow_multiple">Allow multiple answers</string>
+    <string name="poll_send">Send poll</string>
+    <string name="poll_error_first_message">Send a first message from your phone before sending a poll to this chat</string>
+    <string name="poll_error_cannot_vote_here">This poll can’t be voted on from Wupp. Vote on your phone instead.</string>
+    <string name="poll_error_generic">Couldn’t send. Check your connection and try again.</string>
+    <string name="username_copy">Copy username</string>
+    <string name="username_copied">Username copied</string>
+    <string name="username_find_title">Find by username</string>
+    <string name="username_label">Username</string>
+    <string name="username_key_label">Username key (4 digits)</string>
+    <string name="username_find_hint">Type someone’s WhatsApp username. Only people who share their username can be found.</string>
+    <string name="username_key_needed">This person asks for their username key. Ask them for it and enter it below.</string>
+    <string name="username_key_wrong">That key didn’t work. Check it and try again.</string>
+    <string name="username_not_found">No one has that username, or they can’t be found.</string>
+    <string name="username_invalid">Usernames are 3 to 35 letters, numbers, dots or underscores.</string>
+    <string name="username_wait">Please wait a few seconds before searching again.</string>
+    <string name="username_lookup_failed">Couldn’t search right now. Try again later.</string>
+    <string name="username_found">Found: %1$s</string>
+    <string name="username_open_chat">Open chat</string>
+    <string name="username_search">Search</string>
 </resources>

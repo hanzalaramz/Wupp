@@ -59,6 +59,8 @@ pub struct BridgeRuntime {
     pub contact_sync_active: AtomicBool,
     pub last_sync_unix: AtomicI64,
     pub last_verify_unix: AtomicI64,
+    /// Last @username search (#98), for its cooldown.
+    pub last_username_lookup_unix: AtomicI64,
     pub active_mode: RwLock<ConnectionMode>,
     pub android_media_ua: RwLock<Option<String>>,
     pub android_app_version: RwLock<Option<String>>,
@@ -120,6 +122,7 @@ impl BridgeRuntime {
             contact_sync_active: AtomicBool::new(false),
             last_sync_unix: AtomicI64::new(0),
             last_verify_unix: AtomicI64::new(0),
+            last_username_lookup_unix: AtomicI64::new(0),
             active_mode: RwLock::new(ConnectionMode::Web),
             android_media_ua: RwLock::new(None),
             android_app_version: RwLock::new(None),

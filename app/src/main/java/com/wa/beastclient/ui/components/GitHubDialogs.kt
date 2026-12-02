@@ -33,6 +33,7 @@ import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Lightbulb
+import androidx.compose.material.icons.rounded.Share
 import androidx.compose.material.icons.rounded.SystemUpdate
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.BottomSheetDefaults
@@ -56,7 +57,12 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import com.wa.beastclient.core.logging.AppLogManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -234,6 +240,53 @@ fun GitHubFeedbackDialog(
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.Caption
                         )
+                    }
+                }
+
+                // A GitHub link can't carry files, so offer the log file separately (#98).
+                if (selectedType == GitHubFeedbackType.BUG) {
+                    val scope = rememberCoroutineScope()
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
+                            .background(colors.appSurface)
+                            .padding(horizontal = 12.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Text(
+                            text = stringResource(R.string.git_hub_logs_title),
+                            color = colors.textPrimary,
+                            fontSize = WuppTextSize.BodySmall,
+                            fontWeight = FontWeight.Medium
+                        )
+                        Text(
+                            text = stringResource(R.string.git_hub_logs_desc),
+                            color = colors.textSecondary,
+                            fontSize = WuppTextSize.Caption
+                        )
+                        TextButton(
+                            onClick = {
+                                scope.launch {
+                                    val shareIntent = withContext(Dispatchers.IO) {
+                                        AppLogManager.buildShareLogsIntent(context)
+                                    }
+                                    if (shareIntent == null) {
+                                        Toast.makeText(context, appString(R.string.diagnostics_logs_unable_to_create_shareable_log_file), Toast.LENGTH_SHORT).show()
+                                        return@launch
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(shareIntent, appString(R.string.diagnostics_logs_share_wupp_logs)))
+                                    }.onFailure {
+                                        Toast.makeText(context, appString(R.string.diagnostics_logs_no_app_available_to_share_file), Toast.LENGTH_SHORT).show()
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(Icons.Rounded.Share, contentDescription = null, tint = colors.accentGreen, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(stringResource(R.string.ui_diagnostics_logs_share_log_file), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                        }
                     }
                 }
             }

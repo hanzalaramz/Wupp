@@ -261,6 +261,13 @@ open class MainActivity : FragmentActivity() {
         if (initialSetupDone && Whatsbridge.isNativeLoaded) {
             WaRealtimeService.ensureStarted(this)
         }
+        if (initialSetupDone) {
+            com.wa.beastclient.domain.stealth.HistorySessionCleaner.onUiCreated(
+                this,
+                freshStart = savedInstanceState == null,
+                scope = lifecycleScope
+            )
+        }
 
         setContent {
             val isNativeLoaded = remember { Whatsbridge.isNativeLoaded }
@@ -798,5 +805,6 @@ open class MainActivity : FragmentActivity() {
         WaRealtimeService.isUiForeground = false
         CallStateManager.onAppForegroundChanged(false)
         WuppUpdater.onAppBackgrounded()
+        com.wa.beastclient.domain.stealth.HistorySessionCleaner.markUiStopped(this)
     }
 }

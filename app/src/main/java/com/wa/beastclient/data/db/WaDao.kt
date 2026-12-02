@@ -231,6 +231,68 @@ interface WaDao {
     @Query("DELETE FROM message_edits")
     suspend fun deleteAllMessageEdits()
 
+    // Polls (#443).
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertPoll(poll: PollEntity)
+
+    @Query("SELECT * FROM polls WHERE message_id = :messageId LIMIT 1")
+    fun observePoll(messageId: String): Flow<PollEntity?>
+
+    @Query("SELECT * FROM poll_votes WHERE poll_id = :pollId")
+    fun observePollVotes(pollId: String): Flow<List<PollVoteEntity>>
+
+    @Query("SELECT * FROM poll_votes WHERE poll_id = :pollId AND voter = :voter LIMIT 1")
+    suspend fun getPollVote(pollId: String, voter: String): PollVoteEntity?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun insertPollVote(vote: PollVoteEntity)
+
+    /** Keeps only each voter's latest vote, whatever order votes arrive in. */
+    @Transaction
+    suspend fun applyPollVote(vote: PollVoteEntity) {
+        val existing = getPollVote(vote.pollId, vote.voter)
+        if (existing == null || existing.updatedAt <= vote.updatedAt) {
+            insertPollVote(vote)
+        }
+    }
+
+    // Contact usernames (#98).
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertContactUsernames(rows: List<ContactUsernameEntity>)
+
+    @Query("DELETE FROM contact_usernames WHERE jid IN (:jids)")
+    suspend fun deleteContactUsernames(jids: List<String>)
+
+    @Query("SELECT username FROM contact_usernames WHERE jid IN (:jids) AND username != '' ORDER BY updated_at DESC LIMIT 1")
+    fun observeUsernameFor(jids: List<String>): Flow<String?>
+
+    // "Clear history when I close Wupp" (#272): only entries logged at or before the cutoff.
+    @Query(
+        "SELECT id FROM messages WHERE is_deleted_by_sender = 1 " +
+            "AND (CASE WHEN deleted_at > 0 THEN deleted_at ELSE timestamp END) <= :cutoffMs"
+    )
+    suspend fun getSenderDeletedMessageIdsBefore(cutoffMs: Long): List<String>
+
+    @Query(
+        "DELETE FROM message_edits WHERE message_id IN (SELECT id FROM messages WHERE is_edited = 1 " +
+            "AND (CASE WHEN edited_at > 0 THEN edited_at ELSE timestamp END) <= :cutoffMs)"
+    )
+    suspend fun deleteMessageEditsBefore(cutoffMs: Long)
+
+    @Query(
+        "UPDATE messages SET is_edited = 0, edited_at = 0 WHERE is_edited = 1 " +
+            "AND (CASE WHEN edited_at > 0 THEN edited_at ELSE timestamp END) <= :cutoffMs"
+    )
+    suspend fun clearEditedFlagsBefore(cutoffMs: Long): Int
+
+    @Query(
+        "UPDATE chats SET " +
+            "has_deleted_messages = EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid = chats.jid AND m.is_deleted_by_sender = 1), " +
+            "has_edited_messages = EXISTS(SELECT 1 FROM messages m WHERE m.chat_jid = chats.jid AND m.is_edited = 1) " +
+            "WHERE has_deleted_messages = 1 OR has_edited_messages = 1"
+    )
+    suspend fun refreshChatHistoryFlags()
+
     @Query("DELETE FROM message_edits WHERE message_id IN (SELECT id FROM messages WHERE chat_jid = :chatJid)")
     suspend fun deleteMessageEditsForChat(chatJid: String)
 
@@ -2024,6 +2086,7 @@ interface WaDao {
                     if (label.isNotBlank()) "📍 $label" else "📍 Location"
                 }
                 msg.msgType == "STICKER" -> "💟 Sticker"
+                msg.msgType == "POLL" -> "📊 ${msg.body.ifBlank { "Poll" }}"
                 msg.msgType == "UNDECRYPTABLE" -> if (msg.body.startsWith("Couldn't open")) msg.body else "⏳ Waiting for this message"
                 else -> msg.body
             }

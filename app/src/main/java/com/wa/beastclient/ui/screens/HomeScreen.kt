@@ -249,6 +249,7 @@ import com.wa.beastclient.ui.components.WuppBrandMark
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
@@ -340,6 +341,7 @@ import com.wa.beastclient.ui.components.MediaVaultSheet
 import com.wa.beastclient.ui.components.applyChatLongPress
 import com.wa.beastclient.ui.components.applyChatTapInSelection
 import com.wa.beastclient.ui.components.MessageHistorySheet
+import com.wa.beastclient.ui.components.ChatListEditorSheet
 import com.wa.beastclient.ui.components.PerChatQuickControlsSheet
 import com.wa.beastclient.ui.components.QuickContactDialog
 import com.wa.beastclient.ui.components.ReactionEmojiCustomizerDialog
@@ -459,6 +461,13 @@ fun HomeScreen(
     val channels by viewModel.channels.collectAsState()
     val selectedChip by viewModel.selectedFilter.collectAsState()
     val selectedGroupsChip by viewModel.selectedGroupsFilter.collectAsState()
+    val chatLists by viewModel.chatLists.collectAsState()
+    val selectedListId by viewModel.selectedListId.collectAsState()
+    val selectedGroupsListId by viewModel.selectedGroupsListId.collectAsState()
+    // Editor for your own chat lists (#279): Pair(list or null for a new one, opened from the Groups tab).
+    var chatListEditor by remember { mutableStateOf<Pair<com.wa.beastclient.domain.lists.ChatList?, Boolean>?>(null) }
+    // Open "Find by username" dialog (#98), holding what to search for; null = closed.
+    var usernameLookupQuery by remember { mutableStateOf<String?>(null) }
     val searchQuery by viewModel.homeSearchQuery.collectAsState()
     val ftsHits by viewModel.ftsSearchResults.collectAsState()
     val stealth by viewModel.stealthConfig.collectAsState()
@@ -1840,6 +1849,10 @@ fun HomeScreen(
                                     showSeconds = showSeconds,
                                     hideStealthBadges = stealth.hideStealthStatusBadges,
                                     groupFilterMode = tabGroupFilterMode,
+                                    chatLists = chatLists,
+                                    selectedListId = if (isGroupsTab) selectedGroupsListId else selectedListId,
+                                    onSelectList = { id -> viewModel.selectChatList(id, groupsTab = isGroupsTab) },
+                                    onEditList = { list -> chatListEditor = list to isGroupsTab },
                                     onSearchChange = { viewModel.updateHomeSearch(it) },
                                     heartbeat = heartbeat,
                                     bridgeStatus = bridgeStatus,
@@ -2153,7 +2166,23 @@ fun HomeScreen(
                 showQuickContactPicker = false
                 contactQrInitialTab = 1
                 showContactQrSheet = true
+            },
+            onFindUsername = { initial ->
+                showQuickContactPicker = false
+                usernameLookupQuery = initial
             }
+        )
+    }
+
+    usernameLookupQuery?.let { initial ->
+        com.wa.beastclient.ui.components.UsernameLookupDialog(
+            initialQuery = initial,
+            onLookup = { username, key -> viewModel.findByUsername(username, key) },
+            onOpenChat = { jid ->
+                usernameLookupQuery = null
+                onOpenChat(jid)
+            },
+            onDismiss = { usernameLookupQuery = null }
         )
     }
 
@@ -2309,6 +2338,50 @@ fun HomeScreen(
             contacts = allContacts,
             ownJid = bridgeStatus.ownJid,
             ownLid = bridgeStatus.ownLid
+        )
+    }
+
+    chatListEditor?.let { (editing, fromGroupsTab) ->
+        val tabGroupMode: Boolean? = when {
+            fromGroupsTab && stealth.separateGroupsAndChats -> true
+            stealth.separateGroupsAndChats -> false
+            else -> null
+        }
+        val pickable = remember(allChats, tabGroupMode) {
+            allChats.filter {
+                !it.jid.endsWith("@newsletter") &&
+                    !it.jid.endsWith("@broadcast") &&
+                    !it.isCommunityParent &&
+                    !it.isPhantomEmptyDm() &&
+                    (tabGroupMode == null || it.isGroup == tabGroupMode)
+            }
+        }
+        ChatListEditorSheet(
+            existing = editing,
+            chats = pickable,
+            titleFor = { chatListTitle(it) },
+            avatar = { chat ->
+                ContactAvatar(
+                    jid = chat.jid,
+                    avatarPath = chat.avatarPath,
+                    isGroup = chat.isGroup,
+                    size = 40.dp,
+                    hideAvatar = stealth.hidesDpsIn(chat.jid)
+                )
+            },
+            onSave = { name, jids ->
+                if (editing == null) {
+                    viewModel.createChatList(name, jids, groupsTab = fromGroupsTab && stealth.separateGroupsAndChats)
+                } else {
+                    viewModel.updateChatList(editing.id, name, jids)
+                }
+                chatListEditor = null
+            },
+            onDelete = {
+                editing?.let { viewModel.deleteChatList(it.id) }
+                chatListEditor = null
+            },
+            onDismiss = { chatListEditor = null }
         )
     }
 
@@ -3336,6 +3409,10 @@ private fun ChatsTabContent(
     showSeconds: Boolean = false,
     hideStealthBadges: Boolean = false,
     groupFilterMode: Boolean? = null,
+    chatLists: List<com.wa.beastclient.domain.lists.ChatList> = emptyList(),
+    selectedListId: String? = null,
+    onSelectList: (String) -> Unit = {},
+    onEditList: (com.wa.beastclient.domain.lists.ChatList?) -> Unit = {},
     onSearchChange: (String) -> Unit,
     heartbeat: com.wa.beastclient.domain.stealth.PrimaryHeartbeatStatus,
     bridgeStatus: com.wa.beastclient.core.service.BridgeStatus,
@@ -3498,7 +3575,7 @@ private fun ChatsTabContent(
                                         HomeFilterChip.DELETED -> visibleChatsForCounts.count { it.hasDeletedMessages || it.lastMessageIsDeleted }
                                         HomeFilterChip.EDITED -> visibleChatsForCounts.count { it.hasEditedMessages }
                                     }
-                                    val active = chip == selectedChip
+                                    val active = chip == selectedChip && selectedListId == null
                                     val isClassicUi = com.wa.beastclient.ui.theme.LocalWuppClassicUi.current
                                     val chipRadius by animateDpAsState(
                                         targetValue = if (isClassicUi) 20.dp else if (active) 12.dp else 20.dp,
@@ -3554,6 +3631,58 @@ private fun ChatsTabContent(
                                             fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
                                             color = if (active) chipAccent else colors.textSecondary
                                         )
+                                    }
+                                }
+                                // Your own lists (#279). Tap to show one; tap it again or long-press to edit.
+                                items(chatLists, key = { "chat_list_${it.id}" }) { list ->
+                                    val active = list.id == selectedListId
+                                    val listShape = RoundedCornerShape(if (active) 12.dp else 20.dp)
+                                    Box(
+                                        modifier = Modifier
+                                            .clip(listShape)
+                                            .background(if (active) chipAccent.copy(alpha = 0.18f) else Color.Transparent)
+                                            .border(
+                                                1.dp,
+                                                if (active) chipAccent.copy(alpha = 0.55f) else colors.textSecondary.copy(alpha = 0.28f),
+                                                listShape
+                                            )
+                                            .combinedClickable(
+                                                onClick = { if (active) onEditList(list) else onSelectList(list.id) },
+                                                onLongClick = { onEditList(list) },
+                                                onLongClickLabel = appString(R.string.chat_lists_edit_title)
+                                            )
+                                            .padding(horizontal = 14.dp, vertical = 7.dp)
+                                    ) {
+                                        Text(
+                                            text = list.name,
+                                            fontSize = WuppTextSize.BodySmall,
+                                            fontWeight = if (active) FontWeight.SemiBold else FontWeight.Medium,
+                                            color = if (active) chipAccent else colors.textSecondary,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.widthIn(max = 160.dp)
+                                        )
+                                    }
+                                }
+                                if (showExtraFilters) {
+                                    item(key = "new_chat_list_chip") {
+                                        Row(
+                                            modifier = Modifier
+                                                .clip(RoundedCornerShape(WuppRadius.XLarge))
+                                                .border(1.dp, chipAccent.copy(alpha = 0.45f), RoundedCornerShape(WuppRadius.XLarge))
+                                                .clickable { onEditList(null) }
+                                                .padding(horizontal = 12.dp, vertical = 6.dp),
+                                            verticalAlignment = Alignment.CenterVertically
+                                        ) {
+                                            Icon(Icons.Rounded.Add, null, tint = chipAccent, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(4.dp))
+                                            Text(
+                                                text = stringResource(R.string.chat_lists_new_chip),
+                                                fontSize = WuppTextSize.BodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                color = chipAccent
+                                            )
+                                        }
                                     }
                                 }
                                 item(key = "filter_plus_chip") {
@@ -3891,6 +4020,7 @@ internal fun localizeStoredPreview(preview: String): String {
         "🎥 Video" -> appString(R.string.home_video)
         "📄 Document" -> appString(R.string.home_document)
         "💟 Sticker" -> appString(R.string.home_sticker)
+        "📊 Poll" -> "📊 " + appString(R.string.poll_label)
         "📍 Location" -> "📍 " + appString(R.string.chat_location)
         "📞 Voice call" -> "📞 " + appString(R.string.chat_voice_call)
         "🚫 Deleted message" -> "🚫 " + appString(R.string.chat_preview_deleted_message)
@@ -8289,7 +8419,8 @@ private fun NewChatPickerDialog(
     onDismiss: () -> Unit,
     onSelectChat: (String) -> Unit,
     onOpenLinkedDevices: () -> Unit,
-    onOpenQrScanner: () -> Unit = {}
+    onOpenQrScanner: () -> Unit = {},
+    onFindUsername: (String) -> Unit = {}
 ) {
     val colors = LocalWaColors.current
     val pickerContext = LocalContext.current
@@ -8407,6 +8538,40 @@ private fun NewChatPickerDialog(
                                     modifier = Modifier.size(22.dp)
                                 )
                             }
+                        }
+                    }
+                    // Find someone by their WhatsApp @username (#98).
+                    item(key = "find_username_row") {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clickable {
+                                    onFindUsername(if (query.trim().startsWith("@")) query.trim() else "")
+                                }
+                                .padding(vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .size(36.dp)
+                                    .clip(CircleShape)
+                                    .background(colors.accentGreen.copy(alpha = 0.16f)),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AlternateEmail,
+                                    contentDescription = null,
+                                    tint = colors.accentGreen,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text(
+                                text = stringResource(R.string.username_find_title),
+                                color = colors.textPrimary,
+                                fontWeight = FontWeight.SemiBold,
+                                modifier = Modifier.weight(1f)
+                            )
                         }
                     }
                     if (showSelfEntry && selfChatEntry != null) {

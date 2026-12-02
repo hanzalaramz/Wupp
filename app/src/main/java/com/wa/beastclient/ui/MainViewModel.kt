@@ -53,6 +53,8 @@ import com.wa.beastclient.data.media.isStickerMatchedByFavoriteKeys
 import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.appearance.HomeAppearanceManager
 import com.wa.beastclient.domain.drafts.ChatDraftManager
+import com.wa.beastclient.domain.lists.ChatList
+import com.wa.beastclient.domain.lists.ChatListStore
 import com.wa.beastclient.domain.mentions.UnreadMentionEntry
 import com.wa.beastclient.domain.mentions.UnreadMentionManager
 import com.wa.beastclient.domain.scheduling.ScheduledMessage
@@ -238,8 +240,11 @@ internal fun filterHomeThreads(
     query: String,
     hideLocked: Boolean,
     groupFilter: Boolean? = null,
-    includeCommunityParents: Boolean = false
+    includeCommunityParents: Boolean = false,
+    listJids: Set<String>? = null,
+    lidToPn: Map<String, String> = emptyMap()
 ): List<ChatEntity> {
+    val pnToLid = if (listJids != null && lidToPn.isNotEmpty()) lidToPn.entries.associate { (k, v) -> v to k } else emptyMap()
     val chatThreads = chats.filter {
         // Communities live in their own tab; if that tab is hidden they show here instead (#395).
         (!it.isCommunityParent || (includeCommunityParents && it.isGroup)) &&
@@ -263,6 +268,15 @@ internal fun filterHomeThreads(
         HomeFilterChip.LOCKED -> if (hideLocked) emptyList() else chatThreads.filter { it.isLocked }
         HomeFilterChip.DELETED -> chatThreads.filter { (!hideLocked || !it.isLocked) && (it.hasDeletedMessages || it.lastMessageIsDeleted) }
         HomeFilterChip.EDITED -> chatThreads.filter { (!hideLocked || !it.isLocked) && it.hasEditedMessages }
+    }.let { rows ->
+        // One of your own lists (#279). A chat saved under its phone number still matches after
+        // it moves to its @lid id, and the other way round.
+        if (listJids == null) rows
+        else rows.filter { chat ->
+            chat.jid in listJids ||
+                lidToPn[chat.jid]?.let { it in listJids } == true ||
+                pnToLid[chat.jid]?.let { it in listJids } == true
+        }
     }
     val q = query.trim().lowercase()
     val filtered = if (q.isEmpty()) byChip
@@ -381,6 +395,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _selectedGroupsFilter = MutableStateFlow(HomeFilterChip.ALL)
     val selectedGroupsFilter: StateFlow<HomeFilterChip> = _selectedGroupsFilter.asStateFlow()
 
+    /** Your own chat lists (#279) and which one each Home tab is showing (null = none). */
+    val chatLists: StateFlow<List<ChatList>> = ChatListStore.observe(appContext)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+    private val _selectedListId = MutableStateFlow<String?>(null)
+    val selectedListId: StateFlow<String?> = _selectedListId.asStateFlow()
+    private val _selectedGroupsListId = MutableStateFlow<String?>(null)
+    val selectedGroupsListId: StateFlow<String?> = _selectedGroupsListId.asStateFlow()
+
     private val _homeSearchQuery = MutableStateFlow("")
     val homeSearchQuery: StateFlow<String> = _homeSearchQuery.asStateFlow()
 
@@ -454,6 +476,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 UnreadMentionManager.reloadForActiveAccount()
                 _selectedFilter.value = HomeFilterChip.ALL
                 _selectedGroupsFilter.value = HomeFilterChip.ALL
+                _selectedListId.value = null
+                _selectedGroupsListId.value = null
                 _archivedScreenOpen.value = false
                 _archivedScreenGroupFilter.value = null
                 _participantMeta.value = emptyMap()
@@ -661,29 +685,39 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .map { COMMUNITIES_TAB_ID in it.hiddenNavTabs }
         .distinctUntilChanged()
 
+    /** The chats of the selected list, or null when no list is selected (or it was deleted). */
+    private fun selectedListJids(lists: List<ChatList>, id: String?): Set<String>? =
+        id?.let { wanted -> lists.firstOrNull { it.id == wanted }?.chatJids?.toSet() }
+
     val filteredChats: StateFlow<List<ChatEntity>> = combine(
         homeFilterCriteria,
         _selectedFilter,
         stealthConfig,
-        communitiesTabHidden
-    ) { state, chip, stealth, showCommunities ->
+        communitiesTabHidden,
+        combine(chatLists, _selectedListId) { lists, id -> selectedListJids(lists, id) }
+    ) { state, chip, stealth, showCommunities, listJids ->
         val groupFilter = if (stealth.separateGroupsAndChats) false else null
         filterHomeThreads(
             state.chats, chip, state.query, state.hideLocked,
             groupFilter = groupFilter,
-            includeCommunityParents = showCommunities
+            includeCommunityParents = showCommunities,
+            listJids = listJids,
+            lidToPn = WaRealtimeService.persistedLidToPn
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val filteredGroups: StateFlow<List<ChatEntity>> = combine(
         homeFilterCriteria,
         _selectedGroupsFilter,
-        communitiesTabHidden
-    ) { state, chip, showCommunities ->
+        communitiesTabHidden,
+        combine(chatLists, _selectedGroupsListId) { lists, id -> selectedListJids(lists, id) }
+    ) { state, chip, showCommunities, listJids ->
         filterHomeThreads(
             state.chats, chip, state.query, state.hideLocked,
             groupFilter = true,
-            includeCommunityParents = showCommunities
+            includeCommunityParents = showCommunities,
+            listJids = listJids,
+            lidToPn = WaRealtimeService.persistedLidToPn
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
@@ -751,10 +785,46 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun selectFilter(chip: HomeFilterChip) {
         _selectedFilter.value = chip
+        _selectedListId.value = null
     }
 
     fun selectGroupsFilter(chip: HomeFilterChip) {
         _selectedGroupsFilter.value = chip
+        _selectedGroupsListId.value = null
+    }
+
+    /** Shows one of your lists on the Chats (or Groups) tab; built-in chips go back to All. */
+    fun selectChatList(id: String, groupsTab: Boolean) {
+        if (groupsTab) {
+            _selectedGroupsFilter.value = HomeFilterChip.ALL
+            _selectedGroupsListId.value = id
+        } else {
+            _selectedFilter.value = HomeFilterChip.ALL
+            _selectedListId.value = id
+        }
+    }
+
+    fun createChatList(name: String, chatJids: Collection<String>, groupsTab: Boolean) {
+        val created = ChatListStore.create(appContext, name, chatJids)
+        if (created == null) {
+            showToast(appString(R.string.chat_lists_limit_reached, ChatListStore.MAX_LISTS))
+            return
+        }
+        selectChatList(created.id, groupsTab)
+    }
+
+    fun updateChatList(id: String, name: String, chatJids: Collection<String>) {
+        ChatListStore.update(appContext, id, name, chatJids)
+    }
+
+    fun deleteChatList(id: String) {
+        ChatListStore.delete(appContext, id)
+        if (_selectedListId.value == id) _selectedListId.value = null
+        if (_selectedGroupsListId.value == id) _selectedGroupsListId.value = null
+    }
+
+    fun setChatListMembership(id: String, chatJid: String, member: Boolean) {
+        ChatListStore.setMembership(appContext, id, chatJid, member)
     }
 
     /**
@@ -1954,6 +2024,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    /** Sends a poll (#443). Returns through a toast if it can't be sent. */
+    fun sendPoll(chatJid: String, question: String, options: List<String>, multipleAnswers: Boolean) {
+        viewModelScope.launch {
+            WaRealtimeService.sendPoll(appContext, chatJid, question, options, multipleAnswers)
+                .onFailure { err -> showToast(pollErrorText(err)) }
+        }
+    }
+
+    /** Votes on a poll; an empty list takes your vote back (#443). */
+    fun votePoll(pollId: String, options: List<String>) {
+        viewModelScope.launch {
+            WaRealtimeService.votePoll(appContext, pollId, options)
+                .onFailure { err -> showToast(pollErrorText(err)) }
+        }
+    }
+
+    private fun pollErrorText(err: Throwable): String {
+        val raw = err.message.orEmpty()
+        return when {
+            raw.startsWith("ERROR_463_GUARD") -> appString(R.string.poll_error_first_message)
+            raw.contains("key was not received") -> appString(R.string.poll_error_cannot_vote_here)
+            raw.isNotBlank() && !raw.contains("failed") -> raw
+            else -> appString(R.string.poll_error_generic)
+        }
+    }
+
+    /** Looks someone up by @username (#98). The result JSON has a "status" field. */
+    suspend fun findByUsername(username: String, key: String): Result<JSONObject> =
+        WaRealtimeService.findByUsername(username, key)
 
     fun scheduleMessage(item: ScheduledMessage) {
         ScheduledMessageManager.scheduleMessage(appContext, item)

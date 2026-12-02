@@ -1248,6 +1248,7 @@ fun ChatScreen(
     var participantPopupTarget by remember { mutableStateOf<ParticipantPopupTarget?>(null) }
     var showWallpaperDialog by remember { mutableStateOf(false) }
     var showShareLocationSheet by remember { mutableStateOf(false) }
+    var showCreatePollDialog by remember { mutableStateOf(false) }
     var callMessageActionTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var callInfoDialogTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var showScheduleDialog by remember { mutableStateOf(false) }
@@ -2543,6 +2544,18 @@ fun ChatScreen(
                                     } else {
                                         null
                                     }
+                                val pollVoterName: (com.wa.beastclient.data.db.PollVoteEntity) -> String = { vote ->
+                                    if (vote.voter == com.wa.beastclient.data.db.PollVoteEntity.ME) {
+                                        appString(R.string.ui_call_you)
+                                    } else {
+                                        mentionDisplayResolver?.invoke(vote.voterJid)
+                                            ?: (if (!isGroupChat) chat?.name?.takeIf { it.isNotBlank() } else null)
+                                            ?: vote.voterJid.substringBefore("@")
+                                    }
+                                }
+                                val onPollVote: ((List<String>) -> Unit)? = if (isChannel) null else { picked ->
+                                    viewModel.votePoll(msg.id, picked)
+                                }
                                 val isAdminSender = (isGroupChat && isGroupAnnounceLocked && !msg.isFromMe) ||
                                     senderDisplay.keyForColor == "admin"
                                 val clickAvatar: () -> Unit = {
@@ -2663,7 +2676,9 @@ fun ChatScreen(
                                         onLongPress = { toggleMessageSelection(msg) },
                                         onNavigateToChat = onNavigateToChat,
                                         hideContactNames = stealthConfig.hidesNamesIn(chatJid),
-                                        hideProfilePictures = stealthConfig.hidesDpsIn(chatJid)
+                                        hideProfilePictures = stealthConfig.hidesDpsIn(chatJid),
+                                        pollVoterName = pollVoterName,
+                                        onPollVote = onPollVote
                                     )
                                 } else {
                                     SwipeToReplyBox(onReply = { startReplyTo(msg) }) {
@@ -2719,7 +2734,9 @@ fun ChatScreen(
                                             onLongPress = { toggleMessageSelection(msg) },
                                             onNavigateToChat = onNavigateToChat,
                                             hideContactNames = stealthConfig.hidesNamesIn(chatJid),
-                                            hideProfilePictures = stealthConfig.hidesDpsIn(chatJid)
+                                            hideProfilePictures = stealthConfig.hidesDpsIn(chatJid),
+                                            pollVoterName = pollVoterName,
+                                            onPollVote = onPollVote
                                         )
                                     }
                                 }
@@ -4498,6 +4515,10 @@ fun ChatScreen(
                                 showAttachTray = false
                                 showInAppContactPicker = true
                             },
+                            ComposerAttachItem(WuppGlyphs.AttachPoll, appString(R.string.poll_label)) {
+                                showAttachTray = false
+                                showCreatePollDialog = true
+                            },
                             ComposerAttachItem(WuppGlyphs.AttachAudio, appString(R.string.ui_contact_info_audio)) {
                                 showAttachTray = false
                                 AppLockManager.suspendNextBackgroundLock()
@@ -5466,6 +5487,16 @@ fun ChatScreen(
         )
     }
 
+    if (showCreatePollDialog) {
+        com.wa.beastclient.ui.components.CreatePollSheet(
+            onSend = { question, options, multiple ->
+                showCreatePollDialog = false
+                viewModel.sendPoll(chatJid, question, options, multiple)
+            },
+            onDismiss = { showCreatePollDialog = false }
+        )
+    }
+
     if (showShareLocationSheet) {
         ShareLocationSheet(
             colors = colors,
@@ -6358,7 +6389,9 @@ private fun MessageBubbleRow(
     onLongPress: () -> Unit,
     onNavigateToChat: (String) -> Unit = {},
     hideContactNames: Boolean = false,
-    hideProfilePictures: Boolean = false
+    hideProfilePictures: Boolean = false,
+    pollVoterName: (com.wa.beastclient.data.db.PollVoteEntity) -> String = { it.voterJid.substringBefore("@") },
+    onPollVote: ((List<String>) -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -7437,6 +7470,52 @@ private fun MessageBubbleRow(
                                 )
                             }
                         )
+                    }
+
+                    // Poll (#443): options with live vote counts; tap to vote.
+                    msg.msgType == "POLL" && !msg.isDeletedBySender -> {
+                        val pollDao = remember { com.wa.beastclient.data.db.WaUiDatabase.getInstance(context).waDao() }
+                        val poll by remember(msg.id) { pollDao.observePoll(msg.id) }.collectAsState(initial = null)
+                        val pollVotes by remember(msg.id) { pollDao.observePollVotes(msg.id) }.collectAsState(initial = emptyList())
+                        Box {
+                            com.wa.beastclient.ui.components.PollMessageCard(
+                                question = msg.body,
+                                poll = poll,
+                                votes = pollVotes,
+                                isFromMe = effectiveOutgoing,
+                                canVote = onPollVote != null && !isSelectionMode && poll != null,
+                                voterName = pollVoterName,
+                                onVote = { picked -> onPollVote?.invoke(picked) },
+                                onLongClick = onLongPress,
+                                onBlockedTap = { if (isSelectionMode) onToggleSelect() }
+                            )
+                            if (isSelectionMode) {
+                                Box(
+                                    modifier = Modifier
+                                        .matchParentSize()
+                                        .combinedClickable(
+                                            interactionSource = remember { MutableInteractionSource() },
+                                            indication = null,
+                                            onClick = onToggleSelect,
+                                            onLongClick = onLongPress
+                                        )
+                                )
+                            }
+                        }
+                        Row(
+                            modifier = Modifier
+                                .align(Alignment.End)
+                                .padding(horizontal = 6.dp, vertical = 2.dp)
+                        ) {
+                            MessageMetaCluster(
+                                timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
+                                isEdited = msg.isEdited,
+                                isEphemeral = msg.isEphemeral,
+                                isFromMe = msg.isFromMe,
+                                deliveryStatus = msg.deliveryStatus,
+                                isPinned = msg.isPinned
+                            )
+                        }
                     }
 
                     // Contact card (vCard attachment)

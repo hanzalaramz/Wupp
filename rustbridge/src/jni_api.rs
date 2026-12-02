@@ -274,6 +274,72 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendPoll<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    chat_jid: JString<'a>,
+    question: JString<'a>,
+    options_json: JString<'a>,
+    multiple_answers: jboolean,
+) -> jstring {
+    let c = jstr(&mut env, &chat_jid);
+    let q = jstr(&mut env, &question);
+    let o = jstr(&mut env, &options_json);
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    match rt.rt.block_on(crate::polls::send_poll(&rt, &c, &q, &o, multiple_answers != JNI_FALSE)) {
+        Ok(id) => new_jstr(&mut env, &id),
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeVotePoll<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    poll_id: JString<'a>,
+    options_json: JString<'a>,
+) -> jstring {
+    let p = jstr(&mut env, &poll_id);
+    let o = jstr(&mut env, &options_json);
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    match rt.rt.block_on(crate::polls::vote_poll(&rt, &p, &o)) {
+        Ok(id) => new_jstr(&mut env, &id),
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeFindByUsername<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    username: JString<'a>,
+    key: JString<'a>,
+) -> jstring {
+    let u = jstr(&mut env, &username);
+    let k = jstr(&mut env, &key);
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    match rt.rt.block_on(contacts_groups::find_by_username(&rt, &u, &k)) {
+        Ok(s) => new_jstr(&mut env, &s),
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendContactMessage<'a>(
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,

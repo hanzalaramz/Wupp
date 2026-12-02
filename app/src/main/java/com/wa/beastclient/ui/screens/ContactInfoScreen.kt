@@ -596,6 +596,43 @@ fun ContactInfoScreen(
                         modifier = Modifier.padding(horizontal = 24.dp)
                     )
 
+                    // Their WhatsApp @username, when they have one and WhatsApp shared it (#98).
+                    if (!isGroup && !isChannel) {
+                        val usernameIds = remember(chatJid) {
+                            val lidToPn = com.wa.beastclient.core.service.WaRealtimeService.persistedLidToPn
+                            buildList {
+                                add(chatJid)
+                                lidToPn[chatJid]?.let(::add)
+                                lidToPn.entries.firstOrNull { it.value == chatJid }?.key?.let(::add)
+                            }.distinct()
+                        }
+                        val username by remember(usernameIds) { dao.observeUsernameFor(usernameIds) }
+                            .collectAsState(initial = null)
+                        username?.takeIf { it.isNotBlank() }?.let { handle ->
+                            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+                            Text(
+                                text = "@$handle",
+                                color = colors.accentGreen,
+                                fontSize = WuppTextSize.Body,
+                                fontWeight = FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier
+                                    .padding(top = 2.dp, start = 24.dp, end = 24.dp)
+                                    .clip(RoundedCornerShape(WuppRadius.Small))
+                                    .clickable(onClickLabel = appString(R.string.username_copy)) {
+                                        clipboard.setText(androidx.compose.ui.text.AnnotatedString("@$handle"))
+                                        android.widget.Toast.makeText(
+                                            context,
+                                            appString(R.string.username_copied),
+                                            android.widget.Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                    .padding(horizontal = 6.dp, vertical = 2.dp)
+                            )
+                        }
+                    }
+
                     Spacer(modifier = Modifier.height(4.dp))
 
                     val subtitleText = when {

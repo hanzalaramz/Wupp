@@ -21,9 +21,12 @@ import java.io.File
         PrivacyRuleEntity::class,
         GroupReceiptEntity::class,
         ContactEntity::class,
-        MessageReactionEntity::class
+        MessageReactionEntity::class,
+        PollEntity::class,
+        PollVoteEntity::class,
+        ContactUsernameEntity::class
     ],
-    version = 12,
+    version = 13,
     exportSchema = true
 )
 abstract class WaUiDatabase : RoomDatabase() {
@@ -153,6 +156,26 @@ abstract class WaUiDatabase : RoomDatabase() {
             }
         }
 
+        /** Polls (#443) and contact usernames (#98). */
+        internal val MIGRATION_12_13 = object : Migration(12, 13) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `polls` (`message_id` TEXT NOT NULL, `chat_jid` TEXT NOT NULL, " +
+                        "`options_json` TEXT NOT NULL, `selectable_count` INTEGER NOT NULL, PRIMARY KEY(`message_id`))"
+                )
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `poll_votes` (`poll_id` TEXT NOT NULL, `voter` TEXT NOT NULL, " +
+                        "`voter_jid` TEXT NOT NULL, `options_json` TEXT NOT NULL, `updated_at` INTEGER NOT NULL, " +
+                        "PRIMARY KEY(`poll_id`, `voter`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_poll_votes_poll_id` ON `poll_votes` (`poll_id`)")
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `contact_usernames` (`jid` TEXT NOT NULL, `username` TEXT NOT NULL, " +
+                        "`updated_at` INTEGER NOT NULL, PRIMARY KEY(`jid`))"
+                )
+            }
+        }
+
         fun getInstance(context: Context): WaUiDatabase {
             AccountManager.init(context)
             return INSTANCE ?: synchronized(this) {
@@ -172,7 +195,8 @@ abstract class WaUiDatabase : RoomDatabase() {
                         MIGRATION_8_9,
                         MIGRATION_9_10,
                         MIGRATION_10_11,
-                        MIGRATION_11_12
+                        MIGRATION_11_12,
+                        MIGRATION_12_13
                     )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .addCallback(object : Callback() {

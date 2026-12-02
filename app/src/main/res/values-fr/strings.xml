@@ -1328,7 +1328,7 @@
     <string name="home_replaces_contact_group_and_sender_names">Remplace les noms de contacts, groupes et expéditeurs par des libellés neutres dans les discussions ouvertes.</string>
     <string name="home_hide_contact_names_in_chats">Masquer les noms des contacts dans les discussions</string>
     <string name="home_turns_on_both_contact_name_masking">Active à la fois le masquage des noms et des photos de profil dans les conversations.</string>
-    <string name="home_prevents_ephemeral_timers_from_expiring_messages">Empêche les minuteurs de supprimer des messages dans vos discussions locales.</string>
+    <string name="home_prevents_ephemeral_timers_from_expiring_messages">Garde les messages éphémères après la fin de leur minuteur. Désactivez-le pour qu’ils disparaissent à temps, même ceux gardés dans l’historique.</string>
     <string name="home_disappearing_message_immunity">Immunité aux messages éphémères</string>
     <string name="home_receives_opens_and_saves_view_once">Reçoit, ouvre et enregistre les photos, vidéos et notes vocales à vue unique. L’activer ou le désactiver nécessite de réassocier votre compte.</string>
     <string name="home_view_once_media">Médias à vue unique</string>
@@ -2034,4 +2034,70 @@
         <item quantity="other">%1$d sélectionnés</item>
     </plurals>
     <!-- in-app camera end -->
+    <!-- polls, chat lists, usernames, history clear (#443 #279 #98 #272) -->
+    <string name="chat_lists_new_title">Nouvelle liste</string>
+    <string name="chat_lists_edit_title">Modifier la liste</string>
+    <string name="chat_lists_delete">Supprimer la liste</string>
+    <string name="chat_lists_name_label">Nom de la liste</string>
+    <string name="chat_lists_name_hint">Famille, Travail, Amis…</string>
+    <string name="chat_lists_search_chats">Rechercher des discussions</string>
+    <plurals name="chat_lists_selected_count">
+        <item quantity="one">%1$d discussion sélectionnée</item>
+        <item quantity="many">%1$d discussions sélectionnées</item>
+        <item quantity="other">%1$d discussions sélectionnées</item>
+    </plurals>
+    <string name="chat_lists_no_chats_found">Aucune discussion trouvée</string>
+    <string name="chat_lists_save">Enregistrer</string>
+    <string name="chat_lists_delete_confirm_title">Supprimer « %1$s » ?</string>
+    <string name="chat_lists_delete_confirm_body">Seule la liste est supprimée. Vos discussions restent intactes.</string>
+    <string name="chat_lists_new_chip">Nouvelle liste</string>
+    <string name="chat_lists_limit_reached">Vous pouvez avoir jusqu’à %1$d listes</string>
+    <string name="history_clear_on_close_title">Effacer l’historique à la fermeture de Wupp</string>
+    <string name="history_clear_on_close_desc">Les messages supprimés, modifiés et les messages éphémères gardés restent visibles jusqu’à ce que vous fermiez et rouvriez Wupp. Ensuite ils sont effacés.</string>
+    <string name="git_hub_logs_title">Ajoutez les journaux à votre rapport</string>
+    <string name="git_hub_logs_desc">Les liens GitHub ne peuvent pas contenir de fichiers. Partagez le fichier journal puis glissez-le dans le ticket sur GitHub.</string>
+    <string name="poll_label">Sondage</string>
+    <string name="poll_options_unavailable">Ouvrez ce sondage sur votre téléphone pour voir ses options</string>
+    <string name="poll_select_one_or_more">Choisissez une ou plusieurs options</string>
+    <string name="poll_select_one">Choisissez une option</string>
+    <string name="poll_state_selected">Sélectionnée</string>
+    <string name="poll_state_not_selected">Non sélectionnée</string>
+    <string name="poll_view_votes">Voir les votes</string>
+    <string name="poll_no_votes_yet">Aucun vote pour l’instant</string>
+    <plurals name="poll_voters_count">
+        <item quantity="one">%1$d personne a voté</item>
+        <item quantity="many">%1$d personnes ont voté</item>
+        <item quantity="other">%1$d personnes ont voté</item>
+    </plurals>
+    <plurals name="poll_votes_count">
+        <item quantity="one">%1$d vote</item>
+        <item quantity="many">%1$d votes</item>
+        <item quantity="other">%1$d votes</item>
+    </plurals>
+    <string name="poll_create_title">Créer un sondage</string>
+    <string name="poll_question_label">Question</string>
+    <string name="poll_question_hint">Posez une question</string>
+    <string name="poll_options_label">Options</string>
+    <string name="poll_option_hint">Option %1$d</string>
+    <string name="poll_duplicate_options">Chaque option doit être différente</string>
+    <string name="poll_allow_multiple">Autoriser plusieurs réponses</string>
+    <string name="poll_send">Envoyer le sondage</string>
+    <string name="poll_error_first_message">Envoyez un premier message depuis votre téléphone avant d’envoyer un sondage dans cette discussion</string>
+    <string name="poll_error_cannot_vote_here">Impossible de voter à ce sondage depuis Wupp. Votez depuis votre téléphone.</string>
+    <string name="poll_error_generic">Envoi impossible. Vérifiez votre connexion et réessayez.</string>
+    <string name="username_copy">Copier le nom d’utilisateur</string>
+    <string name="username_copied">Nom d’utilisateur copié</string>
+    <string name="username_find_title">Rechercher par nom d’utilisateur</string>
+    <string name="username_label">Nom d’utilisateur</string>
+    <string name="username_key_label">Clé de nom d’utilisateur (4 chiffres)</string>
+    <string name="username_find_hint">Saisissez le nom d’utilisateur WhatsApp d’une personne. Seules les personnes qui partagent leur nom d’utilisateur peuvent être trouvées.</string>
+    <string name="username_key_needed">Cette personne demande sa clé de nom d’utilisateur. Demandez-la-lui et saisissez-la ci-dessous.</string>
+    <string name="username_key_wrong">Cette clé n’a pas fonctionné. Vérifiez-la et réessayez.</string>
+    <string name="username_not_found">Personne n’a ce nom d’utilisateur, ou cette personne est introuvable.</string>
+    <string name="username_invalid">Un nom d’utilisateur compte 3 à 35 lettres, chiffres, points ou tirets bas.</string>
+    <string name="username_wait">Patientez quelques secondes avant de rechercher à nouveau.</string>
+    <string name="username_lookup_failed">Recherche impossible pour le moment. Réessayez plus tard.</string>
+    <string name="username_found">Trouvé : %1$s</string>
+    <string name="username_open_chat">Ouvrir la discussion</string>
+    <string name="username_search">Rechercher</string>
 </resources>

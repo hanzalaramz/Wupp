@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.4.4] - 2026-12-03
+
+### ✨ Features
+- Polls: see polls with live vote counts, vote on them, and create your own from the attach menu (#443).
+- Make your own chat lists on Home, then rename, edit or delete them (#279).
+- Find people by their WhatsApp username, and see a contact's username on their info page (#98).
+- Share your log file straight from the bug report screen (#98).
+- New option to clear deleted and edited message history each time you close Wupp (#272).
+
+### 🛠️ Fixes
+- The disappearing message setting now explains that turning it off lets kept messages disappear on time (#272).
+
 ## [0.4.4-pre.14] - 2026-12-02
 
 ### ⚡ Improvements

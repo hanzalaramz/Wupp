@@ -156,6 +156,19 @@ object Whatsbridge {
         linkPreviewJson
     ).orEmpty()
 
+    /** Sends a poll (#443). [optionsJson] is a JSON array of option names. Returns the message id. */
+    @JvmStatic
+    fun sendPoll(chatJid: String, question: String, optionsJson: String, multipleAnswers: Boolean): String =
+        nativeSendPoll(chatJid, question, optionsJson, multipleAnswers).orEmpty()
+
+    /** Votes on a poll; an empty JSON array takes the vote back. Returns the vote's message id. */
+    @JvmStatic
+    fun votePoll(pollId: String, optionsJson: String): String = nativeVotePoll(pollId, optionsJson).orEmpty()
+
+    /** Looks up a WhatsApp @username (#98). Returns JSON with a "status" field. */
+    @JvmStatic
+    fun findByUsername(username: String, key: String): String = nativeFindByUsername(username, key) ?: "{}"
+
     @JvmStatic
     fun sendContactMessage(
         chatJid: String,
@@ -506,6 +519,10 @@ object Whatsbridge {
         ghostTyping: Boolean,
         linkPreviewJson: String
     ): String?
+    private external fun nativeSendPoll(chatJid: String, question: String, optionsJson: String, multipleAnswers: Boolean): String?
+    private external fun nativeVotePoll(pollId: String, optionsJson: String): String?
+    private external fun nativeFindByUsername(username: String, key: String): String?
+
     private external fun nativeSendContactMessage(
         chatJid: String,
         displayName: String,

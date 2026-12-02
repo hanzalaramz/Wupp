@@ -284,6 +284,12 @@ pub async fn normalize_message(
         return NormalizedItem::Pin(pin_json);
     }
 
+    // A poll vote (#443): decrypt it and pass the picked options on. It is never a chat bubble.
+    if let Some(update) = base.poll_update_message.as_option() {
+        crate::polls::handle_vote(runtime, info, update).await;
+        return NormalizedItem::None;
+    }
+
     let (quoted_id, raw_quoted_sender, quoted_body, mentions_csv, eph_sec) =
         extract_context_fields(raw_msg, None, &chat_jid);
     let quoted_sender = if raw_quoted_sender.ends_with("@lid") {
@@ -421,7 +427,23 @@ pub async fn normalize_message(
     // text in particular) carry no context info at all, which must not wipe a stored label.
     let member_label = extract_member_label(raw_msg, ts_ms);
 
-    let payload = json!({
+    // Polls (#443): keep the poll's key here so votes can be read, and hand the options to the app.
+    let poll_def = if msg_type == "POLL" { crate::polls::extract_poll(base) } else { None };
+    if let Some(def) = poll_def.as_ref()
+        && let Some(secret) = crate::polls::extract_secret(raw_msg, base)
+    {
+        crate::polls::remember_poll(
+            runtime,
+            &msg_id,
+            &info.source.chat.to_string(),
+            &info.source.sender.to_non_ad().to_string(),
+            &secret,
+            def,
+        )
+        .await;
+    }
+
+    let mut payload = json!({
         "id": msg_id,
         "chatJid": chat_jid,
         "altChatJid": alt_chat_jid,
@@ -467,6 +489,10 @@ pub async fn normalize_message(
         "isSync": from_history,
         "linkPreview": link_preview,
     });
+    if let Some(def) = poll_def {
+        payload["pollOptions"] = json!(def.options);
+        payload["pollSelectable"] = json!(def.selectable);
+    }
 
     if !from_history {
         if is_status {
@@ -1075,11 +1101,7 @@ fn classify_message(
             None,
         );
     }
-    if let Some(poll) = base
-        .poll_creation_message_v3
-        .as_option()
-        .or_else(|| base.poll_creation_message.as_option())
-    {
+    if let Some(poll) = crate::polls::poll_creation(base) {
         return (
             "POLL".into(),
             poll.name.clone().unwrap_or_else(|| "Poll".into()),

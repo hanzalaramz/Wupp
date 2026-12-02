@@ -300,6 +300,14 @@ fun MessageHistorySheet(
                     com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(historyLockEnabled = on) }
                 }
             )
+            PrivateLockToggleRow(
+                title = stringResource(R.string.history_clear_on_close_title),
+                description = stringResource(R.string.history_clear_on_close_desc),
+                checked = stealthConfig.historyClearOnClose,
+                onCheckedChange = { on ->
+                    com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(historyClearOnClose = on) }
+                }
+            )
 
             if (!scopedChatJid.isNullOrBlank()) {
                 val scopedTitle = chatNamesByJid[scopedChatJid] ?: scopedChatJid!!.substringBefore("@")

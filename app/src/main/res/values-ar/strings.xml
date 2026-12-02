@@ -1303,7 +1303,7 @@
     <string name="home_replaces_contact_group_and_sender_names">يستبدل أسماء جهات الاتصال والمجموعات والمرسلين بتسميات محايدة داخل شاشات الدردشة المفتوحة.</string>
     <string name="home_hide_contact_names_in_chats">إخفاء أسماء جهات الاتصال في الدردشات</string>
     <string name="home_turns_on_both_contact_name_masking">يفعّل إخفاء أسماء جهات الاتصال وصور الملفات الشخصية معًا داخل المحادثات.</string>
-    <string name="home_prevents_ephemeral_timers_from_expiring_messages">يمنع مؤقتات الرسائل ذاتية الاختفاء من حذف الرسائل في دردشاتك المحلية.</string>
+    <string name="home_prevents_ephemeral_timers_from_expiring_messages">يحتفظ بالرسائل ذاتية الاختفاء بعد انتهاء مؤقتها. أوقفه لتختفي في وقتها، حتى المحفوظة في سجل الرسائل.</string>
     <string name="home_disappearing_message_immunity">الحماية من الرسائل ذاتية الاختفاء</string>
     <string name="home_receives_opens_and_saves_view_once">يستلم ويفتح ويحفظ الصور والفيديوهات والرسائل الصوتية للعرض لمرة واحدة. تفعيله أو إيقافه يتطلب إعادة ربط حسابك.</string>
     <string name="home_view_once_media">وسائط العرض لمرة واحدة</string>
@@ -2011,4 +2011,79 @@
         <item quantity="other">%1$d عنصر محدد</item>
     </plurals>
     <!-- in-app camera end -->
+    <!-- polls, chat lists, usernames, history clear (#443 #279 #98 #272) -->
+    <string name="chat_lists_new_title">قائمة جديدة</string>
+    <string name="chat_lists_edit_title">تعديل القائمة</string>
+    <string name="chat_lists_delete">حذف القائمة</string>
+    <string name="chat_lists_name_label">اسم القائمة</string>
+    <string name="chat_lists_name_hint">العائلة، العمل، الأصدقاء…</string>
+    <string name="chat_lists_search_chats">البحث في الدردشات</string>
+    <plurals name="chat_lists_selected_count">
+        <item quantity="zero">لم يتم تحديد أي دردشة</item>
+        <item quantity="one">تم تحديد دردشة واحدة</item>
+        <item quantity="two">تم تحديد دردشتين</item>
+        <item quantity="few">تم تحديد %1$d دردشات</item>
+        <item quantity="many">تم تحديد %1$d دردشة</item>
+        <item quantity="other">تم تحديد %1$d دردشة</item>
+    </plurals>
+    <string name="chat_lists_no_chats_found">لا توجد دردشات</string>
+    <string name="chat_lists_save">حفظ</string>
+    <string name="chat_lists_delete_confirm_title">حذف «%1$s»؟</string>
+    <string name="chat_lists_delete_confirm_body">تُحذف القائمة فقط. تبقى دردشاتك كما هي.</string>
+    <string name="chat_lists_new_chip">قائمة جديدة</string>
+    <string name="chat_lists_limit_reached">يمكنك إنشاء %1$d قائمة كحد أقصى</string>
+    <string name="history_clear_on_close_title">مسح السجل عند إغلاق Wupp</string>
+    <string name="history_clear_on_close_desc">تظهر الرسائل المحذوفة والمعدّلة والرسائل ذاتية الاختفاء المحفوظة حتى تغلق Wupp وتفتحه مجددًا، ثم تُمسح.</string>
+    <string name="git_hub_logs_title">أضف السجلات إلى بلاغك</string>
+    <string name="git_hub_logs_desc">روابط GitHub لا تحمل ملفات. شارك ملف السجل ثم اسحبه إلى البلاغ على GitHub.</string>
+    <string name="poll_label">استطلاع</string>
+    <string name="poll_options_unavailable">افتح هذا الاستطلاع على هاتفك لرؤية خياراته</string>
+    <string name="poll_select_one_or_more">اختر خيارًا أو أكثر</string>
+    <string name="poll_select_one">اختر خيارًا واحدًا</string>
+    <string name="poll_state_selected">محدد</string>
+    <string name="poll_state_not_selected">غير محدد</string>
+    <string name="poll_view_votes">عرض الأصوات</string>
+    <string name="poll_no_votes_yet">لا أصوات بعد</string>
+    <plurals name="poll_voters_count">
+        <item quantity="zero">لم يصوّت أحد</item>
+        <item quantity="one">صوّت شخص واحد</item>
+        <item quantity="two">صوّت شخصان</item>
+        <item quantity="few">صوّت %1$d أشخاص</item>
+        <item quantity="many">صوّت %1$d شخصًا</item>
+        <item quantity="other">صوّت %1$d شخص</item>
+    </plurals>
+    <plurals name="poll_votes_count">
+        <item quantity="zero">لا أصوات</item>
+        <item quantity="one">صوت واحد</item>
+        <item quantity="two">صوتان</item>
+        <item quantity="few">%1$d أصوات</item>
+        <item quantity="many">%1$d صوتًا</item>
+        <item quantity="other">%1$d صوت</item>
+    </plurals>
+    <string name="poll_create_title">إنشاء استطلاع</string>
+    <string name="poll_question_label">السؤال</string>
+    <string name="poll_question_hint">اطرح سؤالًا</string>
+    <string name="poll_options_label">الخيارات</string>
+    <string name="poll_option_hint">الخيار %1$d</string>
+    <string name="poll_duplicate_options">يجب أن يكون كل خيار مختلفًا</string>
+    <string name="poll_allow_multiple">السماح بعدة إجابات</string>
+    <string name="poll_send">إرسال الاستطلاع</string>
+    <string name="poll_error_first_message">أرسل أول رسالة من هاتفك قبل إرسال استطلاع إلى هذه الدردشة</string>
+    <string name="poll_error_cannot_vote_here">لا يمكن التصويت على هذا الاستطلاع من Wupp. صوّت من هاتفك.</string>
+    <string name="poll_error_generic">تعذّر الإرسال. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="username_copy">نسخ اسم المستخدم</string>
+    <string name="username_copied">تم نسخ اسم المستخدم</string>
+    <string name="username_find_title">البحث باسم المستخدم</string>
+    <string name="username_label">اسم المستخدم</string>
+    <string name="username_key_label">مفتاح اسم المستخدم (4 أرقام)</string>
+    <string name="username_find_hint">اكتب اسم مستخدم واتساب لشخص ما. لا يمكن العثور إلا على من يشارك اسم المستخدم.</string>
+    <string name="username_key_needed">يطلب هذا الشخص مفتاح اسم المستخدم. اطلبه منه وأدخله أدناه.</string>
+    <string name="username_key_wrong">لم ينجح هذا المفتاح. تحقق منه وحاول مرة أخرى.</string>
+    <string name="username_not_found">لا أحد يملك اسم المستخدم هذا، أو لا يمكن العثور عليه.</string>
+    <string name="username_invalid">أسماء المستخدمين من 3 إلى 35 حرفًا أو رقمًا أو نقطة أو شرطة سفلية.</string>
+    <string name="username_wait">انتظر بضع ثوانٍ قبل البحث مرة أخرى.</string>
+    <string name="username_lookup_failed">تعذّر البحث الآن. حاول لاحقًا.</string>
+    <string name="username_found">تم العثور على: %1$s</string>
+    <string name="username_open_chat">فتح الدردشة</string>
+    <string name="username_search">بحث</string>
 </resources>
