@@ -80,6 +80,21 @@ jobs:
           WUPP_RUST_ABIS: ${{ inputs.abi }}
         run: bash rustbridge/build-android.sh
 
+      - name: Verify 16 KB ELF alignment (64-bit ABIs)
+        if: (inputs.abi == 'arm64-v8a' || inputs.abi == 'x86_64') && (steps.so-cache.outputs.cache-hit != 'true' || inputs.upload)
+        run: |
+          set -euo pipefail
+          SO="app/src/main/jniLibs/${{ inputs.abi }}/libwhatsbridge_rs.so"
+          ALIGNS="$(readelf -lW "$SO" | awk '$1 == "LOAD" { print $NF }')"
+          test -n "$ALIGNS"
+          for a in $ALIGNS; do
+            if (( a < 0x4000 )); then
+              echo "::error::$SO has LOAD segment alignment $a (< 0x4000 / 16 KB)"
+              exit 1
+            fi
+          done
+          echo "$SO LOAD alignments OK: $(echo "$ALIGNS" | tr '\n' ' ')"
+
       - name: Save Rust library cache
         if: steps.so-cache.outputs.cache-hit != 'true' && inputs.save-cache
         uses: actions/cache/save@v4

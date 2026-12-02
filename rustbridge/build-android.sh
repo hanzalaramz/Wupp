@@ -64,5 +64,20 @@ for ABI in $ABIS; do
   JNI_DIR="$REPO_ROOT/app/src/main/jniLibs/$ABI"
   mkdir -p "$JNI_DIR"
   cp "$TARGET_DIR/$TARGET/release/libwhatsbridge_rs.so" "$JNI_DIR/libwhatsbridge_rs.so"
+  if [[ "$ABI" == "arm64-v8a" || "$ABI" == "x86_64" ]]; then
+    if [[ -x "$NDK_BIN/llvm-objdump" ]]; then
+      ALIGNS="$("$NDK_BIN/llvm-objdump" -p "$JNI_DIR/libwhatsbridge_rs.so" | awk '/LOAD/ && /align 2\*\*/ { sub(/.*align 2\*\*/, ""); print $1 }')"
+      if [[ -z "$ALIGNS" ]]; then
+        echo "ERROR: Could not read ELF LOAD alignment for $JNI_DIR/libwhatsbridge_rs.so" >&2
+        exit 1
+      fi
+      for pow in $ALIGNS; do
+        if (( pow < 14 )); then
+          echo "ERROR: $JNI_DIR/libwhatsbridge_rs.so has LOAD segment align 2**$pow (< 16 KB)" >&2
+          exit 1
+        fi
+      done
+    fi
+  fi
   ls -lh "$JNI_DIR/libwhatsbridge_rs.so"
 done

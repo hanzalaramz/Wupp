@@ -108,6 +108,20 @@ jobs:
           ANDROID_NDK_HOME: ${{ env.ANDROID_SDK_ROOT }}/ndk/27.0.12077973
         run: bash rustbridge/build-android.sh
 
+      - name: Verify 16 KB ELF alignment (arm64-v8a)
+        run: |
+          set -euo pipefail
+          SO="app/src/main/jniLibs/arm64-v8a/libwhatsbridge_rs.so"
+          ALIGNS="$(readelf -lW "$SO" | awk '$1 == "LOAD" { print $NF }')"
+          test -n "$ALIGNS"
+          for a in $ALIGNS; do
+            if (( a < 0x4000 )); then
+              echo "::error::$SO has LOAD segment alignment $a (< 0x4000 / 16 KB)"
+              exit 1
+            fi
+          done
+          echo "$SO LOAD alignments OK: $(echo "$ALIGNS" | tr '\n' ' ')"
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: "9.6.1"
