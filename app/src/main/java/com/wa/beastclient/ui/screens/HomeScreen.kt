@@ -6007,14 +6007,24 @@ private fun ToolsVaultTab(
     var ownProfile by remember { mutableStateOf(OwnProfileUi()) }
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.ALL) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
+
+    // Switching category swaps almost every item in the list. A plain scrollToItem() can run
+    // against the old items, and the list then keeps its old position against the much shorter
+    // new list, which left categories opening scrolled to the bottom (#425).
+    // requestScrollToItem() applies on the next layout, after the new items are in, and ignores
+    // the old item keys.
+    fun openCategory(category: SettingsCategory) {
+        listState.requestScrollToItem(0)
+        selectedCategory = category
+    }
+
     // Coming back to Settings from another tab starts at the top, not wherever the list was left
     // (it used to reopen scrolled to the bottom). Returning from a screen opened here keeps the spot.
     var settingsWasActive by rememberSaveable { mutableStateOf(false) }
     LaunchedEffect(isTabActive) {
         if (isTabActive && !settingsWasActive) {
-            selectedCategory = SettingsCategory.ALL
             settingsSearchQuery = ""
-            runCatching { listState.scrollToItem(0) }
+            openCategory(SettingsCategory.ALL)
         }
         settingsWasActive = isTabActive
     }
@@ -6130,8 +6140,7 @@ private fun ToolsVaultTab(
     val updatesDotActive = updateState is UpdateUiState.UpdateAvailable || updateState is UpdateUiState.ReadyToInstall
 
     BackHandler(enabled = isTabActive && selectedCategory != SettingsCategory.ALL && !isSearching) {
-        selectedCategory = SettingsCategory.ALL
-        tabScope.launch { listState.scrollToItem(0) }
+        openCategory(SettingsCategory.ALL)
     }
 
     Column(modifier = Modifier.fillMaxSize()) {
@@ -6153,10 +6162,7 @@ private fun ToolsVaultTab(
                             .size(36.dp)
                             .clip(CircleShape)
                             .background(colors.elevatedBar.copy(alpha = if (colors.isDark) 0.9f else 0.98f))
-                            .clickable {
-                                selectedCategory = SettingsCategory.ALL
-                                tabScope.launch { listState.scrollToItem(0) }
-                            },
+                            .clickable { openCategory(SettingsCategory.ALL) },
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -6421,10 +6427,7 @@ private fun ToolsVaultTab(
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .clickable {
-                                            selectedCategory = category
-                                            tabScope.launch { listState.scrollToItem(0) }
-                                        }
+                                        .clickable { openCategory(category) }
                                         .padding(horizontal = 16.dp, vertical = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {

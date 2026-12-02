@@ -1,6 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="wupp_icon_bg">#131C23</color>
     <color name="wa_dark_bg">#0C1317</color>
     <color name="wa_dark_surface">#121A1F</color>
     <color name="wa_dark_bubble_in">#212A30</color>

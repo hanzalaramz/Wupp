@@ -609,6 +609,10 @@ class WaRealtimeService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Go foreground before any slow setup below. A startForegroundService() call only gives
+        // the service a few seconds to do this, and the database/migration work after an app
+        // update can eat that window and crash the app.
+        promoteForeground(appString(R.string.wa_realtime_real_time_sync_starting))
         AccountManager.init(applicationContext)
         cleanupOrphanedMigrationArtifactsOnStartup(applicationContext)
         dao = WaUiDatabase.getInstance(applicationContext).waDao()
@@ -622,7 +626,6 @@ class WaRealtimeService : Service() {
 
         launchStartupMaintenance()
 
-        promoteForeground(appString(R.string.wa_realtime_real_time_sync_starting))
         startEventConsumer()
         registerNetworkWatcher()
         initializeGoBridge()
@@ -983,6 +986,10 @@ class WaRealtimeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every startForegroundService() needs a matching startForeground(). If the service is
+        // already foreground Android accepts the earlier call; if it isn't (sticky restart, or a
+        // failed earlier attempt), this is where it gets promoted.
+        promoteForeground(lastForegroundStatusLine ?: appString(R.string.wa_realtime_real_time_sync_starting))
         when (intent?.action) {
             ACTION_RECONNECT -> serviceScope.launch(Dispatchers.IO) {
                 StealthMatrixManager.init(applicationContext)
@@ -1060,12 +1067,58 @@ class WaRealtimeService : Service() {
         mediaChannel.close()
         syncChannel.close()
         serviceScope.cancel()
+        isForegroundActive = false
         if (instance === this) instance = null
         super.onDestroy()
     }
 
+    /** True once startForeground() has succeeded for this service instance. */
+    @Volatile
+    private var isForegroundActive = false
+
+    /** Text currently shown in the ongoing sync notification, reused when re-promoting. */
+    @Volatile
+    private var lastForegroundStatusLine: String? = null
+
+    private val foregroundLock = Any()
+
+    /**
+     * Shows [statusLine] in the ongoing sync notification and makes sure the service is in the
+     * foreground.
+     *
+     * startForeground() is only called while the service isn't foreground yet. Later status
+     * changes (connected, reconnecting, ...) just update the notification text: calling
+     * startForeground() again from the background can throw on Android 12+, and the old code then
+     * stopped the whole service, which crashed the app when a start request was still waiting.
+     */
     private fun promoteForeground(statusLine: String) {
-        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        synchronized(foregroundLock) {
+            lastForegroundStatusLine = statusLine
+            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val notif = buildForegroundNotification(mgr, statusLine)
+            if (isForegroundActive) {
+                runCatching { mgr.notify(NOTIF_ID, notif) }
+                return
+            }
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
+                } else {
+                    startForeground(NOTIF_ID, notif)
+                }
+            }.onSuccess {
+                isForegroundActive = true
+            }.onFailure { err ->
+                // Only reached when the service never made it to the foreground, e.g. a sticky
+                // restart from the background on Android 12+. Retry later through the watchdog.
+                Log.w(TAG, "Unable to elevate foreground service in current process state: ${err.message}")
+                SyncWatchdogJobService.scheduleOneShotRetry(applicationContext, delayMs = 15_000L)
+                stopSelf()
+            }
+        }
+    }
+
+    private fun buildForegroundNotification(mgr: NotificationManager, statusLine: String): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
@@ -1087,7 +1140,7 @@ class WaRealtimeService : Service() {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Wupp")
             .setContentText(statusLine)
             .setSmallIcon(R.drawable.ic_stat_wupp)
@@ -1096,20 +1149,6 @@ class WaRealtimeService : Service() {
             .setOngoing(true)
             .setSilent(true)
             .build()
-
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
-            } else {
-                startForeground(NOTIF_ID, notif)
-            }
-        }.onFailure { err ->
-            Log.w(TAG, "Unable to elevate foreground service in current process state: ${err.message}")
-            SyncWatchdogJobService.scheduleOneShotRetry(applicationContext, delayMs = 15_000L)
-            stopSelf()
-        }
     }
 
     private fun hasValidatedInternet(): Boolean {
@@ -5394,12 +5433,21 @@ class WaRealtimeService : Service() {
                     val intent = Intent(appCtx, WaRealtimeService::class.java).apply {
                         action = ACTION_RECONNECT
                     }
-                    ContextCompat.startForegroundService(appCtx, intent)
+                    if (svc?.isForegroundActive == true) {
+                        // Already foreground: a plain start is enough and sets no new deadline.
+                        appCtx.startService(intent)
+                    } else {
+                        ContextCompat.startForegroundService(appCtx, intent)
+                    }
                 }
             }
         }
 
         fun ensureStarted(context: Context) {
+            // Already running in the foreground: nothing to start. Another
+            // startForegroundService() here would only open a new "must call startForeground()"
+            // window, which is what kept crashing the app on reopen.
+            if (instance?.isForegroundActive == true) return
             runCatching {
                 val intent = Intent(context, WaRealtimeService::class.java)
                 ContextCompat.startForegroundService(context, intent)
