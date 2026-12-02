@@ -167,18 +167,16 @@ impl Resampler16To48 {
 
 #[cfg(target_pointer_width = "64")]
 enum DfCmd {
-    Process {
-        input: [f32; NEURAL_SUBFRAME_SAMPLES],
-        reply: std::sync::mpsc::SyncSender<Option<[f32; NEURAL_SUBFRAME_SAMPLES]>>,
-    },
-    Reset,
+    Process([f32; NEURAL_SUBFRAME_SAMPLES]),
 }
 
 /// Owns a `DfTract` instance pinned to a single OS thread so `tract`'s internal `Rc`
 /// state never crosses thread boundaries (100% safe, zero `unsafe` code).
+/// Uses a single persistent request/reply channel pair for zero per-frame allocations.
 #[cfg(target_pointer_width = "64")]
 struct DeepFilterWorker {
     tx: std::sync::mpsc::SyncSender<DfCmd>,
+    rx: std::sync::mpsc::Receiver<Option<[f32; NEURAL_SUBFRAME_SAMPLES]>>,
 }
 
 #[cfg(target_pointer_width = "64")]
@@ -189,7 +187,9 @@ impl DeepFilterWorker {
             return Err("DeepFilterNet model file not found".to_string());
         }
         let (init_tx, init_rx) = std::sync::mpsc::sync_channel::<Result<(), String>>(1);
-        let (cmd_tx, cmd_rx) = std::sync::mpsc::sync_channel::<DfCmd>(2);
+        let (cmd_tx, cmd_rx) = std::sync::mpsc::sync_channel::<DfCmd>(1);
+        let (out_tx, out_rx) =
+            std::sync::mpsc::sync_channel::<Option<[f32; NEURAL_SUBFRAME_SAMPLES]>>(1);
 
         std::thread::Builder::new()
             .name("wupp-df3".to_string())
@@ -207,7 +207,7 @@ impl DeepFilterWorker {
                 let mut out_buf = [0.0f32; NEURAL_SUBFRAME_SAMPLES];
                 while let Ok(cmd) = cmd_rx.recv() {
                     match cmd {
-                        DfCmd::Process { input, reply } => {
+                        DfCmd::Process(input) => {
                             let ok = match (
                                 ArrayView2::from_shape((1, NEURAL_SUBFRAME_SAMPLES), &input),
                                 ArrayViewMut2::from_shape(
@@ -220,11 +220,8 @@ impl DeepFilterWorker {
                                 }
                                 _ => false,
                             };
-                            let _ = reply.send(if ok { Some(out_buf) } else { None });
-                        }
-                        DfCmd::Reset => {
-                            if let Ok(fresh) = try_load_deep_filter(&path_owned) {
-                                model = fresh;
+                            if out_tx.send(if ok { Some(out_buf) } else { None }).is_err() {
+                                break;
                             }
                         }
                     }
@@ -233,7 +230,10 @@ impl DeepFilterWorker {
             .map_err(|e| format!("failed to spawn DeepFilterNet thread: {e}"))?;
 
         match init_rx.recv() {
-            Ok(Ok(())) => Ok(Self { tx: cmd_tx }),
+            Ok(Ok(())) => Ok(Self {
+                tx: cmd_tx,
+                rx: out_rx,
+            }),
             Ok(Err(e)) => Err(e),
             Err(_) => Err("DeepFilterNet worker exited during init".to_string()),
         }
@@ -243,18 +243,8 @@ impl DeepFilterWorker {
         &self,
         input: [f32; NEURAL_SUBFRAME_SAMPLES],
     ) -> Option<[f32; NEURAL_SUBFRAME_SAMPLES]> {
-        let (reply_tx, reply_rx) = std::sync::mpsc::sync_channel(1);
-        self.tx
-            .send(DfCmd::Process {
-                input,
-                reply: reply_tx,
-            })
-            .ok()?;
-        reply_rx.recv().ok().flatten()
-    }
-
-    fn reset(&self) {
-        let _ = self.tx.try_send(DfCmd::Reset);
+        self.tx.send(DfCmd::Process(input)).ok()?;
+        self.rx.recv().ok().flatten()
     }
 }
 
@@ -419,9 +409,10 @@ impl VoipAudioProcessor {
                 *state = DenoiseState::new();
             }
             #[cfg(target_pointer_width = "64")]
-            NeuralDenoiser::DeepFilter { worker, slow_streak } => {
+            NeuralDenoiser::DeepFilter { slow_streak, .. } => {
+                // Only AEC3 needs to re-adapt on earpiece <-> speakerphone switch;
+                // keep the loaded DeepFilterNet3 model hot to avoid a ~300 ms reload stutter.
                 *slow_streak = 0;
-                worker.reset();
             }
         }
     }

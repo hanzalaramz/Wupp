@@ -231,18 +231,6 @@ class NativeVoipAudioPipeline(
 
     fun start() {
         if (!running.compareAndSet(false, true)) return
-        if (enhancedAudioEnabled) {
-            runCatching {
-                val active = Whatsbridge.configureVoipAudioProcessor(
-                    callId = callId,
-                    nsEngineCode = noiseSuppressionEngine,
-                    deepFilterModelPath = deepFilterModelPath
-                )
-                Log.i(TAG, "Configured VoIP audio DSP (requested=$noiseSuppressionEngine, active=$active)")
-            }.onFailure { t ->
-                Log.w(TAG, "Failed to configure VoIP audio DSP: ${t.message}")
-            }
-        }
         captureThread = Thread({ runCaptureLoop() }, "wupp-voip-mic").apply {
             isDaemon = true
             start()
@@ -320,6 +308,18 @@ class NativeVoipAudioPipeline(
 
     private fun runCaptureLoop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+        if (enhancedAudioEnabled) {
+            runCatching {
+                val active = Whatsbridge.configureVoipAudioProcessor(
+                    callId = callId,
+                    nsEngineCode = noiseSuppressionEngine,
+                    deepFilterModelPath = deepFilterModelPath
+                )
+                Log.i(TAG, "Configured VoIP audio DSP (requested=$noiseSuppressionEngine, active=$active)")
+            }.onFailure { t ->
+                Log.w(TAG, "Failed to configure VoIP audio DSP: ${t.message}")
+            }
+        }
         val minBufBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,

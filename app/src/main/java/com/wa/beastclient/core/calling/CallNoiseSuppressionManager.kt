@@ -188,9 +188,11 @@ object CallNoiseSuppressionManager {
                 return@launch
             }
             if (CallStateManager.uiState.value.phase != CallPhase.IDLE) {
+                scheduledInitial.set(false)
                 return@launch
             }
             if (!isUnmeteredNetwork(ctx)) {
+                scheduledInitial.set(false)
                 Log.d(TAG, "Deferring DeepFilterNet3 background download until unmetered Wi-Fi")
                 return@launch
             }
