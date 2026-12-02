@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.10] - 2026-12-02
+
 ### ✨ Features
 - Wupp is now available in Arabic, with a right-to-left layout. Pick العربية under Settings → Appearance → App Language.
 - Choose where the "has read your message" pop-up shows (chats and groups, chats only, groups only, or off) and whether it sits at the bottom or the top of the chat, under Settings → Notifications.
