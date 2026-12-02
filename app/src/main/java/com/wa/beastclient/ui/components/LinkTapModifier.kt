@@ -114,6 +114,7 @@ internal fun openLinkInWuppFirst(
             context.startActivity(
                 android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
                     .setPackage(context.packageName)
+                    .putExtra(com.wa.beastclient.EXTRA_FROM_INSIDE_WUPP, true)
             )
         }.isSuccess
         if (opened) return
@@ -142,6 +143,7 @@ internal fun showPhoneNumberActions(context: android.content.Context, digits: St
                     context.startActivity(
                         android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$digits"))
                             .setPackage(context.packageName)
+                            .putExtra(com.wa.beastclient.EXTRA_FROM_INSIDE_WUPP, true)
                     )
                 }
                 1 -> runCatching {

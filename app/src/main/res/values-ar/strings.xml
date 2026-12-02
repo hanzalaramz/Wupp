@@ -1920,4 +1920,38 @@
     <string name="experimental_feature_body">هذه الميزة ما زالت قيد التطوير وقد لا تعمل على كل هاتف أو حساب. استخدمها على مسؤوليتك.</string>
     <string name="experimental_continue_in">متابعة (%1$d)</string>
     <string name="experimental_continue">متابعة</string>
+    <!-- sweep4 start -->
+    <string name="call_text_missed_group_voice">مكالمة صوتية جماعية فائتة</string>
+    <string name="call_text_missed_group_video">مكالمة فيديو جماعية فائتة</string>
+    <string name="call_text_silenced_voice">مكالمة صوتية صامتة</string>
+    <string name="call_text_silenced_video">مكالمة فيديو صامتة</string>
+    <string name="call_text_tap_to_join">اضغط للانضمام</string>
+    <string name="call_text_unknown_caller">متصل غير معروف</string>
+    <string name="call_text_dnd">أثناء وضع عدم الإزعاج</string>
+    <string name="call_text_no_answer">لا يوجد رد</string>
+    <string name="call_text_declined">مرفوضة</string>
+    <string name="call_text_answered">تم الرد</string>
+    <string name="call_text_missed">فائتة</string>
+    <string name="call_text_incoming">مكالمة واردة</string>
+    <string name="call_text_hr">%1$s س</string>
+    <string name="call_text_hr_min">%1$s س %2$s د</string>
+    <string name="per_chat_keep_history_title">الاحتفاظ بالرسائل المحذوفة والمعدلة</string>
+    <string name="per_chat_keep_history_subtitle">أوقفه في المحادثات التي تعدّل أو تحذف فيها الروبوتات باستمرار</string>
+    <string name="home_wallpaper_title">خلفية الشاشة الرئيسية</string>
+    <string name="home_wallpaper_none">بلا</string>
+    <string name="home_wallpaper_on">صورتك</string>
+    <string name="home_wallpaper_choose">اختر صورة</string>
+    <string name="home_wallpaper_remove">إزالة</string>
+    <string name="home_wallpaper_dim">تعتيم</string>
+    <string name="home_wallpaper_blur">تمويه</string>
+    <string name="home_wallpaper_blur_unsupported">التمويه يحتاج أندرويد 12 أو أحدث</string>
+    <plurals name="announcement_replies_count">
+        <item quantity="zero">%1$d رد</item>
+        <item quantity="one">رد واحد</item>
+        <item quantity="two">ردّان</item>
+        <item quantity="few">%1$d ردود</item>
+        <item quantity="many">%1$d ردًا</item>
+        <item quantity="other">%1$d رد</item>
+    </plurals>
+    <!-- sweep4 end -->
 </resources>

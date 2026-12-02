@@ -1949,4 +1949,34 @@
     <string name="experimental_feature_body">Bu özellik hâlâ geliştiriliyor ve her telefonda veya hesapta çalışmayabilir. Kullanım riski size aittir.</string>
     <string name="experimental_continue_in">Devam (%1$d)</string>
     <string name="experimental_continue">Devam</string>
+    <!-- sweep4 start -->
+    <string name="call_text_missed_group_voice">Cevapsız sesli grup araması</string>
+    <string name="call_text_missed_group_video">Cevapsız görüntülü grup araması</string>
+    <string name="call_text_silenced_voice">Sessize alınan sesli arama</string>
+    <string name="call_text_silenced_video">Sessize alınan görüntülü arama</string>
+    <string name="call_text_tap_to_join">Katılmak için dokun</string>
+    <string name="call_text_unknown_caller">Bilinmeyen arayan</string>
+    <string name="call_text_dnd">Rahatsız Etmeyin modundayken</string>
+    <string name="call_text_no_answer">Yanıt yok</string>
+    <string name="call_text_declined">Reddedildi</string>
+    <string name="call_text_answered">Yanıtlandı</string>
+    <string name="call_text_missed">Cevapsız</string>
+    <string name="call_text_incoming">Gelen arama</string>
+    <string name="call_text_hr">%1$s sa</string>
+    <string name="call_text_hr_min">%1$s sa %2$s dk</string>
+    <string name="per_chat_keep_history_title">Silinen ve düzenlenen mesajları sakla</string>
+    <string name="per_chat_keep_history_subtitle">Botların sürekli düzenleyip sildiği sohbetlerde kapat</string>
+    <string name="home_wallpaper_title">Ana ekran duvar kâğıdı</string>
+    <string name="home_wallpaper_none">Yok</string>
+    <string name="home_wallpaper_on">Senin resmin</string>
+    <string name="home_wallpaper_choose">Resim seç</string>
+    <string name="home_wallpaper_remove">Kaldır</string>
+    <string name="home_wallpaper_dim">Karart</string>
+    <string name="home_wallpaper_blur">Bulanıklık</string>
+    <string name="home_wallpaper_blur_unsupported">Bulanıklık için Android 12 veya üstü gerekir</string>
+    <plurals name="announcement_replies_count">
+        <item quantity="one">%1$d yanıt</item>
+        <item quantity="other">%1$d yanıt</item>
+    </plurals>
+    <!-- sweep4 end -->
 </resources>

@@ -56,21 +56,85 @@ data class CallLogInfo(
 
 private val MISSED_WORDS = listOf("No answer", "Missed", "Declined", "Do Not Disturb", "Unknown caller")
 
+/**
+ * Call entries are saved as fixed English text ("Video call|Answered elsewhere", "22 sec"...).
+ * These are the phrases we know, so they can be shown in the app's language (#407).
+ */
+private val CALL_PHRASES: Map<String, Int> = mapOf(
+    "voice call" to R.string.chat_voice_call,
+    "video call" to R.string.chat_video_call,
+    "missed voice call" to R.string.call_state_missed_voice_call,
+    "missed video call" to R.string.call_state_missed_video_call,
+    "missed group voice call" to R.string.call_text_missed_group_voice,
+    "missed group video call" to R.string.call_text_missed_group_video,
+    "silenced voice call" to R.string.call_text_silenced_voice,
+    "silenced video call" to R.string.call_text_silenced_video,
+    "tap to call back" to R.string.call_state_tap_to_call_back,
+    "tap to join" to R.string.call_text_tap_to_join,
+    "unknown caller" to R.string.call_text_unknown_caller,
+    "while in \"do not disturb\"" to R.string.call_text_dnd,
+    "no answer" to R.string.call_text_no_answer,
+    "declined" to R.string.call_text_declined,
+    "answered elsewhere" to R.string.call_state_answered_elsewhere,
+    "answered" to R.string.call_text_answered,
+    "missed" to R.string.call_text_missed,
+    "incoming call" to R.string.call_text_incoming,
+    "ended" to R.string.call_state_ended,
+    "blocked by anti-call" to R.string.call_state_blocked_by_anti_call
+)
+
+private val SEC_RE = Regex("""^(\d+) sec$""")
+private val MIN_RE = Regex("""^(\d+) min$""")
+private val MIN_SEC_RE = Regex("""^(\d+) min (\d+) sec$""")
+private val HR_RE = Regex("""^(\d+) hr$""")
+private val HR_MIN_RE = Regex("""^(\d+) hr (\d+) min$""")
+
+/** One saved call phrase ("Video call", "3 min 5 sec"...) in the app's language. Unknown text is kept. */
+fun localizeCallText(raw: String): String {
+    val t = raw.trim()
+    if (t.isEmpty()) return raw
+    CALL_PHRASES[t.lowercase()]?.let { return appString(it) }
+    SEC_RE.matchEntire(t)?.let { return appString(R.string.chat_sec, it.groupValues[1]) }
+    MIN_RE.matchEntire(t)?.let { return appString(R.string.chat_min, it.groupValues[1]) }
+    MIN_SEC_RE.matchEntire(t)?.let { return appString(R.string.wa_realtime_min_sec, it.groupValues[1], it.groupValues[2]) }
+    HR_RE.matchEntire(t)?.let { return appString(R.string.call_text_hr, it.groupValues[1]) }
+    HR_MIN_RE.matchEntire(t)?.let { return appString(R.string.call_text_hr_min, it.groupValues[1], it.groupValues[2]) }
+    return raw
+}
+
+/** A saved "Title|Subtitle" call body as one translated line, e.g. "Görüntülü arama · 22 sn". */
+fun localizeCallBody(body: String): String =
+    body.split("|").filter { it.isNotBlank() }.joinToString(" · ") { localizeCallText(it) }
+
 fun parseCallLog(msg: MessageEntity): CallLogInfo {
     val parts = msg.body.split("|", limit = 2)
-    val title = parts.getOrNull(0)?.ifBlank { null } ?: appString(R.string.chat_voice_call)
-    val subtitle = parts.getOrNull(1)?.ifBlank { null } ?: when {
-        msg.durationSec in 1..59 -> appString(R.string.chat_sec, msg.durationSec)
-        msg.durationSec >= 60 -> appString(R.string.chat_min, (msg.durationSec + 30) / 60)
+    val rawTitle = parts.getOrNull(0)?.ifBlank { null } ?: "Voice call"
+    val rawSubtitle = parts.getOrNull(1)?.ifBlank { null } ?: when {
+        msg.durationSec in 1..59 -> "${msg.durationSec} sec"
+        msg.durationSec >= 60 -> "${(msg.durationSec + 30) / 60} min"
         else -> "No answer"
     }
-    val missedText = title.contains("Missed", ignoreCase = true) ||
-        title.contains("Silenced", ignoreCase = true) ||
-        MISSED_WORDS.any { subtitle.contains(it, ignoreCase = true) }
+    // Older entries were saved already translated, so check both English and the app language.
+    val localizedMissed = listOf(
+        R.string.call_state_missed_voice_call, R.string.call_state_missed_video_call,
+        R.string.call_text_missed_group_voice, R.string.call_text_missed_group_video,
+        R.string.call_text_silenced_voice, R.string.call_text_silenced_video
+    ).map { appString(it) }
+    val missedText = rawTitle.contains("Missed", ignoreCase = true) ||
+        rawTitle.contains("Silenced", ignoreCase = true) ||
+        rawTitle in localizedMissed ||
+        MISSED_WORDS.any { rawSubtitle.contains(it, ignoreCase = true) } ||
+        rawSubtitle == appString(R.string.call_text_no_answer) ||
+        rawSubtitle == appString(R.string.call_text_declined)
+    val isVideo = rawTitle.contains("Video", ignoreCase = true) ||
+        rawTitle == appString(R.string.chat_video_call) ||
+        rawTitle == appString(R.string.call_state_missed_video_call) ||
+        rawTitle == appString(R.string.call_text_missed_group_video) ||
+        rawTitle == appString(R.string.call_text_silenced_video)
     return CallLogInfo(
-        title = title,
-        subtitle = subtitle,
-        isVideo = title.contains("Video", ignoreCase = true),
+        title = localizeCallText(rawTitle),
+        subtitle = localizeCallText(rawSubtitle),
+        isVideo = isVideo,
         isMissed = missedText && !msg.isFromMe,
         isOutgoing = msg.isFromMe
     )

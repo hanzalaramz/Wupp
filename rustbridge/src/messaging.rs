@@ -366,6 +366,20 @@ pub async fn normalize_message(
         }
     }
 
+    // The small preview that comes with a sticker, shown before it is downloaded (#403).
+    if msg_type == "STICKER" {
+        if let Some(png) = base.sticker_message.as_option().and_then(|st| st.png_thumbnail.as_ref()) {
+            let dir = runtime.files_dir_string();
+            if !dir.is_empty() && !png.is_empty() && png.len() <= 64 * 1024 {
+                let thumb_dir = Path::new(&dir).join("media").join("sticker_thumbs");
+                let thumb_path = thumb_dir.join(format!("{}.png", crate::jid_helpers::safe_file_component(&msg_id)));
+                if !thumb_path.exists() && std::fs::create_dir_all(&thumb_dir).is_ok() {
+                    let _ = std::fs::write(&thumb_path, png);
+                }
+            }
+        }
+    }
+
     let payload = json!({
         "id": msg_id,
         "chatJid": chat_jid,
@@ -402,6 +416,7 @@ pub async fn normalize_message(
         "quotedSender": quoted_sender,
         "quotedBody": quoted_body,
         "mentionsCsv": mentions_csv,
+        "memberLabel": extract_member_label(raw_msg),
         "reactionSummary": "",
         "isSync": from_history,
         "linkPreview": link_preview,
@@ -425,6 +440,15 @@ fn extract_text_or_caption(msg: &wa::Message) -> String {
         return c.to_string();
     }
     String::new()
+}
+
+/// The sender's group member label (the short tag under their name in groups), if any.
+fn extract_member_label(msg: &wa::Message) -> String {
+    msg.context_info()
+        .and_then(|ctx| ctx.member_label.as_option())
+        .and_then(|m| m.label.clone())
+        .map(|l| l.trim().chars().take(60).collect::<String>())
+        .unwrap_or_default()
 }
 
 fn extract_context_fields(
@@ -1880,6 +1904,35 @@ fn build_text_or_extended_message(
     msg
 }
 
+/// Size and preview picture for a photo or video about to be sent, set by the app just before
+/// the send (#285). WhatsApp clients use them to lay out and preview the media; without them
+/// some phones refuse to play a video. Keyed by file path and used once.
+#[derive(Clone)]
+pub struct OutboundMediaMeta {
+    pub width: u32,
+    pub height: u32,
+    pub jpeg_thumbnail: Vec<u8>,
+}
+
+fn outbound_media_meta() -> &'static std::sync::Mutex<std::collections::HashMap<String, OutboundMediaMeta>> {
+    static META: std::sync::OnceLock<std::sync::Mutex<std::collections::HashMap<String, OutboundMediaMeta>>> =
+        std::sync::OnceLock::new();
+    META.get_or_init(|| std::sync::Mutex::new(std::collections::HashMap::new()))
+}
+
+pub fn set_outbound_media_meta(file_path: &str, meta: OutboundMediaMeta) {
+    if let Ok(mut map) = outbound_media_meta().lock() {
+        if map.len() > 64 {
+            map.clear();
+        }
+        map.insert(file_path.to_string(), meta);
+    }
+}
+
+fn take_outbound_media_meta(file_path: &str) -> Option<OutboundMediaMeta> {
+    outbound_media_meta().lock().ok().and_then(|mut m| m.remove(file_path))
+}
+
 pub async fn send_media_message(
     runtime: &BridgeRuntime,
     chat_jid_str: &str,
@@ -1919,10 +1972,20 @@ pub async fn send_media_message(
         .unwrap_or("file")
         .to_string();
 
+    let media_meta = take_outbound_media_meta(file_path);
     let mut message = wa::Message::default();
     match media_type {
         MediaType::Image => {
             let mut img = wa::message::ImageMessage::default();
+            if let Some(ref meta) = media_meta {
+                if meta.width > 0 && meta.height > 0 {
+                    img.width = Some(meta.width);
+                    img.height = Some(meta.height);
+                }
+                if !meta.jpeg_thumbnail.is_empty() {
+                    img.jpeg_thumbnail = Some(meta.jpeg_thumbnail.clone());
+                }
+            }
             img.url = Some(upload.url);
             img.direct_path = Some(upload.direct_path);
             img.media_key = Some(upload.media_key.to_vec());
@@ -1957,6 +2020,15 @@ pub async fn send_media_message(
         }
         MediaType::Video | MediaType::Gif => {
             let mut vid = wa::message::VideoMessage::default();
+            if let Some(ref meta) = media_meta {
+                if meta.width > 0 && meta.height > 0 {
+                    vid.width = Some(meta.width);
+                    vid.height = Some(meta.height);
+                }
+                if !meta.jpeg_thumbnail.is_empty() {
+                    vid.jpeg_thumbnail = Some(meta.jpeg_thumbnail.clone());
+                }
+            }
             vid.url = Some(upload.url);
             vid.direct_path = Some(upload.direct_path);
             vid.media_key = Some(upload.media_key.to_vec());

@@ -371,7 +371,7 @@ fun MessageHistorySheet(
                                 prefixPushWithTilde = false
                             ).primary
                         val senderLabel = if (msg.isFromMe) {
-                            "You"
+                            com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)
                         } else {
                             com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolve(
                                 rawJidOrText = msg.senderJid,

@@ -62,6 +62,7 @@ import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
 import com.wa.beastclient.domain.mentions.UnreadMentionManager
 import com.wa.beastclient.domain.security.AppLockManager
 import com.wa.beastclient.domain.security.AppLockMode
+import com.wa.beastclient.domain.contacts.MemberLabelStore
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.components.isOwnStatusSender
 import com.wa.bridge.whatsbridge.NativeBridgeCallback
@@ -635,6 +636,7 @@ class WaRealtimeService : Service() {
                 }
                 dao.cleanupEmptyProtocolChats()
                 dao.clearStaleUnpinnedPinOrders()
+                dao.clearAllOnline()
                 dao.clearGroupJidSendersOnMessages()
                 dao.clearGroupJidChatSenderPreviews()
                 healGroupLastSenderNames()
@@ -2594,7 +2596,7 @@ class WaRealtimeService : Service() {
             pendingRevokes[targetId] = json
             return
         }
-        if (StealthMatrixManager.config.value.antiDeleteEnabled) {
+        if (StealthMatrixManager.config.value.keepsHistoryFor(existing.chatJid)) {
             dao.markMessageRevoked(targetId, revokedAt)
         } else {
             UnreadMentionManager.removeMention(existing.chatJid, targetId)
@@ -2607,7 +2609,11 @@ class WaRealtimeService : Service() {
         val newBody = json.optString("newBody")
         val editedAt = json.optLong("editedAt", System.currentTimeMillis())
         if (targetId.isNotBlank()) {
-            dao.applyMessageEdit(targetId, newBody, editedAt)
+            val chatJid = dao.getMessage(targetId)?.chatJid.orEmpty()
+            dao.applyMessageEdit(
+                targetId, newBody, editedAt,
+                keepHistory = chatJid.isBlank() || StealthMatrixManager.config.value.keepsHistoryFor(chatJid)
+            )
         }
     }
 
@@ -3662,6 +3668,16 @@ class WaRealtimeService : Service() {
     }
 
     private fun parseNormalizedMessage(json: JSONObject): MessageEntity {
+        val chatJidForLabel = json.optString("chatJid")
+        if (chatJidForLabel.endsWith("@g.us") && !json.optBoolean("isFromMe", false) && json.has("memberLabel")) {
+            MemberLabelStore.record(
+                applicationContext,
+                chatJidForLabel,
+                listOf(stripJidDevice(json.optString("senderJid")), stripJidDevice(json.optString("altSenderJid"))),
+                json.optString("memberLabel"),
+                fromHistory = json.optBoolean("isSync", false)
+            )
+        }
         val body = json.optString("body")
         val ephSec = json.optInt("ephemeralDuration", 0)
         val isFromMe = json.optBoolean("isFromMe", false)
@@ -4708,13 +4724,15 @@ class WaRealtimeService : Service() {
             companionScope.launch {
                 runCatching {
                     val dao = WaUiDatabase.getInstance(appCtx).waDao()
-                    val title = titleOverride ?: if (isVideo) appString(R.string.chat_video_call) else appString(R.string.chat_voice_call)
+                    // Saved in fixed English like the bridge's entries; the UI translates it
+                    // when shown (localizeCallText), so it follows later language changes.
+                    val title = titleOverride ?: if (isVideo) "Video call" else "Voice call"
                     val sub = subtitleOverride ?: when {
-                        durationSec in 1..59 -> appString(R.string.chat_sec, durationSec)
+                        durationSec in 1..59 -> "$durationSec sec"
                         durationSec >= 60 -> {
                             val m = durationSec / 60
                             val s = durationSec % 60
-                            if (s == 0) appString(R.string.chat_min, m) else appString(R.string.wa_realtime_min_sec, m, s)
+                            if (s == 0) "$m min" else "$m min $s sec"
                         }
                         else -> "No answer"
                     }
@@ -4903,7 +4921,7 @@ class WaRealtimeService : Service() {
             timestampMs: Long
         ) {
             val appCtx = context.applicationContext
-            val entry = NotificationHistoryEntry("You", replyText, timestampMs, isSelf = true)
+            val entry = NotificationHistoryEntry(com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you), replyText, timestampMs, isSelf = true)
             val state = notificationThreads.computeIfPresent(chatJid) { _, current ->
                 current.copy(entries = (current.entries + entry).takeLast(6))
             } ?: return
@@ -5052,7 +5070,7 @@ class WaRealtimeService : Service() {
             }
 
             if (showPreview && entriesSnapshot.isNotEmpty()) {
-                val mePerson = Person.Builder().setName("You").build()
+                val mePerson = Person.Builder().setName(com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)).build()
                 val style = NotificationCompat.MessagingStyle(mePerson)
                     .setGroupConversation(state.isGroup)
                 if (state.isGroup) {
@@ -5541,8 +5559,15 @@ class WaRealtimeService : Service() {
             isFromMe: Boolean
         ) {
             if (isFromMe || msg.chatJid.endsWith("@newsletter")) return
-            // Stickers are image/webp but never belong in the phone gallery (#245, #368).
-            if (isStickerMedia(msg.msgType, mediaType)) return
+            // Statuses are kept in Wupp's own Media Vault, never copied to the phone gallery (#403).
+            if (msg.chatJid == "status@broadcast" || msg.chatJid.endsWith("@broadcast")) return
+            // Stickers are image/webp but never belong in the phone gallery (#245, #368, #403).
+            // Some arrive typed as images, so the WebP / Lottie file type counts as a sticker too.
+            if (isStickerMedia(msg.msgType, mediaType) ||
+                mimeType.equals("image/webp", ignoreCase = true) ||
+                msg.mimeType.equals("image/webp", ignoreCase = true) ||
+                mimeType.equals("application/was", ignoreCase = true)
+            ) return
             val isImageOrVideo = mediaType == "IMAGE" || mediaType == "VIDEO" ||
                 msg.msgType == "IMAGE" || msg.msgType == "VIDEO" ||
                 mimeType.startsWith("image/", ignoreCase = true) ||
@@ -6335,6 +6360,22 @@ class WaRealtimeService : Service() {
                 }
 
                 markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
+                // Photos and videos carry their size and a tiny preview, like WhatsApp's own (#285).
+                var outThumb: File? = null
+                if (!isVoiceNote && (msgType == "IMAGE" || msgType == "VIDEO")) {
+                    com.wa.beastclient.data.media.OutboundMediaMeta.build(prepared.file, isVideo = msgType == "VIDEO", cacheDir = context.applicationContext.cacheDir)
+                        ?.let { meta ->
+                            outThumb = meta.thumbnail
+                            runCatching {
+                                Whatsbridge.setOutboundMediaMeta(
+                                    prepared.file.absolutePath,
+                                    meta.width,
+                                    meta.height,
+                                    meta.thumbnail?.absolutePath.orEmpty()
+                                )
+                            }
+                        }
+                }
                 val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
                     Whatsbridge.sendMediaMessage(
                         effectiveChatJid,
@@ -6352,6 +6393,7 @@ class WaRealtimeService : Service() {
                 } else {
                     "MEDIA_${UUID.randomUUID().toString().take(12).uppercase()}"
                 }
+                outThumb?.let { runCatching { it.delete() } }
 
                 val entity = MessageEntity(
                     id = stanzaId,

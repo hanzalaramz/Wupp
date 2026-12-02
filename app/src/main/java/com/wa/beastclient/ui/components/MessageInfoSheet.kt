@@ -142,7 +142,7 @@ internal fun MessageInfoSheet(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         val senderLabel = if (msg.isFromMe) {
-                            "You"
+                            com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)
                         } else {
                             ParticipantDisplayResolver.resolve(
                                 rawJidOrText = msg.senderJid,

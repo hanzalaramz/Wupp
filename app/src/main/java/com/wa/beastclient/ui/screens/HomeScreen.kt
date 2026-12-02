@@ -294,6 +294,7 @@ import com.wa.beastclient.ui.components.CallLogFilterPill
 import com.wa.beastclient.ui.components.CallLogRow
 import com.wa.beastclient.ui.components.callLogDayLabel
 import com.wa.beastclient.ui.components.groupCallLogs
+import com.wa.beastclient.ui.components.HomeWallpaperLayer
 import com.wa.beastclient.ui.components.parseCallLog
 import com.wa.beastclient.ui.components.DiagnosticsLogsDialog
 import com.wa.beastclient.ui.components.ExpressiveIconBadge
@@ -730,6 +731,15 @@ fun HomeScreen(
             chatSelectionState = ChatSelectionState()
             selectionOverflowExpanded = false
         }
+    }
+
+    // Back steps out one level at a time, like WhatsApp: another tab goes to Chats first,
+    // and an active search clears before the app closes. Handlers below take priority.
+    BackHandler(enabled = currentTab != 0 && !archivedScreenOpen) {
+        onSelectTab(0)
+    }
+    BackHandler(enabled = searchQuery.isNotEmpty() && !archivedScreenOpen) {
+        viewModel.updateHomeSearch("")
     }
 
     BackHandler(enabled = archivedScreenOpen) {
@@ -1736,6 +1746,10 @@ fun HomeScreen(
                         else Modifier.background(effectiveAppSurface)
                     )
             ) {
+                // Optional picture behind the lists, darkened and blurred to taste (#388).
+                if (stealth.homeWallpaperUri.startsWith("file:")) {
+                    HomeWallpaperLayer(stealth.homeWallpaperUri, stealth.homeWallpaperDim, stealth.homeWallpaperBlur)
+                }
                 val tabOrder = activeTabOrder
                 val pagerState = rememberPagerState(
                     initialPage = resolvePagerIndexForTab(tabOrder, currentTab),
@@ -2405,18 +2419,11 @@ fun HomeScreen(
                 messageHistoryChatFilter = liveTarget.jid
                 showMessageHistorySheet = true
             },
-            onSetHideChatNames = { enabled ->
-                viewModel.updateGlobalStealth { c -> c.copy(hideChatContactNames = enabled) }
-            },
-            onSetHideChatDps = { enabled ->
-                viewModel.updateGlobalStealth { c -> c.copy(hideChatProfilePictures = enabled) }
-            },
+            onSetHideChatNames = { enabled -> viewModel.setChatHideNames(liveTarget.jid, enabled) },
+            onSetHideChatDps = { enabled -> viewModel.setChatHideDps(liveTarget.jid, enabled) },
             onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(liveTarget.jid, mode) },
-            onSetHideChatNamesAndDps = { enabled ->
-                viewModel.updateGlobalStealth { c ->
-                    c.copy(hideChatContactNames = enabled, hideChatProfilePictures = enabled)
-                }
-            },
+            onSetHideChatNamesAndDps = { enabled -> viewModel.setChatHideNamesAndDps(liveTarget.jid, enabled) },
+            onSetKeepHistory = { keep -> viewModel.setChatKeepsHistory(liveTarget.jid, keep) },
             onDismiss = { quickControlsChatTarget = null }
         )
     }
@@ -3922,7 +3929,9 @@ internal fun localizeStoredPreview(preview: String): String {
         "Opened · Photo" -> appString(R.string.chat_opened, appString(R.string.chat_photo_2))
         "Opened · Video" -> appString(R.string.chat_opened, appString(R.string.chat_video))
         "Opened · Voice message" -> appString(R.string.chat_opened, appString(R.string.chat_voice_message))
-        else -> withSuffix("🎤 Voice message", appString(R.string.home_voice_message))
+        else -> if (preview.startsWith("📞 ")) {
+            "📞 " + com.wa.beastclient.ui.components.localizeCallBody(preview.removePrefix("📞 ").replace(" · ", "|"))
+        } else withSuffix("🎤 Voice message", appString(R.string.home_voice_message))
             ?: withSuffix("🎵 Audio", appString(R.string.home_audio))
             ?: preview
     }
@@ -4056,6 +4065,8 @@ private fun ArchivedChatsContent(
         }
     }
 }
+
+private const val LAST_SEEN_PILL_MAX_AGE_MS = 24L * 60 * 60 * 1000
 
 @Composable
 private fun ChatListRow(
@@ -4214,6 +4225,31 @@ private fun ChatListRow(
                     modifier = Modifier.weight(1f)
                 )
                 Spacer(modifier = Modifier.width(8.dp))
+                // "28 minutes ago" from the last seen WhatsApp already sent for this contact (#381).
+                // Shown for a day; nothing extra is asked from the server for it.
+                val lastSeenNow = System.currentTimeMillis()
+                if (!chat.isGroup && !chat.isOnline && !hideStealthBadges &&
+                    chat.lastSeen > 0L && lastSeenNow - chat.lastSeen in 0..LAST_SEEN_PILL_MAX_AGE_MS
+                ) {
+                    Text(
+                        text = remember(chat.lastSeen, lastSeenNow / 60_000L) {
+                            android.text.format.DateUtils.getRelativeTimeSpanString(
+                                chat.lastSeen,
+                                lastSeenNow,
+                                android.text.format.DateUtils.MINUTE_IN_MILLIS,
+                                android.text.format.DateUtils.FORMAT_ABBREV_RELATIVE
+                            ).toString()
+                        },
+                        fontSize = WuppTextSize.Caption,
+                        color = colors.textSecondary,
+                        maxLines = 1,
+                        modifier = Modifier
+                            .clip(CircleShape)
+                            .background(colors.textSecondary.copy(alpha = 0.12f))
+                            .padding(horizontal = 7.dp, vertical = 1.dp)
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                }
                 Text(
                     text = formatMessageClock(chat.lastMessageTimestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
                     fontFamily = mono,
@@ -6027,6 +6063,7 @@ private fun ToolsVaultTab(
     var editingAutoDlNetwork by remember { mutableStateOf<AutoDownloadNetwork?>(null) }
     var showGalleryContactsDialog by remember { mutableStateOf(false) }
     var showWallpaperDialog by remember { mutableStateOf(false) }
+    var showHomeWallpaperDialog by remember { mutableStateOf(false) }
     var showReactionDialog by remember { mutableStateOf(false) }
     var showAppLockDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -7176,6 +7213,15 @@ private fun ToolsVaultTab(
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { showWallpaperDialog = true }
                         )
+                        ExpressiveSegmentedActionRow(
+                            icon = WuppGlyphs.Wallpaper,
+                            title = stringResource(R.string.home_wallpaper_title),
+                            subtitle = stringResource(
+                                if (stealth.homeWallpaperUri.startsWith("file:")) R.string.home_wallpaper_on else R.string.home_wallpaper_none
+                            ),
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onClick = { showHomeWallpaperDialog = true }
+                        )
                         ExpressiveSegmentedSliderRow(
                             icon = WuppGlyphs.FontSize,
                             title = stringResource(R.string.settings_font_size_title),
@@ -8218,6 +8264,19 @@ private fun ToolsVaultTab(
             onRenameAccount = { id, label -> viewModel.renameAccount(id, label) },
             onRemoveAccount = { viewModel.removeInactiveAccount(it) },
             onDismiss = { showAccountSwitcherSheet = false }
+        )
+    }
+
+    if (showHomeWallpaperDialog) {
+        com.wa.beastclient.ui.components.HomeWallpaperDialog(
+            currentUri = stealth.homeWallpaperUri,
+            dim = stealth.homeWallpaperDim,
+            blurDp = stealth.homeWallpaperBlur,
+            onPick = { viewModel.importHomeWallpaperFromUri(it) },
+            onRemove = { viewModel.clearHomeWallpaper() },
+            onDimChange = { viewModel.setHomeWallpaperDim(it) },
+            onBlurChange = { viewModel.setHomeWallpaperBlur(it) },
+            onDismiss = { showHomeWallpaperDialog = false }
         )
     }
 

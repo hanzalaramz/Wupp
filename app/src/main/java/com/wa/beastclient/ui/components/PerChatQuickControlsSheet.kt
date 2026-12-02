@@ -94,6 +94,7 @@ fun PerChatQuickControlsSheet(
     onSetHideChatDps: ((Boolean) -> Unit)? = null,
     onSetHideChatNamesAndDps: ((Boolean) -> Unit)? = null,
     onSetTextDirection: ((ChatTextDirection) -> Unit)? = null,
+    onSetKeepHistory: ((Boolean) -> Unit)? = null,
     onDismiss: () -> Unit
 ) {
     val colors = LocalWaColors.current
@@ -235,7 +236,7 @@ fun PerChatQuickControlsSheet(
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Text(stringResource(R.string.ui_per_chat_quick_controls_hide_names_dps_in_chats), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                         Switch(
-                            checked = stealthConfig.hideChatContactNames && stealthConfig.hideChatProfilePictures,
+                            checked = stealthConfig.hidesNamesIn(chatJid) && stealthConfig.hidesDpsIn(chatJid),
                             onCheckedChange = onSetHideChatNamesAndDps,
                             colors = SwitchDefaults.colors(checkedTrackColor = colors.accentGreen, checkedThumbColor = Color.White)
                         )
@@ -245,7 +246,7 @@ fun PerChatQuickControlsSheet(
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Text(stringResource(R.string.ui_per_chat_quick_controls_hide_contact_names), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                         Switch(
-                            checked = stealthConfig.hideChatContactNames,
+                            checked = stealthConfig.hidesNamesIn(chatJid),
                             onCheckedChange = onSetHideChatNames,
                             colors = SwitchDefaults.colors(checkedTrackColor = colors.accentGreen, checkedThumbColor = Color.White)
                         )
@@ -255,11 +256,27 @@ fun PerChatQuickControlsSheet(
                     Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
                         Text(stringResource(R.string.ui_per_chat_quick_controls_hide_profile_pictures_dps), color = colors.textPrimary, fontSize = WuppTextSize.Body)
                         Switch(
-                            checked = stealthConfig.hideChatProfilePictures,
+                            checked = stealthConfig.hidesDpsIn(chatJid),
                             onCheckedChange = onSetHideChatDps,
                             colors = SwitchDefaults.colors(checkedTrackColor = colors.accentGreen, checkedThumbColor = Color.White)
                         )
                     }
+                }
+            }
+
+            if (onSetKeepHistory != null && stealthConfig.antiDeleteEnabled) {
+                HorizontalDivider(color = colors.divider)
+                // Turn off for groups where bots keep editing or deleting (#403).
+                Row(Modifier.fillMaxWidth(), Arrangement.SpaceBetween, Alignment.CenterVertically) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+                        Text(stringResource(R.string.per_chat_keep_history_title), color = colors.textPrimary, fontSize = WuppTextSize.Body)
+                        Text(stringResource(R.string.per_chat_keep_history_subtitle), color = colors.textSecondary, fontSize = WuppTextSize.Label)
+                    }
+                    Switch(
+                        checked = stealthConfig.keepsHistoryFor(chatJid),
+                        onCheckedChange = onSetKeepHistory,
+                        colors = SwitchDefaults.colors(checkedTrackColor = colors.accentGreen, checkedThumbColor = Color.White)
+                    )
                 }
             }
 

@@ -1516,3 +1516,33 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeJoinInvi
         }
     }
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSetOutboundMediaMeta<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    file_path: JString<'a>,
+    width: jint,
+    height: jint,
+    thumbnail_path: JString<'a>,
+) {
+    let fp = jstr(&mut env, &file_path);
+    let tp = jstr(&mut env, &thumbnail_path);
+    if fp.is_empty() {
+        return;
+    }
+    // Small JPEG written by the app; skip anything unexpectedly large.
+    let thumb = if tp.is_empty() {
+        Vec::new()
+    } else {
+        std::fs::read(&tp).ok().filter(|b| b.len() <= 200 * 1024).unwrap_or_default()
+    };
+    messaging::set_outbound_media_meta(
+        &fp,
+        messaging::OutboundMediaMeta {
+            width: width.max(0) as u32,
+            height: height.max(0) as u32,
+            jpeg_thumbnail: thumb,
+        },
+    );
+}

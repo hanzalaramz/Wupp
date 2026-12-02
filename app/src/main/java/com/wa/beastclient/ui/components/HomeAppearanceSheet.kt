@@ -532,7 +532,7 @@ private fun HomeAppearanceLivePreview(cfg: HomeAppearanceConfig) {
                     Icons.Rounded.Explore to appString(R.string.nav_updates),
                     Icons.Rounded.Groups to appString(R.string.nav_groups),
                     Icons.Rounded.Call to appString(R.string.nav_calls),
-                    Icons.Rounded.Person to "You"
+                    Icons.Rounded.Person to appString(R.string.nav_you)
                 )
                 navItems.forEachIndexed { idx, (icon, label) ->
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {

@@ -190,7 +190,7 @@ object ParticipantDisplayResolver {
             val ownAvatar = ownJid.takeIf { it.isNotBlank() }?.let { chatsByJid[it]?.avatarPath }
                 ?: meta?.avatarPath?.takeIf { it.isNotBlank() }
             return ParticipantDisplayResult(
-                primary = "You",
+                primary = com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you),
                 canonicalJid = canonicalJid,
                 altJid = altJid,
                 avatarPath = ownAvatar,

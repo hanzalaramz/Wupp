@@ -225,6 +225,7 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.TextRange
@@ -261,6 +262,7 @@ import com.wa.beastclient.data.db.MessageReactionEntity
 import com.wa.beastclient.data.media.OutboundQualityMode
 import com.wa.beastclient.data.media.isStickerMatchedByFavoriteKeys
 import com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
+import com.wa.beastclient.domain.contacts.MemberLabelStore
 import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
 import com.wa.beastclient.domain.security.AppLockManager
 import com.wa.beastclient.domain.stealth.CallBackendMode
@@ -438,6 +440,35 @@ fun ChatScreen(
             (bridgeStatus.ownLid.isNotBlank() && isSelfInGroupAdminSet(groupAdminJids, bridgeStatus.ownLid))
     }
     val isGroupComposerBlocked = isGroupAnnounceLocked && !isSelfGroupAdmin
+    // Community announcement groups: members can only reply, and WhatsApp shows those replies as
+    // a thread under the announcement instead of in the chat (#395).
+    val threadsEnabled = chatJid.endsWith("@g.us") && isGroupAnnounceLocked &&
+        chat?.isDefaultSubgroup == true && groupAdminJids.isNotEmpty()
+    val quotedReplies by remember(chatJid, threadsEnabled) {
+        if (threadsEnabled) viewModel.observeQuotedReplies(chatJid) else kotlinx.coroutines.flow.flowOf(emptyList())
+    }.collectAsState(initial = emptyList())
+    val isAdminJid: (String) -> Boolean = { raw ->
+        val jid = ParticipantDisplayResolver.stripDevice(raw)
+        val alt = WaRealtimeService.persistedLidToPn[jid]
+        jid.isNotBlank() && groupAdminJids.any { admin ->
+            val a = ParticipantDisplayResolver.stripDevice(admin)
+            a == jid || (alt != null && a == alt) || WaRealtimeService.persistedLidToPn[a] == jid
+        }
+    }
+    val isAdminSender: (MessageEntity) -> Boolean = { m ->
+        if (m.isFromMe) isSelfGroupAdmin else isAdminJid(m.senderJid)
+    }
+    // Only member replies to an admin's post fold away; a reply to a reply stays in the chat,
+    // so nothing ends up hidden under a message that is itself hidden.
+    val isAnnouncementReply: (MessageEntity) -> Boolean = { m ->
+        threadsEnabled && !m.quotedId.isNullOrBlank() && !isAdminSender(m) &&
+            isAdminJid(m.quotedSender.orEmpty())
+    }
+    val announcementReplies = remember(quotedReplies, groupAdminJids, threadsEnabled) {
+        if (!threadsEnabled) emptyMap()
+        else quotedReplies.filter { isAnnouncementReply(it) }.groupBy { it.quotedId.orEmpty() }
+    }
+    var announcementThreadTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
     val effectivePrivacy by remember(chatJid) { viewModel.observeEffectivePrivacy(chatJid) }.collectAsState(initial = null)
     val stealthConfig by viewModel.stealthConfig.collectAsState()
     val chatTextDirection = stealthConfig.perChatTextDirection[chatJid] ?: com.wa.beastclient.domain.stealth.ChatTextDirection.AUTO
@@ -1212,6 +1243,11 @@ fun ChatScreen(
         }
     }
 
+    BackHandler(enabled = showSearchInChat) {
+        showSearchInChat = false
+        inChatQuery = ""
+    }
+
     BackHandler(enabled = selectedMessages.isNotEmpty()) {
         selectedMessages = emptyMap()
     }
@@ -1825,7 +1861,7 @@ fun ChatScreen(
                             ) {
                                 Box(
                                     modifier = Modifier.clickable {
-                                        if (stealthConfig.hideChatProfilePictures) {
+                                        if (stealthConfig.hidesDpsIn(chatJid)) {
                                             Toast.makeText(
                                                 context,
                                                 appString(R.string.chat_profile_pictures_hidden_in_privacy_mode),
@@ -1838,15 +1874,15 @@ fun ChatScreen(
                                 ) {
                                     ContactAvatar(
                                         jid = chatJid,
-                                        avatarPath = if (stealthConfig.hideChatProfilePictures) null else chat?.avatarPath,
+                                        avatarPath = if (stealthConfig.hidesDpsIn(chatJid)) null else chat?.avatarPath,
                                         isGroup = chat?.isGroup == true,
                                         size = 38.dp,
-                                        initialChar = if (stealthConfig.hideChatProfilePictures || stealthConfig.hideChatContactNames) {
+                                        initialChar = if (stealthConfig.hidesDpsIn(chatJid) || stealthConfig.hidesNamesIn(chatJid)) {
                                             null
                                         } else {
                                             extractAvatarInitialChar(chat?.name.orEmpty())
                                         },
-                                        hideAvatar = stealthConfig.hideChatProfilePictures
+                                        hideAvatar = stealthConfig.hidesDpsIn(chatJid)
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -1863,7 +1899,7 @@ fun ChatScreen(
                                         chatJid,
                                         isSelfChat,
                                         isChannel,
-                                        stealthConfig.hideChatContactNames
+                                        stealthConfig.hidesNamesIn(chatJid)
                                     ) {
                                         val base = chat?.name?.ifBlank { chatJid.substringBefore("@") }
                                             ?: chatJid.substringBefore("@")
@@ -1872,7 +1908,7 @@ fun ChatScreen(
                                             rawTitle = rawTitle,
                                             isGroup = chat?.isGroup == true,
                                             isChannel = isChannel,
-                                            hideNames = stealthConfig.hideChatContactNames
+                                            hideNames = stealthConfig.hidesNamesIn(chatJid)
                                         )
                                     }
                                     Text(
@@ -1918,7 +1954,7 @@ fun ChatScreen(
                                         }
                                         if (chat?.isGroup != true || isChannel || members.isEmpty()) {
                                             ""
-                                        } else if (stealthConfig.hideChatContactNames) {
+                                        } else if (stealthConfig.hidesNamesIn(chatJid)) {
                                             appString(R.string.chat_participants, members.size)
                                         } else {
                                             val others = members
@@ -1992,7 +2028,7 @@ fun ChatScreen(
                                         }
                                     }
                                     if (stealthConfig.alwaysShowContactBio &&
-                                        !stealthConfig.hideChatContactNames &&
+                                        !stealthConfig.hidesNamesIn(chatJid) &&
                                         effectiveAbout.isNotBlank() &&
                                         !isChannel &&
                                         !chatJid.endsWith("@g.us") &&
@@ -2177,8 +2213,8 @@ fun ChatScreen(
                                             showScheduledSheet = true
                                         }
                                     )
-                                    val privacyModeBothActive = stealthConfig.hideChatContactNames &&
-                                        stealthConfig.hideChatProfilePictures
+                                    val privacyModeBothActive = stealthConfig.hidesNamesIn(chatJid) &&
+                                        stealthConfig.hidesDpsIn(chatJid)
                                     DropdownMenuItem(
                                         text = {
                                             Text(
@@ -2195,12 +2231,9 @@ fun ChatScreen(
                                         onClick = {
                                             showOverflow = false
                                             val next = !privacyModeBothActive
-                                            viewModel.updateGlobalStealth { c ->
-                                                c.copy(
-                                                    hideChatContactNames = next,
-                                                    hideChatProfilePictures = next
-                                                )
-                                            }
+                                            // Only this chat (#388). If the global switch is what hides
+                                            // them, showing them here turns that switch off.
+                                            viewModel.setChatHideNamesAndDps(chatJid, next)
                                         }
                                     )
                                 }
@@ -2353,7 +2386,7 @@ fun ChatScreen(
                         key = pagedItems.itemKey { it.id }
                     ) { index ->
                         val msg = pagedItems[index] ?: return@items
-                        if (isHiddenPlaceholderMessage(msg)) {
+                        if (isHiddenPlaceholderMessage(msg) || isAnnouncementReply(msg)) {
                             return@items
                         }
                         // Remember: reverseLayout=true -> index + 1 is visually ABOVE index
@@ -2368,7 +2401,7 @@ fun ChatScreen(
                                 aboveNotLoaded = true
                                 break
                             }
-                            if (!isHiddenPlaceholderMessage(candidate)) {
+                            if (!isHiddenPlaceholderMessage(candidate) && !isAnnouncementReply(candidate)) {
                                 above = candidate
                                 break
                             }
@@ -2393,7 +2426,7 @@ fun ChatScreen(
                         var below: MessageEntity? = null
                         while (prevVisibleIdx >= 0) {
                             val candidate = pagedItems.peek(prevVisibleIdx)
-                            if (candidate != null && !isHiddenPlaceholderMessage(candidate)) {
+                            if (candidate != null && !isHiddenPlaceholderMessage(candidate) && !isAnnouncementReply(candidate)) {
                                 below = candidate
                                 break
                             }
@@ -2509,7 +2542,7 @@ fun ChatScreen(
                                                         StealthMatrixManager.isSelfChatJid(it, bridgeStatus.ownJid)
                                                     } == true)
                                                 if (isSelfMention) {
-                                                    "You"
+                                                    com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)
                                                 } else {
                                                     val effectiveJid = directMeta?.jid ?: cleanMention
                                                     val resolvedInfo = ParticipantDisplayResolver.resolve(
@@ -2662,8 +2695,8 @@ fun ChatScreen(
                                         },
                                         onLongPress = { toggleMessageSelection(msg) },
                                         onNavigateToChat = onNavigateToChat,
-                                        hideContactNames = stealthConfig.hideChatContactNames,
-                                        hideProfilePictures = stealthConfig.hideChatProfilePictures
+                                        hideContactNames = stealthConfig.hidesNamesIn(chatJid),
+                                        hideProfilePictures = stealthConfig.hidesDpsIn(chatJid)
                                     )
                                 } else {
                                     SwipeToReplyBox(onReply = { startReplyTo(msg) }) {
@@ -2718,10 +2751,19 @@ fun ChatScreen(
                                             },
                                             onLongPress = { toggleMessageSelection(msg) },
                                             onNavigateToChat = onNavigateToChat,
-                                            hideContactNames = stealthConfig.hideChatContactNames,
-                                            hideProfilePictures = stealthConfig.hideChatProfilePictures
+                                            hideContactNames = stealthConfig.hidesNamesIn(chatJid),
+                                            hideProfilePictures = stealthConfig.hidesDpsIn(chatJid)
                                         )
                                     }
+                                }
+                                // Member replies to a community announcement fold under it (#395).
+                                val threadReplyCount = announcementReplies[msg.id]?.size ?: 0
+                                if (threadReplyCount > 0) {
+                                    AnnouncementRepliesPill(
+                                        count = threadReplyCount,
+                                        alignEnd = msg.isFromMe,
+                                        onClick = { announcementThreadTarget = msg }
+                                    )
                                 }
                             }
                         }
@@ -4633,18 +4675,11 @@ fun ChatScreen(
             onToggleLock = { chat?.let { viewModel.setChatLock(it.jid, !it.isLocked) } },
             onOpenWallpaper = { showWallpaperDialog = true },
             onOpenChatHistory = { showChatHistorySheet = true },
-            onSetHideChatNames = { enabled ->
-                viewModel.updateGlobalStealth { c -> c.copy(hideChatContactNames = enabled) }
-            },
-            onSetHideChatDps = { enabled ->
-                viewModel.updateGlobalStealth { c -> c.copy(hideChatProfilePictures = enabled) }
-            },
+            onSetHideChatNames = { enabled -> viewModel.setChatHideNames(chatJid, enabled) },
+            onSetHideChatDps = { enabled -> viewModel.setChatHideDps(chatJid, enabled) },
             onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(chatJid, mode) },
-            onSetHideChatNamesAndDps = { enabled ->
-                viewModel.updateGlobalStealth { c ->
-                    c.copy(hideChatContactNames = enabled, hideChatProfilePictures = enabled)
-                }
-            },
+            onSetHideChatNamesAndDps = { enabled -> viewModel.setChatHideNamesAndDps(chatJid, enabled) },
+            onSetKeepHistory = { keep -> viewModel.setChatKeepsHistory(chatJid, keep) },
             onDismiss = { showGhostOverrideSheet = false }
         )
     }
@@ -4899,6 +4934,94 @@ fun ChatScreen(
         )
     }
 
+    // Replies to a community announcement (#395). Local only: these messages are already synced.
+    announcementThreadTarget?.let { root ->
+        val replies = announcementReplies[root.id].orEmpty().sortedBy { it.timestamp }
+        val threadUse24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
+        ModalBottomSheet(
+            onDismissRequest = { announcementThreadTarget = null },
+            containerColor = if (colors.isDark) Color(0xFF121518) else colors.elevatedBar
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 18.dp)
+                    .padding(bottom = 22.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+                Text(
+                    text = pluralStringResource(R.plurals.announcement_replies_count, replies.size, replies.size),
+                    color = colors.textPrimary,
+                    fontSize = WuppTextSize.TitleLarge,
+                    fontWeight = FontWeight.Medium
+                )
+                Text(
+                    text = root.body.ifBlank { appString(R.string.chat_quoted_message) },
+                    color = colors.textSecondary,
+                    fontSize = WuppTextSize.BodySmall,
+                    maxLines = 3,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
+                        .background(colors.textSecondary.copy(alpha = 0.10f))
+                        .padding(10.dp)
+                )
+                LazyColumn(
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 460.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    items(replies.size, key = { replies[it].id }) { i ->
+                        val r = replies[i]
+                        val who = if (r.isFromMe) {
+                            appString(R.string.ui_call_you)
+                        } else if (stealthConfig.hidesNamesIn(chatJid)) {
+                            appString(R.string.chat_member)
+                        } else {
+                            resolveSenderDisplayInfo(
+                                rawJidOrText = r.senderJid,
+                                explicitName = r.senderName,
+                                isSelf = false,
+                                participantMeta = participantMeta,
+                                chatsByJid = chatsByJid,
+                                senderPushByJid = senderPushByJid
+                            ).primary.ifBlank { r.senderName.ifBlank { appString(R.string.chat_member) } }
+                        }
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(WuppRadius.Large))
+                                .background(if (colors.isDark) Color(0xFF1E2327) else colors.pillInactiveBg)
+                                .padding(horizontal = 12.dp, vertical = 8.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text(
+                                    text = who,
+                                    color = colors.brightGreen,
+                                    fontSize = WuppTextSize.BodySmall,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    modifier = Modifier.weight(1f)
+                                )
+                                Text(
+                                    text = formatMessageClock(r.timestamp, includeSeconds = false, use24Hour = threadUse24h),
+                                    color = colors.textSecondary,
+                                    fontSize = WuppTextSize.Caption
+                                )
+                            }
+                            Text(
+                                text = r.body.ifBlank { threadReplyFallbackText(r) },
+                                color = colors.textPrimary,
+                                fontSize = WuppTextSize.Body
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+
     // Message Reactions Details Sheet ("Who reacted" — 100% local Room DB, zero extra server calls)
     reactionDetailsTarget?.let { target ->
         val storedReactions by remember(target.id) {
@@ -5124,13 +5247,13 @@ fun ChatScreen(
                                     ?: if (chat?.isGroup != true) chat?.avatarPath?.takeIf { it.isNotBlank() } else null
                             }
                             val reactorName = when {
-                                isMe -> "You"
+                                isMe -> com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)
                                 isLegacy -> if (chat?.isGroup != true) {
-                                    chat?.name?.takeIf { it.isNotBlank() } ?: "Contact"
+                                    chat?.name?.takeIf { it.isNotBlank() } ?: com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact)
                                 } else {
                                     "Participant"
                                 }
-                                else -> reactorInfo?.primary?.ifBlank { "Participant" } ?: "Participant"
+                                else -> reactorInfo?.primary?.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_member) } ?: com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_member)
                             }
                             Row(
                                 modifier = Modifier
@@ -5619,7 +5742,7 @@ fun ChatScreen(
                     senderPushByJid = senderPushByJid
                 ).primary.takeIf {
                     it.isNotBlank() && !DeviceContactFallbackResolver.isGroupJidLikeIdentifier(it, chatJid)
-                } ?: chat?.name?.takeIf { it.isNotBlank() }.orEmpty().ifBlank { "Participant" }
+                } ?: chat?.name?.takeIf { it.isNotBlank() }.orEmpty().ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_member) }
             } else {
                 chat?.name?.takeIf { it.isNotBlank() }
                     ?: item.senderName.takeIf {
@@ -6532,6 +6655,34 @@ private fun MessageBubbleRow(
                             )
                         }
                     }
+                    // Member label the person set for this group, e.g. "Moderator" (#403).
+                    val labelContext = LocalContext.current
+                    val labelVersion by MemberLabelStore.version.collectAsState()
+                    val memberLabel = remember(msg.chatJid, cleanSenderJid, msg.senderJid, labelVersion, hideContactNames) {
+                        if (hideContactNames) "" else MemberLabelStore.labelFor(
+                            labelContext,
+                            msg.chatJid,
+                            listOfNotNull(
+                                cleanSenderJid,
+                                msg.senderJid,
+                                WaRealtimeService.persistedLidToPn[cleanSenderJid]
+                            )
+                        )
+                    }
+                    if (memberLabel.isNotBlank()) {
+                        Text(
+                            text = memberLabel,
+                            color = c,
+                            fontSize = WuppTextSize.Caption,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier
+                                .padding(bottom = 3.dp)
+                                .clip(RoundedCornerShape(WuppRadius.Small))
+                                .background(c.copy(alpha = 0.14f))
+                                .padding(horizontal = 6.dp, vertical = 1.dp)
+                        )
+                    }
                 }
 
                 // Quoted Context Banner with full-height accent bar + media glyph + 50dp square thumbnail
@@ -6546,10 +6697,10 @@ private fun MessageBubbleRow(
                         rawQuoted.isNotBlank() -> rawQuoted
                         else -> appString(R.string.chat_quoted_message)
                     }
-                    val qPrimary = if (hideContactNames && rawQPrimary != "You") appString(R.string.chat_member) else rawQPrimary
+                    val qPrimary = if (hideContactNames && rawQPrimary != com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)) appString(R.string.chat_member) else rawQPrimary
                     val qPhone = if (hideContactNames) "" else quotedDisplay?.secondaryPhone.orEmpty()
                     val qAccent = when {
-                        isChannel || qPrimary == "You" -> colors.brightGreen
+                        isChannel || qPrimary == com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you) -> colors.brightGreen
                         else -> listOf(
                             Color(0xFF4FB3E8),
                             Color(0xFFFFB74D),
@@ -8235,15 +8386,8 @@ private fun isMeaningfulDisplayName(candidate: String?, jid: String = ""): Boole
 private fun formatIntlPhone(raw: String): String {
     val digits = raw.filter { it.isDigit() }
     if (digits.isBlank()) return ""
-    return when {
-        digits.startsWith("92") && digits.length == 12 ->
-            "+92 ${digits.substring(2, 5)} ${digits.substring(5)}"
-        digits.startsWith("1") && digits.length == 11 ->
-            "+1 (${digits.substring(1, 4)}) ${digits.substring(4, 7)}-${digits.substring(7)}"
-        digits.length >= 11 ->
-            "+${digits.substring(0, 2)} ${digits.substring(2, 5)} ${digits.substring(5)}"
-        else -> "+$digits"
-    }
+    // Same layout as the chat list (the old copy cut 3-digit country codes, #395).
+    return DeviceContactFallbackResolver.formatIntlPhoneCompact(digits).ifBlank { "+$digits" }
 }
 
 private fun extractAvatarInitialChar(displayName: String): String? {
@@ -8263,7 +8407,7 @@ private fun resolveSenderDisplayInfo(
     senderPushByJid: Map<String, String>,
     isGroupAnnounceLocked: Boolean = false
 ): SenderDisplayInfo {
-    if (isSelf) return SenderDisplayInfo(primary = "You", keyForColor = rawJidOrText)
+    if (isSelf) return SenderDisplayInfo(primary = com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you), keyForColor = rawJidOrText)
     val jid = ParticipantDisplayResolver.stripDevice(rawJidOrText)
     if (jid.endsWith("@g.us", ignoreCase = true) ||
         DeviceContactFallbackResolver.isGroupJidLikeIdentifier(jid)
@@ -8448,7 +8592,14 @@ private fun StickerMessageBubbleItem(
                 )
             }
         } else {
-            // Placeholder / tap to download
+            // Placeholder / tap to download, over the sticker's own small preview when it came with one (#403).
+            val stickerCtx = LocalContext.current
+            val previewBitmap = remember(msg.id) {
+                runCatching {
+                    val f = stickerPreviewFile(stickerCtx, msg.id)
+                    if (f.exists() && f.length() > 0L) android.graphics.BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap() else null
+                }.getOrNull()
+            }
             Box(
                 modifier = Modifier
                     .size(140.dp)
@@ -8457,6 +8608,15 @@ private fun StickerMessageBubbleItem(
                     .align(Alignment.Center),
                 contentAlignment = Alignment.Center
             ) {
+                if (previewBitmap != null) {
+                    Image(
+                        bitmap = previewBitmap,
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize().padding(8.dp)
+                    )
+                    Box(modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.35f)))
+                }
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.Center
@@ -8473,6 +8633,17 @@ private fun StickerMessageBubbleItem(
                         color = Color.White.copy(alpha = 0.85f),
                         fontSize = WuppTextSize.Caption
                     )
+                    // Size before downloading, like WhatsApp (#403).
+                    if (msg.fileSize > 0L && mediaDownloadError == null) {
+                        val stickerContext = LocalContext.current
+                        Text(
+                            text = remember(msg.fileSize) {
+                                android.text.format.Formatter.formatShortFileSize(stickerContext, msg.fileSize)
+                            },
+                            color = Color.White.copy(alpha = 0.65f),
+                            fontSize = WuppTextSize.Caption
+                        )
+                    }
                 }
             }
         }
@@ -8803,4 +8974,57 @@ private fun maybeShowHoldForVideoHint(context: android.content.Context) {
     if (shown >= 2) return
     prefs.edit().putInt("camera_hold_video_hint", shown + 1).apply()
     Toast.makeText(context, appString(R.string.chat_camera_hold_for_video_hint), Toast.LENGTH_SHORT).show()
+}
+
+/** Text for a thread reply with no body (photo, sticker...). */
+private fun threadReplyFallbackText(msg: MessageEntity): String = when (msg.msgType) {
+    "IMAGE" -> appString(R.string.home_photo)
+    "VIDEO" -> appString(R.string.home_video)
+    "STICKER" -> appString(R.string.home_sticker)
+    "PTT" -> appString(R.string.home_voice_message)
+    "AUDIO" -> appString(R.string.home_audio)
+    "DOCUMENT" -> appString(R.string.home_document)
+    else -> appString(R.string.chat_quoted_message)
+}
+
+/** "5 replies" under a community announcement (#395). */
+@Composable
+private fun AnnouncementRepliesPill(count: Int, alignEnd: Boolean, onClick: () -> Unit) {
+    val colors = LocalWaColors.current
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp),
+        contentAlignment = if (alignEnd) Alignment.CenterEnd else Alignment.CenterStart
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .clip(CircleShape)
+                .background(if (colors.isDark) Color(0xE61E2327) else Color(0xF0FFFFFF))
+                .border(0.6.dp, colors.textSecondary.copy(alpha = 0.25f), CircleShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.AutoMirrored.Rounded.Reply,
+                contentDescription = null,
+                tint = colors.textPrimary,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = pluralStringResource(R.plurals.announcement_replies_count, count, count),
+                color = colors.textPrimary,
+                fontSize = WuppTextSize.BodySmall,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+/** Where the bridge keeps a sticker's small preview (same name rule as its file names). */
+private fun stickerPreviewFile(context: android.content.Context, messageId: String): java.io.File {
+    val safe = messageId.map { c -> if (c.isLetterOrDigit() && c.code < 128 || c == '-' || c == '_' || c == '.') c else '_' }
+        .joinToString("").take(96).ifEmpty { "item" }.let { if (it == "." || it == "..") "item" else it }
+    return java.io.File(com.wa.beastclient.domain.accounts.AccountManager.dataDir(context), "media/sticker_thumbs/$safe.png")
 }

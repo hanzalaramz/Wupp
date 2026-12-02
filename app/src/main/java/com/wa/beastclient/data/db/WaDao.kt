@@ -166,6 +166,10 @@ interface WaDao {
     )
     suspend fun countPinnedChats(): Int
 
+    /** Messages in a chat that quote another one (used for community announcement threads). */
+    @Query("SELECT * FROM messages WHERE chat_jid = :chatJid AND quoted_id IS NOT NULL AND quoted_id != '' ORDER BY timestamp ASC LIMIT 2000")
+    fun observeQuotedReplies(chatJid: String): kotlinx.coroutines.flow.Flow<List<MessageEntity>>
+
     @Query("UPDATE chats SET pin_order = 0 WHERE is_pinned = 0 AND pin_order != 0")
     suspend fun clearStaleUnpinnedPinOrders()
 
@@ -322,6 +326,10 @@ interface WaDao {
 
     @Query("UPDATE chats SET is_online = :isOnline, last_seen = CASE WHEN :lastSeen > 0 THEN :lastSeen ELSE last_seen END WHERE jid = :jid")
     suspend fun updateChatPresenceOnline(jid: String, isOnline: Boolean, lastSeen: Long)
+
+    /** Nobody is "online" until WhatsApp says so again (stops stale green dots after a restart). */
+    @Query("UPDATE chats SET is_online = 0 WHERE is_online = 1")
+    suspend fun clearAllOnline()
 
     @Query("UPDATE chats SET chat_presence = :presenceText WHERE jid = :jid")
     suspend fun updateChatTypingState(jid: String, presenceText: String)
@@ -1853,10 +1861,10 @@ interface WaDao {
     }
 
     @Transaction
-    suspend fun applyMessageEdit(targetId: String, newText: String, editedAt: Long) {
+    suspend fun applyMessageEdit(targetId: String, newText: String, editedAt: Long, keepHistory: Boolean = true) {
         val msg = getMessage(targetId) ?: return
         if (msg.body == newText && msg.isEdited) return
-        insertMessageEdit(
+        if (keepHistory) insertMessageEdit(
             MessageEditEntity(
                 messageId = targetId,
                 oldText = msg.body,
@@ -1874,7 +1882,7 @@ interface WaDao {
         if (chat != null) {
             upsertChat(
                 chat.copy(
-                    hasEditedMessages = true,
+                    hasEditedMessages = chat.hasEditedMessages || keepHistory,
                     lastMessagePreview = if (chat.lastMessageId == targetId) newText else chat.lastMessagePreview
                 )
             )

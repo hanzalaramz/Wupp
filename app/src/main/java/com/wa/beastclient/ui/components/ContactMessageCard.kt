@@ -117,7 +117,7 @@ internal fun resolveContactNameAndPhone(msg: MessageEntity): Pair<String, String
         phoneNumber = extractPhoneFromVCardOrMessage(msg)
     }
 
-    return displayName.ifBlank { "Contact" } to phoneNumber
+    return displayName.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact) } to phoneNumber
 }
 
 /**
@@ -191,7 +191,7 @@ internal fun ContactMessageCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    text = phoneNumber?.ifBlank { null } ?: "Contact",
+                    text = phoneNumber?.ifBlank { null } ?: com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact),
                     color = if (phoneNumber.isNullOrBlank()) colors.textSecondary else colors.textPrimary.copy(alpha = 0.75f),
                     fontSize = WuppTextSize.Label,
                     maxLines = 1,

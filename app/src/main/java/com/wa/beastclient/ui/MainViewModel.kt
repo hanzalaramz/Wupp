@@ -169,6 +169,21 @@ internal fun resolveLocalPinKeys(
     return out
 }
 
+/**
+ * A community's announcement group has no picture of its own; WhatsApp shows the community's.
+ * Do the same so it isn't a blank avatar (#395). Local only, nothing is fetched.
+ */
+internal fun inheritCommunityAvatars(chats: List<ChatEntity>): List<ChatEntity> {
+    val parentAvatars = chats.asSequence()
+        .filter { it.isCommunityParent && !it.avatarPath.isNullOrBlank() }
+        .associate { it.jid to it.avatarPath }
+    if (parentAvatars.isEmpty()) return chats
+    return chats.map { chat ->
+        val inherited = if (chat.avatarPath.isNullOrBlank() && chat.isDefaultSubgroup) parentAvatars[chat.parentGroupJid] else null
+        if (inherited != null) chat.copy(avatarPath = inherited) else chat
+    }
+}
+
 /** Stored local pin keys that point at [jid], directly or through an old alias. */
 internal fun localPinKeysFor(
     jid: String,
@@ -632,7 +647,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lockedChatsRevealed,
         localPinnedChats
     ) { chats, query, lockCfg, revealed, localPins ->
-        QuadFilterState(applyLocalPins(chats, localPins, WaRealtimeService.persistedLidToPn), query, AppLockManager.shouldHideLockedChats(lockCfg, revealed))
+        QuadFilterState(inheritCommunityAvatars(applyLocalPins(chats, localPins, WaRealtimeService.persistedLidToPn)), query, AppLockManager.shouldHideLockedChats(lockCfg, revealed))
     }
 
     private data class QuadFilterState(
@@ -839,6 +854,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         combine(activeDaoFlow.flatMapLatest { it.observeChat(chatJid) }, localPinnedChats) { chat, localPins ->
             chat?.withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
         }
+
+    fun observeQuotedReplies(chatJid: String): Flow<List<MessageEntity>> =
+        activeDaoFlow.flatMapLatest { it.observeQuotedReplies(chatJid) }
 
     fun observeRecentMessages(chatJid: String, limit: Int = 20): Flow<List<MessageEntity>> =
         activeDaoFlow.flatMapLatest { it.observeRecentMessages(chatJid, limit) }
@@ -1198,6 +1216,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             }
         }
     }
+
+    /** Home screen wallpaper from the gallery (#388). The image is copied into app storage. */
+    fun importHomeWallpaperFromUri(uri: Uri) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val saved = com.wa.beastclient.ui.components.copyCustomWallpaperImage(
+                appContext,
+                uri,
+                keepFilePaths = StealthMatrixManager.referencedWallpaperFilePaths()
+            )
+            if (!saved.isNullOrBlank()) {
+                StealthMatrixManager.updateConfig { it.copy(homeWallpaperUri = saved) }
+            }
+        }
+    }
+
+    fun clearHomeWallpaper() = StealthMatrixManager.updateConfig { it.copy(homeWallpaperUri = "") }
+
+    fun setHomeWallpaperDim(dim: Float) =
+        StealthMatrixManager.updateConfig { it.copy(homeWallpaperDim = dim.coerceIn(0f, 0.8f)) }
+
+    fun setHomeWallpaperBlur(blur: Float) =
+        StealthMatrixManager.updateConfig { it.copy(homeWallpaperBlur = blur.coerceIn(0f, 24f)) }
 
     fun setPerChatWallpaper(chatJid: String, uri: String) {
         StealthMatrixManager.setChatWallpaperOverride(chatJid) { prev ->
@@ -1577,6 +1617,28 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             dao.upsertSyncedGroups(listOf(row))
         }
         jid
+    }
+
+    /** Hides names in this chat only (#388). Turning it off also clears the global switch if that was on. */
+    fun setChatHideNames(chatJid: String, hide: Boolean) = StealthMatrixManager.updateConfig { c ->
+        if (hide) c.copy(perChatHideNames = c.perChatHideNames + chatJid)
+        else c.copy(perChatHideNames = c.perChatHideNames - chatJid, hideChatContactNames = false)
+    }
+
+    /** Hides profile pictures in this chat only (#388). */
+    fun setChatHideDps(chatJid: String, hide: Boolean) = StealthMatrixManager.updateConfig { c ->
+        if (hide) c.copy(perChatHideDps = c.perChatHideDps + chatJid)
+        else c.copy(perChatHideDps = c.perChatHideDps - chatJid, hideChatProfilePictures = false)
+    }
+
+    fun setChatHideNamesAndDps(chatJid: String, hide: Boolean) {
+        setChatHideNames(chatJid, hide)
+        setChatHideDps(chatJid, hide)
+    }
+
+    /** Leaves a chat out of Message History, e.g. a group whose bots keep editing messages (#403). */
+    fun setChatKeepsHistory(chatJid: String, keep: Boolean) = StealthMatrixManager.updateConfig { c ->
+        c.copy(historyExcludedChats = if (keep) c.historyExcludedChats - chatJid else c.historyExcludedChats + chatJid)
     }
 
     fun muteChats(jids: Collection<String>, muted: Boolean) {

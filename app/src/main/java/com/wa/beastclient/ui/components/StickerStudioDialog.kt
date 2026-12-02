@@ -42,14 +42,14 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Send
+import androidx.compose.material.icons.automirrored.rounded.Undo
 import androidx.compose.material.icons.rounded.AutoFixHigh
 import androidx.compose.material.icons.rounded.Brush
 import androidx.compose.material.icons.rounded.Close
 import androidx.compose.material.icons.rounded.DeleteOutline
 import androidx.compose.material.icons.rounded.Image
-import androidx.compose.material.icons.rounded.Send
 import androidx.compose.material.icons.rounded.TextFields
-import androidx.compose.material.icons.rounded.Undo
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.FilterChip
@@ -774,7 +774,7 @@ fun StickerStudioDialog(
                                 onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) },
                                 enabled = strokes.isNotEmpty()
                             ) {
-                                Icon(Icons.Rounded.Undo, null, modifier = Modifier.size(16.dp))
+                                Icon(Icons.AutoMirrored.Rounded.Undo, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(4.dp))
                                 Text(stringResource(R.string.ui_sticker_studio_undo), fontSize = WuppTextSize.Label)
                             }
@@ -910,7 +910,7 @@ fun StickerStudioDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.Rounded.Send, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Rounded.Send, null, tint = Color.White, modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
                             Text(stringResource(R.string.ui_sticker_studio_save_send), color = Color.White)
                         }

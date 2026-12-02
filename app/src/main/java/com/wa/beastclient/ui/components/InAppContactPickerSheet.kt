@@ -110,7 +110,7 @@ fun InAppContactPickerSheet(
                 } else {
                     ""
                 }
-                val name = c.name.trim().ifBlank { phone.ifBlank { "Contact" } }
+                val name = c.name.trim().ifBlank { phone.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact) } }
                 val key = phone.filter { it.isDigit() }.ifBlank { c.jid }
                 byKey[key] = InAppContactItem(
                     displayName = name,
@@ -137,7 +137,7 @@ fun InAppContactPickerSheet(
                 val key = phone.filter { it.isDigit() }.ifBlank { ch.jid }
                 val existing = byKey[key]
                 if (existing == null) {
-                    val name = ch.name.trim().ifBlank { phone.ifBlank { "Contact" } }
+                    val name = ch.name.trim().ifBlank { phone.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact) } }
                     byKey[key] = InAppContactItem(
                         displayName = name,
                         phoneNumber = phone,

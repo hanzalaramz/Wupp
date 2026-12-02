@@ -185,15 +185,54 @@ object DeviceContactFallbackResolver {
             .getOrNull()
             ?.takeIf { it.startsWith("+") && it.count(Char::isDigit) == digits.length }
             ?.let { return it }
-        return when {
-            digits.startsWith("92") && digits.length == 12 ->
-                "+92 ${digits.substring(2, 5)} ${digits.substring(5)}"
-            digits.startsWith("1") && digits.length == 11 ->
-                "+1 (${digits.substring(1, 4)}) ${digits.substring(4, 7)}-${digits.substring(7)}"
-            digits.length >= 11 ->
-                "+${digits.substring(0, 2)} ${digits.substring(2, 5)} ${digits.substring(5)}"
-            else -> "+$digits"
+        return formatIntlPhoneFallback(digits)
+    }
+
+    /** Country calling codes that are two digits long. 1 and 7 are one digit; the rest are three. */
+    private val TWO_DIGIT_CODES = setOf(
+        20, 27, 30, 31, 32, 33, 34, 36, 39, 40, 41, 43, 44, 45, 46, 47, 48, 49,
+        51, 52, 53, 54, 55, 56, 57, 58, 60, 61, 62, 63, 64, 65, 66,
+        81, 82, 84, 86, 90, 91, 92, 93, 94, 95, 98
+    )
+
+    /** How many leading digits are the country code ("966..." -> 3, "92..." -> 2, "1..." -> 1). */
+    internal fun countryCodeLength(digits: String): Int = when {
+        digits.isEmpty() -> 0
+        digits[0] == '1' || digits[0] == '7' -> 1
+        digits.length >= 2 && digits.substring(0, 2).toInt() in TWO_DIGIT_CODES -> 2
+        else -> 3
+    }
+
+    /**
+     * Used when Android's formatter gives nothing (some phones). Keeps the full country code,
+     * so +966 no longer shows as +96 (#395), and splits the rest into short groups.
+     */
+    internal fun formatIntlPhoneFallback(digits: String): String {
+        if (digits.length < 7) return "+$digits"
+        if (digits.startsWith("1") && digits.length == 11) {
+            return "+1 (${digits.substring(1, 4)}) ${digits.substring(4, 7)}-${digits.substring(7)}"
         }
+        if (digits.startsWith("92") && digits.length == 12) {
+            return "+92 ${digits.substring(2, 5)} ${digits.substring(5)}"
+        }
+        val cc = countryCodeLength(digits).coerceAtMost(digits.length - 4)
+        val rest = digits.substring(cc)
+        val groups = when (rest.length) {
+            9 -> listOf(2, 3, 4)
+            10 -> listOf(3, 3, 4)
+            8 -> listOf(4, 4)
+            else -> generateSequence { 3 }.take((rest.length + 2) / 3).toList()
+        }
+        val parts = ArrayList<String>()
+        var i = 0
+        for (g in groups) {
+            if (i >= rest.length) break
+            val end = (i + g).coerceAtMost(rest.length)
+            parts += rest.substring(i, end)
+            i = end
+        }
+        if (i < rest.length) parts[parts.lastIndex] = parts.last() + rest.substring(i)
+        return "+${digits.substring(0, cc)} ${parts.joinToString(" ")}"
     }
 
     private const val BACKUP_PREFS_NAME = "wa_local_contact_backup"

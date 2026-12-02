@@ -106,7 +106,7 @@ fun PinnedMessageBanner(
                     horizontalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     val headerText = when {
-                        current.isFromMe -> "You"
+                        current.isFromMe -> com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)
                         current.senderName.isNotBlank() -> current.senderName
                         else -> stringResource(R.string.pinned_message_banner_label)
                     }

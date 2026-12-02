@@ -2,6 +2,26 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Pick a wallpaper for the Home screen, with darken and blur sliders (#388).
+- Hide names and profile pictures in just one chat instead of all chats (#388).
+- Member replies in community announcement groups fold into a "replies" button under the announcement (#395).
+- Group member labels show under the sender's name (#403).
+- Turn off deleted and edited message history for one chat, for example a group full of bots (#403).
+- Stickers show their preview and size before you download them (#403).
+- Chats show how long ago a contact was last seen when WhatsApp has sent it (#381).
+
+### 🛠️ Fixes
+- Back now returns to the chat you were in after opening a number, link or contact from it.
+- Back on Home leaves search and other tabs first instead of closing the app.
+- Call messages, call history and "You" labels follow your app language (#407).
+- Stickers and statuses are no longer copied into the phone gallery (#403).
+- Saudi and other 3-digit country codes no longer show cut short, like +96 instead of +966 (#395).
+- Profile pictures that failed to load before get one more try after this update (#395).
+- A community's announcement group shows the community picture (#395).
+- Photos and videos you send now include their size and a small preview, so they open properly on other phones (#285).
+- Green online dots no longer stay on after restarting the app.
+
 ## [0.4.4-pre.12] - 2026-12-02
 
 ### ✨ Features

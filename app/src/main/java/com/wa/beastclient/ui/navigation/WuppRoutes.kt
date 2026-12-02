@@ -46,6 +46,30 @@ object WuppBackStackOps {
         backStack.add(target)
     }
 
+    /** Most screens kept behind the one on top, so a long chain of jumps can't grow forever. */
+    const val MAX_DEPTH = 12
+
+    /**
+     * Opens [chatJid] from inside the app (a number or link tapped in a chat, "Message" in contact
+     * info...). It goes on top, so Back returns to where the user was. If that chat is already
+     * open further down, the stack goes back to it instead of stacking a copy.
+     */
+    fun pushChat(backStack: MutableList<NavKey>, chatJid: String) {
+        val clean = chatJid.trim()
+        if (clean.isEmpty()) return
+        if (backStack.isEmpty() || backStack.first() != WuppRoute.Home) {
+            backStack.add(0, WuppRoute.Home)
+        }
+        val target = WuppRoute.Chat(clean)
+        val existing = backStack.indexOf(target)
+        if (existing >= 0) {
+            while (backStack.size > existing + 1) backStack.removeAt(backStack.lastIndex)
+            return
+        }
+        backStack.add(target)
+        while (backStack.size > MAX_DEPTH) backStack.removeAt(1)
+    }
+
     /**
      * Pushes [WuppRoute.ContactInfo] on top of the current route (Home or Chat),
      * avoiding duplicate consecutive ContactInfo entries.

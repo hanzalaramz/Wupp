@@ -330,7 +330,7 @@ object CallStateManager {
                         isGroup = effectiveIsGroup,
                         timestampMs = System.currentTimeMillis(),
                         durationSec = 0,
-                        subtitleOverride = appString(R.string.call_state_blocked_by_anti_call),
+                        subtitleOverride = CALL_LOG_BLOCKED_BY_ANTI_CALL,
                         senderJid = individualCaller,
                         senderName = callerName
                     )
@@ -463,7 +463,7 @@ object CallStateManager {
                 cur.phase == CallPhase.ACTIVE && cur.durationSec > 0 -> null
                 wasIncomingRinging -> "Declined"
                 isOutgoing -> "No answer"
-                else -> appString(R.string.call_state_ended)
+                else -> "Ended"
             }
         )
         resetToIdle(
@@ -502,18 +502,18 @@ object CallStateManager {
                 cur = cur,
                 titleOverride = when {
                     wasMissed && cur.direction == CallDirection.INCOMING ->
-                        if (cur.isVideo) appString(R.string.call_state_missed_video_call) else appString(R.string.call_state_missed_voice_call)
+                        if (cur.isVideo) "Missed video call" else "Missed voice call"
                     else -> null
                 },
                 subtitleOverride = when {
                     cur.phase == CallPhase.ACTIVE && cur.durationSec > 0 -> null
-                    wasMissed && cur.direction == CallDirection.INCOMING -> appString(R.string.call_state_tap_to_call_back)
+                    wasMissed && cur.direction == CallDirection.INCOMING -> "Tap to call back"
                     cleanReason.equals("busy", ignoreCase = true) -> "No answer"
                     cleanReason.equals("rejected", ignoreCase = true) ||
                         cleanReason.equals("declined", ignoreCase = true) ->
                         if (cur.direction == CallDirection.OUTGOING) "No answer" else "Declined"
                     cleanReason.equals("terminated", ignoreCase = true) && cur.direction == CallDirection.INCOMING && cur.phase == CallPhase.INCOMING_RINGING ->
-                        appString(R.string.call_state_tap_to_call_back)
+                        "Tap to call back"
                     else -> if (cur.durationSec > 0) null else "No answer"
                 }
             )
@@ -541,7 +541,7 @@ object CallStateManager {
             recordFinishedCallLog(
                 cur = cur,
                 titleOverride = null,
-                subtitleOverride = appString(R.string.call_state_answered_elsewhere)
+                subtitleOverride = "Answered elsewhere"
             )
             resetToIdle(telecomDisconnectCause = DisconnectCause.ANSWERED_ELSEWHERE)
         }
@@ -1271,3 +1271,6 @@ internal fun shouldPersistLocalCallLog(
     if (clean.isEmpty()) return false
     return !isGroup || clean.endsWith("@g.us")
 }
+
+/** Saved call log text is fixed English; CallLogKit translates it when shown (#407). */
+internal const val CALL_LOG_BLOCKED_BY_ANTI_CALL = "Blocked by anti-call"

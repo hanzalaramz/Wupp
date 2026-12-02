@@ -186,7 +186,7 @@ pub async fn init_storage(files_dir: &str, shared: &SharedSqlite) -> Result<(), 
             // Clear stale miss entries once per upgrade so newly fixed avatar lookups run immediately
             // without wiping the miss cache on every subsequent startup.
             let migrated = diesel::sql_query(
-                "SELECT value FROM wa_meta_flags WHERE key = 'avatar_miss_cleared_v2' LIMIT 1",
+                "SELECT value FROM wa_meta_flags WHERE key = 'avatar_miss_cleared_v3' LIMIT 1",
             )
             .get_result::<MetaFlagRow>(conn)
             .optional()
@@ -194,7 +194,7 @@ pub async fn init_storage(files_dir: &str, shared: &SharedSqlite) -> Result<(), 
             if migrated.as_ref().map(|r| r.value.as_str()) != Some("1") {
                 let _ = diesel::sql_query("DELETE FROM wa_avatar_miss").execute(conn);
                 let _ = diesel::sql_query(
-                    "INSERT OR REPLACE INTO wa_meta_flags (key, value) VALUES ('avatar_miss_cleared_v2', '1')",
+                    "INSERT OR REPLACE INTO wa_meta_flags (key, value) VALUES ('avatar_miss_cleared_v3', '1')",
                 )
                 .execute(conn);
             }

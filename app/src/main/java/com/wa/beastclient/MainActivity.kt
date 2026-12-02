@@ -95,6 +95,9 @@ import com.wa.beastclient.ui.theme.WuppRadius
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+/** Set on links Wupp opens from its own screens, so the chat opens on top and Back returns. */
+const val EXTRA_FROM_INSIDE_WUPP = "wupp_from_inside_app"
+
 data class IncomingShareData(
     val text: String? = null,
     val uris: List<android.net.Uri> = emptyList(),
@@ -104,6 +107,8 @@ data class IncomingShareData(
 open class MainActivity : FragmentActivity() {
     private val pendingOpenChatJid = MutableStateFlow<String?>(null)
     private val pendingOpenChatAccountId = MutableStateFlow<String?>(null)
+    /** True when the pending chat was asked for from inside Wupp, so it opens on top (Back returns). */
+    private val pendingOpenChatOnTop = MutableStateFlow(false)
     private val pendingShortcutAction = MutableStateFlow<AppShortcutManager.StaticShortcutAction?>(null)
     private val pendingShareData = MutableStateFlow<IncomingShareData?>(null)
     private val pendingInviteLink = MutableStateFlow<com.wa.beastclient.core.links.WhatsAppLink?>(null)
@@ -116,6 +121,8 @@ open class MainActivity : FragmentActivity() {
         if (targetIntent?.action != Intent.ACTION_VIEW) return false
         val url = targetIntent.dataString ?: return false
         val link = com.wa.beastclient.core.links.WhatsAppLinks.parse(url) ?: return false
+        val fromInsideWupp = targetIntent.getBooleanExtra(EXTRA_FROM_INSIDE_WUPP, false)
+        targetIntent.removeExtra(EXTRA_FROM_INSIDE_WUPP)
         targetIntent.action = Intent.ACTION_MAIN
         targetIntent.data = null
         when (link) {
@@ -125,6 +132,7 @@ open class MainActivity : FragmentActivity() {
                 ) {
                     com.wa.beastclient.domain.drafts.ChatDraftManager.saveDraft(link.jid, link.text)
                 }
+                pendingOpenChatOnTop.value = fromInsideWupp
                 pendingOpenChatJid.value = link.jid
                 pendingOpenChatAccountId.value = null
             }
@@ -132,7 +140,10 @@ open class MainActivity : FragmentActivity() {
                 pendingShareData.value = IncomingShareData(text = link.text, mimeType = "text/plain")
             // Channel and group links open in Wupp: a dialog shows what it is, then Follow / Join.
             is com.wa.beastclient.core.links.WhatsAppLink.Channel,
-            is com.wa.beastclient.core.links.WhatsAppLink.GroupInvite -> pendingInviteLink.value = link
+            is com.wa.beastclient.core.links.WhatsAppLink.GroupInvite -> {
+                pendingOpenChatOnTop.value = fromInsideWupp
+                pendingInviteLink.value = link
+            }
             is com.wa.beastclient.core.links.WhatsAppLink.HandOff -> handOffLink(url)
         }
         return true
@@ -165,6 +176,7 @@ open class MainActivity : FragmentActivity() {
         if (handleWhatsAppLinkIntent(targetIntent)) return
         val openJid = targetIntent.getStringExtra("open_chat_jid")?.takeIf { it.isNotBlank() }
         if (openJid != null) {
+            pendingOpenChatOnTop.value = false
             pendingOpenChatJid.value = openJid
             pendingOpenChatAccountId.value = targetIntent
                 .getStringExtra(AppShortcutManager.EXTRA_SHORTCUT_ACCOUNT_ID)
@@ -422,9 +434,12 @@ open class MainActivity : FragmentActivity() {
                             appString(R.string.main_unlock_locked_chats_to_open_this),
                             android.widget.Toast.LENGTH_SHORT
                         ).show()
+                    } else if (pendingOpenChatOnTop.value) {
+                        WuppBackStackOps.pushChat(backStack, target)
                     } else {
                         WuppBackStackOps.openChat(backStack, target)
                     }
+                    pendingOpenChatOnTop.value = false
                     pendingOpenChatJid.value = null
                     pendingOpenChatAccountId.value = null
                 }
@@ -607,7 +622,7 @@ open class MainActivity : FragmentActivity() {
                                         viewModel = vm,
                                         onBack = { WuppBackStackOps.popBack(backStack) },
                                         onOpenContactInfo = { jid -> WuppBackStackOps.openContactInfo(backStack, jid) },
-                                        onNavigateToChat = { jid -> WuppBackStackOps.openChat(backStack, jid) }
+                                        onNavigateToChat = { jid -> WuppBackStackOps.pushChat(backStack, jid) }
                                     )
                                 }
                                 entry<WuppRoute.ContactInfo> { route ->
@@ -615,7 +630,7 @@ open class MainActivity : FragmentActivity() {
                                         chatJid = route.chatJid,
                                         viewModel = vm,
                                         onBack = { WuppBackStackOps.popBack(backStack) },
-                                        onOpenChat = { jid -> WuppBackStackOps.openChat(backStack, jid) }
+                                        onOpenChat = { jid -> WuppBackStackOps.pushChat(backStack, jid) }
                                     )
                                 }
                             }

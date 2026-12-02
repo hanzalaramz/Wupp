@@ -809,7 +809,7 @@ fun OutboundMediaPreviewDialog(
                         } else {
                             Icon(
                                 painter = painterResource(R.drawable.ic_view_once),
-                                contentDescription = "View once",
+                                contentDescription = com.wa.beastclient.core.i18n.appString(R.string.chat_view_once, ""),
                                 tint = Color.White.copy(alpha = 0.86f),
                                 modifier = Modifier.size(22.dp)
                             )

@@ -1949,4 +1949,35 @@
     <string name="experimental_feature_body">Esta función aún está en desarrollo y puede no funcionar en todos los teléfonos o cuentas. Úsala bajo tu responsabilidad.</string>
     <string name="experimental_continue_in">Continuar (%1$d)</string>
     <string name="experimental_continue">Continuar</string>
+    <!-- sweep4 start -->
+    <string name="call_text_missed_group_voice">Llamada de voz grupal perdida</string>
+    <string name="call_text_missed_group_video">Videollamada grupal perdida</string>
+    <string name="call_text_silenced_voice">Llamada de voz silenciada</string>
+    <string name="call_text_silenced_video">Videollamada silenciada</string>
+    <string name="call_text_tap_to_join">Toca para unirte</string>
+    <string name="call_text_unknown_caller">Llamada desconocida</string>
+    <string name="call_text_dnd">En modo No molestar</string>
+    <string name="call_text_no_answer">Sin respuesta</string>
+    <string name="call_text_declined">Rechazada</string>
+    <string name="call_text_answered">Contestada</string>
+    <string name="call_text_missed">Perdida</string>
+    <string name="call_text_incoming">Llamada entrante</string>
+    <string name="call_text_hr">%1$s h</string>
+    <string name="call_text_hr_min">%1$s h %2$s min</string>
+    <string name="per_chat_keep_history_title">Guardar mensajes eliminados y editados</string>
+    <string name="per_chat_keep_history_subtitle">Desactívalo en chats donde los bots editan o borran mucho</string>
+    <string name="home_wallpaper_title">Fondo de inicio</string>
+    <string name="home_wallpaper_none">Ninguno</string>
+    <string name="home_wallpaper_on">Tu imagen</string>
+    <string name="home_wallpaper_choose">Elegir imagen</string>
+    <string name="home_wallpaper_remove">Quitar</string>
+    <string name="home_wallpaper_dim">Oscurecer</string>
+    <string name="home_wallpaper_blur">Desenfocar</string>
+    <string name="home_wallpaper_blur_unsupported">El desenfoque necesita Android 12 o superior</string>
+    <plurals name="announcement_replies_count">
+        <item quantity="one">%1$d respuesta</item>
+        <item quantity="many">%1$d respuestas</item>
+        <item quantity="other">%1$d respuestas</item>
+    </plurals>
+    <!-- sweep4 end -->
 </resources>

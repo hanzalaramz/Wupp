@@ -277,8 +277,25 @@ data class GlobalStealthConfig(
     val ghostProfileGhostMask: Int = GhostProfiles.DEFAULT_GHOST_MASK,
     val ghostProfileVisibleMask: Int = GhostProfiles.DEFAULT_VISIBLE_MASK,
     /** Extra pins kept only in Wupp once WhatsApp's 3 synced pins are used. jid -> pinned at (#352). */
-    val localPinnedChats: Map<String, Long> = emptyMap()
-)
+    val localPinnedChats: Map<String, Long> = emptyMap(),
+    /** Chats where names are hidden even with the global switch off (#388). */
+    val perChatHideNames: Set<String> = emptySet(),
+    /** Chats where profile pictures are hidden even with the global switch off (#388). */
+    val perChatHideDps: Set<String> = emptySet(),
+    /** Chats left out of Message History: deletes and edits there behave like WhatsApp (#403). */
+    val historyExcludedChats: Set<String> = emptySet(),
+    /** Picture behind the Home lists ("file:" path in app storage), empty for none (#388). */
+    val homeWallpaperUri: String = "",
+    /** How much the Home wallpaper is darkened, 0..0.8. */
+    val homeWallpaperDim: Float = 0.35f,
+    /** Home wallpaper blur in dp, 0..24 (Android 12+). */
+    val homeWallpaperBlur: Float = 0f
+) {
+    fun hidesNamesIn(chatJid: String): Boolean = hideChatContactNames || chatJid in perChatHideNames
+    fun hidesDpsIn(chatJid: String): Boolean = hideChatProfilePictures || chatJid in perChatHideDps
+    /** Keeps deleted and edited messages for this chat (Message History). */
+    fun keepsHistoryFor(chatJid: String): Boolean = antiDeleteEnabled && chatJid !in historyExcludedChats
+}
 
 /**
  * Two saved sets of the main privacy switches you can flip between in one tap (#315).
@@ -442,6 +459,12 @@ object StealthMatrixManager {
     private const val KEY_GHOST_PROFILE_GHOST_MASK = "ghost_profile_ghost_mask"
     private const val KEY_GHOST_PROFILE_VISIBLE_MASK = "ghost_profile_visible_mask"
     private const val KEY_LOCAL_PINNED_CHATS = "local_pinned_chats"
+    private const val KEY_PER_CHAT_HIDE_NAMES = "per_chat_hide_names"
+    private const val KEY_PER_CHAT_HIDE_DPS = "per_chat_hide_dps"
+    private const val KEY_HISTORY_EXCLUDED_CHATS = "history_excluded_chats"
+    private const val KEY_HOME_WALLPAPER_URI = "home_wallpaper_uri"
+    private const val KEY_HOME_WALLPAPER_DIM = "home_wallpaper_dim"
+    private const val KEY_HOME_WALLPAPER_BLUR = "home_wallpaper_blur"
     private const val KEY_READ_POPUP_SCOPE = "read_popup_scope"
     private const val KEY_READ_POPUP_POSITION = "read_popup_position"
     private const val KEY_LOCAL_CONTACT_FALLBACK = "local_contact_fallback_enabled"
@@ -609,7 +632,13 @@ object StealthMatrixManager {
             ghostProfileVisibleActive = prefs.getBoolean(KEY_GHOST_PROFILE_VISIBLE_ACTIVE, false),
             ghostProfileGhostMask = prefs.getInt(KEY_GHOST_PROFILE_GHOST_MASK, GhostProfiles.DEFAULT_GHOST_MASK),
             ghostProfileVisibleMask = prefs.getInt(KEY_GHOST_PROFILE_VISIBLE_MASK, GhostProfiles.DEFAULT_VISIBLE_MASK),
-            localPinnedChats = GhostProfiles.decodeLocalPins(prefs.getString(KEY_LOCAL_PINNED_CHATS, null))
+            localPinnedChats = GhostProfiles.decodeLocalPins(prefs.getString(KEY_LOCAL_PINNED_CHATS, null)),
+            perChatHideNames = prefs.getStringSet(KEY_PER_CHAT_HIDE_NAMES, emptySet())?.toSet() ?: emptySet(),
+            perChatHideDps = prefs.getStringSet(KEY_PER_CHAT_HIDE_DPS, emptySet())?.toSet() ?: emptySet(),
+            historyExcludedChats = prefs.getStringSet(KEY_HISTORY_EXCLUDED_CHATS, emptySet())?.toSet() ?: emptySet(),
+            homeWallpaperUri = prefs.getString(KEY_HOME_WALLPAPER_URI, "").orEmpty(),
+            homeWallpaperDim = prefs.getFloat(KEY_HOME_WALLPAPER_DIM, 0.35f).coerceIn(0f, 0.8f),
+            homeWallpaperBlur = prefs.getFloat(KEY_HOME_WALLPAPER_BLUR, 0f).coerceIn(0f, 24f)
         )
 
     fun updateConfig(transform: (GlobalStealthConfig) -> GlobalStealthConfig) {
@@ -716,6 +745,12 @@ object StealthMatrixManager {
                 .putInt(KEY_GHOST_PROFILE_GHOST_MASK, updated.ghostProfileGhostMask)
                 .putInt(KEY_GHOST_PROFILE_VISIBLE_MASK, updated.ghostProfileVisibleMask)
                 .putString(KEY_LOCAL_PINNED_CHATS, GhostProfiles.encodeLocalPins(updated.localPinnedChats))
+                .putStringSet(KEY_PER_CHAT_HIDE_NAMES, updated.perChatHideNames.toSet())
+                .putStringSet(KEY_PER_CHAT_HIDE_DPS, updated.perChatHideDps.toSet())
+                .putStringSet(KEY_HISTORY_EXCLUDED_CHATS, updated.historyExcludedChats.toSet())
+                .putString(KEY_HOME_WALLPAPER_URI, updated.homeWallpaperUri)
+                .putFloat(KEY_HOME_WALLPAPER_DIM, updated.homeWallpaperDim.coerceIn(0f, 0.8f))
+                .putFloat(KEY_HOME_WALLPAPER_BLUR, updated.homeWallpaperBlur.coerceIn(0f, 24f))
 
     /**
      * Keys left out of settings export/import. They point at files or chats on this phone,
@@ -737,7 +772,11 @@ object StealthMatrixManager {
         KEY_CUSTOM_FONT_PATH,
         KEY_VAULT_LOCK_ENABLED,
         // Pins are per chat on this phone; importing an older file used to silently unpin chats.
-        KEY_LOCAL_PINNED_CHATS
+        KEY_LOCAL_PINNED_CHATS,
+        KEY_PER_CHAT_HIDE_NAMES,
+        KEY_PER_CHAT_HIDE_DPS,
+        KEY_HISTORY_EXCLUDED_CHATS,
+        KEY_HOME_WALLPAPER_URI
     )
 
     /** Current settings as typed key/value pairs that are safe to export. */
@@ -1090,6 +1129,9 @@ object StealthMatrixManager {
         val paths = mutableSetOf<String>()
         if (cfg.chatWallpaperUri.startsWith("file:")) {
             paths.add(cfg.chatWallpaperUri.removePrefix("file:"))
+        }
+        if (cfg.homeWallpaperUri.startsWith("file:")) {
+            paths.add(cfg.homeWallpaperUri.removePrefix("file:"))
         }
         cfg.perChatWallpapers.values.forEach { entry ->
             if (entry.uri.startsWith("file:")) {

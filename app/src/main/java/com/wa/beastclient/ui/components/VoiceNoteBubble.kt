@@ -265,7 +265,7 @@ fun VoiceNoteBubble(
 
     val senderLabel = remember(msg.isFromMe, msg.senderName, msg.senderJid, resolvedSenderLabel) {
         if (msg.isFromMe) {
-            "You"
+            com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)
         } else {
             resolvedSenderLabel?.removePrefix("~ ")?.trim()?.takeIf { it.isNotBlank() }
                 ?: com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolve(

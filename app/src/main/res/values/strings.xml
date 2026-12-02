@@ -2048,4 +2048,34 @@
     <string name="experimental_feature_body">This feature is still being worked on and may not work on every phone or account. Use it at your own risk.</string>
     <string name="experimental_continue_in">Continue (%1$d)</string>
     <string name="experimental_continue">Continue</string>
+    <!-- sweep4 start -->
+    <string name="call_text_missed_group_voice">Missed group voice call</string>
+    <string name="call_text_missed_group_video">Missed group video call</string>
+    <string name="call_text_silenced_voice">Silenced voice call</string>
+    <string name="call_text_silenced_video">Silenced video call</string>
+    <string name="call_text_tap_to_join">Tap to join</string>
+    <string name="call_text_unknown_caller">Unknown caller</string>
+    <string name="call_text_dnd">While in Do Not Disturb</string>
+    <string name="call_text_no_answer">No answer</string>
+    <string name="call_text_declined">Declined</string>
+    <string name="call_text_answered">Answered</string>
+    <string name="call_text_missed">Missed</string>
+    <string name="call_text_incoming">Incoming call</string>
+    <string name="call_text_hr">%1$s hr</string>
+    <string name="call_text_hr_min">%1$s hr %2$s min</string>
+    <string name="per_chat_keep_history_title">Keep deleted &amp; edited messages</string>
+    <string name="per_chat_keep_history_subtitle">Turn off for chats where bots keep editing or deleting</string>
+    <string name="home_wallpaper_title">Home wallpaper</string>
+    <string name="home_wallpaper_none">None</string>
+    <string name="home_wallpaper_on">Your picture</string>
+    <string name="home_wallpaper_choose">Choose picture</string>
+    <string name="home_wallpaper_remove">Remove</string>
+    <string name="home_wallpaper_dim">Darken</string>
+    <string name="home_wallpaper_blur">Blur</string>
+    <string name="home_wallpaper_blur_unsupported">Blur needs Android 12 or newer</string>
+    <plurals name="announcement_replies_count">
+        <item quantity="one">%1$d reply</item>
+        <item quantity="other">%1$d replies</item>
+    </plurals>
+    <!-- sweep4 end -->
 </resources>

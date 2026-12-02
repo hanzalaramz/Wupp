@@ -1275,6 +1275,7 @@ fun ContactInfoScreen(
                                                             // WhatsApp chat/channel/group links open in Wupp.
                                                             if (com.wa.beastclient.core.links.WhatsAppLinks.opensInWupp(link.openUrl)) {
                                                                 setPackage(context.packageName)
+                                                                putExtra(com.wa.beastclient.EXTRA_FROM_INSIDE_WUPP, true)
                                                             }
                                                         }
                                                     )
@@ -2018,18 +2019,11 @@ fun ContactInfoScreen(
             onToggleLock = { chat?.let { viewModel.setChatLock(it.jid, !it.isLocked) } },
             onOpenWallpaper = { showWallpaperDialog = true },
             onOpenChatHistory = { showChatHistorySheet = true },
-            onSetHideChatNames = { enabled ->
-                viewModel.updateGlobalStealth { c -> c.copy(hideChatContactNames = enabled) }
-            },
-            onSetHideChatDps = { enabled ->
-                viewModel.updateGlobalStealth { c -> c.copy(hideChatProfilePictures = enabled) }
-            },
+            onSetHideChatNames = { enabled -> viewModel.setChatHideNames(chatJid, enabled) },
+            onSetHideChatDps = { enabled -> viewModel.setChatHideDps(chatJid, enabled) },
             onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(chatJid, mode) },
-            onSetHideChatNamesAndDps = { enabled ->
-                viewModel.updateGlobalStealth { c ->
-                    c.copy(hideChatContactNames = enabled, hideChatProfilePictures = enabled)
-                }
-            },
+            onSetHideChatNamesAndDps = { enabled -> viewModel.setChatHideNamesAndDps(chatJid, enabled) },
+            onSetKeepHistory = { keep -> viewModel.setChatKeepsHistory(chatJid, keep) },
             onDismiss = { showGhostPrivacySheet = false }
         )
     }

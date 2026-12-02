@@ -150,9 +150,9 @@ fun FullScreenMediaViewer(
         }
     }
     val headerTitle = if (current.isFromMe) {
-        "You"
+        com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you)
     } else {
-        senderDisplayNameFor(current).ifBlank { current.senderName.ifBlank { "Contact" } }
+        senderDisplayNameFor(current).ifBlank { current.senderName.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact) } }
     }
     val positionLabel = if (pages.size > 1) "${pagerState.currentPage + 1} / ${pages.size}" else ""
 
