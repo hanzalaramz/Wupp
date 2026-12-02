@@ -58,6 +58,45 @@ Everything since the last stable release (0.4.3), including all 0.4.4 test build
 - Linking with a QR code no longer gets stuck, and Reload QR always makes a fresh code.
 - Native crashes are saved in Diagnostics so they can be reported (#265).
 
+## [1.1.0] - 2026-12-02
+
+The first stable release since 0.4.3, bringing together everything from the 0.4.4 pre-releases.
+
+### ✨ Features
+- Polls: see votes, vote, and create your own polls (#443).
+- Your own chat lists on Home, and find people by username (#279, #98).
+- In-app camera for photos and videos, with crop before sending (#294, #348).
+- Stickers with sound play when you tap the speaker, and stickers show a preview and size before download (#403).
+- Group member labels show under names and stay in sync with the official app (#403).
+- Pick a Home wallpaper, and hide names or photos in just one chat (#388).
+- Pin as many chats as you like, and send one message to up to 5 chats (#352, #396).
+- Ghost profiles, Blue Ticks After Reply, and separate read receipt options (#315, #365).
+- "Load older messages" asks your phone for earlier history (#428).
+- Message history and Storage & Cache can require fingerprint, face or PIN (#422, #424).
+- Silence an incoming call without declining it (#421).
+- Raise the phone to your ear to play voice notes through the earpiece (#113).
+- Link previews, App Shortcuts, chat bubbles, and WhatsApp links that open in Wupp (#138, #297).
+- New icon packs, receipt styles, bubble shapes, Home layouts and a redesigned Calls tab.
+- Arabic (right-to-left), Spanish, French and Italian, and the whole app is now translated (#140, #362, #407).
+
+### ⚡ Improvements
+- Photos and videos show at their real shape, with no frame and an HD badge (#412).
+- Call messages are slimmer, and tapping one asks before calling back.
+- View-once messages say "Open in official WhatsApp" and are never downloaded by Wupp.
+- New launcher icon that fits every icon shape and Material You themed icons (#433).
+- Notifications stack per chat with photos, and last seen shows the day (#351, #200).
+- Faster media, smoother navigation and lower memory use from upgraded libraries and the WhatsApp engine.
+
+### 🛠️ Fixes
+- You no longer stay online after leaving Wupp (#119).
+- Stickers and statuses are no longer saved to your gallery (#245, #368).
+- Group ticks turn blue only after everyone has read (#274).
+- Fixed video call crashes and group call errors (#370, #307).
+- Fixed crash logs not being saved, and a possible voice note crash (#265).
+- Blocked contacts list shows names, and fewer Play Protect warnings.
+- Chat holds your place while Meta AI types a long answer (#415).
+- Fixed stuck QR linking, Reload QR, and many sync, pin and unread count issues.
+
 ## [0.4.4-pre.14] - 2026-12-02
 
 ### ⚡ Improvements
