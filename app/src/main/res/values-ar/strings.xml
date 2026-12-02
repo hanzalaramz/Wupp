@@ -1937,4 +1937,19 @@
         <item quantity="other">%1$d رد</item>
     </plurals>
     <!-- sweep4 end -->
+    <!-- sweep5 start -->
+    <string name="history_lock_require_title">طلب القفل لفتح السجل</string>
+    <string name="history_lock_require_desc">طلب البصمة أو الوجه أو الرمز قبل عرض الرسائل المحذوفة والمعدّلة</string>
+    <string name="history_lock_locked_title">سجل الرسائل مقفل</string>
+    <string name="history_lock_prompt_title">فتح سجل الرسائل</string>
+    <string name="history_lock_unlock">فتح السجل</string>
+    <string name="private_lock_verification_required">يلزم البصمة أو الوجه أو الرمز لعرض هذا.</string>
+    <string name="private_lock_verify_identity">تحقق من هويتك</string>
+    <string name="chat_load_older">تحميل الرسائل الأقدم</string>
+    <string name="chat_load_older_loading">جارٍ طلب الرسائل الأقدم من هاتفك…</string>
+    <string name="chat_load_older_none">لم تصل رسائل أقدم. يجب أن يكون هاتفك متصلاً، وقد لا توجد رسائل أقدم لهذه الدردشة.</string>
+    <string name="chat_load_older_wait">انتظر بضع ثوانٍ قبل المحاولة مرة أخرى</string>
+    <string name="chat_load_older_offline">اتصل بالإنترنت لتحميل الرسائل الأقدم</string>
+    <string name="chat_load_older_failed">تعذّر طلب الرسائل الأقدم من هاتفك</string>
+    <!-- sweep5 end -->
 </resources>

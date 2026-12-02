@@ -358,6 +358,10 @@ object Whatsbridge {
     fun setOutboundMediaMeta(filePath: String, width: Int, height: Int, thumbnailPath: String) =
         nativeSetOutboundMediaMeta(filePath, width, height, thumbnailPath)
 
+    /** Asks our phone for up to [count] messages older than the given one (#428). */
+    fun requestOlderMessages(chatJid: String, oldestMsgId: String, oldestFromMe: Boolean, oldestTimestampMs: Long, count: Int) =
+        nativeRequestOlderMessages(chatJid, oldestMsgId, oldestFromMe, oldestTimestampMs, count)
+
     /** Looks up a channel or group invite without joining. [kind] is "channel" or "group". */
     @JvmStatic
     fun resolveInviteLink(kind: String, code: String): String = nativeResolveInviteLink(kind, code) ?: "{}"
@@ -602,6 +606,7 @@ object Whatsbridge {
     private external fun nativeFetchGroupLockState(groupJid: String): Boolean
     private external fun nativeGetGroupInfoJson(groupJid: String): String?
     private external fun nativeSetOutboundMediaMeta(filePath: String, width: Int, height: Int, thumbnailPath: String)
+    private external fun nativeRequestOlderMessages(chatJid: String, oldestMsgId: String, oldestFromMe: Boolean, oldestTimestampMs: Long, count: Int)
     private external fun nativeResolveInviteLink(kind: String, code: String): String?
     private external fun nativeJoinInvite(kind: String, target: String): String?
     private external fun nativeFetchFullProfilePicture(jidStr: String): String?

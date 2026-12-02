@@ -49,6 +49,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -180,6 +181,10 @@ fun MessageHistorySheet(
     var scopedChatJid by remember(initialChatJid) { mutableStateOf(initialChatJid) }
     var showClearConfirm by remember { mutableStateOf(false) }
     val expandedEditCardIds = remember { mutableStateMapOf<String, Boolean>() }
+    val stealthConfig by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsState()
+    val appLockConfig by com.wa.beastclient.domain.security.AppLockManager.config.collectAsState()
+    // Checked once when the sheet opens, so turning the lock on here doesn't lock you out mid-read (#422).
+    var unlocked by remember { mutableStateOf(!stealthConfig.historyLockEnabled) }
 
     val chatsByJid = remember(chats) { chats.associateBy { it.jid } }
     val contactsByJid = remember(contacts) { contacts.associateBy { it.jid } }
@@ -253,7 +258,7 @@ fun MessageHistorySheet(
                     }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    if (entries.isNotEmpty()) {
+                    if (unlocked && entries.isNotEmpty()) {
                         TextButton(onClick = { showClearConfirm = true }) {
                             Icon(
                                 Icons.Rounded.DeleteSweep,
@@ -275,6 +280,26 @@ fun MessageHistorySheet(
                     }
                 }
             }
+
+            if (!unlocked) {
+                PrivateLockGate(
+                    title = stringResource(R.string.history_lock_locked_title),
+                    promptTitle = appString(R.string.history_lock_prompt_title),
+                    unlockLabel = stringResource(R.string.history_lock_unlock),
+                    appLockConfig = appLockConfig,
+                    onUnlocked = { unlocked = true }
+                )
+                return@Column
+            }
+
+            PrivateLockToggleRow(
+                title = stringResource(R.string.history_lock_require_title),
+                description = stringResource(R.string.history_lock_require_desc),
+                checked = stealthConfig.historyLockEnabled,
+                onCheckedChange = { on ->
+                    com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(historyLockEnabled = on) }
+                }
+            )
 
             if (!scopedChatJid.isNullOrBlank()) {
                 val scopedTitle = chatNamesByJid[scopedChatJid] ?: scopedChatJid!!.substringBefore("@")

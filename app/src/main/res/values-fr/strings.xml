@@ -1963,4 +1963,19 @@
         <item quantity="other">%1$d réponses</item>
     </plurals>
     <!-- sweep4 end -->
+    <!-- sweep5 start -->
+    <string name="history_lock_require_title">Verrouiller l\'accès à l\'historique</string>
+    <string name="history_lock_require_desc">Demande l\'empreinte, le visage ou le code avant d\'afficher les messages supprimés et modifiés</string>
+    <string name="history_lock_locked_title">Historique des messages verrouillé</string>
+    <string name="history_lock_prompt_title">Déverrouiller l\'historique des messages</string>
+    <string name="history_lock_unlock">Déverrouiller l\'historique</string>
+    <string name="private_lock_verification_required">Empreinte, visage ou code requis pour voir ceci.</string>
+    <string name="private_lock_verify_identity">Confirmez votre identité</string>
+    <string name="chat_load_older">Charger les messages plus anciens</string>
+    <string name="chat_load_older_loading">Demande des anciens messages à votre téléphone…</string>
+    <string name="chat_load_older_none">Aucun ancien message reçu. Votre téléphone doit être en ligne, et il n\'a peut-être rien de plus ancien pour ce chat.</string>
+    <string name="chat_load_older_wait">Attendez quelques secondes avant de réessayer</string>
+    <string name="chat_load_older_offline">Connectez-vous pour charger les anciens messages</string>
+    <string name="chat_load_older_failed">Impossible de demander les anciens messages au téléphone</string>
+    <!-- sweep5 end -->
 </resources>

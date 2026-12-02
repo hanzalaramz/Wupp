@@ -1963,4 +1963,19 @@
         <item quantity="other">%1$d respuestas</item>
     </plurals>
     <!-- sweep4 end -->
+    <!-- sweep5 start -->
+    <string name="history_lock_require_title">Pedir bloqueo para abrir el historial</string>
+    <string name="history_lock_require_desc">Pide huella, rostro o PIN antes de mostrar mensajes eliminados y editados</string>
+    <string name="history_lock_locked_title">Historial de mensajes bloqueado</string>
+    <string name="history_lock_prompt_title">Desbloquear historial de mensajes</string>
+    <string name="history_lock_unlock">Desbloquear historial</string>
+    <string name="private_lock_verification_required">Se necesita huella, rostro o PIN para ver esto.</string>
+    <string name="private_lock_verify_identity">Confirma que eres tú</string>
+    <string name="chat_load_older">Cargar mensajes anteriores</string>
+    <string name="chat_load_older_loading">Pidiendo mensajes anteriores a tu teléfono…</string>
+    <string name="chat_load_older_none">No llegaron mensajes anteriores. Tu teléfono debe estar conectado y puede que no tenga nada más antiguo en este chat.</string>
+    <string name="chat_load_older_wait">Espera unos segundos antes de volver a intentarlo</string>
+    <string name="chat_load_older_offline">Conéctate para cargar mensajes anteriores</string>
+    <string name="chat_load_older_failed">No se pudieron pedir mensajes anteriores a tu teléfono</string>
+    <!-- sweep5 end -->
 </resources>

@@ -519,6 +519,20 @@ interface WaDao {
     @Query("SELECT * FROM messages WHERE chat_jid = :chatJid AND timestamp > :afterTimestamp ORDER BY timestamp ASC LIMIT 1")
     suspend fun getNextNewerMessage(chatJid: String, afterTimestamp: Long): MessageEntity?
 
+    /** Oldest message in a chat that WhatsApp knows about (skips call logs and local-only rows). */
+    @Query(
+        """
+        SELECT * FROM messages
+        WHERE chat_jid = :chatJid AND msg_type NOT IN ('CALL', 'SYSTEM')
+          AND id NOT LIKE 'LOCAL!_%' ESCAPE '!' AND id NOT LIKE 'MEDIA!_%' ESCAPE '!'
+        ORDER BY timestamp ASC, id ASC LIMIT 1
+        """
+    )
+    suspend fun getOldestServerMessage(chatJid: String): MessageEntity?
+
+    @Query("SELECT MIN(timestamp) FROM messages WHERE chat_jid = :chatJid")
+    fun observeOldestTimestamp(chatJid: String): Flow<Long?>
+
     @Query("SELECT * FROM messages WHERE msg_type = 'CALL' ORDER BY timestamp DESC LIMIT :limit")
     fun observeCallLogs(limit: Int = 200): Flow<List<MessageEntity>>
 

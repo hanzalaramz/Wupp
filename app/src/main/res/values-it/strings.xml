@@ -1963,4 +1963,19 @@
         <item quantity="other">%1$d risposte</item>
     </plurals>
     <!-- sweep4 end -->
+    <!-- sweep5 start -->
+    <string name="history_lock_require_title">Richiedi blocco per aprire la cronologia</string>
+    <string name="history_lock_require_desc">Chiede impronta, volto o PIN prima di mostrare i messaggi eliminati e modificati</string>
+    <string name="history_lock_locked_title">Cronologia messaggi bloccata</string>
+    <string name="history_lock_prompt_title">Sblocca cronologia messaggi</string>
+    <string name="history_lock_unlock">Sblocca cronologia</string>
+    <string name="private_lock_verification_required">Serve impronta, volto o PIN per vedere questo.</string>
+    <string name="private_lock_verify_identity">Conferma che sei tu</string>
+    <string name="chat_load_older">Carica messaggi precedenti</string>
+    <string name="chat_load_older_loading">Richiesta dei messaggi precedenti al telefono…</string>
+    <string name="chat_load_older_none">Nessun messaggio precedente ricevuto. Il telefono deve essere online e potrebbe non avere nulla di più vecchio per questa chat.</string>
+    <string name="chat_load_older_wait">Attendi qualche secondo prima di riprovare</string>
+    <string name="chat_load_older_offline">Connettiti per caricare i messaggi precedenti</string>
+    <string name="chat_load_older_failed">Impossibile chiedere i messaggi precedenti al telefono</string>
+    <!-- sweep5 end -->
 </resources>

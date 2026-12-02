@@ -1419,6 +1419,47 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeJoinInvi
     }
 }
 
+/// Asks our own phone for older messages in one chat, like "load older messages" on WhatsApp
+/// Web (#428). Only runs when the user taps the button. The messages come back later as a
+/// normal history sync batch.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeRequestOlderMessages<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    chat_jid: JString<'a>,
+    oldest_msg_id: JString<'a>,
+    oldest_from_me: jboolean,
+    oldest_ts_ms: jlong,
+    count: jint,
+) {
+    let chat = jstr(&mut env, &chat_jid);
+    let oldest_id = jstr(&mut env, &oldest_msg_id);
+    let Some(rt) = get_rt(&mut env) else { return };
+    let res = rt.rt.block_on(async {
+        if oldest_id.is_empty() {
+            return Err("no oldest message".to_string());
+        }
+        let client = rt
+            .client_arc()
+            .ok_or_else(|| "client not connected".to_string())?;
+        let jid = parse_jid_flexible(&chat)?;
+        client
+            .fetch_message_history(
+                &jid,
+                &oldest_id,
+                oldest_from_me != JNI_FALSE,
+                oldest_ts_ms,
+                count.clamp(1, 50),
+            )
+            .await
+            .map(|_| ())
+            .map_err(|e| format!("older messages request failed: {e}"))
+    });
+    if let Err(e) = res {
+        throw_rt(&mut env, &e);
+    }
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSetOutboundMediaMeta<'a>(
     mut env: JNIEnv<'a>,

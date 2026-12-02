@@ -243,8 +243,8 @@ import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.paging.LoadState
+import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
-import androidx.paging.compose.itemKey
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -271,6 +271,7 @@ import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.QuotedSenderMeta
 import com.wa.beastclient.ui.ResolvedParticipantUi
+import com.wa.beastclient.ui.components.LoadOlderMessagesRow
 import com.wa.beastclient.ui.components.LinkPreviewCard
 import com.wa.beastclient.ui.components.rememberLinkThumb
 import com.wa.beastclient.ui.theme.contrastingContentColor
@@ -2383,10 +2384,12 @@ fun ChatScreen(
                     ) {
                     items(
                         count = pagedItems.itemCount,
-                        key = pagedItems.itemKey { it.id }
+                        key = { index -> pagedMessageKey(pagedItems, index) }
                     ) { index ->
                         val msg = pagedItems[index] ?: return@items
-                        if (isHiddenPlaceholderMessage(msg) || isAnnouncementReply(msg)) {
+                        if (isRepeatOfEarlierPagedItem(pagedItems, index, msg.id) ||
+                            isHiddenPlaceholderMessage(msg) || isAnnouncementReply(msg)
+                        ) {
                             return@items
                         }
                         // Remember: reverseLayout=true -> index + 1 is visually ABOVE index
@@ -2768,6 +2771,14 @@ fun ChatScreen(
                             }
                         }
                     }
+                    // Top of the chat: ask the phone for older messages (#428).
+                    if (!isChannel && pagedItems.itemCount > 0 &&
+                        pagedItems.loadState.append.endOfPaginationReached
+                    ) {
+                        item(key = "load_older_messages", contentType = "load_older") {
+                            LoadOlderMessagesRow(chatJid)
+                        }
+                    }
                 }
                 }
                 }
@@ -2829,8 +2840,9 @@ fun ChatScreen(
                     val topVisibleTimestamp by remember(listState, pagedItems) {
                         derivedStateOf {
                             val top = listState.layoutInfo.visibleItemsInfo.maxByOrNull { it.index }
-                            if (top == null || top.index >= pagedItems.itemCount) 0L
-                            else pagedItems.peek(top.index)?.timestamp ?: 0L
+                            // The "load older" row sits past the last message; use the message under it.
+                            val idx = top?.index?.coerceAtMost(pagedItems.itemCount - 1) ?: -1
+                            if (idx < 0) 0L else pagedItems.peek(idx)?.timestamp ?: 0L
                         }
                     }
                     var showFloatingDate by remember { mutableStateOf(false) }
@@ -7953,6 +7965,25 @@ private fun SystemNoticePill(text: String) {
             )
         }
     }
+}
+
+/**
+ * When new messages land while older pages load, page offsets shift and the same message can
+ * come back twice. Two equal keys crash the list (#412), so a repeat gets its own key and is skipped.
+ */
+private const val PAGED_REPEAT_WINDOW = 12
+
+private fun isRepeatOfEarlierPagedItem(items: LazyPagingItems<MessageEntity>, index: Int, id: String): Boolean {
+    val from = (index - PAGED_REPEAT_WINDOW).coerceAtLeast(0)
+    for (i in index - 1 downTo from) {
+        if (items.peek(i)?.id == id) return true
+    }
+    return false
+}
+
+private fun pagedMessageKey(items: LazyPagingItems<MessageEntity>, index: Int): Any {
+    val id = items.peek(index)?.id ?: return "paged_slot_$index"
+    return if (isRepeatOfEarlierPagedItem(items, index, id)) "paged_repeat_${id}_$index" else id
 }
 
 @Composable

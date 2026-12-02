@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [0.4.4-pre.13] - 2026-12-02
 
 ### ✨ Features
 - Pick a wallpaper for the Home screen, with darken and blur sliders (#388).
@@ -10,6 +10,8 @@
 - Turn off deleted and edited message history for one chat, for example a group full of bots (#403).
 - Stickers show their preview and size before you download them (#403).
 - Chats show how long ago a contact was last seen when WhatsApp has sent it (#381).
+- A "Load older messages" button at the top of a chat asks your phone for earlier messages (#428).
+- Message history (deleted and edited messages) can require fingerprint, face or PIN to open (#422).
 
 ### 🛠️ Fixes
 - Back now returns to the chat you were in after opening a number, link or contact from it.
@@ -21,6 +23,10 @@
 - A community's announcement group shows the community picture (#395).
 - Photos and videos you send now include their size and a small preview, so they open properly on other phones (#285).
 - Green online dots no longer stay on after restarting the app.
+- HD photos and videos no longer show up twice in a chat (#412).
+- Fixed a crash that could happen when opening a busy chat (#412).
+- Last seen is only asked for when you open a chat, and never more than once a minute per contact.
+- Calls are back on the stable audio setup while the new echo and noise filters get more work (#429).
 
 ## [0.4.4-pre.12] - 2026-12-02
 

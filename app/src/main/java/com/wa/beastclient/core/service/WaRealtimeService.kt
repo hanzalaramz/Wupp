@@ -1767,8 +1767,14 @@ class WaRealtimeService : Service() {
             val msgList = mutableListOf<MessageEntity>()
             val msgsArr = json.optJSONArray("messages")
             if (msgsArr != null) {
+                val batchIds = HashSet<String>(msgsArr.length() * 2)
+                for (i in 0 until msgsArr.length()) {
+                    msgsArr.optJSONObject(i)?.optString("id")?.takeIf { it.isNotBlank() }?.let { batchIds.add(it) }
+                }
                 for (i in 0 until msgsArr.length()) {
                     val m = msgsArr.optJSONObject(i) ?: continue
+                    val hdParentId = m.optString("hdParentId")
+                    if (hdParentId.isNotBlank() && (hdParentId in batchIds || dao.getMessage(hdParentId) != null)) continue
                     var entity = parseNormalizedMessage(m)
                     val canonMsgChat = canonicalizeAndMergeAlias(entity.chatJid, m.optString("altChatJid"))
                     if (canonMsgChat != entity.chatJid) {
@@ -2175,6 +2181,9 @@ class WaRealtimeService : Service() {
     }
 
     private suspend fun handleMessageUpsert(json: JSONObject) {
+        // The HD copy of a photo or video we already have: keep just the first one (#412).
+        val hdParentId = json.optString("hdParentId")
+        if (hdParentId.isNotBlank() && dao.getMessage(hdParentId) != null) return
         var msg = parseNormalizedMessage(json)
         if (msg.msgType == "UNKNOWN" && msg.body.isBlank() && !msg.isViewOnce) {
             return
@@ -5458,12 +5467,16 @@ class WaRealtimeService : Service() {
         }
 
         private val presenceSubscribedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        /** Last real send per contact. Survives reconnects so a shaky network can't repeat it fast. */
+        private val presenceLastSentAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
 
         /**
-         * Asks WhatsApp to push online / last-seen updates for a 1:1 chat. WhatsApp only sends
-         * presence for contacts a client has subscribed to, so without this the chat header never
-         * shows "online" or "last seen" (#289). Throttled to once per contact per 10 minutes, and
-         * the cache is cleared on reconnect because the server forgets subscriptions then.
+         * Asks WhatsApp to push online / last-seen updates for a 1:1 chat. Only called when the
+         * user opens that chat; nothing on Home or in the background asks for it. WhatsApp only
+         * sends presence for contacts a client has subscribed to, so without this the chat header
+         * never shows "online" or "last seen" (#289). Throttled to once per contact per 10 minutes.
+         * The cache is cleared on reconnect because the server forgets subscriptions then, but a
+         * repeat is still held back for at least a minute.
          */
         fun subscribePresenceForChat(jid: String, ownJid: String = "") {
             val trimmed = jid.trim()
@@ -5471,10 +5484,17 @@ class WaRealtimeService : Service() {
             val clean = if (server.isBlank()) trimmed else "${trimmed.substringBefore("@").substringBefore(":")}@$server"
             if (!isPresenceSubscribable(clean, ownJid)) return
             if (StealthMatrixManager.config.value.offlineMode) return
+            if (!AppVisibilityTracker.isAnyScreenVisible) return
             val now = SystemClock.elapsedRealtime()
             val last = presenceSubscribedAt[clean]
             if (last != null && now - last < PRESENCE_RESUBSCRIBE_MS) return
+            val lastSent = presenceLastSentAt[clean]
+            if (lastSent != null && now - lastSent < PRESENCE_MIN_GAP_MS) return
             presenceSubscribedAt[clean] = now
+            presenceLastSentAt[clean] = now
+            if (presenceLastSentAt.size > 500) {
+                presenceLastSentAt.entries.removeIf { now - it.value > PRESENCE_RESUBSCRIBE_MS }
+            }
             companionScope.launch {
                 runCatching { Whatsbridge.subscribeContactPresence(clean) }
                     .onFailure {
@@ -5486,7 +5506,54 @@ class WaRealtimeService : Service() {
 
         internal fun clearPresenceSubscriptions() = presenceSubscribedAt.clear()
 
+        enum class OlderMessagesResult { REQUESTED, COOLDOWN, NOTHING_TO_ANCHOR, OFFLINE, FAILED }
+
+        private val olderMessagesRequestedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        @Volatile private var lastOlderMessagesRequestAt = 0L
+
+        /**
+         * "Load older messages" (#428): asks our own phone for the messages before the oldest one
+         * we have, the same request WhatsApp Web sends. Only runs on a tap. Held back to one per
+         * chat every 15 seconds and one overall every 5 seconds, so repeated taps send nothing.
+         */
+        suspend fun requestOlderMessages(context: Context, chatJid: String): OlderMessagesResult = withContext(Dispatchers.IO) {
+            val clean = chatJid.trim()
+            if (clean.isBlank() || clean.endsWith("@newsletter") || clean.endsWith("@broadcast")) {
+                return@withContext OlderMessagesResult.NOTHING_TO_ANCHOR
+            }
+            if (StealthMatrixManager.config.value.offlineMode ||
+                !runCatching { Whatsbridge.isConnected() }.getOrDefault(false)
+            ) {
+                return@withContext OlderMessagesResult.OFFLINE
+            }
+            val now = SystemClock.elapsedRealtime()
+            val lastForChat = olderMessagesRequestedAt[clean]
+            if ((lastForChat != null && now - lastForChat < OLDER_MESSAGES_CHAT_COOLDOWN_MS) ||
+                now - lastOlderMessagesRequestAt < OLDER_MESSAGES_GLOBAL_COOLDOWN_MS
+            ) {
+                return@withContext OlderMessagesResult.COOLDOWN
+            }
+            val oldest = WaUiDatabase.getInstance(context).waDao().getOldestServerMessage(clean)
+                ?: return@withContext OlderMessagesResult.NOTHING_TO_ANCHOR
+            olderMessagesRequestedAt[clean] = now
+            lastOlderMessagesRequestAt = now
+            runCatching {
+                Whatsbridge.requestOlderMessages(clean, oldest.id, oldest.isFromMe, oldest.timestamp, OLDER_MESSAGES_BATCH)
+            }.fold(
+                onSuccess = { OlderMessagesResult.REQUESTED },
+                onFailure = {
+                    Log.w(TAG, "requestOlderMessages failed for $clean: ${it.message}")
+                    OlderMessagesResult.FAILED
+                }
+            )
+        }
+
+        private const val OLDER_MESSAGES_CHAT_COOLDOWN_MS = 15_000L
+        private const val OLDER_MESSAGES_GLOBAL_COOLDOWN_MS = 5_000L
+        private const val OLDER_MESSAGES_BATCH = 50
+
         private const val PRESENCE_RESUBSCRIBE_MS = 10 * 60_000L
+        private const val PRESENCE_MIN_GAP_MS = 60_000L
 
         fun requestAvatarIfNeeded(jid: String) {
             val clean = jid.trim()

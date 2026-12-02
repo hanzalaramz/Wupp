@@ -1962,4 +1962,19 @@
         <item quantity="other">%1$d yanıt</item>
     </plurals>
     <!-- sweep4 end -->
+    <!-- sweep5 start -->
+    <string name="history_lock_require_title">Geçmişi açmak için kilit iste</string>
+    <string name="history_lock_require_desc">Silinen ve düzenlenen mesajları göstermeden önce parmak izi, yüz veya PIN iste</string>
+    <string name="history_lock_locked_title">Mesaj geçmişi kilitli</string>
+    <string name="history_lock_prompt_title">Mesaj geçmişinin kilidini aç</string>
+    <string name="history_lock_unlock">Geçmişin kilidini aç</string>
+    <string name="private_lock_verification_required">Bunu görmek için parmak izi, yüz veya PIN gerekli.</string>
+    <string name="private_lock_verify_identity">Kimliğini doğrula</string>
+    <string name="chat_load_older">Eski mesajları yükle</string>
+    <string name="chat_load_older_loading">Telefonundan eski mesajlar isteniyor…</string>
+    <string name="chat_load_older_none">Eski mesaj gelmedi. Telefonun çevrimiçi olmalı; bu sohbet için daha eski mesaj olmayabilir.</string>
+    <string name="chat_load_older_wait">Tekrar denemeden önce birkaç saniye bekle</string>
+    <string name="chat_load_older_offline">Eski mesajları yüklemek için bağlan</string>
+    <string name="chat_load_older_failed">Telefonundan eski mesajlar istenemedi</string>
+    <!-- sweep5 end -->
 </resources>

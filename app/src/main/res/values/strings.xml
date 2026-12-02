@@ -2061,4 +2061,19 @@
         <item quantity="other">%1$d replies</item>
     </plurals>
     <!-- sweep4 end -->
+    <!-- sweep5 start -->
+    <string name="history_lock_require_title">Require lock to open history</string>
+    <string name="history_lock_require_desc">Ask for fingerprint, face or PIN before showing deleted and edited messages</string>
+    <string name="history_lock_locked_title">Message history locked</string>
+    <string name="history_lock_prompt_title">Unlock message history</string>
+    <string name="history_lock_unlock">Unlock history</string>
+    <string name="private_lock_verification_required">Fingerprint, face or PIN needed to see this.</string>
+    <string name="private_lock_verify_identity">Verify it\'s you</string>
+    <string name="chat_load_older">Load older messages</string>
+    <string name="chat_load_older_loading">Asking your phone for older messages…</string>
+    <string name="chat_load_older_none">No older messages came back. Your phone needs to be online, and it may have nothing older for this chat.</string>
+    <string name="chat_load_older_wait">Wait a few seconds before trying again</string>
+    <string name="chat_load_older_offline">Connect to load older messages</string>
+    <string name="chat_load_older_failed">Couldn\'t ask your phone for older messages</string>
+    <!-- sweep5 end -->
 </resources>

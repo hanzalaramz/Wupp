@@ -417,6 +417,7 @@ pub async fn normalize_message(
         "quotedBody": quoted_body,
         "mentionsCsv": mentions_csv,
         "memberLabel": extract_member_label(raw_msg),
+        "hdParentId": extract_dual_upload_parent_id(raw_msg),
         "reactionSummary": "",
         "isSync": from_history,
         "linkPreview": link_preview,
@@ -448,6 +449,38 @@ fn extract_member_label(msg: &wa::Message) -> String {
         .and_then(|ctx| ctx.member_label.as_option())
         .and_then(|m| m.label.clone())
         .map(|l| l.trim().chars().take(60).collect::<String>())
+        .unwrap_or_default()
+}
+
+/// WhatsApp sends HD photos and videos twice: a normal copy, then an HD copy linked to it.
+/// Returns the normal copy's id for the HD one so the app can show only one (#412).
+fn extract_dual_upload_parent_id(raw: &wa::Message) -> String {
+    use wa::message_association::AssociationType as A;
+    let inner = raw
+        .associated_child_message
+        .as_option()
+        .and_then(|fp| fp.message.as_option());
+    [Some(raw), inner, Some(raw.get_base_message())]
+        .into_iter()
+        .flatten()
+        .filter_map(|m| m.message_context_info.as_option())
+        .filter_map(|ctx| ctx.message_association.as_option())
+        .find(|a| {
+            matches!(
+                a.association_type,
+                Some(
+                    A::HD_IMAGE_DUAL_UPLOAD
+                        | A::HD_VIDEO_DUAL_UPLOAD
+                        | A::HEVC_VIDEO_DUAL_UPLOAD
+                        | A::AV1_VIDEO_DUAL_UPLOAD
+                        | A::STREAMED_HD_VIDEO_DUAL_UPLOAD
+                        | A::ORIGINAL_VIDEO_DUAL_UPLOAD
+                        | A::ORIGINAL_IMAGE_DUAL_UPLOAD
+                )
+            )
+        })
+        .and_then(|a| a.parent_message_key.as_option())
+        .and_then(|k| k.id.clone())
         .unwrap_or_default()
 }
 
