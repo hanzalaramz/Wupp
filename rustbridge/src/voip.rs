@@ -848,6 +848,21 @@ impl VoipRegistry {
         }
     }
 
+    /// Returns `[peer_keyframe_requests, audio_frames_concealed, audio_frames_delivered]`
+    /// for live adaptive video bitrate control.
+    pub fn get_media_stats_snapshot(&self, call_id: &str) -> Option<[i32; 3]> {
+        let call = self.get_active_call(call_id)?;
+        if call.ended.load(Ordering::Relaxed) {
+            return None;
+        }
+        let stats = call.handle.media_stats();
+        Some([
+            stats.peer_keyframe_requests.min(i32::MAX as u32) as i32,
+            stats.audio_frames_concealed.min(i32::MAX as u32) as i32,
+            stats.audio_frames_delivered.min(i32::MAX as u32) as i32,
+        ])
+    }
+
     pub fn configure_audio_processor(
         &self,
         call_id: &str,

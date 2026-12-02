@@ -30,6 +30,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -304,6 +305,9 @@ class NativeVoipVideoPipeline(
 
     @Volatile
     private var codecConfigAnnexB: ByteArray? = null
+    @Volatile
+    private var adaptiveBitrate: AdaptiveVideoBitrateController? = null
+    private val pendingVideoDrops = AtomicInteger(0)
     private val cameraLock = Any()
     private val decoderSurfaceLock = Any()
     private var activeDecoder: MediaCodec? = null
@@ -690,6 +694,8 @@ class NativeVoipVideoPipeline(
                 encoder = enc
                 encoderInputSurface = inputSurf
                 codecConfigAnnexB = null
+                adaptiveBitrate = AdaptiveVideoBitrateController(maxBitrateBps = encPreset.bitrate)
+                pendingVideoDrops.set(0)
 
                 val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val isFront = useFrontCamera.get()
@@ -1177,6 +1183,7 @@ class NativeVoipVideoPipeline(
         var sentAcceptedIdr = false
         var lastPushAccepted = false
         var lastKeyframeNudgeMs = 0L
+        var lastBitrateEvalMs = 0L
         while (shouldContinueEncoderDrain(running.get(), sendEnabled.get(), myEncGen, encoderGeneration.get())) {
             val outIdx = runCatching { enc.dequeueOutputBuffer(info, 25_000) }.getOrElse { break }
             if (outIdx < 0) continue
@@ -1209,6 +1216,9 @@ class NativeVoipVideoPipeline(
                         val pushResult = runCatching { Whatsbridge.pushVoipVideoAu(callId, au, ts90k) }
                             .getOrDefault(-1)
                         val accepted = pushResult > 0
+                        if (pushResult == 0) {
+                            pendingVideoDrops.incrementAndGet()
+                        }
                         val nowMs = System.currentTimeMillis()
                         if (accepted && isIdr) {
                             sentAcceptedIdr = true
@@ -1222,6 +1232,31 @@ class NativeVoipVideoPipeline(
                             }
                         }
                         lastPushAccepted = accepted
+
+                        val controller = adaptiveBitrate
+                        if (controller != null && nowMs - lastBitrateEvalMs >= AdaptiveVideoBitrateController.EVAL_INTERVAL_MS) {
+                            lastBitrateEvalMs = nowMs
+                            val stats = runCatching { Whatsbridge.getVoipMediaStats(callId) }.getOrNull()
+                            val drops = pendingVideoDrops.getAndSet(0)
+                            if (stats != null && stats.size >= 3) {
+                                val nextBps = controller.evaluate(
+                                    nowMs = nowMs,
+                                    peerKeyframeRequests = stats[0],
+                                    audioConcealed = stats[1],
+                                    audioDelivered = stats[2],
+                                    videoDropsSinceLast = drops
+                                )
+                                if (nextBps != null) {
+                                    runCatching {
+                                        val params = Bundle().apply {
+                                            putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, nextBps)
+                                        }
+                                        enc.setParameters(params)
+                                        Log.i(TAG, "Adaptive video bitrate -> ${nextBps / 1000} kbps")
+                                    }
+                                }
+                            }
+                        }
                     }
                 }
             } catch (t: Throwable) {

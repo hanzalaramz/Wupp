@@ -685,6 +685,39 @@ class CallingEnginePolicyTest {
     }
 
     @Test
+    fun adaptiveVideoBitrateControllerStepsDownOnCongestionAndRecoversSmoothly() {
+        val abr = AdaptiveVideoBitrateController(maxBitrateBps = 1_000_000, minBitrateBps = 200_000)
+
+        // Baseline sample initializes deltas without changing bitrate
+        assertEquals(null, abr.evaluate(nowMs = 1_000L, peerKeyframeRequests = 0, audioConcealed = 0, audioDelivered = 100, videoDropsSinceLast = 0))
+        assertEquals(1_000_000, abr.currentBitrateBps)
+
+        // Severe congestion (3 peer keyframe requests) -> ~30% multiplicative step-down to 700 kbps
+        val afterSevere = abr.evaluate(nowMs = 3_500L, peerKeyframeRequests = 3, audioConcealed = 2, audioDelivered = 200, videoDropsSinceLast = 0)
+        assertEquals(700_000, afterSevere)
+
+        // Moderate congestion (high audio PLC loss >= 8%) -> ~22% step-down to ~550 kbps
+        val afterLoss = abr.evaluate(nowMs = 6_500L, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 300, videoDropsSinceLast = 0)
+        assertEquals(550_000, afterLoss)
+
+        // Repeated drops floor cleanly at 200 kbps (never dies)
+        var t = 9_500L
+        repeat(8) {
+            abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 400, videoDropsSinceLast = 4)
+            t += 2_500L
+        }
+        assertEquals(200_000, abr.currentBitrateBps)
+
+        // Clean windows: holds for first 4s, then climbs smoothly after 6s+ clean streak
+        assertEquals(null, abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 500, videoDropsSinceLast = 0))
+        t += 2_000L
+        assertEquals(null, abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 600, videoDropsSinceLast = 0))
+        t += 2_500L
+        val recovered = abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 700, videoDropsSinceLast = 0)
+        assertEquals(280_000, recovered)
+    }
+
+    @Test
     fun parsePcm16MonoWavDecodesValidRiffDataChunk() {
         val pcmBytes = byteArrayOf(
             'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),

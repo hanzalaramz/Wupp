@@ -498,6 +498,9 @@ object Whatsbridge {
     @JvmStatic
     fun pullVoipVideoFrame(callId: String): ByteArray? = nativePullVoipVideoFrame(callId)
 
+    @JvmStatic
+    fun getVoipMediaStats(callId: String): IntArray? = nativeGetVoipMediaStats(callId)
+
     private external fun nativeInitClient(filesDir: String, callback: NativeBridgeCallback)
     private external fun nativeSetGhostPresence(enabled: Boolean)
     private external fun nativeConnectClient()
@@ -698,4 +701,5 @@ object Whatsbridge {
         timestamp90k: Long
     ): Int
     private external fun nativePullVoipVideoFrame(callId: String): ByteArray?
+    private external fun nativeGetVoipMediaStats(callId: String): IntArray?
 }

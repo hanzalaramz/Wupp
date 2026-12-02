@@ -1436,6 +1436,28 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePushVoip
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGetVoipMediaStats<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    call_id: JString<'a>,
+) -> jni::sys::jintArray {
+    let cid = jstr(&mut env, &call_id);
+    let Some(rt) = BridgeRuntime::get() else {
+        return std::ptr::null_mut();
+    };
+    let Some(snapshot) = rt.voip.get_media_stats_snapshot(&cid) else {
+        return std::ptr::null_mut();
+    };
+    let Ok(arr) = env.new_int_array(3) else {
+        return std::ptr::null_mut();
+    };
+    if env.set_int_array_region(&arr, 0, &snapshot).is_err() {
+        return std::ptr::null_mut();
+    }
+    arr.into_raw()
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePullVoipVideoFrame<'a>(
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,
