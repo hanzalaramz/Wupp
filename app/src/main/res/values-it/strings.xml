@@ -4,6 +4,7 @@
     <string name="channel_realtime_desc">Mantiene la sessione crittografata del dispositivo collegato e l’archivio locale dei media</string>
     <!-- Common -->
     <string name="common_cancel">Annulla</string>
+    <string name="common_ok">OK</string>
     <string name="common_save">Salva</string>
     <string name="common_done">Fatto</string>
     <string name="common_close">Chiudi</string>
@@ -551,6 +552,7 @@
     <string name="ui_contact_info_override_global_auto_download_settings">Usa impostazioni di download automatico specifiche per questa chat.</string>
     <string name="ui_contact_info_photos">Foto</string>
     <string name="ui_contact_info_videos">Video</string>
+    <string name="contact_info_video_cd">Video</string>
     <string name="ui_contact_info_audio">Audio</string>
     <string name="ui_contact_info_documents">Documenti</string>
     <string name="ui_contact_info_reset_to_global">Torna all’impostazione generale</string>
@@ -1802,6 +1804,7 @@
     <string name="shortcut_unavailable">Questa scorciatoia non è più disponibile</string>
     <string name="ui_contact_info_add_shortcut">Aggiungi alla schermata Home</string>
     <string name="ui_contact_info_add_shortcut_subtitle">Fissa una scorciatoia diretta a questa chat</string>
+    <string name="contact_info_pin_shortcut_failed">Impossibile aggiungere il collegamento</string>
     <string name="home_filter_with_count">%1$s %2$d</string>
     <string name="chat_preview_deleted_message">Messaggio eliminato</string>
     <string name="chat_preview_waiting_message">In attesa di questo messaggio</string>

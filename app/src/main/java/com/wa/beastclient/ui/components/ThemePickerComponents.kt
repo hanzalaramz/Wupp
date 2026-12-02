@@ -884,7 +884,7 @@ fun WallpaperPickerDialog(
                             ) {
                                 Text(
                                     text = label,
-                                    color = if (selected) Color.White else colors.textSecondary,
+                                    color = if (selected) colors.accentGreen.contrastingContentColor() else colors.textSecondary,
                                     fontSize = WuppTextSize.BodySmall,
                                     fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
                                 )
@@ -993,7 +993,7 @@ fun WallpaperPickerDialog(
                         },
                         colors = ButtonDefaults.buttonColors(
                             containerColor = colors.accentGreen,
-                            contentColor = Color.White
+                            contentColor = colors.accentGreen.contrastingContentColor()
                         ),
                         shape = RoundedCornerShape(WuppRadius.Medium),
                         modifier = Modifier.weight(1f)

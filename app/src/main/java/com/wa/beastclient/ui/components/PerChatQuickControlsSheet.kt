@@ -65,6 +65,7 @@ import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
@@ -389,7 +390,7 @@ fun PerChatQuickControlsSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
                     modifier = Modifier.weight(1f)
                 ) {
-                    Text(stringResource(R.string.ui_per_chat_quick_controls_save_controls), color = Color.White, fontSize = WuppTextSize.BodySmall)
+                    Text(stringResource(R.string.ui_per_chat_quick_controls_save_controls), color = colors.accentGreen.contrastingContentColor(), fontSize = WuppTextSize.BodySmall)
                 }
             }
         }

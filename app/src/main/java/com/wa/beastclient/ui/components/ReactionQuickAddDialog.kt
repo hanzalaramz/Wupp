@@ -32,6 +32,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WuppRadius
 import com.wa.beastclient.ui.theme.WuppTextSize
 
@@ -136,7 +137,7 @@ fun ReactionQuickAddDialog(
                 onClick = { if (valid) onPick(grapheme) },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
             ) {
-                Text(text = appString(R.string.reaction_quick_add_react), color = Color.White, fontWeight = FontWeight.SemiBold)
+                Text(text = appString(R.string.reaction_quick_add_react), color = colors.accentGreen.contrastingContentColor(), fontWeight = FontWeight.SemiBold)
             }
         }
     )

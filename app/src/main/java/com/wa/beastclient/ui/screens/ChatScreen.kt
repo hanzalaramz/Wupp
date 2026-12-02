@@ -5446,7 +5446,7 @@ fun ChatScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
-                    Text(stringResource(R.string.ui_chat_save_edit), color = Color.White)
+                    Text(stringResource(R.string.ui_chat_save_edit), color = colors.accentGreen.contrastingContentColor())
                 }
             },
             dismissButton = {

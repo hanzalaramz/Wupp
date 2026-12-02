@@ -54,6 +54,7 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.accounts.WuppAccount
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
@@ -210,7 +211,7 @@ fun AccountSwitcherSheet(
                         ) {
                             Text(
                                 text = account.displayTitle.take(1).uppercase(),
-                                color = if (isActive) Color.White else colors.textPrimary,
+                                color = if (isActive) colors.accentGreen.contrastingContentColor() else colors.textPrimary,
                                 fontSize = WuppTextSize.Title,
                                 fontWeight = FontWeight.Bold
                             )
@@ -306,7 +307,7 @@ fun AccountSwitcherSheet(
                 shape = RoundedCornerShape(WuppRadius.Large),
                 colors = ButtonDefaults.buttonColors(
                     containerColor = colors.accentGreen,
-                    contentColor = Color.White
+                    contentColor = colors.accentGreen.contrastingContentColor()
                 )
             ) {
                 Icon(

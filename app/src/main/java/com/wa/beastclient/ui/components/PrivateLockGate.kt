@@ -51,6 +51,7 @@ import com.wa.beastclient.domain.security.AppLockManager
 import com.wa.beastclient.domain.security.AppLockMode
 import com.wa.beastclient.ui.icons.Icon
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WuppRadius
 import com.wa.beastclient.ui.theme.WuppTextSize
 
@@ -161,9 +162,9 @@ fun PrivateLockGate(
                 },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
             ) {
-                Icon(Icons.Rounded.LockOpen, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                Icon(Icons.Rounded.LockOpen, null, tint = colors.accentGreen.contrastingContentColor(), modifier = Modifier.size(17.dp))
                 Spacer(Modifier.width(6.dp))
-                Text(unlockLabel, color = Color.White)
+                Text(unlockLabel, color = colors.accentGreen.contrastingContentColor())
             }
         }
     }

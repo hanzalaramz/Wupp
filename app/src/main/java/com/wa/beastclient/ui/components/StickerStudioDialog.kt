@@ -96,6 +96,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -910,9 +911,9 @@ fun StickerStudioDialog(
                             colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
                             modifier = Modifier.weight(1f)
                         ) {
-                            Icon(Icons.AutoMirrored.Rounded.Send, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                            Icon(Icons.AutoMirrored.Rounded.Send, null, tint = colors.accentGreen.contrastingContentColor(), modifier = Modifier.size(16.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.ui_sticker_studio_save_send), color = Color.White)
+                            Text(stringResource(R.string.ui_sticker_studio_save_send), color = colors.accentGreen.contrastingContentColor())
                         }
                     }
                 }

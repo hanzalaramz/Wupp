@@ -5,6 +5,7 @@
     <string name="channel_realtime_desc">Maintains encrypted companion session and local media vault</string>
     <!-- Common -->
     <string name="common_cancel">Cancel</string>
+    <string name="common_ok">OK</string>
     <string name="common_save">Save</string>
     <string name="common_done">Done</string>
     <string name="common_close">Close</string>
@@ -557,6 +558,7 @@
     <string name="ui_contact_info_override_global_auto_download_settings">Override global auto-download settings for this chat.</string>
     <string name="ui_contact_info_photos">Photos</string>
     <string name="ui_contact_info_videos">Videos</string>
+    <string name="contact_info_video_cd">Video</string>
     <string name="ui_contact_info_audio">Audio</string>
     <string name="ui_contact_info_documents">Documents</string>
     <string name="ui_contact_info_reset_to_global">Reset to global</string>
@@ -675,6 +677,7 @@
     <string name="shortcut_unavailable">This shortcut is no longer available</string>
     <string name="ui_contact_info_add_shortcut">Add to Home screen</string>
     <string name="ui_contact_info_add_shortcut_subtitle">Pin a direct shortcut to this chat</string>
+    <string name="contact_info_pin_shortcut_failed">Unable to pin shortcut</string>
     <!-- Moved out of TelegramCommunityDialog.kt -->
     <string name="telegram_community_unable_to_open_link_visit">Unable to open link — visit %1$s</string>
     <!-- Moved out of AccountSwitcherSheet.kt -->

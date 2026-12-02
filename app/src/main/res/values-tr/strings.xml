@@ -5,6 +5,7 @@
 
     <!-- Common -->
     <string name="common_cancel">İptal</string>
+    <string name="common_ok">Tamam</string>
     <string name="common_save">Kaydet</string>
     <string name="common_done">Bitti</string>
     <string name="common_close">Kapat</string>
@@ -1737,6 +1738,7 @@
     <string name="ui_contact_info_override_global_auto_download_settings">Bu sohbet için genel otomatik indirme ayarlarını geçersiz kılın.</string>
     <string name="ui_contact_info_photos">Fotoğraflar</string>
     <string name="ui_contact_info_videos">Videolar</string>
+    <string name="contact_info_video_cd">Video</string>
     <string name="ui_contact_info_audio">Ses</string>
     <string name="ui_contact_info_documents">Belgeler</string>
     <string name="ui_contact_info_reset_to_global">Genel ayara dön</string>
@@ -1804,6 +1806,7 @@
     <string name="shortcut_unavailable">Bu kısayol artık kullanılamıyor</string>
     <string name="ui_contact_info_add_shortcut">Ana ekrana ekle</string>
     <string name="ui_contact_info_add_shortcut_subtitle">Bu sohbete doğrudan bir kısayol sabitleyin</string>
+    <string name="contact_info_pin_shortcut_failed">Kısayol sabitlenemedi</string>
     <string name="home_filter_with_count">%1$s %2$d</string>
     <string name="chat_preview_deleted_message">Silinen mesaj</string>
     <string name="chat_preview_waiting_message">Bu mesaj bekleniyor</string>

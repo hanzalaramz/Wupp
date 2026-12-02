@@ -51,6 +51,7 @@ import androidx.compose.ui.unit.sp
 import com.wa.beastclient.domain.scheduling.ScheduledMessage
 import com.wa.beastclient.domain.scheduling.ScheduledRepeatType
 import com.wa.beastclient.domain.scheduling.formatScheduledDateTime
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WaColors
 import java.text.SimpleDateFormat
 import java.util.Calendar
@@ -298,7 +299,7 @@ fun ScheduleMessageDialog(
                             label = { Text(type.label, fontSize = WuppTextSize.Label) },
                             colors = FilterChipDefaults.filterChipColors(
                                 selectedContainerColor = colors.accentGreen,
-                                selectedLabelColor = Color.White
+                                selectedLabelColor = colors.accentGreen.contrastingContentColor()
                             )
                         )
                     }
@@ -329,7 +330,7 @@ fun ScheduleMessageDialog(
                                 label = { Text(label, fontSize = WuppTextSize.Caption) },
                                 colors = FilterChipDefaults.filterChipColors(
                                     selectedContainerColor = colors.accentGreen,
-                                    selectedLabelColor = Color.White
+                                    selectedLabelColor = colors.accentGreen.contrastingContentColor()
                                 )
                             )
                         }

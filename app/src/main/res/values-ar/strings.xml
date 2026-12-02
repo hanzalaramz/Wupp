@@ -3,6 +3,7 @@
     <string name="channel_realtime_name">مزامنة Wupp الفورية</string>
     <string name="channel_realtime_desc">تحافظ على جلسة الجهاز المرتبط المشفرة وخزنة الوسائط المحلية</string>
     <string name="common_cancel">إلغاء</string>
+    <string name="common_ok">موافق</string>
     <string name="common_save">حفظ</string>
     <string name="common_done">تم</string>
     <string name="common_close">إغلاق</string>
@@ -522,6 +523,7 @@
     <string name="ui_contact_info_override_global_auto_download_settings">تجاوز إعدادات التنزيل التلقائي العامة لهذه الدردشة.</string>
     <string name="ui_contact_info_photos">الصور</string>
     <string name="ui_contact_info_videos">الفيديوهات</string>
+    <string name="contact_info_video_cd">فيديو</string>
     <string name="ui_contact_info_audio">الصوت</string>
     <string name="ui_contact_info_documents">المستندات</string>
     <string name="ui_contact_info_reset_to_global">العودة للإعداد العام</string>
@@ -636,6 +638,7 @@
     <string name="shortcut_unavailable">هذا الاختصار لم يعد متاحًا</string>
     <string name="ui_contact_info_add_shortcut">إضافة إلى الشاشة الرئيسية</string>
     <string name="ui_contact_info_add_shortcut_subtitle">تثبيت اختصار مباشر لهذه الدردشة</string>
+    <string name="contact_info_pin_shortcut_failed">تعذّر تثبيت الاختصار</string>
     <string name="telegram_community_unable_to_open_link_visit">تعذر فتح الرابط — زُر %1$s</string>
     <string name="account_switcher_remove">إزالة %1$s؟</string>
     <string name="account_switcher_remove_account">إزالة الحساب</string>

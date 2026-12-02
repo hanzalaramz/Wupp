@@ -83,6 +83,7 @@ import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.accounts.WuppAccount
 import com.wa.beastclient.ui.components.AccountSwitcherSheet
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
@@ -543,7 +544,7 @@ fun LinkDeviceScreen(
                                 shape = RoundedCornerShape(WuppRadius.XXLarge),
                                 colors = ButtonDefaults.buttonColors(
                                     containerColor = colors.accentGreen,
-                                    contentColor = Color.White
+                                    contentColor = colors.accentGreen.contrastingContentColor()
                                 ),
                                 modifier = Modifier
                                     .fillMaxWidth()
@@ -551,7 +552,7 @@ fun LinkDeviceScreen(
                             ) {
                                 if (awaitingCode) {
                                     LoadingIndicator(
-                                        color = Color.White,
+                                        color = colors.accentGreen.contrastingContentColor(),
                                         modifier = Modifier.size(20.dp)
                                     )
                                     Spacer(modifier = Modifier.width(8.dp))

@@ -38,6 +38,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import com.wa.beastclient.R
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WuppRadius
 import com.wa.beastclient.ui.theme.WuppTextSize
 import kotlinx.coroutines.Dispatchers
@@ -123,7 +124,7 @@ fun HomeWallpaperDialog(
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
                         modifier = Modifier.weight(1f)
                     ) {
-                        Text(stringResource(R.string.home_wallpaper_choose), color = Color.White, maxLines = 1)
+                        Text(stringResource(R.string.home_wallpaper_choose), color = colors.accentGreen.contrastingContentColor(), maxLines = 1)
                     }
                     if (hasWallpaper) {
                         OutlinedButton(onClick = onRemove, modifier = Modifier.weight(1f)) {

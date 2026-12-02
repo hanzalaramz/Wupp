@@ -37,6 +37,7 @@ import androidx.compose.material3.MaterialShapes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -328,7 +329,7 @@ fun ExpressiveSegmentedSwitchRow(
                             modifier = Modifier
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .clickable(onClick = onInfoClick),
+                                .clickable(role = Role.Button, onClick = onInfoClick),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(
@@ -438,7 +439,7 @@ fun ExpressiveSegmentedActionRow(
                             modifier = Modifier
                                 .size(28.dp)
                                 .clip(CircleShape)
-                                .clickable(onClick = onInfoClick),
+                                .clickable(role = Role.Button, onClick = onInfoClick),
                             contentAlignment = Alignment.Center
                         ) {
                             Icon(

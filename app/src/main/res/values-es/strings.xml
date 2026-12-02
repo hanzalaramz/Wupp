@@ -4,6 +4,7 @@
     <string name="channel_realtime_desc">Mantiene la sesión cifrada de dispositivo vinculado y la bóveda local de archivos</string>
     <!-- Common -->
     <string name="common_cancel">Cancelar</string>
+    <string name="common_ok">Aceptar</string>
     <string name="common_save">Guardar</string>
     <string name="common_done">Listo</string>
     <string name="common_close">Cerrar</string>
@@ -551,6 +552,7 @@
     <string name="ui_contact_info_override_global_auto_download_settings">Usa ajustes de descarga automática propios para este chat.</string>
     <string name="ui_contact_info_photos">Fotos</string>
     <string name="ui_contact_info_videos">Vídeos</string>
+    <string name="contact_info_video_cd">Vídeo</string>
     <string name="ui_contact_info_audio">Audio</string>
     <string name="ui_contact_info_documents">Documentos</string>
     <string name="ui_contact_info_reset_to_global">Volver al ajuste general</string>
@@ -1802,6 +1804,7 @@
     <string name="shortcut_unavailable">Este acceso directo ya no está disponible</string>
     <string name="ui_contact_info_add_shortcut">Añadir a la pantalla de inicio</string>
     <string name="ui_contact_info_add_shortcut_subtitle">Fija un acceso directo a este chat</string>
+    <string name="contact_info_pin_shortcut_failed">No se pudo anclar el acceso directo</string>
     <string name="home_filter_with_count">%1$s %2$d</string>
     <string name="chat_preview_deleted_message">Mensaje eliminado</string>
     <string name="chat_preview_waiting_message">Esperando este mensaje</string>

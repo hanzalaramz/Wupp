@@ -4,6 +4,7 @@
     <string name="channel_realtime_desc">Maintient la session chiffrée de l’appareil associé et le coffre local de médias</string>
     <!-- Common -->
     <string name="common_cancel">Annuler</string>
+    <string name="common_ok">OK</string>
     <string name="common_save">Enregistrer</string>
     <string name="common_done">OK</string>
     <string name="common_close">Fermer</string>
@@ -551,6 +552,7 @@
     <string name="ui_contact_info_override_global_auto_download_settings">Utiliser des réglages de téléchargement automatique propres à cette discussion.</string>
     <string name="ui_contact_info_photos">Photos</string>
     <string name="ui_contact_info_videos">Vidéos</string>
+    <string name="contact_info_video_cd">Vidéo</string>
     <string name="ui_contact_info_audio">Audio</string>
     <string name="ui_contact_info_documents">Documents</string>
     <string name="ui_contact_info_reset_to_global">Revenir au réglage général</string>
@@ -1802,6 +1804,7 @@
     <string name="shortcut_unavailable">Ce raccourci n’est plus disponible</string>
     <string name="ui_contact_info_add_shortcut">Ajouter à l’écran d’accueil</string>
     <string name="ui_contact_info_add_shortcut_subtitle">Épingler un raccourci direct vers cette discussion</string>
+    <string name="contact_info_pin_shortcut_failed">Impossible d’épingler le raccourci</string>
     <string name="home_filter_with_count">%1$s %2$d</string>
     <string name="chat_preview_deleted_message">Message supprimé</string>
     <string name="chat_preview_waiting_message">En attente de ce message</string>

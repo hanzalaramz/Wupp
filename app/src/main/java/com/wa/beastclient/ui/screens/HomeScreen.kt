@@ -185,6 +185,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleFloatingActionButton
 import androidx.compose.material3.ToggleFloatingActionButtonDefaults
@@ -2102,7 +2103,7 @@ fun HomeScreen(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
-                    Text(stringResource(R.string.applock_unlock_button), color = Color.White)
+                    Text(stringResource(R.string.applock_unlock_button), color = colors.accentGreen.contrastingContentColor())
                 }
             }
         )
@@ -8437,7 +8438,7 @@ private fun NewChatPickerDialog(
                                 modifier = Modifier
                                     .size(36.dp)
                                     .clip(CircleShape)
-                                    .clickable { onOpenQrScanner() },
+                                    .clickable(role = Role.Button) { onOpenQrScanner() },
                                 contentAlignment = Alignment.Center
                             ) {
                                 Icon(
@@ -8652,7 +8653,7 @@ private fun LinkCompanionDialog(
                 onClick = { onPairPhone(phoneInput) { generatedCode = it } },
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
             ) {
-                Text(stringResource(R.string.ui_home_get_pair_code), color = Color.White)
+                Text(stringResource(R.string.ui_home_get_pair_code), color = colors.accentGreen.contrastingContentColor())
             }
         },
         dismissButton = {
@@ -8705,7 +8706,7 @@ private fun VaultMediaPreviewDialog(
                 onClick = onExport,
                 colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
             ) {
-                Text(stringResource(R.string.ui_media_vault_save_to_gallery), color = Color.White)
+                Text(stringResource(R.string.ui_media_vault_save_to_gallery), color = colors.accentGreen.contrastingContentColor())
             }
         },
         dismissButton = {

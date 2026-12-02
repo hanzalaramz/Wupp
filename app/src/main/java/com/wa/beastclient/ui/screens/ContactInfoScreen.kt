@@ -532,7 +532,7 @@ fun ContactInfoScreen(
                                             chat = pinMenuChat
                                         )
                                         if (!pinned) {
-                                            Toast.makeText(context, "Unable to pin shortcut", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, appString(R.string.contact_info_pin_shortcut_failed), Toast.LENGTH_SHORT).show()
                                         }
                                     }
                                 )
@@ -1104,7 +1104,7 @@ fun ContactInfoScreen(
                                                         ) {
                                                             Icon(
                                                                 imageVector = Icons.Rounded.PlayArrow,
-                                                                contentDescription = "Video",
+                                                                contentDescription = appString(R.string.contact_info_video_cd),
                                                                 tint = Color.White,
                                                                 modifier = Modifier.size(14.dp)
                                                             )
@@ -1561,7 +1561,7 @@ fun ContactInfoScreen(
                                         chat = pinCardChat
                                     )
                                     if (!pinned) {
-                                        Toast.makeText(context, "Unable to pin shortcut", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(context, appString(R.string.contact_info_pin_shortcut_failed), Toast.LENGTH_SHORT).show()
                                     }
                                 }
                             )

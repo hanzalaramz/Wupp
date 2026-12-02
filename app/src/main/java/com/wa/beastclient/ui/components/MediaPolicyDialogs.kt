@@ -44,6 +44,7 @@ import com.wa.beastclient.domain.stealth.AutoDownloadNetwork
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
@@ -98,7 +99,7 @@ fun AutoDownloadNetworkDialog(
                             },
                             colors = CheckboxDefaults.colors(
                                 checkedColor = colors.accentGreen,
-                                checkmarkColor = Color.White,
+                                checkmarkColor = colors.accentGreen.contrastingContentColor(),
                                 uncheckedColor = colors.textSecondary
                             )
                         )
@@ -117,7 +118,7 @@ fun AutoDownloadNetworkDialog(
                 onConfirmMask(mask)
                 onDismiss()
             }) {
-                Text("OK", color = colors.brightGreen)
+                Text(stringResource(R.string.common_ok), color = colors.brightGreen)
             }
         },
         dismissButton = {

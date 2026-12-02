@@ -59,6 +59,7 @@ import com.wa.beastclient.domain.scheduling.ScheduledRepeatType
 import com.wa.beastclient.domain.scheduling.ScheduledStatus
 import com.wa.beastclient.domain.scheduling.formatRecurrenceLabel
 import com.wa.beastclient.domain.scheduling.formatScheduledDateTime
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WaColors
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
@@ -163,7 +164,7 @@ fun ScheduledMessagesSheet(
                         label = { Text(appString(R.string.scheduled_messages_this_chat_title, filterChatTitle.ifBlank { appString(R.string.scheduled_messages_current) }), fontSize = WuppTextSize.Label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.accentGreen,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = colors.accentGreen.contrastingContentColor()
                         )
                     )
                     FilterChip(
@@ -172,7 +173,7 @@ fun ScheduledMessagesSheet(
                         label = { Text(stringResource(R.string.ui_scheduled_messages_all_chats), fontSize = WuppTextSize.Label) },
                         colors = FilterChipDefaults.filterChipColors(
                             selectedContainerColor = colors.accentGreen,
-                            selectedLabelColor = Color.White
+                            selectedLabelColor = colors.accentGreen.contrastingContentColor()
                         )
                     )
                 }
@@ -231,7 +232,7 @@ fun ScheduledMessagesSheet(
                         colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen),
                         shape = RoundedCornerShape(WuppRadius.Medium)
                     ) {
-                        Text(stringResource(R.string.ui_scheduled_messages_schedule_a_message), color = Color.White, fontWeight = FontWeight.SemiBold)
+                        Text(stringResource(R.string.ui_scheduled_messages_schedule_a_message), color = colors.accentGreen.contrastingContentColor(), fontWeight = FontWeight.SemiBold)
                     }
                 }
             } else {

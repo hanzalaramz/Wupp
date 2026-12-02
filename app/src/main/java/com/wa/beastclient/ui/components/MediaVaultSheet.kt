@@ -100,6 +100,7 @@ import com.wa.beastclient.domain.security.AppLockConfig
 import com.wa.beastclient.domain.security.AppLockManager
 import com.wa.beastclient.domain.security.AppLockMode
 import com.wa.beastclient.ui.theme.LocalWaColors
+import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -437,9 +438,9 @@ fun MediaVaultSheet(
                             },
                             colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                         ) {
-                            Icon(Icons.Rounded.LockOpen, null, tint = Color.White, modifier = Modifier.size(17.dp))
+                            Icon(Icons.Rounded.LockOpen, null, tint = colors.accentGreen.contrastingContentColor(), modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(6.dp))
-                            Text(stringResource(R.string.ui_media_vault_unlock_vault), color = Color.White)
+                            Text(stringResource(R.string.ui_media_vault_unlock_vault), color = colors.accentGreen.contrastingContentColor())
                         }
                     }
                 }
@@ -768,7 +769,7 @@ fun MediaVaultSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
-                    Text(stringResource(R.string.ui_media_vault_create), color = Color.White)
+                    Text(stringResource(R.string.ui_media_vault_create), color = colors.accentGreen.contrastingContentColor())
                 }
             },
             dismissButton = {
@@ -811,7 +812,7 @@ fun MediaVaultSheet(
                     },
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
-                    Text(stringResource(R.string.ui_media_vault_save_to_gallery), color = Color.White)
+                    Text(stringResource(R.string.ui_media_vault_save_to_gallery), color = colors.accentGreen.contrastingContentColor())
                 }
             },
             dismissButton = {
