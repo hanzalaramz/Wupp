@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.9] - 2026-12-02
+
 ### ✨ Features
 - Added six icon packs, including Thread and Pixel, two sets drawn just for Wupp.
 - Added six read receipt styles: Classic, Thread, Dots, Rings, Diamonds and Bars.
@@ -15,6 +17,10 @@
 ### ⚡ Improvements
 - Settings rows are lighter and take less space.
 - Removed the Matcha and Deep Sea themes because they looked almost the same as Paper & Ink and Glacier. If you used one, Wupp switches you to the closest match.
+
+### 🛠️ Fixes
+- Fixed a View Once startup crash on Android and isolated View Once account switching so it doesn't leak into Standard mode (#383, #386).
+- Fixed audio-to-video call upgrades, remote video rotation, and native call crash diagnostics (#370, #382).
 
 ## [0.4.4-pre.8] - 2026-12-01
 
