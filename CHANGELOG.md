@@ -2,15 +2,61 @@
 
 ## [1.4.4] - 2026-12-03
 
-### ✨ Features
+Everything since the last stable release (0.4.3), including all 0.4.4 test builds.
+
+### ✨ New in this release
 - Polls: see polls with live vote counts, vote on them, and create your own from the attach menu (#443).
 - Make your own chat lists on Home, then rename, edit or delete them (#279).
 - Find people by their WhatsApp username, and see a contact's username on their info page (#98).
 - Share your log file straight from the bug report screen (#98).
-- New option to clear deleted and edited message history each time you close Wupp (#272).
+- Option to clear deleted and edited message history each time you close Wupp (#272).
+- Wupp has its own camera for photos and videos. You can switch back to your phone's camera app in Settings (#445).
+- Photos and videos in chats keep their real shape and show an HD badge (#448).
+- Calling back from a call message asks first, and call cards are smaller (#449).
+- Stickers with sound play their sound (#403).
+
+### ✨ Features from the 0.4.4 test builds
+- Wupp now speaks Arabic (with a right-to-left layout), Spanish, French and Italian.
+- Pin as many chats as you like, and send one message to up to 5 chats at once (#352, #396).
+- Crop photos before sending, and hold the camera button to record a video (#348, #294).
+- Ghost profiles: switch between a Ghost and a Visible set of privacy settings in one tap (#315).
+- Blue ticks only after you reply, if you want (Blue Ticks After Reply).
+- Message history can need your fingerprint, face or PIN, and can be turned off for one chat (#422, #403).
+- Hide names and profile pictures in one chat only, and pick a Home wallpaper (#388).
+- Group member labels show under names and sync from the official app (#403).
+- "Load older messages" asks your phone for earlier messages in a chat (#428).
+- Link previews in chats, and WhatsApp, channel and group links open right in Wupp (#138).
+- Tap a phone number in a message to message, call or copy it (#356).
+- Keyboard GIFs and stickers send as real GIFs and stickers (#300).
+- New icon packs, tick styles, bubble shapes, Home layouts and themes, all matched to each theme.
+- Redesigned Calls tab with All, Missed and Favorites filters.
+- App shortcuts, conversation notifications and chat bubbles on Android 11 and newer.
+- Calls work better with Bluetooth headsets, watches and cars, play a ringing tone, and video calls adapt to weak networks (#346, #420).
+- Raise the phone to your ear to hear a voice note through the earpiece (#113).
+- Optional View Once mode for test builds, to receive and save View Once media.
+
+### ⚡ Improvements
+- Faster, lighter WhatsApp engine with lower memory use when sending media (#432).
+- Chat notifications stack into one group like WhatsApp, with the chat's photo (#351).
+- Cleaner Settings, attach menu and voice notes, plus a floating date while you scroll.
+- One shared contact list for sharing, new chat and calls, so people no longer show up twice (#442).
+- Last seen shows the day too, and only refreshes when you open a chat (#200, #381).
+- New launcher icon that fits every icon shape, with a themed icon (#433).
 
 ### 🛠️ Fixes
-- The disappearing message setting now explains that turning it off lets kept messages disappear on time (#272).
+- Fixed a crash on open caused by the background sync service starting too slowly (#437).
+- Fixed a crash when opening busy chats, and HD photos and videos no longer show twice (#412).
+- Wupp loads correctly on Android 15 and newer phones with 16 KB memory pages (#411).
+- Fewer Play Protect warnings: Wupp now targets the latest Android version (#421).
+- Blocked contacts now show names or numbers, not blank rows (#424).
+- Pinned chats stay in sync with the official app and no longer unpin themselves.
+- Your messages no longer show one grey tick after sync when they were already read.
+- Group messages turn blue only after every member has read them (#274).
+- You no longer stay online after leaving Wupp (#119).
+- Stickers and statuses are no longer copied into your phone's gallery (#245, #368, #403).
+- Online status and last seen show in the chat header again (#289).
+- Linking with a QR code no longer gets stuck, and Reload QR always makes a fresh code.
+- Native crashes are saved in Diagnostics so they can be reported (#265).
 
 ## [0.4.4-pre.14] - 2026-12-02
 
