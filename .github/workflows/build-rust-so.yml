@@ -45,7 +45,7 @@ jobs:
 
       - name: Restore cached Rust library
         id: so-cache
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@v6
         with:
           path: app/src/main/jniLibs/${{ inputs.abi }}/libwhatsbridge_rs.so
           key: so-${{ inputs.abi }}-${{ runner.os }}-ndk27-${{ hashFiles('rustbridge/**') }}
@@ -97,7 +97,7 @@ jobs:
 
       - name: Save Rust library cache
         if: steps.so-cache.outputs.cache-hit != 'true' && inputs.save-cache
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@v6
         with:
           path: app/src/main/jniLibs/${{ inputs.abi }}/libwhatsbridge_rs.so
           key: ${{ steps.so-cache.outputs.cache-primary-key }}
