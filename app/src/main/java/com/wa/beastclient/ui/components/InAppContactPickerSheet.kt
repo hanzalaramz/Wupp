@@ -68,8 +68,19 @@ data class InAppContactItem(
     val phoneTypeLabel: String = appString(R.string.in_app_contact_picker_mobile),
     val jid: String = "",
     val avatarPath: String? = null,
-    val allPhones: List<Pair<String, String>> = emptyList()
+    val allPhones: List<Pair<String, String>> = emptyList(),
+    /** Unsaved WhatsApp contact (e.g. a group member): only listed when it matches a search. */
+    val searchOnly: Boolean = false
 )
+
+/** Same person, same key: last 10 digits of the number, so +92 300… and 0300… match. */
+private fun contactDedupKey(phone: String, fallback: String): String {
+    val digits = phone.filter { it.isDigit() }
+    return if (digits.length >= 7) digits.takeLast(10) else fallback
+}
+
+private fun looksLikeNumber(name: String): Boolean =
+    name.isBlank() || name.trimStart().let { it.startsWith("+") || it.firstOrNull()?.isDigit() == true }
 
 /**
  * Loads contacts directly within Wupp without opening the external OS Contacts app.
@@ -98,7 +109,11 @@ fun InAppContactPickerSheet(
         val list = withContext(Dispatchers.IO) {
             val byKey = LinkedHashMap<String, InAppContactItem>()
 
-            // 1. In-app synced contacts
+            // 1. In-app synced contacts.
+            // The contacts table holds everyone Wupp has seen, including every member of every
+            // group, so it can run to thousands of unnamed numbers. Only saved contacts are listed
+            // up front; unsaved ones stay reachable through search. Entries without a phone number
+            // (hidden-number @lid accounts) are skipped: a contact card needs a number.
             for (c in contacts) {
                 if (c.jid.endsWith("@g.us") || c.jid.endsWith("@newsletter") ||
                     c.jid == "status@broadcast" || c.jid.endsWith("@broadcast")
@@ -110,15 +125,17 @@ fun InAppContactPickerSheet(
                 } else {
                     ""
                 }
-                val name = c.name.trim().ifBlank { phone.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact) } }
-                val key = phone.filter { it.isDigit() }.ifBlank { c.jid }
+                if (phone.isBlank()) continue
+                val name = c.name.trim().ifBlank { phone }
+                val key = contactDedupKey(phone, c.jid)
                 byKey[key] = InAppContactItem(
                     displayName = name,
                     phoneNumber = phone,
                     phoneTypeLabel = "WhatsApp",
                     jid = c.jid,
                     avatarPath = c.avatarPath,
-                    allPhones = if (phone.isNotBlank()) listOf(phone to "WhatsApp") else emptyList()
+                    allPhones = listOf(phone to "WhatsApp"),
+                    searchOnly = !c.isSaved
                 )
             }
 
@@ -134,26 +151,28 @@ fun InAppContactPickerSheet(
                 } else {
                     ""
                 }
-                val key = phone.filter { it.isDigit() }.ifBlank { ch.jid }
+                if (phone.isBlank()) continue
+                val key = contactDedupKey(phone, ch.jid)
                 val existing = byKey[key]
                 if (existing == null) {
-                    val name = ch.name.trim().ifBlank { phone.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact) } }
+                    val name = ch.name.trim().ifBlank { phone }
                     byKey[key] = InAppContactItem(
                         displayName = name,
                         phoneNumber = phone,
                         phoneTypeLabel = "Chat",
                         jid = ch.jid,
                         avatarPath = ch.avatarPath,
-                        allPhones = if (phone.isNotBlank()) listOf(phone to "Chat") else emptyList()
+                        allPhones = listOf(phone to "Chat")
                     )
                 } else {
+                    // Someone you actually chat with is listed even if unsaved.
                     val realName = ch.name.trim()
-                    if (realName.isNotBlank() && !realName.startsWith("+") && existing.displayName.startsWith("+")) {
-                        byKey[key] = existing.copy(
-                            displayName = realName,
-                            avatarPath = ch.avatarPath?.takeIf { it.isNotBlank() } ?: existing.avatarPath
-                        )
-                    }
+                    val betterName = realName.isNotBlank() && !looksLikeNumber(realName) && looksLikeNumber(existing.displayName)
+                    byKey[key] = existing.copy(
+                        displayName = if (betterName) realName else existing.displayName,
+                        avatarPath = if (betterName) ch.avatarPath?.takeIf { it.isNotBlank() } ?: existing.avatarPath else existing.avatarPath,
+                        searchOnly = false
+                    )
                 }
             }
 
@@ -192,8 +211,7 @@ fun InAppContactPickerSheet(
                                 customLabel
                             ).toString()
 
-                            val digits = num.filter { it.isDigit() }
-                            val key = if (digits.length >= 7) digits.takeLast(10) else name
+                            val key = contactDedupKey(num, name)
                             val existing = byKey[key]
 
                             if (existing != null) {
@@ -201,7 +219,7 @@ fun InAppContactPickerSheet(
                                 if (num.isNotBlank() && currentPhones.none { it.first == num }) {
                                     currentPhones.add(num to label)
                                 }
-                                val effectiveName = if (name.isNotBlank() && (existing.displayName.isBlank() || existing.displayName.startsWith("+"))) {
+                                val effectiveName = if (name.isNotBlank() && looksLikeNumber(existing.displayName)) {
                                     name
                                 } else {
                                     existing.displayName
@@ -210,7 +228,9 @@ fun InAppContactPickerSheet(
                                     displayName = effectiveName,
                                     phoneNumber = existing.phoneNumber.ifBlank { num },
                                     phoneTypeLabel = if (existing.phoneTypeLabel == "WhatsApp" || existing.phoneTypeLabel == "Chat") existing.phoneTypeLabel else label,
-                                    allPhones = currentPhones
+                                    allPhones = currentPhones,
+                                    // In your phone's address book, so it's a real contact.
+                                    searchOnly = false
                                 )
                             } else {
                                 byKey[key] = InAppContactItem(
@@ -225,8 +245,10 @@ fun InAppContactPickerSheet(
                 }
             }
 
+            // Named people first, bare numbers after them.
             byKey.values.sortedWith(
-                compareBy<InAppContactItem> { it.displayName.lowercase() }
+                compareBy<InAppContactItem> { looksLikeNumber(it.displayName) }
+                    .thenBy { it.displayName.lowercase() }
                     .thenBy { it.phoneNumber }
             )
         }
@@ -238,7 +260,7 @@ fun InAppContactPickerSheet(
         val q = query.trim().lowercase()
         val qDigits = q.filter { it.isDigit() }
         if (q.isBlank()) {
-            allItems
+            allItems.filter { !it.searchOnly }
         } else {
             allItems.filter { item ->
                 item.displayName.lowercase().contains(q) ||
