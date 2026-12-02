@@ -2,12 +2,16 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.10] - 2026-12-02
+
 ### ✨ Features
 - WhatsApp links (wa.me, api.whatsapp.com and more) can open straight in Wupp. Turn it on under Settings → Account → Open WhatsApp links in Wupp (#138).
 - Hold the camera button in a chat to record a video (#294).
 - The main Settings page, the quick shortcuts and the attach menu now use their own icons that follow your icon pack.
 - Tap a phone number in a message to message it in Wupp, call it or copy it (#356).
 - GIFs and stickers from your keyboard now send as real GIFs and stickers (#300).
+- Wupp is now available in Arabic, with a right-to-left layout. Pick العربية under Settings → Appearance → App Language.
+- Choose where the "has read your message" pop-up shows (chats and groups, chats only, groups only, or off) and whether it sits at the bottom or the top of the chat, under Settings → Notifications.
 
 ### ⚡ Improvements
 - Removed the Dark, Aurora, Lavender and iOS themes because they looked too much like Amoled, Glacier, Sakura and Light. If you used one, Wupp switches you to the closest match.
@@ -25,14 +29,6 @@
 - The Archived row only shows a number when archived chats have unread messages (#392).
 - Dragging tabs in Customize Navigation Bar no longer overlaps other rows (#389).
 - Finished the translations for the newest settings in French, Spanish, Italian, Turkish and Arabic (#362).
-
-## [0.4.4-pre.10] - 2026-12-02
-
-### ✨ Features
-- Wupp is now available in Arabic, with a right-to-left layout. Pick العربية under Settings → Appearance → App Language.
-- Choose where the "has read your message" pop-up shows (chats and groups, chats only, groups only, or off) and whether it sits at the bottom or the top of the chat, under Settings → Notifications.
-
-### 🛠️ Fixes
 - Large titles in joined scripts like Arabic no longer wrap their last letter onto a second line.
 - Chat list previews such as "📷 Photo" now follow the app language, and filter chip counts follow each language's word order.
 - Your group messages now turn blue only after every member has read them, like the official app, instead of after the first reader (#274).
