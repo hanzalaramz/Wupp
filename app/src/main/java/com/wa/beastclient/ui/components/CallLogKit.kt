@@ -431,36 +431,47 @@ fun CallBackConfirmSheet(
         onDismissRequest = onDismiss,
         containerColor = if (colors.isDark) Color(0xFF121518) else colors.elevatedBar
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = 20.dp)
-                .padding(bottom = 26.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+        CallBackSheetContent(name = name, preferVideo = preferVideo, avatar = avatar, onCall = onCall)
+    }
+}
+
+/** What the call-back sheet shows: photo, name, and the two call buttons. */
+@Composable
+internal fun CallBackSheetContent(
+    name: String,
+    preferVideo: Boolean,
+    avatar: @Composable () -> Unit,
+    onCall: (isVideo: Boolean) -> Unit
+) {
+    val colors = LocalWaColors.current
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp)
+            .padding(bottom = 26.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        avatar()
+        Text(
+            text = name,
+            color = colors.textPrimary,
+            fontSize = WuppTextSize.TitleLarge,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            avatar()
-            Text(
-                text = name,
-                color = colors.textPrimary,
-                fontSize = WuppTextSize.TitleLarge,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp)
-            ) {
-                val first = preferVideo
-                listOf(first, !first).forEach { isVideo ->
-                    CallBackSheetButton(
-                        isVideo = isVideo,
-                        primary = isVideo == preferVideo,
-                        onClick = { onCall(isVideo) },
-                        modifier = Modifier.weight(1f)
-                    )
-                }
+            listOf(preferVideo, !preferVideo).forEach { isVideo ->
+                CallBackSheetButton(
+                    isVideo = isVideo,
+                    primary = isVideo == preferVideo,
+                    onClick = { onCall(isVideo) },
+                    modifier = Modifier.weight(1f)
+                )
             }
         }
     }
