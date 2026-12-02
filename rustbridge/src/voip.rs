@@ -12,7 +12,7 @@ use whatsapp_rust::wacore::types::call::{CallAction, ElsewhereOutcome, IncomingC
 use whatsapp_rust::wacore::voip_control::signaling::CallPhase as SdkCallPhase;
 use whatsapp_rust::wacore_binary::JidExt;
 
-use crate::audio_dsp::{mix_soundboard_overlay, VoipAudioProcessor};
+use crate::audio_dsp::{mix_soundboard_overlay, NoiseSuppressionEngine, VoipAudioProcessor};
 use crate::jid_helpers::{canonical_jid_str, parse_jid_flexible};
 use crate::runtime::{now_secs, BridgeRuntime};
 
@@ -846,6 +846,26 @@ impl VoipRegistry {
         if let Some(call) = self.get_active_call(call_id) {
             call.handle.request_peer_keyframe(KeyframeUrgency::Immediate);
         }
+    }
+
+    pub fn configure_audio_processor(
+        &self,
+        call_id: &str,
+        ns_engine_code: i32,
+        deep_filter_model_path: Option<&str>,
+    ) -> i32 {
+        let Some(call) = self.get_active_call(call_id) else {
+            return -1;
+        };
+        if call.ended.load(Ordering::Relaxed) {
+            return -1;
+        }
+        let requested = NoiseSuppressionEngine::from_code(ns_engine_code);
+        let processor = VoipAudioProcessor::with_engine(requested, deep_filter_model_path);
+        let active = processor.active_engine().to_code();
+        let mut guard = call.apm.lock().unwrap_or_else(|e| e.into_inner());
+        *guard = Some(processor);
+        active
     }
 
     pub fn feed_audio_render_ref(&self, call_id: &str, pcm: &[i16], stream_delay_ms: i32) {

@@ -637,6 +637,54 @@ class CallingEnginePolicyTest {
     }
 
     @Test
+    fun deviceEligibilityForDeepFilterRequires64BitAndSufficientRamAndCores() {
+        val gb = 1024L * 1024L * 1024L
+        assertTrue(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 8, totalRamBytes = 6 * gb, isLowRam = false))
+        assertTrue(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 6, totalRamBytes = 4 * gb, isLowRam = false))
+        assertFalse(isDeviceEligibleForDeepFilterSpecs(false, cpuCores = 8, totalRamBytes = 8 * gb, isLowRam = false))
+        assertFalse(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 4, totalRamBytes = 6 * gb, isLowRam = false))
+        assertFalse(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 8, totalRamBytes = 3 * gb, isLowRam = false))
+        assertFalse(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 8, totalRamBytes = 6 * gb, isLowRam = true))
+    }
+
+    @Test
+    fun resolveNoiseSuppressionPlanSelectsBestEngineAndFallsBackCleanly() {
+        val model = "/data/user/0/app/files/audio_models/DeepFilterNet3_onnx.tar.gz"
+
+        // AUTO picks DeepFilterNet3 on eligible devices once downloaded, otherwise RNNoise
+        assertEquals(
+            ResolvedNoiseSuppression(NS_ENGINE_DEEPFILTER, model),
+            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.AUTO, deviceEligible = true, nativeSupported = true, modelFilePath = model)
+        )
+        assertEquals(
+            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
+            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.AUTO, deviceEligible = true, nativeSupported = true, modelFilePath = null)
+        )
+        assertEquals(
+            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
+            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.AUTO, deviceEligible = false, nativeSupported = true, modelFilePath = model)
+        )
+
+        // Explicit modes
+        assertEquals(
+            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
+            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.RNNOISE, deviceEligible = true, nativeSupported = true, modelFilePath = model)
+        )
+        assertEquals(
+            ResolvedNoiseSuppression(NS_ENGINE_WEBRTC_STANDARD, null),
+            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.WEBRTC_STANDARD, deviceEligible = true, nativeSupported = true, modelFilePath = model)
+        )
+        assertEquals(
+            ResolvedNoiseSuppression(NS_ENGINE_DEEPFILTER, model),
+            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.DEEPFILTER, deviceEligible = false, nativeSupported = true, modelFilePath = model)
+        )
+        assertEquals(
+            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
+            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.DEEPFILTER, deviceEligible = true, nativeSupported = false, modelFilePath = model)
+        )
+    }
+
+    @Test
     fun parsePcm16MonoWavDecodesValidRiffDataChunk() {
         val pcmBytes = byteArrayOf(
             'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),

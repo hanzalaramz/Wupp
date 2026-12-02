@@ -6034,6 +6034,7 @@ private fun ToolsVaultTab(
     var showHideNotifGuide by remember { mutableStateOf(false) }
     var showCallingSetupDialog by remember { mutableStateOf(false) }
     var showAntiCallDialog by remember { mutableStateOf(false) }
+    var showCallNoiseSuppressionDialog by remember { mutableStateOf(false) }
     var showReadPopupScopeDialog by remember { mutableStateOf(false) }
     var showReadPopupPositionDialog by remember { mutableStateOf(false) }
     var isSyncNotifHidden by remember {
@@ -6863,6 +6864,47 @@ private fun ToolsVaultTab(
                                 }
                             }
                         )
+                        if (stealth.enhancedCallAudio) {
+                            val dfState by com.wa.beastclient.core.calling.CallNoiseSuppressionManager.downloadState.collectAsState()
+                            LaunchedEffect(Unit) {
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionManager.refreshState(context)
+                            }
+                            val nsSubtitle = when (stealth.callNoiseSuppressionMode) {
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.AUTO -> when (dfState) {
+                                    com.wa.beastclient.core.calling.DeepFilterDownloadState.READY ->
+                                        appString(R.string.home_call_ns_status_studio_ready)
+                                    com.wa.beastclient.core.calling.DeepFilterDownloadState.DOWNLOADING ->
+                                        appString(R.string.home_call_ns_status_downloading)
+                                    else -> appString(R.string.home_call_ns_status_rnnoise_active)
+                                }
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.RNNOISE ->
+                                    appString(R.string.home_call_ns_mode_rnnoise_sub)
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.DEEPFILTER -> when (dfState) {
+                                    com.wa.beastclient.core.calling.DeepFilterDownloadState.READY ->
+                                        appString(R.string.home_call_ns_status_studio_ready)
+                                    com.wa.beastclient.core.calling.DeepFilterDownloadState.DOWNLOADING ->
+                                        appString(R.string.home_call_ns_status_downloading)
+                                    else -> appString(R.string.home_call_ns_mode_deepfilter_sub)
+                                }
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.WEBRTC_STANDARD ->
+                                    appString(R.string.home_call_ns_mode_webrtc_sub)
+                            }
+                            val nsBadge = when (stealth.callNoiseSuppressionMode) {
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.AUTO ->
+                                    appString(R.string.home_call_ns_mode_auto)
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.RNNOISE -> "RNNoise"
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.DEEPFILTER -> "DeepFilter3"
+                                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.WEBRTC_STANDARD -> "WebRTC"
+                            }
+                            ExpressiveSegmentedActionRow(
+                                icon = WuppGlyphs.Speaker,
+                                title = appString(R.string.home_call_noise_suppression),
+                                subtitle = nsSubtitle,
+                                badgeText = nsBadge,
+                                position = ExpressiveSegmentPosition.MIDDLE,
+                                onClick = { showCallNoiseSuppressionDialog = true }
+                            )
+                        }
                         ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.PhoneQuestion,
                             title = appString(R.string.ui_whats_app_settings_silence_unknown_callers),
@@ -7932,6 +7974,146 @@ private fun ToolsVaultTab(
             },
             confirmButton = {
                 TextButton(onClick = { showAntiCallDialog = false }) {
+                    Text(stringResource(R.string.common_close), color = colors.brightGreen)
+                }
+            }
+        )
+    }
+
+    if (showCallNoiseSuppressionDialog) {
+        val colors = LocalWaColors.current
+        val dfState by com.wa.beastclient.core.calling.CallNoiseSuppressionManager.downloadState.collectAsState()
+        val nativeDfSupported = remember {
+            com.wa.beastclient.core.calling.CallNoiseSuppressionManager.isNativeDeepFilterSupported()
+        }
+        val modeOptions = listOf(
+            Triple(
+                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.AUTO,
+                stringResource(R.string.home_call_ns_mode_auto),
+                stringResource(R.string.home_call_ns_mode_auto_sub)
+            ),
+            Triple(
+                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.RNNOISE,
+                stringResource(R.string.home_call_ns_mode_rnnoise),
+                stringResource(R.string.home_call_ns_mode_rnnoise_sub)
+            ),
+            Triple(
+                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.DEEPFILTER,
+                stringResource(R.string.home_call_ns_mode_deepfilter),
+                stringResource(R.string.home_call_ns_mode_deepfilter_sub)
+            ),
+            Triple(
+                com.wa.beastclient.core.calling.CallNoiseSuppressionMode.WEBRTC_STANDARD,
+                stringResource(R.string.home_call_ns_mode_webrtc),
+                stringResource(R.string.home_call_ns_mode_webrtc_sub)
+            )
+        )
+        AlertDialog(
+            onDismissRequest = { showCallNoiseSuppressionDialog = false },
+            containerColor = colors.elevatedBar,
+            title = {
+                Text(
+                    text = stringResource(R.string.home_call_noise_suppression),
+                    color = colors.textPrimary,
+                    fontWeight = FontWeight.Bold
+                )
+            },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    modeOptions.forEach { (mode, titleText, subText) ->
+                        val selected = stealth.callNoiseSuppressionMode == mode
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(WuppRadius.Medium))
+                                .clickable {
+                                    viewModel.updateGlobalStealth { c ->
+                                        c.copy(callNoiseSuppressionMode = mode)
+                                    }
+                                    if (mode == com.wa.beastclient.core.calling.CallNoiseSuppressionMode.DEEPFILTER &&
+                                        nativeDfSupported &&
+                                        dfState != com.wa.beastclient.core.calling.DeepFilterDownloadState.READY
+                                    ) {
+                                        com.wa.beastclient.core.calling.CallNoiseSuppressionManager.downloadNow(
+                                            context,
+                                            allowMetered = true
+                                        )
+                                    }
+                                    showCallNoiseSuppressionDialog = false
+                                }
+                                .padding(horizontal = 6.dp, vertical = 8.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            RadioButton(
+                                selected = selected,
+                                onClick = {
+                                    viewModel.updateGlobalStealth { c ->
+                                        c.copy(callNoiseSuppressionMode = mode)
+                                    }
+                                    if (mode == com.wa.beastclient.core.calling.CallNoiseSuppressionMode.DEEPFILTER &&
+                                        nativeDfSupported &&
+                                        dfState != com.wa.beastclient.core.calling.DeepFilterDownloadState.READY
+                                    ) {
+                                        com.wa.beastclient.core.calling.CallNoiseSuppressionManager.downloadNow(
+                                            context,
+                                            allowMetered = true
+                                        )
+                                    }
+                                    showCallNoiseSuppressionDialog = false
+                                },
+                                colors = RadioButtonDefaults.colors(selectedColor = colors.brightGreen)
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    text = titleText,
+                                    color = colors.textPrimary,
+                                    fontSize = WuppTextSize.Body,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal
+                                )
+                                Text(
+                                    text = subText,
+                                    color = colors.textSecondary,
+                                    fontSize = WuppTextSize.Label,
+                                    lineHeight = 15.sp
+                                )
+                            }
+                        }
+                    }
+                }
+            },
+            dismissButton = if (nativeDfSupported && dfState == com.wa.beastclient.core.calling.DeepFilterDownloadState.READY) {
+                {
+                    TextButton(
+                        onClick = {
+                            com.wa.beastclient.core.calling.CallNoiseSuppressionManager.deleteModel(context)
+                        }
+                    ) {
+                        Text(
+                            stringResource(R.string.home_call_ns_remove_studio),
+                            color = colors.textSecondary
+                        )
+                    }
+                }
+            } else if (nativeDfSupported && dfState != com.wa.beastclient.core.calling.DeepFilterDownloadState.DOWNLOADING) {
+                {
+                    TextButton(
+                        onClick = {
+                            com.wa.beastclient.core.calling.CallNoiseSuppressionManager.downloadNow(
+                                context,
+                                allowMetered = true
+                            )
+                        }
+                    ) {
+                        Text(
+                            stringResource(R.string.home_call_ns_download_studio),
+                            color = colors.brightGreen
+                        )
+                    }
+                }
+            } else null,
+            confirmButton = {
+                TextButton(onClick = { showCallNoiseSuppressionDialog = false }) {
                     Text(stringResource(R.string.common_close), color = colors.brightGreen)
                 }
             }

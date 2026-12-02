@@ -18,6 +18,7 @@ diesel = { version = "2.4.0", default-features = false, features = ["sqlite"] }
 futures = "0.3"
 jni = "0.21"
 log = "0.4"
+nnnoiseless = "0.5"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sonora = "0.3"
@@ -33,6 +34,10 @@ whatsapp-rust = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev 
     "voip-relay-native",
 ] }
 whatsapp-rust-sqlite-storage = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev = "620a148b60c2e6ebb4aa01d8a354f849155f3316", default-features = false, features = ["bundled-sqlite"] }
+
+[target.'cfg(target_pointer_width = "64")'.dependencies]
+deep_filter = { git = "https://github.com/ismailivanov/DeepFilterNetPlus.git", rev = "2dc5273d16e1e3769527ad0740654c5ccde581cc", default-features = false, features = ["tract"] }
+ndarray = "0.16"
 
 [profile.release]
 opt-level = 3

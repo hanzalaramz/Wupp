@@ -478,6 +478,16 @@ object Whatsbridge {
     fun resetVoipAudioProcessor(callId: String) = nativeResetVoipAudioProcessor(callId)
 
     @JvmStatic
+    fun configureVoipAudioProcessor(
+        callId: String,
+        nsEngineCode: Int,
+        deepFilterModelPath: String?
+    ): Int = nativeConfigureVoipAudioProcessor(callId, nsEngineCode, deepFilterModelPath)
+
+    @JvmStatic
+    fun isDeepFilterSupported(): Boolean = nativeIsDeepFilterSupported()
+
+    @JvmStatic
     fun pullVoipAudioPlayout(callId: String, outSamples: ShortArray): Int =
         nativePullVoipAudioPlayout(callId, outSamples)
 
@@ -675,6 +685,12 @@ object Whatsbridge {
         streamDelayMs: Int
     )
     private external fun nativeResetVoipAudioProcessor(callId: String)
+    private external fun nativeConfigureVoipAudioProcessor(
+        callId: String,
+        nsEngineCode: Int,
+        deepFilterModelPath: String?
+    ): Int
+    private external fun nativeIsDeepFilterSupported(): Boolean
     private external fun nativePullVoipAudioPlayout(callId: String, outSamples: ShortArray): Int
     private external fun nativePushVoipVideoAu(
         callId: String,

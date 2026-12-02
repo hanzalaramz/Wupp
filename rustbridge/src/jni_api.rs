@@ -1368,6 +1368,38 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeResetVoi
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeConfigureVoipAudioProcessor<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    call_id: JString<'a>,
+    ns_engine_code: jint,
+    deep_filter_model_path: JString<'a>,
+) -> jint {
+    let cid = jstr(&mut env, &call_id);
+    let Some(rt) = BridgeRuntime::get() else { return -1 };
+    let path_opt = if deep_filter_model_path.is_null() {
+        None
+    } else {
+        let p = jstr(&mut env, &deep_filter_model_path);
+        if p.is_empty() { None } else { Some(p) }
+    };
+    rt.voip
+        .configure_audio_processor(&cid, ns_engine_code, path_opt.as_deref())
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeIsDeepFilterSupported<'a>(
+    _env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+) -> jboolean {
+    if crate::audio_dsp::is_deep_filter_supported() {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePullVoipAudioPlayout<'a>(
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,

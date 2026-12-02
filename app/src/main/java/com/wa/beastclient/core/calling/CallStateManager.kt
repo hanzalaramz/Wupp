@@ -81,6 +81,7 @@ object CallStateManager {
         val ctx = context.applicationContext
         appContext = ctx
         StealthMatrixManager.init(ctx)
+        CallNoiseSuppressionManager.scheduleBackgroundDownloadIfEligible(ctx)
         audioController = CallAudioController(
             context = ctx,
             onRoutesChanged = { available, active ->
@@ -1046,9 +1047,13 @@ object CallStateManager {
         if (callId.isBlank()) return
 
         if (audioPipeline == null && hasMicPermission()) {
+            val cfg = StealthMatrixManager.config.value
+            val plan = CallNoiseSuppressionManager.resolveEngineForCall(ctx, cfg.callNoiseSuppressionMode)
             audioPipeline = NativeVoipAudioPipeline(
                 callId = callId,
-                enhancedAudioEnabled = StealthMatrixManager.config.value.enhancedCallAudio
+                enhancedAudioEnabled = cfg.enhancedCallAudio,
+                noiseSuppressionEngine = plan.engineCode,
+                deepFilterModelPath = plan.modelPath
             ).apply {
                 setMuted(_uiState.value.isMuted)
                 start()
