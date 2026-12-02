@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.11] - 2026-12-02
+
 ### ✨ Features
 - Crop photos before sending, with free, square, 4:3, 3:4 and 16:9 frames (#348).
 - Pin as many chats as you like. Pins past WhatsApp's 3 stay in Wupp and get a colored pin (#352).
@@ -14,15 +16,6 @@
 - Your own camera now shows in the corner of the video call picture-in-picture window (#234).
 - "Don't show this again" on the Ghost Mode send warning (#390).
 - Experimental features ask once, with a short countdown, before you turn them on (#349).
-
-### ⚡ Improvements
-- Chat notifications now stack into one group, like WhatsApp, and show the chat's photo (#351).
-- Last seen shows the day too, like "yesterday at 9:12 pm" (#200).
-- The Hide read receipts info now explains that you still see other people's blue ticks (#365).
-
-## [0.4.4-pre.10] - 2026-12-02
-
-### ✨ Features
 - WhatsApp links (wa.me, api.whatsapp.com and more) can open straight in Wupp. Turn it on under Settings → Account → Open WhatsApp links in Wupp (#138).
 - Hold the camera button in a chat to record a video (#294).
 - The main Settings page, the quick shortcuts and the attach menu now use their own icons that follow your icon pack.
@@ -32,6 +25,9 @@
 - Choose where the "has read your message" pop-up shows (chats and groups, chats only, groups only, or off) and whether it sits at the bottom or the top of the chat, under Settings → Notifications.
 
 ### ⚡ Improvements
+- Chat notifications now stack into one group, like WhatsApp, and show the chat's photo (#351).
+- Last seen shows the day too, like "yesterday at 9:12 pm" (#200).
+- The Hide read receipts info now explains that you still see other people's blue ticks (#365).
 - Removed the Dark, Aurora, Lavender and iOS themes because they looked too much like Amoled, Glacier, Sakura and Light. If you used one, Wupp switches you to the closest match.
 - Search shows matching people and contacts first, and message matches after them (#394).
 - Video calls ask the phone for real-time, low-delay video (#243).
