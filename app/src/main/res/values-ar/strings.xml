@@ -1491,6 +1491,7 @@
     <string name="wa_realtime_android_version_override_is_only_available">تغيير إصدار أندرويد متاح فقط لحسابات الربط كجهاز أندرويد</string>
     <string name="wa_realtime_waiting_to_link_whatsapp">بانتظار ربط واتساب</string>
     <string name="wa_realtime_another_session_change_is_already_in">تغيير آخر للجلسة قيد التنفيذ بالفعل</string>
+    <string name="wa_realtime_view_once_mode_test_builds_only">وضع العرض لمرة واحدة متاح فقط في إصدارات الاختبار.</string>
     <string name="wa_realtime_unlink_this_account_or_add_another">افصل هذا الحساب أو أضف حسابًا آخر لتغيير وضع الاتصال</string>
     <string name="wa_realtime_session_signed_out_tap_reload_qr">تم تسجيل الخروج من الجلسة (%1$s) — انقر على إعادة تحميل رمز QR للربط مجددًا.</string>
     <string name="wa_realtime_logged_out">تم تسجيل الخروج</string>

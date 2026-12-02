@@ -1161,6 +1161,7 @@
     <string name="wa_realtime_android_version_override_is_only_available">Android sürümü değiştirme yalnızca Android olarak bağlı hesaplarda kullanılabilir</string>
     <string name="wa_realtime_waiting_to_link_whatsapp">WhatsApp bağlantısı bekleniyor</string>
     <string name="wa_realtime_another_session_change_is_already_in">Başka bir oturum değişikliği zaten sürüyor</string>
+    <string name="wa_realtime_view_once_mode_test_builds_only">Tek seferlik görüntüleme modu yalnızca test sürümlerinde kullanılabilir.</string>
     <string name="wa_realtime_unlink_this_account_or_add_another">Bağlantı modunu değiştirmek için bu hesabın bağlantısını kesin veya başka bir hesap ekleyin</string>
     <string name="wa_realtime_session_signed_out_tap_reload_qr">Oturum kapatıldı (%1$s). Yeniden bağlamak için QR\'ı yenile\'ye dokunun.</string>
     <string name="wa_realtime_logged_out">oturum kapatıldı</string>

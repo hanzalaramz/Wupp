@@ -1516,6 +1516,7 @@
     <string name="wa_realtime_android_version_override_is_only_available">Solo se puede cambiar la versión de Android en cuentas vinculadas como Android</string>
     <string name="wa_realtime_waiting_to_link_whatsapp">Esperando para vincular WhatsApp</string>
     <string name="wa_realtime_another_session_change_is_already_in">Ya hay otro cambio de sesión en curso</string>
+    <string name="wa_realtime_view_once_mode_test_builds_only">El modo Ver una vez solo está disponible en versiones de prueba.</string>
     <string name="wa_realtime_unlink_this_account_or_add_another">Desvincula esta cuenta o añade otra para cambiar el modo de conexión</string>
     <string name="wa_realtime_session_signed_out_tap_reload_qr">Sesión cerrada (%1$s). Toca Recargar QR para volver a vincular.</string>
     <string name="wa_realtime_logged_out">sesión cerrada</string>

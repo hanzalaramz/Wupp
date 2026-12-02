@@ -30,6 +30,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.LocusIdCompat
 import com.wa.beastclient.BubbleChatActivity
 import com.wa.beastclient.MainActivity
+import com.wa.beastclient.BuildConfig
 import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallPhase
 import com.wa.beastclient.core.calling.CallStateManager
@@ -4245,6 +4246,19 @@ class WaRealtimeService : Service() {
          * If a View Once migration QR is currently staged on top of a logged-in Web account,
          * tapping cancel restores the original account without logging it out.
          */
+        /**
+         * View Once mode (native Android companion linking) is offered only in test builds.
+         * Release builds can still leave it, so anyone already using it isn't stuck.
+         */
+        val isAndroidCompanionModeAvailable: Boolean
+            get() = BuildConfig.ANDROID_COMPANION_MODE
+
+        /** Settings shows the View Once switch in test builds, or anywhere it's on (to turn it off). */
+        internal fun shouldShowViewOnceModeToggle(available: Boolean, currentlyOn: Boolean): Boolean =
+            available || currentlyOn
+
+        internal fun canTurnOnViewOnceMode(available: Boolean): Boolean = available
+
         suspend fun setAccountConnectionMode(
             context: Context,
             androidCompanion: Boolean
@@ -4256,6 +4270,9 @@ class WaRealtimeService : Service() {
                     if (pending != null && androidCompanion != pending.targetEnableViewOnce) {
                         cancelPendingViewOnceMigrationLocked(appCtx, restoreSourceBridge = true)
                         return@withLock isAndroidCompanionEnabled(appCtx)
+                    }
+                    check(!androidCompanion || canTurnOnViewOnceMode(isAndroidCompanionModeAvailable)) {
+                        appString(R.string.wa_realtime_view_once_mode_test_builds_only)
                     }
                     val alreadyLoggedIn = _bridgeStatus.value.isLoggedIn ||
                         runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
@@ -4324,6 +4341,11 @@ class WaRealtimeService : Service() {
             enableViewOnce: Boolean
         ): Result<Boolean> = withContext(Dispatchers.IO) {
             val appCtx = context.applicationContext
+            if (enableViewOnce && !canTurnOnViewOnceMode(isAndroidCompanionModeAvailable)) {
+                return@withContext Result.failure(
+                    IllegalStateException(appString(R.string.wa_realtime_view_once_mode_test_builds_only))
+                )
+            }
             if (!accountSwitchInFlight.compareAndSet(false, true)) {
                 return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_another_session_change_is_already_in)))
             }

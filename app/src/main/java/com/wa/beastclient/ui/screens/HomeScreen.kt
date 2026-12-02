@@ -6683,28 +6683,36 @@ private fun ToolsVaultTab(
                                 viewModel.updateGlobalStealth { c -> c.copy(antiDeleteEnabled = it) }
                             }
                         )
-                        ExpressiveSegmentedSwitchRow(
-                            icon = WuppGlyphs.OnceRing,
-                            title = appString(R.string.home_view_once_media),
-                            checked = bridgeStatus.isAndroidCompanion,
-                            position = ExpressiveSegmentPosition.MIDDLE,
-                            onInfoClick = {
-                                infoDialogContent = appString(R.string.home_view_once_media) to
-                                    appString(R.string.home_receives_opens_and_saves_view_once)
-                            },
-                            onCheckedChange = { wantEnabled ->
-                                if (wantEnabled != bridgeStatus.isAndroidCompanion) {
-                                    val key = com.wa.beastclient.ui.components.ExperimentalFeatures.VIEW_ONCE_LINKING
-                                    if (wantEnabled && !com.wa.beastclient.ui.components.ExperimentalFeatures.hasSeen(context, key)) {
-                                        pendingExperimental = Triple(key, appString(R.string.home_view_once_media)) {
-                                            pendingViewOnceModeToggle = true
+                        // View Once mode is for test builds only. Release builds show it only while it is on,
+                        // so anyone already using it can switch back to standard linking.
+                        if (WaRealtimeService.shouldShowViewOnceModeToggle(
+                                available = WaRealtimeService.isAndroidCompanionModeAvailable,
+                                currentlyOn = bridgeStatus.isAndroidCompanion
+                            )
+                        ) {
+                            ExpressiveSegmentedSwitchRow(
+                                icon = WuppGlyphs.OnceRing,
+                                title = appString(R.string.home_view_once_media),
+                                checked = bridgeStatus.isAndroidCompanion,
+                                position = ExpressiveSegmentPosition.MIDDLE,
+                                onInfoClick = {
+                                    infoDialogContent = appString(R.string.home_view_once_media) to
+                                        appString(R.string.home_receives_opens_and_saves_view_once)
+                                },
+                                onCheckedChange = { wantEnabled ->
+                                    if (wantEnabled != bridgeStatus.isAndroidCompanion) {
+                                        val key = com.wa.beastclient.ui.components.ExperimentalFeatures.VIEW_ONCE_LINKING
+                                        if (wantEnabled && !com.wa.beastclient.ui.components.ExperimentalFeatures.hasSeen(context, key)) {
+                                            pendingExperimental = Triple(key, appString(R.string.home_view_once_media)) {
+                                                pendingViewOnceModeToggle = true
+                                            }
+                                        } else {
+                                            pendingViewOnceModeToggle = wantEnabled
                                         }
-                                    } else {
-                                        pendingViewOnceModeToggle = wantEnabled
                                     }
                                 }
-                            }
-                        )
+                            )
+                        }
                         ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.Hourglass,
                             title = appString(R.string.home_disappearing_message_immunity),

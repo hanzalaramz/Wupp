@@ -1574,6 +1574,7 @@
     <string name="wa_realtime_android_version_override_is_only_available">Android version override is only available for Android Companion accounts</string>
     <string name="wa_realtime_waiting_to_link_whatsapp">Waiting to link WhatsApp</string>
     <string name="wa_realtime_another_session_change_is_already_in">Another session change is already in progress</string>
+    <string name="wa_realtime_view_once_mode_test_builds_only">View Once mode is only available in test builds.</string>
     <string name="wa_realtime_unlink_this_account_or_add_another">Unlink this account or add another account to change connection mode</string>
     <string name="wa_realtime_session_signed_out_tap_reload_qr">Session signed out (%1$s) — tap Reload QR to link again.</string>
     <string name="wa_realtime_logged_out">logged out</string>

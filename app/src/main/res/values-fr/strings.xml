@@ -1516,6 +1516,7 @@
     <string name="wa_realtime_android_version_override_is_only_available">Le changement de version Android n’est possible que pour les comptes associés en tant qu’Android</string>
     <string name="wa_realtime_waiting_to_link_whatsapp">En attente d’association à WhatsApp</string>
     <string name="wa_realtime_another_session_change_is_already_in">Un autre changement de session est déjà en cours</string>
+    <string name="wa_realtime_view_once_mode_test_builds_only">Le mode Vue unique n’est disponible que dans les versions de test.</string>
     <string name="wa_realtime_unlink_this_account_or_add_another">Dissociez ce compte ou ajoutez-en un autre pour changer le mode de connexion</string>
     <string name="wa_realtime_session_signed_out_tap_reload_qr">Session déconnectée (%1$s). Touchez Recharger le QR pour réassocier.</string>
     <string name="wa_realtime_logged_out">déconnecté</string>
