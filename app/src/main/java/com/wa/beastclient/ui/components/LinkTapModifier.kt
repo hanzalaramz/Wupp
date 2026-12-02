@@ -74,11 +74,20 @@ internal fun Modifier.messageLinks(
     layout: () -> TextLayoutResult?
 ): Modifier {
     val uriHandler = LocalUriHandler.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val urls = remember(text) {
         text.getStringAnnotations(MESSAGE_URL_TAG, 0, text.length).map { it.item }.distinct()
     }
-    val labels = urls.map { stringResource(R.string.chat_open_link_action, it) }
-    val open: (String) -> Unit = { url -> runCatching { uriHandler.openUri(url) } }
+    val labels = urls.map { url ->
+        stringResource(R.string.chat_open_link_action, url.removePrefix(MESSAGE_PHONE_PREFIX).let { if (url.startsWith(MESSAGE_PHONE_PREFIX)) "+$it" else it })
+    }
+    val open: (String) -> Unit = { url ->
+        if (url.startsWith(MESSAGE_PHONE_PREFIX)) {
+            showPhoneNumberActions(context, url.removePrefix(MESSAGE_PHONE_PREFIX))
+        } else {
+            runCatching { uriHandler.openUri(url) }
+        }
+    }
     val withTaps = this.messageLinkTaps(text = text, layout = layout, onOpenUrl = open)
     if (urls.isEmpty()) return withTaps
     return withTaps.semantics {
@@ -89,4 +98,39 @@ internal fun Modifier.messageLinks(
             }
         }
     }
+}
+
+/**
+ * Tap on a phone number in a message (#356): message it in Wupp (even if it isn't saved),
+ * call it with the phone app, or copy it.
+ */
+internal fun showPhoneNumberActions(context: android.content.Context, digits: String) {
+    if (digits.isBlank()) return
+    val display = "+$digits"
+    val options = arrayOf(
+        com.wa.beastclient.core.i18n.appString(R.string.chat_phone_message, display),
+        com.wa.beastclient.core.i18n.appString(R.string.chat_phone_call, display),
+        com.wa.beastclient.core.i18n.appString(R.string.chat_phone_copy)
+    )
+    android.app.AlertDialog.Builder(context)
+        .setTitle(display)
+        .setItems(options) { _, which ->
+            when (which) {
+                0 -> runCatching {
+                    // Routed through Wupp's own wa.me handler, which opens or starts the chat.
+                    context.startActivity(
+                        android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://wa.me/$digits"))
+                            .setPackage(context.packageName)
+                    )
+                }
+                1 -> runCatching {
+                    context.startActivity(android.content.Intent(android.content.Intent.ACTION_DIAL, android.net.Uri.parse("tel:$display")))
+                }
+                else -> runCatching {
+                    val cm = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                    cm.setPrimaryClip(android.content.ClipData.newPlainText(display, display))
+                }
+            }
+        }
+        .show()
 }

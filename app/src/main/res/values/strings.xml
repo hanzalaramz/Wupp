@@ -1967,4 +1967,8 @@
     <!-- Camera video (#294) -->
     <string name="chat_camera_photo_or_video">Take a photo. Hold to record a video</string>
     <string name="chat_camera_hold_for_video_hint">Tip: hold the camera button to record a video</string>
+    <string name="home_search_contacts_header">Contacts</string>
+    <string name="chat_phone_message">Message %1$s</string>
+    <string name="chat_phone_call">Call %1$s</string>
+    <string name="chat_phone_copy">Copy number</string>
 </resources>

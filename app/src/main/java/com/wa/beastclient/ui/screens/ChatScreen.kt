@@ -1267,9 +1267,19 @@ fun ChatScreen(
         showAttachTray = false
         scope.launch {
             try {
-                val staged = viewModel.stageMediaForPreview(uri, mime)
-                if (staged != null) {
-                    pendingOutboundPreviews = listOf(staged)
+                when {
+                    // Keyboard stickers come as WebP: send them as real stickers (#300).
+                    mime.equals("image/webp", ignoreCase = true) ->
+                        viewModel.sendKeyboardSticker(chatJid, uri)
+                    // Keyboard GIFs offered as MP4 go out as real looping GIFs.
+                    mime.equals("video/mp4", ignoreCase = true) ->
+                        viewModel.sendKeyboardGifMp4(chatJid, uri)
+                    else -> {
+                        val staged = viewModel.stageMediaForPreview(uri, mime)
+                        if (staged != null) {
+                            pendingOutboundPreviews = listOf(staged)
+                        }
+                    }
                 }
             } finally {
                 release()

@@ -412,6 +412,19 @@ fun formatMessageClock(
 
 private val WA_URL_REGEX = Regex("""(?:https?://|www\.)[^\s<>\]\[()"']+""")
 
+/** International numbers like "+92 304 5476244" or "+1 (555) 123-4567" (#356). */
+private val WA_PHONE_REGEX = Regex("""(?<![\w+])\+\d[\d \-()]{5,20}\d(?!\w)""")
+
+/** Link target prefix for phone numbers; the digits follow it. */
+internal const val MESSAGE_PHONE_PREFIX = "wupp-phone:"
+
+/** Phone numbers in [text] with 7 to 15 digits, as (range, digits). */
+internal fun findPhoneLinks(text: String): List<Pair<IntRange, String>> =
+    WA_PHONE_REGEX.findAll(text).mapNotNull { m ->
+        val digits = m.value.filter { it.isDigit() }
+        if (digits.length in 7..15) m.range to digits else null
+    }.toList()
+
 /**
  * Replaces raw `@<jid_user>` placeholders in message text using resolved display names from [mentionsCsv].
  */
@@ -453,19 +466,31 @@ fun formatWhatsAppBody(
     if (text.isEmpty()) return AnnotatedString("")
     return buildAnnotatedString {
         var pos = 0
-        val urlMatches = WA_URL_REGEX.findAll(text).toList()
-        for (match in urlMatches) {
-            if (match.range.first > pos) {
+        // URLs first; phone numbers only where they don't sit inside a URL.
+        val urlRanges = WA_URL_REGEX.findAll(text).map { it.range to it.value }.toList()
+        val phoneRanges = findPhoneLinks(text)
+            .filter { (range, _) -> urlRanges.none { (u, _) -> range.first <= u.last && u.first <= range.last } }
+            .map { (range, digits) -> range to "$MESSAGE_PHONE_PREFIX$digits" }
+        val linkMatches = (urlRanges.map { (r, v) -> Triple(r, v, false) } + phoneRanges.map { (r, t) -> Triple(r, t, true) })
+            .sortedBy { it.first.first }
+        for ((range, value, isPhone) in linkMatches) {
+            if (range.first < pos) continue
+            if (range.first > pos) {
                 appendFormattedSegment(
                     this,
-                    text.substring(pos, match.range.first),
+                    text.substring(pos, range.first),
                     codeBg,
                     mentionColor = if (highlightMentions) linkColor else null
                 )
             }
-            val rawUrl = match.value.trimEnd('.', ',', ';', ')', '!')
-            val trailing = match.value.substring(rawUrl.length)
-            val targetUrl = if (rawUrl.startsWith("http", ignoreCase = true)) rawUrl else "https://$rawUrl"
+            val matchText = text.substring(range)
+            val rawUrl = if (isPhone) matchText else matchText.trimEnd('.', ',', ';', ')', '!')
+            val trailing = matchText.substring(rawUrl.length)
+            val targetUrl = when {
+                isPhone -> value
+                rawUrl.startsWith("http", ignoreCase = true) -> rawUrl
+                else -> "https://$rawUrl"
+            }
             // Plain tagged range (not a Compose link) so long-press on the text still reaches the
             // bubble. Taps are handled by messageLinkTaps().
             val tagIndex = pushStringAnnotation(MESSAGE_URL_TAG, targetUrl)
@@ -476,7 +501,7 @@ fun formatWhatsAppBody(
             if (trailing.isNotEmpty()) {
                 append(trailing)
             }
-            pos = match.range.last + 1
+            pos = range.last + 1
         }
         if (pos < text.length) {
             appendFormattedSegment(

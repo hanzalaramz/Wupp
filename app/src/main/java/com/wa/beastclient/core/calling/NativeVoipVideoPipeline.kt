@@ -2,6 +2,7 @@ package com.wa.beastclient.core.calling
 
 import android.annotation.SuppressLint
 import android.content.Context
+import android.os.Build
 import android.graphics.SurfaceTexture
 import android.hardware.camera2.CameraCaptureSession
 import android.hardware.camera2.CameraCharacteristics
@@ -529,7 +530,23 @@ class NativeVoipVideoPipeline(
         }
         fmt.setInteger(MediaFormat.KEY_MAX_WIDTH, maxW)
         fmt.setInteger(MediaFormat.KEY_MAX_HEIGHT, maxH)
+        // Real-time call video (#243): ask for real-time priority, and for low-latency output
+        // (no frame buffering before display) on decoders that say they support it.
+        fmt.setInteger(MediaFormat.KEY_PRIORITY, 0)
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && decoderSupportsLowLatency()) {
+            fmt.setInteger(MediaFormat.KEY_LOW_LATENCY, 1)
+        }
         return fmt
+    }
+
+    private fun decoderSupportsLowLatency(): Boolean {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return false
+        return runCatching {
+            MediaCodecList(MediaCodecList.REGULAR_CODECS).codecInfos
+                .firstOrNull { !it.isEncoder && it.supportedTypes.any { t -> t.equals(MIME_AVC, true) } }
+                ?.getCapabilitiesForType(MIME_AVC)
+                ?.isFeatureSupported(MediaCodecInfo.CodecCapabilities.FEATURE_LowLatency) == true
+        }.getOrDefault(false)
     }
 
     /** Renders every decoded frame that is ready. Call with [decoderSurfaceLock] held. */
@@ -604,7 +621,9 @@ class NativeVoipVideoPipeline(
         val presets = buildAvcEncoderCandidates()
 
         for (codecName in codecNamesToTry) {
-            for (preset in presets) {
+            // Each size is tried with the low-latency hints first, then without them, so an
+            // encoder that rejects a hint keeps its resolution instead of dropping a size.
+            for (preset in presets) for (tuned in booleanArrayOf(true, false)) {
                 var enc: MediaCodec? = null
                 var inputSurf: Surface? = null
                 try {
@@ -616,6 +635,16 @@ class NativeVoipVideoPipeline(
                         setInteger(MediaFormat.KEY_BIT_RATE, preset.bitrate)
                         setInteger(MediaFormat.KEY_FRAME_RATE, FPS)
                         setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, I_FRAME_INTERVAL_SEC)
+                        // Live call (#243): real-time priority, and no B-frames, which hold
+                        // frames back for reordering and add delay. Encoders ignore keys they
+                        // don't know, so these are safe on every device.
+                        if (tuned) {
+                            setInteger(MediaFormat.KEY_PRIORITY, 0)
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                                setInteger(MediaFormat.KEY_MAX_B_FRAMES, 0)
+                                setInteger(MediaFormat.KEY_PREPEND_HEADER_TO_SYNC_FRAMES, 1)
+                            }
+                        }
                         when (preset.bitrateMode) {
                             AvcBitrateMode.VBR -> setInteger(
                                 MediaFormat.KEY_BITRATE_MODE,
@@ -640,7 +669,7 @@ class NativeVoipVideoPipeline(
                 } catch (t: Throwable) {
                     Log.w(
                         TAG,
-                        "AVC encoder attempt failed codec=${codecName ?: "default"} size=${preset.width}x${preset.height} mode=${preset.bitrateMode}: ${t.message}"
+                        "AVC encoder attempt failed codec=${codecName ?: "default"} size=${preset.width}x${preset.height} mode=${preset.bitrateMode} tuned=$tuned: ${t.message}"
                     )
                     runCatching { inputSurf?.release() }
                     runCatching { enc?.release() }

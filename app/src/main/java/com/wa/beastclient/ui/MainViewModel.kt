@@ -84,6 +84,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.flatMapLatest
@@ -149,10 +150,12 @@ internal fun filterHomeThreads(
     chip: HomeFilterChip,
     query: String,
     hideLocked: Boolean,
-    groupFilter: Boolean? = null
+    groupFilter: Boolean? = null,
+    includeCommunityParents: Boolean = false
 ): List<ChatEntity> {
     val chatThreads = chats.filter {
-        !it.isCommunityParent &&
+        // Communities live in their own tab; if that tab is hidden they show here instead (#395).
+        (!it.isCommunityParent || (includeCommunityParents && it.isGroup)) &&
             !it.jid.endsWith("@newsletter") &&
             it.jid != "status@broadcast" &&
             !it.jid.endsWith("@broadcast") &&
@@ -182,11 +185,48 @@ internal fun filterHomeThreads(
             it.lastMessagePreview.lowercase().contains(q) ||
             (it.isGroup && it.lastMessageSenderName.lowercase().contains(q))
     }
-    return filtered.sortedWith(
-        compareByDescending<ChatEntity> { it.isPinned }
-            .thenByDescending { if (it.isPinned) it.pinOrder else 0L }
-            .thenByDescending { it.lastMessageTimestamp }
-    )
+    val recency = compareByDescending<ChatEntity> { it.isPinned }
+        .thenByDescending { if (it.isPinned) it.pinOrder else 0L }
+        .thenByDescending { it.lastMessageTimestamp }
+    if (q.isEmpty()) return filtered.sortedWith(recency)
+    // While searching, people and groups whose name matches come before chats that only matched
+    // through their last message, like the official app (#394).
+    return filtered.sortedWith(compareBy<ChatEntity> { searchNameRank(it.name, it.jid, q) }.then(recency))
+}
+
+/** 0 = name starts with the query, 1 = a word starts with it, 2 = name contains it, 3 = number, 4 = message only. */
+internal fun searchNameRank(name: String, jid: String, lowerQuery: String): Int {
+    val n = name.lowercase()
+    val digits = lowerQuery.filter { it.isDigit() }
+    return when {
+        n.startsWith(lowerQuery) -> 0
+        n.split(' ', '-', '_', '.').any { it.startsWith(lowerQuery) } -> 1
+        n.contains(lowerQuery) -> 2
+        digits.length >= 3 && jid.substringBefore("@").contains(digits) -> 3
+        else -> 4
+    }
+}
+
+/** Address-book contacts that match [query] but have no chat yet, best matches first. */
+internal fun searchContactsWithoutChat(
+    contacts: List<com.wa.beastclient.data.db.ContactEntity>,
+    chatJids: Set<String>,
+    query: String,
+    limit: Int = 8
+): List<com.wa.beastclient.data.db.ContactEntity> {
+    val q = query.trim().lowercase()
+    if (q.length < 2) return emptyList()
+    val digits = q.filter { it.isDigit() }
+    return contacts.asSequence()
+        .filter { c ->
+            !c.jid.endsWith("@g.us") && !c.jid.endsWith("@newsletter") && !c.jid.endsWith("@broadcast") &&
+                c.jid !in chatJids && c.name.isNotBlank() &&
+                (c.name.lowercase().contains(q) || (digits.length >= 3 && c.jid.substringBefore("@").contains(digits)))
+        }
+        .sortedWith(compareBy<com.wa.beastclient.data.db.ContactEntity> { searchNameRank(it.name, it.jid, q) }.thenBy { it.name.lowercase() })
+        .distinctBy { it.jid }
+        .take(limit)
+        .toList()
 }
 
 internal fun resolveEffectiveMediaMimeType(
@@ -524,20 +564,35 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val hideLocked: Boolean
     )
 
+    /** True when the Communities tab is hidden, so communities join the chat/group lists. */
+    private val communitiesTabHidden = com.wa.beastclient.domain.appearance.HomeAppearanceManager.config
+        .map { COMMUNITIES_TAB_ID in it.hiddenNavTabs }
+        .distinctUntilChanged()
+
     val filteredChats: StateFlow<List<ChatEntity>> = combine(
         homeFilterCriteria,
         _selectedFilter,
-        stealthConfig
-    ) { state, chip, stealth ->
+        stealthConfig,
+        communitiesTabHidden
+    ) { state, chip, stealth, showCommunities ->
         val groupFilter = if (stealth.separateGroupsAndChats) false else null
-        filterHomeThreads(state.chats, chip, state.query, state.hideLocked, groupFilter = groupFilter)
+        filterHomeThreads(
+            state.chats, chip, state.query, state.hideLocked,
+            groupFilter = groupFilter,
+            includeCommunityParents = showCommunities
+        )
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val filteredGroups: StateFlow<List<ChatEntity>> = combine(
         homeFilterCriteria,
-        _selectedGroupsFilter
-    ) { state, chip ->
-        filterHomeThreads(state.chats, chip, state.query, state.hideLocked, groupFilter = true)
+        _selectedGroupsFilter,
+        communitiesTabHidden
+    ) { state, chip, showCommunities ->
+        filterHomeThreads(
+            state.chats, chip, state.query, state.hideLocked,
+            groupFilter = true,
+            includeCommunityParents = showCommunities
+        )
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val channels: StateFlow<List<ChatEntity>> = allChats
@@ -2181,6 +2236,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             messageId = msg.id
         )
 
+    /** Copies a keyboard sticker before the keyboard's read grant is released, then sends it. */
+    suspend fun sendKeyboardSticker(chatJid: String, uri: Uri) {
+        val cached = withContext(Dispatchers.IO) { EagerMediaVault.copyUriToCacheFile(appContext, uri, "webp") }
+        if (cached == null) {
+            showToast(appString(R.string.main_view_model_unable_to_read_selected_file))
+            return
+        }
+        val prepared = EagerMediaVault.prepareOutboundMedia(
+            context = appContext,
+            sourceFile = cached,
+            mimeType = "image/webp",
+            mode = OutboundQualityMode.STICKER
+        )
+        sendSticker(chatJid, prepared.file)
+    }
+
+    /** Copies a keyboard GIF (MP4) before the read grant is released, then sends it as a GIF. */
+    suspend fun sendKeyboardGifMp4(chatJid: String, uri: Uri) {
+        val cached = withContext(Dispatchers.IO) { EagerMediaVault.copyUriToCacheFile(appContext, uri, "mp4") }
+        if (cached == null) {
+            showToast(appString(R.string.main_view_model_unable_to_read_selected_file))
+            return
+        }
+        sendGifMessage(chatJid, cached)
+    }
+
     fun sendStickerFromUri(chatJid: String, uri: Uri, allowUnsavedColdStart: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             val cachedFile = EagerMediaVault.copyUriToCacheFile(appContext, uri, "webp") ?: return@launch
@@ -3120,3 +3201,6 @@ internal fun resolveFavoriteStickerEntities(
 
     return result
 }
+
+/** Bottom bar id of the Communities tab (see DEFAULT_NAV_TAB_ORDER). */
+internal const val COMMUNITIES_TAB_ID = 2

@@ -179,6 +179,12 @@ object DeviceContactFallbackResolver {
     internal fun formatIntlPhoneCompact(raw: String): String {
         val digits = raw.filter { it.isDigit() }
         if (digits.length < 7) return ""
+        // Android's formatter knows every country's layout ("+91 98765 43210"); the rules below
+        // are only a fallback where it isn't available (#395).
+        runCatching { android.telephony.PhoneNumberUtils.formatNumber("+$digits", "ZZ") }
+            .getOrNull()
+            ?.takeIf { it.startsWith("+") && it.count(Char::isDigit) == digits.length }
+            ?.let { return it }
         return when {
             digits.startsWith("92") && digits.length == 12 ->
                 "+92 ${digits.substring(2, 5)} ${digits.substring(5)}"

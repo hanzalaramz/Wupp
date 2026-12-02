@@ -17,12 +17,25 @@ import androidx.compose.ui.platform.PlatformTextInputSession
 import androidx.core.view.inputmethod.EditorInfoCompat
 import androidx.core.view.inputmethod.InputConnectionCompat
 
-/** Image types the composer tells the keyboard it accepts (clipboard images, GIFs, stickers). */
-internal val KEYBOARD_IMAGE_MIME_TYPES = arrayOf("image/*")
+/**
+ * Types the composer tells the keyboard it accepts. Some keyboards only light up their GIF and
+ * sticker buttons when they see the exact type, not just `image/` with a wildcard (#300).
+ */
+internal val KEYBOARD_IMAGE_MIME_TYPES = arrayOf(
+    "video/mp4", "image/gif", "image/webp", "image/png", "image/jpeg", "image/*"
+)
 
-/** Picks the first image type a keyboard offered, or null if it offered no images. */
-internal fun pickKeyboardImageMime(offered: List<String?>): String? =
-    offered.firstOrNull { it != null && it.startsWith("image/", ignoreCase = true) }
+/**
+ * Picks the best type a keyboard offered: an MP4 GIF first (it can be sent as a real GIF), then
+ * a GIF, a sticker, then any other image. Null if it offered nothing usable.
+ */
+internal fun pickKeyboardImageMime(offered: List<String?>): String? {
+    val types = offered.filterNotNull()
+    return types.firstOrNull { it.equals("video/mp4", ignoreCase = true) }
+        ?: types.firstOrNull { it.equals("image/gif", ignoreCase = true) }
+        ?: types.firstOrNull { it.equals("image/webp", ignoreCase = true) }
+        ?: types.firstOrNull { it.startsWith("image/", ignoreCase = true) }
+}
 
 /**
  * Lets the keyboard insert images into the text field inside [content].

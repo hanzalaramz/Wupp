@@ -34,6 +34,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -159,6 +160,9 @@ fun NavBarEditorDialog(
                 Spacer(Modifier.height(10.dp))
                 Column(verticalArrangement = Arrangement.spacedBy(EditorRowGap)) {
                     rows.forEach { tabId ->
+                        // Keyed by tab so a row (and its drag gesture) moves with the tab when rows
+                        // swap, instead of the gesture jumping to whichever tab now sits in that slot (#389).
+                        key(tabId) {
                         val label = navTabLabel(tabId)
                         val visible = isVisible(tabId)
                         val isDragging = draggingId == tabId
@@ -273,6 +277,7 @@ fun NavBarEditorDialog(
                                     )
                                 )
                             }
+                        }
                         }
                     }
                 }

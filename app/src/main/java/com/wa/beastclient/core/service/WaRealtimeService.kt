@@ -572,6 +572,34 @@ class WaRealtimeService : Service() {
         startSocketWatchdog()
     }
 
+    /**
+     * Older builds copied received stickers into Pictures/Wupp (#245, #368). Remove those copies
+     * once. Only entries Wupp itself created are touched: the export log records which message
+     * each one came from, and Android lets an app delete rows it inserted without a permission.
+     */
+    private suspend fun removeStickersWrongfullyExportedToGallery() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) return
+        val ctx = applicationContext
+        val flags = AccountManager.getScopedPreferences(ctx, "wupp_gallery_exported")
+        if (flags.getBoolean(KEY_STICKER_GALLERY_CLEANUP_DONE, false)) return
+        val exportedIds = flags.all.keys.filter { it.startsWith("exp_") }.map { it.removePrefix("exp_") }
+        var removed = 0
+        for (id in exportedIds) {
+            val msg = runCatching { dao.getMessage(id) }.getOrNull() ?: continue
+            if (!isStickerMedia(msg.msgType, "")) continue
+            val name = "Wupp_${msg.id.take(12)}.jpg"
+            removed += runCatching {
+                ctx.contentResolver.delete(
+                    android.provider.MediaStore.Images.Media.getContentUri(android.provider.MediaStore.VOLUME_EXTERNAL_PRIMARY),
+                    "${android.provider.MediaStore.MediaColumns.DISPLAY_NAME} = ? AND ${android.provider.MediaStore.MediaColumns.RELATIVE_PATH} LIKE ?",
+                    arrayOf(name, "%Wupp%")
+                )
+            }.getOrDefault(0)
+        }
+        flags.edit().putBoolean(KEY_STICKER_GALLERY_CLEANUP_DONE, true).apply()
+        if (removed > 0) com.wa.beastclient.core.logging.AppLogManager.log("INFO", TAG, "Removed $removed sticker(s) wrongly saved to the gallery")
+    }
+
     private fun launchStartupMaintenance() {
         serviceScope.launch {
             reloadGroupLocks(applicationContext)
@@ -595,6 +623,7 @@ class WaRealtimeService : Service() {
                     }
                 }
                 dao.purgeExpiredStatusesWithReceipts(statusCutoff)
+                removeStickersWrongfullyExportedToGallery()
                 dao.deleteEmptyUnknownMessages()
                 dao.purgeLegacyDecryptStubMessages()
                 dao.deleteOrphanReactions()
@@ -1186,7 +1215,7 @@ class WaRealtimeService : Service() {
             val dataRoot = activeBridgeDataDir(applicationContext)
             val androidMode = refreshAndroidCompanionConfigIfEnabled(dataRoot)
             Whatsbridge.initClient(dataRoot.absolutePath, callback)
-            Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
+            Whatsbridge.setGhostPresence(effectiveGhostPresence(StealthMatrixManager.config.value.ghostPresence, AppVisibilityTracker.isAnyScreenVisible))
             syncAutoDownloadPolicy(applicationContext)
             val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
             val own = if (loggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
@@ -1501,7 +1530,7 @@ class WaRealtimeService : Service() {
                     clearPresenceSubscriptions()
                     SyncWatchdogJobService.schedulePeriodic(applicationContext)
                     runCatching {
-                        Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
+                        Whatsbridge.setGhostPresence(effectiveGhostPresence(StealthMatrixManager.config.value.ghostPresence, AppVisibilityTracker.isAnyScreenVisible))
                     }
                     postConnectSyncJob?.cancel()
                     postConnectSyncJob = serviceScope.launch {
@@ -5421,6 +5450,8 @@ class WaRealtimeService : Service() {
             isFromMe: Boolean
         ) {
             if (isFromMe || msg.chatJid.endsWith("@newsletter")) return
+            // Stickers are image/webp but never belong in the phone gallery (#245, #368).
+            if (isStickerMedia(msg.msgType, mediaType)) return
             val isImageOrVideo = mediaType == "IMAGE" || mediaType == "VIDEO" ||
                 msg.msgType == "IMAGE" || msg.msgType == "VIDEO" ||
                 mimeType.startsWith("image/", ignoreCase = true) ||
@@ -5618,8 +5649,28 @@ class WaRealtimeService : Service() {
 
         suspend fun setGhostPresence(enabled: Boolean) = withContext(Dispatchers.IO) {
             StealthMatrixManager.updateConfig { it.copy(ghostPresence = enabled) }
-            runCatching { Whatsbridge.setGhostPresence(enabled) }
+            runCatching { Whatsbridge.setGhostPresence(effectiveGhostPresence(enabled, AppVisibilityTracker.isAnyScreenVisible)) }
         }
+
+        private var presenceVisibilityJob: kotlinx.coroutines.Job? = null
+
+        /**
+         * Shows the account online only while a Wupp screen is open (#119). Before this, the
+         * sync service kept the socket alive in the background and the account stayed "online"
+         * until the app was force-stopped. Going away waits a few seconds so quick app switches
+         * don't flicker; coming back is immediate.
+         */
+        fun onAppVisibilityChanged(visible: Boolean) {
+            presenceVisibilityJob?.cancel()
+            presenceVisibilityJob = companionScope.launch {
+                if (!visible) kotlinx.coroutines.delay(APP_AWAY_PRESENCE_DELAY_MS)
+                if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) return@launch
+                val ghost = effectiveGhostPresence(StealthMatrixManager.config.value.ghostPresence, visible)
+                runCatching { Whatsbridge.setGhostPresence(ghost) }
+            }
+        }
+
+        private const val APP_AWAY_PRESENCE_DELAY_MS = 5_000L
 
         suspend fun sendTextMessage(
             context: Context,
@@ -7464,3 +7515,12 @@ internal fun isPresenceSubscribable(jid: String, ownJid: String): Boolean {
     val ownUser = ownJid.substringBefore("@").substringBefore(":")
     return ownUser.isBlank() || jid.substringBefore("@").substringBefore(":") != ownUser
 }
+
+private const val KEY_STICKER_GALLERY_CLEANUP_DONE = "sticker_gallery_cleanup_v1"
+
+/** True for sticker messages, which must never be mirrored into the phone gallery. */
+internal fun isStickerMedia(msgType: String, mediaType: String): Boolean =
+    msgType.equals("STICKER", ignoreCase = true) || mediaType.equals("STICKER", ignoreCase = true)
+
+/** Hidden when Ghost Mode is on, or when no Wupp screen is open (#119). */
+internal fun effectiveGhostPresence(userGhostMode: Boolean, appVisible: Boolean): Boolean = userGhostMode || !appVisible

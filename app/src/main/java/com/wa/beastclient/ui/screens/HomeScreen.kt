@@ -1726,12 +1726,16 @@ fun HomeScreen(
                                     ftsHits = ftsHits,
                                     searchQuery = searchQuery,
                                     listState = if (isGroupsTab) groupsListState else chatsListState,
+                                    searchContactMatches = if (isGroupsTab || searchQuery.isBlank()) emptyList() else remember(allContacts, allChats, searchQuery) {
+                                        com.wa.beastclient.ui.searchContactsWithoutChat(allContacts, allChats.mapTo(HashSet()) { it.jid }, searchQuery)
+                                    },
                                     selectedChatJids = chatSelectionState.multiSelectedJids,
                                     singleSelectedChatJid = liveSingleSelectedChat?.jid,
                                     onRowBoundsChanged = { jid, rect -> rowBoundsInRoot[jid] = rect },
                                     onDismissSelection = { chatSelectionState = ChatSelectionState() },
                                     bottomPadding = contentBottomPad,
                                     archivedCount = archivedThreadsFor(allArchivedThreads, tabGroupFilterMode).size,
+                                    archivedUnreadCount = archivedThreadsFor(allArchivedThreads, tabGroupFilterMode).count { it.unreadCount > 0 },
                                     hiddenLockedCount = hiddenLockedCount,
                                     hideLockedBehindLock = appLockConfig.hideLockedChatsBehindLock,
                                     hasSecretCode = appLockConfig.hasSecretCode,
@@ -3248,12 +3252,14 @@ private fun ChatsTabContent(
     ftsHits: List<MessageEntity>,
     searchQuery: String,
     listState: LazyListState,
+    searchContactMatches: List<ContactEntity> = emptyList(),
     selectedChatJids: Set<String> = emptySet(),
     singleSelectedChatJid: String? = null,
     onRowBoundsChanged: (String, Rect) -> Unit = { _, _ -> },
     onDismissSelection: () -> Unit = {},
     bottomPadding: Dp = 96.dp,
     archivedCount: Int = 0,
+    archivedUnreadCount: Int = 0,
     hiddenLockedCount: Int = 0,
     hideLockedBehindLock: Boolean = false,
     hasSecretCode: Boolean = false,
@@ -3543,9 +3549,10 @@ private fun ChatsTabContent(
                                     fontWeight = FontWeight.SemiBold,
                                     modifier = Modifier.weight(1f)
                                 )
-                                if (archivedCount > 0) {
+                                // Only unread archived chats get a number; the total isn't news (#392).
+                                if (archivedUnreadCount > 0) {
                                     Text(
-                                        text = archivedCount.toString(),
+                                        text = archivedUnreadCount.toString(),
                                         color = archAccent,
                                         fontSize = WuppTextSize.BodySmall,
                                         fontWeight = FontWeight.Bold,
@@ -3627,63 +3634,8 @@ private fun ChatsTabContent(
             }
         }
 
-        // FTS4 Search Matches when typing search query
-        if (searchQuery.trim().length >= 2 && ftsHits.isNotEmpty()) {
-            item(key = "fts_header") {
-                Text(
-                    text = appString(R.string.home_message_matches, ftsHits.size),
-                    fontSize = WuppTextSize.Label,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.accentGreen,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
-            }
-            items(ftsHits.take(6), key = { "fts_${it.id}" }) { hit ->
-                val hitLabel = if (hit.isFromMe) {
-                    "You"
-                } else {
-                    com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolve(
-                        rawJidOrText = hit.senderJid.ifBlank { hit.chatJid },
-                        explicitName = hit.senderName,
-                        lidToPn = com.wa.beastclient.core.service.WaRealtimeService.persistedLidToPn,
-                        prefixPushWithTilde = false
-                    ).primary
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clickable { onChatClick(ChatEntity(jid = hit.chatJid, name = hitLabel)) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = hitLabel,
-                            color = colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = WuppTextSize.Body
-                        )
-                        Text(
-                            text = hit.body.ifBlank { hit.audioTranscript.orEmpty() },
-                            color = colors.textSecondary,
-                            fontSize = WuppTextSize.BodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Text(
-                        text = formatMessageClock(hit.timestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
-                        fontFamily = mono,
-                        fontSize = WuppTextSize.Caption,
-                        color = colors.textSecondary
-                    )
-                }
-            }
-            item { HorizontalDivider(color = colors.divider) }
-        }
-
-        // Empty state
-        if (chats.isEmpty()) {
+        // Empty state (not while searching: contact and message matches below may still show)
+        if (chats.isEmpty() && searchQuery.isBlank()) {
             item(key = "empty_state") {
                 val syncingNow = bridgeStatus.connectionState == "SYNCING" || bridgeStatus.connectionState == "CONNECTING"
                 Surface(
@@ -3758,6 +3710,105 @@ private fun ChatsTabContent(
                 }
             }
         }
+
+        // Matching contacts without a chat yet, then message matches last (#394)
+        if (searchContactMatches.isNotEmpty()) {
+            item(key = "search_contacts_header") {
+                Text(
+                    text = appString(R.string.home_search_contacts_header),
+                    fontSize = WuppTextSize.Label,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.accentGreen,
+                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
+                )
+            }
+            items(searchContactMatches, key = { "search_contact_${it.jid}" }) { contact ->
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onChatClick(ChatEntity(jid = contact.jid, name = contact.name, avatarPath = contact.avatarPath)) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    ContactAvatar(jid = contact.jid, avatarPath = contact.avatarPath, isGroup = false, size = 42.dp)
+                    Spacer(modifier = Modifier.width(12.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = contact.name,
+                            color = colors.textPrimary,
+                            fontWeight = FontWeight.Medium,
+                            fontSize = WuppTextSize.BodyLarge,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        if (contact.aboutText.isNotBlank()) {
+                            Text(
+                                text = contact.aboutText,
+                                color = colors.textSecondary,
+                                fontSize = WuppTextSize.BodySmall,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
+                            )
+                        }
+                    }
+                }
+            }
+        }
+
+        // FTS4 Search Matches when typing search query
+        if (searchQuery.trim().length >= 2 && ftsHits.isNotEmpty()) {
+            item(key = "fts_header") {
+                Text(
+                    text = appString(R.string.home_message_matches, ftsHits.size),
+                    fontSize = WuppTextSize.Label,
+                    fontWeight = FontWeight.Bold,
+                    color = colors.accentGreen,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
+                )
+            }
+            items(ftsHits.take(6), key = { "fts_${it.id}" }) { hit ->
+                val hitLabel = if (hit.isFromMe) {
+                    "You"
+                } else {
+                    com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolve(
+                        rawJidOrText = hit.senderJid.ifBlank { hit.chatJid },
+                        explicitName = hit.senderName,
+                        lidToPn = com.wa.beastclient.core.service.WaRealtimeService.persistedLidToPn,
+                        prefixPushWithTilde = false
+                    ).primary
+                }
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { onChatClick(ChatEntity(jid = hit.chatJid, name = hitLabel)) }
+                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                    horizontalArrangement = Arrangement.SpaceBetween
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = hitLabel,
+                            color = colors.textPrimary,
+                            fontWeight = FontWeight.SemiBold,
+                            fontSize = WuppTextSize.Body
+                        )
+                        Text(
+                            text = hit.body.ifBlank { hit.audioTranscript.orEmpty() },
+                            color = colors.textSecondary,
+                            fontSize = WuppTextSize.BodySmall,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                    Text(
+                        text = formatMessageClock(hit.timestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
+                        fontFamily = mono,
+                        fontSize = WuppTextSize.Caption,
+                        color = colors.textSecondary
+                    )
+                }
+            }
+        }
+
     }
     }
 }
@@ -4060,7 +4111,7 @@ private fun ChatListRow(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Text(
-                    text = chat.name.ifBlank { chat.jid.substringBefore("@") },
+                    text = chatListTitle(chat),
                     color = colors.textPrimary,
                     fontWeight = when {
                         airyRows -> if (chat.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal
@@ -8505,4 +8556,18 @@ private fun <T> SettingsChoiceDialog(
             }
         }
     )
+}
+
+/**
+ * Title for a chat row. Unsaved people whose name is just their number show it formatted for
+ * their country ("+91 98765 43210") instead of a raw run of digits (#395).
+ */
+internal fun chatListTitle(chat: ChatEntity): String {
+    val raw = chat.name.ifBlank { chat.jid.substringBefore("@") }
+    if (chat.isGroup || chat.jid.endsWith("@lid")) return raw
+    val looksLikeNumber = raw.isNotEmpty() && raw.all { it.isDigit() || it == '+' || it == ' ' || it == '-' }
+    if (!looksLikeNumber) return raw
+    return com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
+        .formatIntlPhoneCompact(raw)
+        .ifBlank { raw }
 }

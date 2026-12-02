@@ -6,14 +6,25 @@
 - WhatsApp links (wa.me, api.whatsapp.com and more) can open straight in Wupp. Turn it on under Settings → Account → Open WhatsApp links in Wupp (#138).
 - Hold the camera button in a chat to record a video (#294).
 - The main Settings page, the quick shortcuts and the attach menu now use their own icons that follow your icon pack.
+- Tap a phone number in a message to message it in Wupp, call it or copy it (#356).
+- GIFs and stickers from your keyboard now send as real GIFs and stickers (#300).
 
 ### ⚡ Improvements
 - Removed the Dark, Aurora, Lavender and iOS themes because they looked too much like Amoled, Glacier, Sakura and Light. If you used one, Wupp switches you to the closest match.
+- Search shows matching people and contacts first, and message matches after them (#394).
+- Video calls ask the phone for real-time, low-delay video (#243).
+- When the Communities tab is hidden, communities show up in your chat and group lists (#395).
+- Unsaved numbers in the chat list are formatted for their country (#395).
 
 ### 🛠️ Fixes
 - Online and last seen show in the chat header again (#289).
 - Native crashes and freezes are now saved in Diagnostics & Crash Logs (#265).
 - Fixed a possible crash and freeze when stopping or cancelling a voice note (#265).
+- You no longer stay online after leaving Wupp (#119).
+- Received stickers are no longer saved to your gallery, and ones saved before are removed (#245, #368).
+- The Archived row only shows a number when archived chats have unread messages (#392).
+- Dragging tabs in Customize Navigation Bar no longer overlaps other rows (#389).
+- Finished the translations for the newest settings in French, Spanish, Italian, Turkish and Arabic (#362).
 
 ## [0.4.4-pre.10] - 2026-12-02
 

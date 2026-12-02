@@ -46,6 +46,7 @@ class WaBeastApp : Application(), SingletonImageLoader.Factory {
     override fun onCreate() {
         super.onCreate()
         AppLogManager.installCrashHandler(this)
+        registerActivityLifecycleCallbacks(com.wa.beastclient.core.service.AppVisibilityTracker)
         EagerMediaVault.ensureDirectories(this)
         StealthMatrixManager.init(this)
         AppLockManager.init(this)
