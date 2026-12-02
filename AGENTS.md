@@ -59,3 +59,16 @@ Whenever changing code, pushing code, merging changes, or creating a release/pre
 3. **Never push directly to `main`:** Always create a dedicated branch, push that branch, open a Pull Request targeting `main`, wait for CI checks to pass, and merge through the Pull Request.
 4. **Always check active GitHub Actions runs before merging or tagging:** Run `gh run list --limit 10` before merging to `main` or pushing any release tag. If another `Release APK` or `main` `CI` build is currently `in_progress` or `queued`, wait for it to finish cleanly, pull/rebase onto the latest `origin/main`, and then merge or tag.
 
+
+## Hard Rule: Always Consider Translations for New or Changed Text
+
+Whenever adding a feature, screen, setting, dialog, notification, error message, or any other user-visible text in Wupp:
+
+1. **Decide if it should be translated:** For every new or changed piece of text, decide whether translating it is a good idea, and say so in the response.
+   - **Translate:** labels, buttons, titles, settings, descriptions, toasts, dialogs, notifications, empty states, and error messages people will read.
+   - **Don't translate:** brand/app names, protocol or technical values, log/debug text, developer-only screens, user content (messages, names), and fixed formats (phone numbers, codes, file names).
+2. **Never hard-code user-visible text:** Put translatable text in `app/src/main/res/values/strings.xml` and reference it through string resources (`stringResource`, `getString`). Use placeholders (`%1$s`, `%1$d`) and `plurals` instead of joining strings or adding an "s" in code, so word order and plural rules work in every language.
+3. **Add every supported language:** Add the matching string to each existing translation folder (`values-ar`, `values-es`, `values-fr`, `values-it`, `values-tr`, plus any new ones). Keep translations short, natural, and consistent with the words already used in that file. If a translation is uncertain, still add a reasonable one and mention it in the PR so a native speaker can check it.
+4. **Respect right-to-left layouts:** Arabic uses RTL. Use `start`/`end` instead of `left`/`right`, avoid fixed-direction icons for "back"/"next" arrows, and check that new layouts still look right when mirrored.
+5. **Leave room for longer text:** Translations are often 30–50% longer than English. Avoid fixed widths and single-line clipping on buttons and labels; allow wrapping or ellipsis where it makes sense.
+6. **Report it:** Include a short `Translations` note in the response listing what was translated, what was intentionally left untranslated, and why.
