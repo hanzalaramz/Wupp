@@ -1124,6 +1124,8 @@
     <string name="chat_video_2">فيديو%1$s</string>
     <string name="chat_quoted_message">رسالة مقتبسة</string>
     <string name="chat_already_opened_on_phone">فُتحت مسبقًا على الهاتف</string>
+    <string name="chat_view_once_open_in_official_whatsapp">افتحها في واتساب الرسمي</string>
+    <string name="chat_official_whatsapp_not_installed">واتساب الرسمي غير مثبّت على هذا الهاتف.</string>
     <string name="chat_opened_saved_in_gallery_amp_media">تم الفتح · محفوظة في المعرض وخزنة الوسائط</string>
     <string name="chat_downloading_view_once_media">جارٍ تنزيل وسائط العرض لمرة واحدة...</string>
     <string name="chat_download_amp_mark_opened">تنزيل وتعليم كمفتوحة</string>

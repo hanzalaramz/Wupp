@@ -791,6 +791,8 @@
     <string name="chat_video_2">Video%1$s</string>
     <string name="chat_quoted_message">Alıntılanan mesaj</string>
     <string name="chat_already_opened_on_phone">Telefonda zaten açılmış</string>
+    <string name="chat_view_once_open_in_official_whatsapp">Resmi WhatsApp’ta aç</string>
+    <string name="chat_official_whatsapp_not_installed">Resmi WhatsApp bu telefonda yüklü değil.</string>
     <string name="chat_opened_saved_in_gallery_amp_media">Açıldı · Galeriye ve medya kasasına kaydedildi</string>
     <string name="chat_downloading_view_once_media">Tek seferlik medya indiriliyor…</string>
     <string name="chat_download_amp_mark_opened">İndir ve açıldı olarak işaretle</string>

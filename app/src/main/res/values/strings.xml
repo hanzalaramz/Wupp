@@ -1204,6 +1204,8 @@
     <string name="chat_video_2">Video%1$s</string>
     <string name="chat_quoted_message">Quoted message</string>
     <string name="chat_already_opened_on_phone">Already opened on phone</string>
+    <string name="chat_view_once_open_in_official_whatsapp">Open in official WhatsApp</string>
+    <string name="chat_official_whatsapp_not_installed">Official WhatsApp isn\'t installed on this phone.</string>
     <string name="chat_opened_saved_in_gallery_amp_media">Opened · saved in Gallery &amp; Media Vault</string>
     <string name="chat_downloading_view_once_media">Downloading view-once media...</string>
     <string name="chat_download_amp_mark_opened">Download &amp; Mark Opened</string>

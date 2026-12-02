@@ -19,6 +19,8 @@ class MediaDownloadPolicyTest {
 
     @Test
     fun viewOnceDownloadAllowedWhenUnopenedAndBlockedOnceOpened() {
+        // View Once mode (test builds): the original rules.
+        val vo = true
         val base = MessageEntity(
             id = "vo-1",
             chatJid = "123@s.whatsapp.net",
@@ -29,15 +31,35 @@ class MediaDownloadPolicyTest {
             isViewOnce = true,
             viewOnceState = "AVAILABLE"
         )
-        assertFalse(WaRealtimeService.isViewOnceBlockedDownload(base, userInitiated = false))
-        assertFalse(WaRealtimeService.isViewOnceBlockedDownload(base.copy(viewOnceState = "PENDING"), userInitiated = false))
+        assertFalse(WaRealtimeService.isViewOnceBlockedDownload(base, userInitiated = false, viewOnceDownloadAllowed = vo))
+        assertFalse(WaRealtimeService.isViewOnceBlockedDownload(base.copy(viewOnceState = "PENDING"), userInitiated = false, viewOnceDownloadAllowed = vo))
         // Unavailable stub skips silent auto-download loops, but allows explicit user tap download.
         val stub = base.copy(msgType = "VIEW_ONCE_STUB", mimeType = "application/x-view-once-stub")
-        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(stub, userInitiated = false))
-        assertFalse(WaRealtimeService.isViewOnceBlockedDownload(stub, userInitiated = true))
+        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(stub, userInitiated = false, viewOnceDownloadAllowed = vo))
+        assertFalse(WaRealtimeService.isViewOnceBlockedDownload(stub, userInitiated = true, viewOnceDownloadAllowed = vo))
         // Once truly opened, both auto and manual download stay blocked.
-        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(base.copy(viewOnceState = "STRIPPED"), userInitiated = true))
-        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(base.copy(msgType = "VIEW_ONCE_STRIPPED", viewOnceState = "STRIPPED"), userInitiated = true))
+        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(base.copy(viewOnceState = "STRIPPED"), userInitiated = true, viewOnceDownloadAllowed = vo))
+        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(base.copy(msgType = "VIEW_ONCE_STRIPPED", viewOnceState = "STRIPPED"), userInitiated = true, viewOnceDownloadAllowed = vo))
+    }
+
+    @Test
+    fun standardModeNeverDownloadsViewOnceMedia() {
+        // Standard (Web) companion: view-once media is opened in the official app, never here.
+        assertFalse(WaRealtimeService.isViewOnceDownloadAllowed(isAndroidCompanion = false))
+        assertTrue(WaRealtimeService.isViewOnceDownloadAllowed(isAndroidCompanion = true))
+        val unopened = MessageEntity(
+            id = "vo-3",
+            chatJid = "123@g.us",
+            senderJid = "456@s.whatsapp.net",
+            timestamp = 1000L,
+            msgType = "VIDEO",
+            isViewOnce = true,
+            viewOnceState = "AVAILABLE"
+        )
+        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(unopened, userInitiated = true, viewOnceDownloadAllowed = false))
+        assertTrue(WaRealtimeService.isViewOnceBlockedDownload(unopened, userInitiated = false, viewOnceDownloadAllowed = false))
+        // Normal media is unaffected.
+        assertFalse(WaRealtimeService.isViewOnceBlockedDownload(unopened.copy(isViewOnce = false), userInitiated = true, viewOnceDownloadAllowed = false))
     }
 
     @Test

@@ -5799,13 +5799,26 @@ class WaRealtimeService : Service() {
                 msg.msgType == "VIEW_ONCE_STRIPPED" ||
                 msg.mimeType.equals("application/x-view-once-stub", ignoreCase = true)
 
-        internal fun isViewOnceBlockedDownload(msg: MessageEntity, userInitiated: Boolean = false): Boolean =
+        /**
+         * View-once media is only downloaded in View Once mode (native Android companion, test
+         * builds only). A standard companion is not meant to open it: the bubble asks the user to
+         * open it in the official app on the phone instead.
+         */
+        internal fun isViewOnceDownloadAllowed(isAndroidCompanion: Boolean): Boolean = isAndroidCompanion
+
+        internal fun isViewOnceBlockedDownload(
+            msg: MessageEntity,
+            userInitiated: Boolean = false,
+            viewOnceDownloadAllowed: Boolean = isViewOnceDownloadAllowed(_bridgeStatus.value.isAndroidCompanion)
+        ): Boolean =
+            (msg.isViewOnce && !viewOnceDownloadAllowed) ||
             (msg.isViewOnce && msg.viewOnceState == "STRIPPED") ||
                 (msg.msgType == "VIEW_ONCE_STRIPPED" && msg.viewOnceState == "STRIPPED") ||
                 (!userInitiated && isViewOnceStubWithoutKeys(msg))
 
         fun downloadViewOnceAndMarkOpened(context: Context, msg: MessageEntity) {
             if (msg.id.isBlank() || !msg.isViewOnce) return
+            if (!isViewOnceDownloadAllowed(_bridgeStatus.value.isAndroidCompanion)) return
             markOpenedAfterDownloadIds.add(msg.id)
             requestMediaDownload(context, msg, userInitiated = true)
         }

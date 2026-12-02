@@ -1149,6 +1149,8 @@
     <string name="chat_video_2">Vídeo%1$s</string>
     <string name="chat_quoted_message">Mensaje citado</string>
     <string name="chat_already_opened_on_phone">Ya se abrió en el teléfono</string>
+    <string name="chat_view_once_open_in_official_whatsapp">Ábrelo en WhatsApp oficial</string>
+    <string name="chat_official_whatsapp_not_installed">WhatsApp oficial no está instalado en este teléfono.</string>
     <string name="chat_opened_saved_in_gallery_amp_media">Abierto · guardado en la galería y en la bóveda</string>
     <string name="chat_downloading_view_once_media">Descargando archivo de Ver una vez…</string>
     <string name="chat_download_amp_mark_opened">Descargar y marcar como abierto</string>

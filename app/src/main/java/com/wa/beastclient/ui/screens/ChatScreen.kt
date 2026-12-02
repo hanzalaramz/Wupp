@@ -6414,9 +6414,21 @@ private fun MessageBubbleRow(
     }
     val isViewOnceOpened = msg.viewOnceState == "STRIPPED" ||
         (msg.msgType == "VIEW_ONCE_STRIPPED" && msg.viewOnceState != "AVAILABLE")
+    // Standard mode never downloads view-once media; it's opened in the official app instead.
+    val viewOnceBridgeStatus by WaRealtimeService.bridgeStatus.collectAsState()
+    val viewOnceDownloadAllowed = WaRealtimeService.isViewOnceDownloadAllowed(viewOnceBridgeStatus.isAndroidCompanion)
     val handleViewOnceTap: () -> Unit = {
         when {
             !isViewOnceOpened && hasVaultFile -> onOpenMedia()
+            !isViewOnceOpened && !viewOnceDownloadAllowed -> {
+                if (!com.wa.beastclient.core.calling.OfficialWhatsAppHelper.openChat(context, msg.chatJid)) {
+                    Toast.makeText(
+                        context,
+                        appString(R.string.chat_official_whatsapp_not_installed),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            }
             !isViewOnceOpened && isDownloadingMedia -> Toast.makeText(
                 context,
                 appString(R.string.chat_downloading_view_once_media),
@@ -6917,73 +6929,40 @@ private fun MessageBubbleRow(
                 }
 
                 when {
-                    // Already opened / stripped View-Once
+                    // Already opened / stripped View-Once: one slim line, like WhatsApp.
                     isViewOnceOpened -> {
-                        val voSubType = when (msg.msgType.uppercase()) {
+                        ViewOnceSlimRow(
+                            text = appString(R.string.chat_opened, ""),
+                            iconTint = colors.textSecondary,
+                            textColor = colors.textSecondary,
+                            italic = true,
+                            contentDescription = appString(R.string.chat_view_once_opened),
+                            timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
+                            msg = msg,
+                            onClick = { if (isSelectionMode) onToggleSelect() else handleViewOnceTap() },
+                            onLongClick = onLongPress
+                        )
+                    }
+
+                    // Not opened, standard mode: can't be opened here. Points to the official app.
+                    msg.isViewOnce && !viewOnceDownloadAllowed && !hasVaultFile -> {
+                        val voKind = when (msg.msgType.uppercase()) {
                             "VIDEO" -> appString(R.string.chat_video)
                             "PTT", "AUDIO" -> appString(R.string.chat_voice_message)
-                            "IMAGE" -> appString(R.string.chat_photo_2)
+                            "IMAGE" -> appString(R.string.chat_photo)
                             else -> ""
                         }
-                        val openedSubLabel = when {
-                            hasVaultFile && (msg.msgType == "IMAGE" || msg.msgType == "VIDEO") -> appString(R.string.chat_opened_saved_in_gallery)
-                            hasVaultFile -> appString(R.string.chat_opened_saved)
-                            else -> appString(R.string.chat_opened_on_phone)
-                        }
-                        Row(
-                            modifier = Modifier
-                                .widthIn(min = 175.dp)
-                                .clip(RoundedCornerShape(WuppRadius.Medium))
-                                .combinedClickable(
-                                    onClick = {
-                                        if (isSelectionMode) onToggleSelect() else handleViewOnceTap()
-                                    },
-                                    onLongClick = onLongPress
-                                )
-                                .padding(horizontal = 2.dp, vertical = 3.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
-                                modifier = Modifier
-                                    .size(34.dp)
-                                    .clip(CircleShape)
-                                    .background(colors.textSecondary.copy(alpha = 0.14f))
-                                    .border(0.65.dp, colors.textSecondary.copy(alpha = 0.22f), CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    painter = painterResource(R.drawable.ic_view_once),
-                                    contentDescription = appString(R.string.chat_view_once_opened),
-                                    tint = colors.textSecondary,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                            }
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                Text(
-                                    text = appString(R.string.chat_opened, voSubType),
-                                    color = colors.textSecondary,
-                                    fontSize = WuppTextSize.Body,
-                                    fontWeight = FontWeight.SemiBold
-                                )
-                                Text(
-                                    text = openedSubLabel,
-                                    color = colors.textSecondary.copy(alpha = 0.78f),
-                                    fontSize = WuppTextSize.Label
-                                )
-                            }
-                        }
-                        Spacer(modifier = Modifier.height(3.dp))
-                        Row(modifier = Modifier.align(Alignment.End)) {
-                            MessageMetaCluster(
-                                timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
-                                isEdited = false,
-                                isEphemeral = msg.isEphemeral,
-                                isFromMe = msg.isFromMe,
-                                deliveryStatus = msg.deliveryStatus,
-                                isPinned = msg.isPinned
-                            )
-                        }
+                        ViewOnceSlimRow(
+                            text = appString(R.string.chat_view_once_open_in_official_whatsapp),
+                            iconTint = if (effectiveOutgoing) colors.textPrimary else colors.brightGreen,
+                            textColor = colors.textPrimary,
+                            italic = false,
+                            contentDescription = appString(R.string.chat_view_once, voKind),
+                            timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
+                            msg = msg,
+                            onClick = { if (isSelectionMode) onToggleSelect() else handleViewOnceTap() },
+                            onLongClick = onLongPress
+                        )
                     }
 
                     // Active View-Once (Photo, Video, Voice message)
@@ -8560,6 +8539,60 @@ private fun resolveQuotedBannerSender(
  * Speaker button on a sticker that has a sound (#403). The sound is fetched only when tapped,
  * then plays once. Tapping again while it plays stops it.
  */
+/**
+ * A view-once message as one slim line, like WhatsApp: the "1" ring, a short label, and the time
+ * on the same line. Used for "Opened" and for "Open in official WhatsApp".
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ViewOnceSlimRow(
+    text: String,
+    iconTint: Color,
+    textColor: Color,
+    italic: Boolean,
+    contentDescription: String,
+    timeText: String,
+    msg: MessageEntity,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(WuppRadius.Medium))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_view_once),
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = text,
+            color = textColor,
+            fontSize = WuppTextSize.Body,
+            fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Box(modifier = Modifier.align(Alignment.Bottom)) {
+            MessageMetaCluster(
+                timeText = timeText,
+                isEdited = false,
+                isEphemeral = msg.isEphemeral,
+                isFromMe = msg.isFromMe,
+                deliveryStatus = msg.deliveryStatus,
+                isPinned = msg.isPinned
+            )
+        }
+    }
+}
+
 @Composable
 private fun StickerSoundButton(msg: MessageEntity, modifier: Modifier = Modifier) {
     val context = LocalContext.current

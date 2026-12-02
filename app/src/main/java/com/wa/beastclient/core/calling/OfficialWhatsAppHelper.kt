@@ -19,6 +19,39 @@ internal object OfficialWhatsAppHelper {
     }
 
     /**
+     * Opens [chatJid] in the installed official WhatsApp: straight to the chat for a one-to-one
+     * chat with a phone number, otherwise just the app (groups and @lid chats can't be linked to).
+     * Returns false when no official WhatsApp is installed or it couldn't be opened.
+     */
+    fun openChat(context: Context, chatJid: String): Boolean {
+        val pkg = findInstalledPackage(context) ?: return false
+        val newTask = { intent: Intent -> if (context !is Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); intent }
+        val digits = chatLinkDigits(chatJid)
+        if (digits != null) {
+            val opened = runCatching {
+                context.startActivity(
+                    newTask(Intent(Intent.ACTION_VIEW, Uri.parse("https://wa.me/$digits")).setPackage(pkg))
+                )
+                true
+            }.getOrDefault(false)
+            if (opened) return true
+        }
+        val launch = context.packageManager.getLaunchIntentForPackage(pkg) ?: return false
+        return runCatching {
+            context.startActivity(newTask(launch))
+            true
+        }.getOrDefault(false)
+    }
+
+    /** Phone digits for a one-to-one chat JID, or null for groups, channels and @lid chats. */
+    internal fun chatLinkDigits(chatJid: String): String? {
+        val jid = chatJid.trim()
+        if (!jid.endsWith("@s.whatsapp.net")) return null
+        val digits = jid.substringBefore("@").substringBefore(":").filter { it.isDigit() }
+        return digits.takeIf { it.length in 6..15 }
+    }
+
+    /**
      * Opens Android's Notification settings directly for the installed official WhatsApp package,
      * falling back to App Details if a device OEM restricts notification deep links.
      */
