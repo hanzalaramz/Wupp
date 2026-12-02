@@ -190,6 +190,62 @@ internal enum class RealtimeEventRoute {
     REALTIME
 }
 
+/**
+ * Holds events that must wait for a staged View Once link to finish, without blocking the
+ * consumer that owns them.
+ *
+ * The old consumers suspended on the migration gate inline. `CONNECTION_STATE: CONNECTED` is the
+ * event that opens that gate, and it shares the realtime channel with ordinary events, so any
+ * ordinary event queued just before it deadlocked the link on "Finishing link...". This buffer
+ * lets bypass events through immediately, keeps held events in arrival order, and releases them
+ * (or drops them if the link was cancelled) once their gate settles.
+ *
+ * Not thread-safe: each consumer coroutine owns its own instance.
+ */
+internal class GatedEventBuffer<T> {
+    private val held = ArrayDeque<T>()
+
+    /** The gate the held events are waiting on, or null when nothing is held. */
+    var heldGate: CompletableDeferred<Boolean>? = null
+        private set
+
+    val heldCount: Int get() = held.size
+
+    /** Returns the events that can be dispatched now, in order. */
+    suspend fun accept(
+        event: T,
+        isBypass: Boolean,
+        currentGate: CompletableDeferred<Boolean>?
+    ): List<T> {
+        val ready = releaseIfSettled().toMutableList()
+        when {
+            isBypass -> ready.add(event)
+            currentGate != null && !currentGate.isCompleted -> {
+                held.addLast(event)
+                heldGate = currentGate
+            }
+            // An older batch is still waiting: queue behind it so order is kept.
+            held.isNotEmpty() -> held.addLast(event)
+            else -> ready.add(event)
+        }
+        return ready
+    }
+
+    /**
+     * Once the held gate has settled, returns the held events if the link finished
+     * (`true`) or drops them if it was cancelled (`false`). Returns nothing while pending.
+     */
+    suspend fun releaseIfSettled(): List<T> {
+        val gate = heldGate ?: return emptyList()
+        if (!gate.isCompleted) return emptyList()
+        val allowed = runCatching { gate.await() }.getOrDefault(false)
+        val out = if (allowed) held.toList() else emptyList()
+        held.clear()
+        heldGate = null
+        return out
+    }
+}
+
 /** Routes heavy background sync & alias maintenance off the live message channel. */
 internal fun resolveEventChannelRoute(eventType: String): RealtimeEventRoute = when (eventType) {
     "CALL_INCOMING",
@@ -571,6 +627,10 @@ class WaRealtimeService : Service() {
     override fun onCreate() {
         super.onCreate()
         instance = this
+        // Go foreground before any slow setup below. A startForegroundService() call only gives
+        // the service a few seconds to do this, and the database/migration work after an app
+        // update can eat that window and crash the app.
+        promoteForeground(appString(R.string.wa_realtime_real_time_sync_starting))
         AccountManager.init(applicationContext)
         cleanupOrphanedMigrationArtifactsOnStartup(applicationContext)
         dao = WaUiDatabase.getInstance(applicationContext).waDao()
@@ -584,7 +644,6 @@ class WaRealtimeService : Service() {
 
         launchStartupMaintenance()
 
-        promoteForeground(appString(R.string.wa_realtime_real_time_sync_starting))
         startEventConsumer()
         registerNetworkWatcher()
         initializeGoBridge()
@@ -946,6 +1005,10 @@ class WaRealtimeService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        // Every startForegroundService() needs a matching startForeground(). If the service is
+        // already foreground Android accepts the earlier call; if it isn't (sticky restart, or a
+        // failed earlier attempt), this is where it gets promoted.
+        promoteForeground(lastForegroundStatusLine ?: appString(R.string.wa_realtime_real_time_sync_starting))
         when (intent?.action) {
             ACTION_RECONNECT -> serviceScope.launch(Dispatchers.IO) {
                 StealthMatrixManager.init(applicationContext)
@@ -1023,12 +1086,58 @@ class WaRealtimeService : Service() {
         mediaChannel.close()
         syncChannel.close()
         serviceScope.cancel()
+        isForegroundActive = false
         if (instance === this) instance = null
         super.onDestroy()
     }
 
+    /** True once startForeground() has succeeded for this service instance. */
+    @Volatile
+    private var isForegroundActive = false
+
+    /** Text currently shown in the ongoing sync notification, reused when re-promoting. */
+    @Volatile
+    private var lastForegroundStatusLine: String? = null
+
+    private val foregroundLock = Any()
+
+    /**
+     * Shows [statusLine] in the ongoing sync notification and makes sure the service is in the
+     * foreground.
+     *
+     * startForeground() is only called while the service isn't foreground yet. Later status
+     * changes (connected, reconnecting, ...) just update the notification text: calling
+     * startForeground() again from the background can throw on Android 12+, and the old code then
+     * stopped the whole service, which crashed the app when a start request was still waiting.
+     */
     private fun promoteForeground(statusLine: String) {
-        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        synchronized(foregroundLock) {
+            lastForegroundStatusLine = statusLine
+            val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            val notif = buildForegroundNotification(mgr, statusLine)
+            if (isForegroundActive) {
+                runCatching { mgr.notify(NOTIF_ID, notif) }
+                return
+            }
+            runCatching {
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                    startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
+                } else {
+                    startForeground(NOTIF_ID, notif)
+                }
+            }.onSuccess {
+                isForegroundActive = true
+            }.onFailure { err ->
+                // Only reached when the service never made it to the foreground, e.g. a sticky
+                // restart from the background on Android 12+. Retry later through the watchdog.
+                Log.w(TAG, "Unable to elevate foreground service in current process state: ${err.message}")
+                SyncWatchdogJobService.scheduleOneShotRetry(applicationContext, delayMs = 15_000L)
+                stopSelf()
+            }
+        }
+    }
+
+    private fun buildForegroundNotification(mgr: NotificationManager, statusLine: String): Notification {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
             val ch = NotificationChannel(
                 CHANNEL_ID,
@@ -1050,7 +1159,7 @@ class WaRealtimeService : Service() {
             launchIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
-        val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+        return NotificationCompat.Builder(this, CHANNEL_ID)
             .setContentTitle("Wupp")
             .setContentText(statusLine)
             .setSmallIcon(R.drawable.ic_stat_wupp)
@@ -1059,20 +1168,6 @@ class WaRealtimeService : Service() {
             .setOngoing(true)
             .setSilent(true)
             .build()
-
-        runCatching {
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
-            } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_REMOTE_MESSAGING)
-            } else {
-                startForeground(NOTIF_ID, notif)
-            }
-        }.onFailure { err ->
-            Log.w(TAG, "Unable to elevate foreground service in current process state: ${err.message}")
-            SyncWatchdogJobService.scheduleOneShotRetry(applicationContext, delayMs = 15_000L)
-            stopSelf()
-        }
     }
 
     private fun hasValidatedInternet(): Boolean {
@@ -1331,52 +1426,53 @@ class WaRealtimeService : Service() {
         }.getOrDefault(false)
     }
 
-    private suspend fun awaitPendingMigrationIfNeeded(eventType: String): Boolean {
-        if (eventType in MIGRATION_BYPASS_EVENTS) return true
-        val gate = pendingMigrationGate ?: return true
-        return runCatching { gate.await() }.getOrDefault(false)
+    private fun startEventConsumer() {
+        consumeGatedEvents(callChannel)
+        consumeGatedEvents(realtimeChannel)
+        consumeGatedEvents(mediaChannel)
+        consumeGatedEvents(syncChannel)
     }
 
-    private fun startEventConsumer() {
+    /**
+     * Dispatches one channel in order. While a View Once link is staged, ordinary events are held
+     * (not awaited inline) so `CONNECTION_STATE` can still reach [finalizePendingViewOnceMigration]
+     * and open the gate. When the gate settles, a release marker wakes this consumer so held
+     * events are flushed even if no new event arrives on this channel.
+     */
+    private fun consumeGatedEvents(channel: Channel<Pair<String, String>>) {
         serviceScope.launch {
-            for ((eventType, payloadJson) in callChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
+            val buffer = GatedEventBuffer<Pair<String, String>>()
+            for (event in channel) {
+                val ready = if (event.first == MIGRATION_GATE_RELEASED_EVENT) {
+                    buffer.releaseIfSettled()
+                } else {
+                    val previousGate = buffer.heldGate
+                    val out = buffer.accept(
+                        event = event,
+                        isBypass = event.first in MIGRATION_BYPASS_EVENTS,
+                        currentGate = pendingMigrationGate
+                    )
+                    val heldGate = buffer.heldGate
+                    if (heldGate != null && heldGate !== previousGate) {
+                        serviceScope.launch {
+                            runCatching { heldGate.await() }
+                            channel.trySend(MIGRATION_GATE_RELEASED_EVENT to "{}")
+                        }
+                    }
+                    out
                 }
+                ready.forEach { dispatchEventSafely(it.first, it.second) }
+                // Dispatching CONNECTED may itself have settled the gate (finalize runs inline).
+                buffer.releaseIfSettled().forEach { dispatchEventSafely(it.first, it.second) }
             }
         }
-        serviceScope.launch {
-            for ((eventType, payloadJson) in realtimeChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
-                }
-            }
-        }
-        serviceScope.launch {
-            for ((eventType, payloadJson) in mediaChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
-                }
-            }
-        }
-        serviceScope.launch {
-            for ((eventType, payloadJson) in syncChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
-                }
-            }
+    }
+
+    private suspend fun dispatchEventSafely(eventType: String, payloadJson: String) {
+        runCatching {
+            dispatchEvent(eventType, JSONObject(payloadJson))
+        }.onFailure { err ->
+            Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
         }
     }
 
@@ -3831,6 +3927,8 @@ class WaRealtimeService : Service() {
         private const val VIEW_ONCE_MIGRATION_PREFS = "wupp_view_once_migration_prefs"
         private const val KEY_PENDING_STAGING_DIR = "pending_staging_dir"
         private const val BACKEND_LOGOUT_DIR_PREFIX = "pending_backend_logout_"
+        /** Internal wake-up marker sent into a consumer's own channel; never reaches dispatch. */
+        private const val MIGRATION_GATE_RELEASED_EVENT = "__MIGRATION_GATE_RELEASED__"
         private val MIGRATION_BYPASS_EVENTS = setOf(
             "ENGINE_READY",
             "QR",
@@ -4386,7 +4484,9 @@ class WaRealtimeService : Service() {
 
         fun readAndroidCompanionVersion(context: Context): String {
             return runCatching {
-                val cfgFile = File(AccountManager.dataDir(context), "android_companion_mode.json")
+                // Read from the folder the bridge is actually using: during a staged View Once
+                // link that is the staging slot, not the still-active source account.
+                val cfgFile = File(activeBridgeDataDir(context), "android_companion_mode.json")
                 if (!cfgFile.exists() || cfgFile.length() == 0L) {
                     return DEFAULT_ANDROID_COMPANION_VERSION.joinToString(".")
                 }
@@ -4406,7 +4506,10 @@ class WaRealtimeService : Service() {
                 }
                 val nums = parseAndroidVersionParts(rawVersion)
                     ?: throw IllegalArgumentException(appString(R.string.wa_realtime_use_4_numbers_like_2_26))
-                val dataRoot = AccountManager.dataDir(context)
+                // Write to the folder the bridge is actually using. During a staged View Once
+                // link the active account is still the Standard Web source, so writing there
+                // would be ignored by the staged login and would flip the source to View Once.
+                val dataRoot = activeBridgeDataDir(context)
                 dataRoot.mkdirs()
                 val cfgFile = File(dataRoot, "android_companion_mode.json")
                 val (liveMcc, liveMnc) = readSimMccMnc(context)
@@ -5373,12 +5476,21 @@ class WaRealtimeService : Service() {
                     val intent = Intent(appCtx, WaRealtimeService::class.java).apply {
                         action = ACTION_RECONNECT
                     }
-                    ContextCompat.startForegroundService(appCtx, intent)
+                    if (svc?.isForegroundActive == true) {
+                        // Already foreground: a plain start is enough and sets no new deadline.
+                        appCtx.startService(intent)
+                    } else {
+                        ContextCompat.startForegroundService(appCtx, intent)
+                    }
                 }
             }
         }
 
         fun ensureStarted(context: Context) {
+            // Already running in the foreground: nothing to start. Another
+            // startForegroundService() here would only open a new "must call startForeground()"
+            // window, which is what kept crashing the app on reopen.
+            if (instance?.isForegroundActive == true) return
             runCatching {
                 val intent = Intent(context, WaRealtimeService::class.java)
                 ContextCompat.startForegroundService(context, intent)
