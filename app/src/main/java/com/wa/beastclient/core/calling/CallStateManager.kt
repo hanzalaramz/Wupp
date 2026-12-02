@@ -81,15 +81,10 @@ object CallStateManager {
         val ctx = context.applicationContext
         appContext = ctx
         StealthMatrixManager.init(ctx)
-        CallNoiseSuppressionManager.scheduleBackgroundDownloadIfEligible(ctx)
         audioController = CallAudioController(
             context = ctx,
             onRoutesChanged = { available, active ->
-                val prevRoute = _uiState.value.audioRoute
                 _uiState.update { it.copy(availableRoutes = available, audioRoute = active) }
-                if (prevRoute != active) {
-                    audioPipeline?.onAudioRouteChanged()
-                }
             },
             onVoicePlaybackStarted = {
                 // Local AudioTrack.play() starts immediately for audio pipeline priming while dialing;
@@ -1047,14 +1042,7 @@ object CallStateManager {
         if (callId.isBlank()) return
 
         if (audioPipeline == null && hasMicPermission()) {
-            val cfg = StealthMatrixManager.config.value
-            val plan = CallNoiseSuppressionManager.resolveEngineForCall(ctx, cfg.callNoiseSuppressionMode)
-            audioPipeline = NativeVoipAudioPipeline(
-                callId = callId,
-                enhancedAudioEnabled = cfg.enhancedCallAudio,
-                noiseSuppressionEngine = plan.engineCode,
-                deepFilterModelPath = plan.modelPath
-            ).apply {
+            audioPipeline = NativeVoipAudioPipeline(callId).apply {
                 setMuted(_uiState.value.isMuted)
                 start()
             }

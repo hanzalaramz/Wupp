@@ -458,34 +458,8 @@ object Whatsbridge {
     fun requestPeerKeyframe(callId: String) = nativeRequestPeerKeyframe(callId)
 
     @JvmStatic
-    fun pushVoipAudioCapture(
-        callId: String,
-        samples: ShortArray,
-        overlay: ShortArray? = null,
-        useWebRtcApm: Boolean = false,
-        isMuted: Boolean = false
-    ): Int = nativePushVoipAudioCapture(callId, samples, overlay, useWebRtcApm, isMuted)
-
-    @JvmStatic
-    fun feedVoipAudioRenderRef(
-        callId: String,
-        samples: ShortArray,
-        count: Int,
-        streamDelayMs: Int
-    ) = nativeFeedVoipAudioRenderRef(callId, samples, count, streamDelayMs)
-
-    @JvmStatic
-    fun resetVoipAudioProcessor(callId: String) = nativeResetVoipAudioProcessor(callId)
-
-    @JvmStatic
-    fun configureVoipAudioProcessor(
-        callId: String,
-        nsEngineCode: Int,
-        deepFilterModelPath: String?
-    ): Int = nativeConfigureVoipAudioProcessor(callId, nsEngineCode, deepFilterModelPath)
-
-    @JvmStatic
-    fun isDeepFilterSupported(): Boolean = nativeIsDeepFilterSupported()
+    fun pushVoipAudioCapture(callId: String, samples: ShortArray): Int =
+        nativePushVoipAudioCapture(callId, samples)
 
     @JvmStatic
     fun pullVoipAudioPlayout(callId: String, outSamples: ShortArray): Int =
@@ -674,26 +648,7 @@ object Whatsbridge {
     private external fun nativeSetCallVideoEnabled(callId: String, enabled: Boolean)
     private external fun nativeSetCallVideoOrientation(callId: String, orientation: Int)
     private external fun nativeRequestPeerKeyframe(callId: String)
-    private external fun nativePushVoipAudioCapture(
-        callId: String,
-        samples: ShortArray,
-        overlay: ShortArray?,
-        useWebRtcApm: Boolean,
-        isMuted: Boolean
-    ): Int
-    private external fun nativeFeedVoipAudioRenderRef(
-        callId: String,
-        samples: ShortArray,
-        count: Int,
-        streamDelayMs: Int
-    )
-    private external fun nativeResetVoipAudioProcessor(callId: String)
-    private external fun nativeConfigureVoipAudioProcessor(
-        callId: String,
-        nsEngineCode: Int,
-        deepFilterModelPath: String?
-    ): Int
-    private external fun nativeIsDeepFilterSupported(): Boolean
+    private external fun nativePushVoipAudioCapture(callId: String, samples: ShortArray): Int
     private external fun nativePullVoipAudioPlayout(callId: String, outSamples: ShortArray): Int
     private external fun nativePushVoipVideoAu(
         callId: String,

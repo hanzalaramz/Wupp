@@ -616,75 +616,6 @@ class CallingEnginePolicyTest {
     }
 
     @Test
-    fun soundboardInjectorPullRemoteUplinkEffectExtractsOverlayAndCompletesCleanly() {
-        val injector = CallSoundboardInjector()
-        val overlay = ShortArray(4) { 99 }
-        assertFalse(injector.pullRemoteUplinkEffect(overlay, overlay.size))
-
-        var completedId: String? = null
-        val clip = shortArrayOf(1200, -1200, 600)
-        injector.playClip("rimshot", clip) { completedId = it }
-
-        assertTrue(injector.pullRemoteUplinkEffect(overlay, overlay.size))
-        assertEquals(listOf<Short>(1200, -1200, 600, 0), overlay.toList())
-        assertEquals(null, completedId)
-        assertFalse(injector.pullRemoteUplinkEffect(overlay, overlay.size))
-
-        val playout = ShortArray(4) { 0 }
-        injector.mixIntoLocalPlayout(playout, playout.size)
-        assertEquals("rimshot", completedId)
-        assertFalse(injector.hasPendingLocalMonitor())
-    }
-
-    @Test
-    fun deviceEligibilityForDeepFilterRequires64BitAndSufficientRamAndCores() {
-        val gb = 1024L * 1024L * 1024L
-        assertTrue(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 8, totalRamBytes = 6 * gb, isLowRam = false))
-        assertTrue(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 6, totalRamBytes = 4 * gb, isLowRam = false))
-        assertFalse(isDeviceEligibleForDeepFilterSpecs(false, cpuCores = 8, totalRamBytes = 8 * gb, isLowRam = false))
-        assertFalse(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 4, totalRamBytes = 6 * gb, isLowRam = false))
-        assertFalse(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 8, totalRamBytes = 3 * gb, isLowRam = false))
-        assertFalse(isDeviceEligibleForDeepFilterSpecs(true, cpuCores = 8, totalRamBytes = 6 * gb, isLowRam = true))
-    }
-
-    @Test
-    fun resolveNoiseSuppressionPlanSelectsBestEngineAndFallsBackCleanly() {
-        val model = "/data/user/0/app/files/audio_models/DeepFilterNet3_onnx.tar.gz"
-
-        // AUTO picks DeepFilterNet3 on eligible devices once downloaded, otherwise RNNoise
-        assertEquals(
-            ResolvedNoiseSuppression(NS_ENGINE_DEEPFILTER, model),
-            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.AUTO, deviceEligible = true, nativeSupported = true, modelFilePath = model)
-        )
-        assertEquals(
-            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
-            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.AUTO, deviceEligible = true, nativeSupported = true, modelFilePath = null)
-        )
-        assertEquals(
-            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
-            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.AUTO, deviceEligible = false, nativeSupported = true, modelFilePath = model)
-        )
-
-        // Explicit modes
-        assertEquals(
-            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
-            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.RNNOISE, deviceEligible = true, nativeSupported = true, modelFilePath = model)
-        )
-        assertEquals(
-            ResolvedNoiseSuppression(NS_ENGINE_WEBRTC_STANDARD, null),
-            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.WEBRTC_STANDARD, deviceEligible = true, nativeSupported = true, modelFilePath = model)
-        )
-        assertEquals(
-            ResolvedNoiseSuppression(NS_ENGINE_DEEPFILTER, model),
-            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.DEEPFILTER, deviceEligible = false, nativeSupported = true, modelFilePath = model)
-        )
-        assertEquals(
-            ResolvedNoiseSuppression(NS_ENGINE_RNNOISE, null),
-            resolveNoiseSuppressionPlan(CallNoiseSuppressionMode.DEEPFILTER, deviceEligible = true, nativeSupported = false, modelFilePath = model)
-        )
-    }
-
-    @Test
     fun adaptiveVideoBitrateControllerStepsDownOnCongestionAndRecoversSmoothly() {
         val abr = AdaptiveVideoBitrateController(maxBitrateBps = 1_000_000, minBitrateBps = 200_000)
 
@@ -715,17 +646,6 @@ class CallingEnginePolicyTest {
         t += 2_500L
         val recovered = abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 700, videoDropsSinceLast = 0)
         assertEquals(280_000, recovered)
-    }
-
-    @Test
-    fun computeVoipBufferBytesBalancesLowLatencyAndHalMinimum() {
-        val frameBytes = 960 * 2 // 60 ms @ 16 kHz mono PCM16 = 1920 bytes
-        // Small HAL minimum -> tight 80 ms target (2560 bytes) instead of 120 ms (3840)
-        assertEquals(2560, computeVoipBufferBytes(minBufBytes = 1280, frameBytes = frameBytes))
-        // Larger HAL minimum -> always honor device minimum to prevent underruns
-        assertEquals(4096, computeVoipBufferBytes(minBufBytes = 4096, frameBytes = frameBytes))
-        // Negative/error minBufBytes -> safely falls back to 80 ms target
-        assertEquals(2560, computeVoipBufferBytes(minBufBytes = -2, frameBytes = frameBytes))
     }
 
     @Test
