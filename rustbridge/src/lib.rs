@@ -1,4 +1,5 @@
 mod android_http;
+mod audio_dsp;
 mod client;
 mod contacts_groups;
 mod events;

@@ -1309,6 +1309,9 @@
     <string name="home_quietly_silence_unsaved_numbers_without_declining">Silencia los números no guardados sin rechazar la llamada; los contactos guardados suenan con normalidad</string>
     <string name="home_silences_wupp_s_incoming_ringtone_and">Silencia el tono y la ventana de llamada de Wupp cuando la app oficial de WhatsApp está instalada en este teléfono.</string>
     <string name="home_let_official_whatsapp_ring_instead">Que suene la app oficial de WhatsApp</string>
+    <string name="home_enhanced_call_audio">Cancelación de eco mejorada</string>
+    <string name="home_enhanced_call_audio_subtitle">Cancelación de eco por software, reducción de ruido y nivel de voz automático</string>
+    <string name="home_enhanced_call_audio_info">Usa el procesamiento de audio WebRTC en tu teléfono para eliminar el eco del altavoz, reducir el ruido de fondo y equilibrar el volumen de tu voz. Desactívalo para volver al cancelador de eco integrado del teléfono.</string>
     <string name="home_in_app_calling_setup_amp_mode">Configuración y modo de llamadas en la app</string>
     <string name="home_active_backend">Sistema activo: %1$s</string>
     <string name="home_paused_while_offline_mode_is_enabled">En pausa mientras el modo sin conexión está activo</string>

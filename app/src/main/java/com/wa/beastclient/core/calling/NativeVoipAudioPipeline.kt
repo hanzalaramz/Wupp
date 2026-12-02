@@ -164,12 +164,14 @@ internal class CallRecordingWriter(
  * Rust whatsapp-rust VoIP (which internally encodes/decodes pure-Rust MLow frames).
  */
 class NativeVoipAudioPipeline(
-    private val callId: String
+    private val callId: String,
+    private val enhancedAudioEnabled: Boolean = true
 ) {
     companion object {
         private const val TAG = "NativeVoipAudio"
         private const val SAMPLE_RATE = 16_000
         private const val FRAME_SAMPLES = 960 // 60 ms @ 16 kHz mono
+        private const val MONITOR_SAMPLES = 320 // 20 ms @ 16 kHz mono (2 x 10 ms WebRTC subframes)
     }
 
     private val running = AtomicBoolean(false)
@@ -179,9 +181,21 @@ class NativeVoipAudioPipeline(
     private var playoutThread: Thread? = null
     @Volatile
     private var recordingWriter: CallRecordingWriter? = null
+    @Volatile
+    private var captureBufMs: Int = 60
+    @Volatile
+    private var playoutBufMs: Int = 60
+
+    private fun estimatedStreamDelayMs(): Int = (captureBufMs + playoutBufMs).coerceIn(40, 250)
 
     fun setMuted(isMuted: Boolean) {
         muted.set(isMuted)
+    }
+
+    fun onAudioRouteChanged() {
+        if (running.get() && enhancedAudioEnabled) {
+            Whatsbridge.resetVoipAudioProcessor(callId)
+        }
     }
 
     fun playAudioEmoji(clipId: String, samples: ShortArray, onFinished: (String) -> Unit) {
@@ -298,6 +312,7 @@ class NativeVoipAudioPipeline(
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(FRAME_SAMPLES * 2)
         val recBufBytes = minBufBytes.coerceAtLeast(FRAME_SAMPLES * 2 * 2)
+        captureBufMs = ((recBufBytes / 2) * 1000) / SAMPLE_RATE
 
         var recorder: AudioRecord? = null
         var aec: AcousticEchoCanceler? = null
@@ -309,20 +324,26 @@ class NativeVoipAudioPipeline(
                 return
             }
 
-            val sessionId = recorder.audioSessionId
-            if (AcousticEchoCanceler.isAvailable()) {
-                aec = runCatching {
-                    AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
-                }.getOrNull()
-            }
-            if (NoiseSuppressor.isAvailable()) {
-                ns = runCatching {
-                    NoiseSuppressor.create(sessionId)?.apply { enabled = true }
-                }.getOrNull()
+            // Avoid double-processing: only attach Android's hardware AEC/NS when
+            // software WebRTC APM (AEC3 + NS + AGC2) is disabled by the user.
+            if (!enhancedAudioEnabled) {
+                val sessionId = recorder.audioSessionId
+                if (AcousticEchoCanceler.isAvailable()) {
+                    aec = runCatching {
+                        AcousticEchoCanceler.create(sessionId)?.apply { enabled = true }
+                    }.getOrNull()
+                }
+                if (NoiseSuppressor.isAvailable()) {
+                    ns = runCatching {
+                        NoiseSuppressor.create(sessionId)?.apply { enabled = true }
+                    }.getOrNull()
+                }
             }
 
             recorder.startRecording()
             val frame = ShortArray(FRAME_SAMPLES)
+            val emojiFrame = ShortArray(FRAME_SAMPLES)
+            val recordingScratch = ShortArray(FRAME_SAMPLES)
             while (running.get()) {
                 var offset = 0
                 while (offset < FRAME_SAMPLES && running.get()) {
@@ -339,12 +360,30 @@ class NativeVoipAudioPipeline(
                 }
                 if (!running.get()) break
                 if (offset == FRAME_SAMPLES) {
-                    if (muted.get()) {
+                    val isMuted = muted.get()
+                    if (isMuted) {
                         frame.fill(0)
                     }
-                    soundboard.mixIntoRemoteUplink(frame, offset)
-                    recordingWriter?.appendLocalFrame(frame, offset)
-                    val res = Whatsbridge.pushVoipAudioCapture(callId, frame)
+                    val hasEmoji = soundboard.pullRemoteUplinkEffect(emojiFrame, offset)
+                    val writer = recordingWriter
+                    if (writer != null) {
+                        if (hasEmoji) {
+                            for (i in 0 until offset) {
+                                recordingScratch[i] =
+                                    mixSoundboardSample(frame[i], emojiFrame[i], 0.78f, 0.88f)
+                            }
+                            writer.appendLocalFrame(recordingScratch, offset)
+                        } else {
+                            writer.appendLocalFrame(frame, offset)
+                        }
+                    }
+                    val res = Whatsbridge.pushVoipAudioCapture(
+                        callId = callId,
+                        samples = frame,
+                        overlay = if (hasEmoji) emojiFrame else null,
+                        useWebRtcApm = enhancedAudioEnabled,
+                        isMuted = isMuted
+                    )
                     if (res < 0) break
                 }
             }
@@ -366,6 +405,7 @@ class NativeVoipAudioPipeline(
             AudioFormat.ENCODING_PCM_16BIT
         ).coerceAtLeast(FRAME_SAMPLES * 2)
         val trackBufBytes = minBufBytes.coerceAtLeast(FRAME_SAMPLES * 2 * 2)
+        playoutBufMs = ((trackBufBytes / 2) * 1000) / SAMPLE_RATE
 
         var track: AudioTrack? = null
         try {
@@ -383,11 +423,22 @@ class NativeVoipAudioPipeline(
                 if (n > 0) {
                     recordingWriter?.appendRemoteFrame(frame, n)
                     soundboard.mixIntoLocalPlayout(frame, n)
+                    if (enhancedAudioEnabled) {
+                        Whatsbridge.feedVoipAudioRenderRef(callId, frame, n, estimatedStreamDelayMs())
+                    }
                     track.write(frame, 0, n, AudioTrack.WRITE_BLOCKING)
                 } else if (soundboard.hasPendingLocalMonitor()) {
-                    val monitorSamples = 400.coerceAtMost(frame.size)
+                    val monitorSamples = MONITOR_SAMPLES.coerceAtMost(frame.size)
                     frame.fill(0, 0, monitorSamples)
                     soundboard.mixIntoLocalPlayout(frame, monitorSamples)
+                    if (enhancedAudioEnabled) {
+                        Whatsbridge.feedVoipAudioRenderRef(
+                            callId,
+                            frame,
+                            monitorSamples,
+                            estimatedStreamDelayMs()
+                        )
+                    }
                     track.write(frame, 0, monitorSamples, AudioTrack.WRITE_BLOCKING)
                 }
             }

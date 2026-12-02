@@ -163,6 +163,52 @@ internal class CallSoundboardInjector {
         mixChannel(frame, count, isRemote = true, baseGain = 0.78f, effectGain = 0.88f)
     }
 
+    /**
+     * Pulls the raw soundboard overlay samples for the remote uplink channel into [out]
+     * without pre-mixing them into the microphone capture buffer. This lets WebRTC APM
+     * (AEC3/NS/AGC2) clean the microphone audio first, and then mix the emoji cleanly
+     * afterward so Noise Suppression and Echo Cancellation never distort sound effects.
+     *
+     * @return true if an active emoji clip contributed samples to [out].
+     */
+    fun pullRemoteUplinkEffect(out: ShortArray, count: Int): Boolean {
+        if (count <= 0) return false
+        var finishedId: String? = null
+        var callback: ((String) -> Unit)? = null
+        var produced = false
+
+        synchronized(lock) {
+            val samples = activeSamples
+            if (samples.isEmpty()) return false
+            var pos = remoteCursor
+            if (pos >= samples.size) return false
+
+            val limit = count.coerceAtMost(out.size)
+            for (i in 0 until limit) {
+                out[i] = if (pos < samples.size) samples[pos++] else 0
+            }
+            remoteCursor = pos
+            produced = true
+
+            if (remoteCursor >= samples.size && localCursor >= samples.size) {
+                finishedId = activeClipId
+                callback = onCompleteCallback
+                activeClipId = null
+                activeSamples = ShortArray(0)
+                remoteCursor = 0
+                localCursor = 0
+                onCompleteCallback = null
+            }
+        }
+
+        val doneId = finishedId
+        val cb = callback
+        if (doneId != null && cb != null) {
+            cb(doneId)
+        }
+        return produced
+    }
+
     fun mixIntoLocalPlayout(frame: ShortArray, count: Int) {
         mixChannel(frame, count, isRemote = false, baseGain = 0.86f, effectGain = 0.68f)
     }

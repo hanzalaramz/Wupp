@@ -1288,6 +1288,9 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePushVoip
     _cls: JClass<'a>,
     call_id: JString<'a>,
     samples: JShortArray<'a>,
+    overlay: JShortArray<'a>,
+    use_webrtc_apm: jboolean,
+    is_muted: jboolean,
 ) -> jint {
     let cid = jstr(&mut env, &call_id);
     let Some(rt) = BridgeRuntime::get() else { return -1 };
@@ -1298,7 +1301,70 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePushVoip
     if env.get_short_array_region(&samples, 0, &mut buf).is_err() {
         return -1;
     }
-    rt.voip.push_audio_capture(&cid, &buf)
+    let overlay_buf = if !overlay.is_null() {
+        if let Ok(ov_len) = env.get_array_length(&overlay) {
+            if ov_len > 0 {
+                let mut ov = vec![0i16; ov_len as usize];
+                if env.get_short_array_region(&overlay, 0, &mut ov).is_ok() {
+                    Some(ov)
+                } else {
+                    None
+                }
+            } else {
+                None
+            }
+        } else {
+            None
+        }
+    } else {
+        None
+    };
+    rt.voip.push_audio_capture(
+        &cid,
+        &buf,
+        overlay_buf.as_deref(),
+        use_webrtc_apm != 0,
+        is_muted != 0,
+    )
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeFeedVoipAudioRenderRef<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    call_id: JString<'a>,
+    samples: JShortArray<'a>,
+    count: jint,
+    stream_delay_ms: jint,
+) {
+    let cid = jstr(&mut env, &call_id);
+    let Some(rt) = BridgeRuntime::get() else { return };
+    if count <= 0 || samples.is_null() {
+        return;
+    }
+    let Ok(arr_len) = env.get_array_length(&samples) else {
+        return;
+    };
+    let n = (count.min(arr_len)) as usize;
+    if n == 0 {
+        return;
+    }
+    let mut buf = vec![0i16; n];
+    if env.get_short_array_region(&samples, 0, &mut buf).is_err() {
+        return;
+    }
+    rt.voip.feed_audio_render_ref(&cid, &buf, stream_delay_ms);
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeResetVoipAudioProcessor<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    call_id: JString<'a>,
+) {
+    let cid = jstr(&mut env, &call_id);
+    let Some(rt) = BridgeRuntime::get() else { return };
+    rt.voip.reset_audio_processor(&cid);
 }
 
 #[unsafe(no_mangle)]

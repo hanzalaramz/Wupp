@@ -616,6 +616,27 @@ class CallingEnginePolicyTest {
     }
 
     @Test
+    fun soundboardInjectorPullRemoteUplinkEffectExtractsOverlayAndCompletesCleanly() {
+        val injector = CallSoundboardInjector()
+        val overlay = ShortArray(4) { 99 }
+        assertFalse(injector.pullRemoteUplinkEffect(overlay, overlay.size))
+
+        var completedId: String? = null
+        val clip = shortArrayOf(1200, -1200, 600)
+        injector.playClip("rimshot", clip) { completedId = it }
+
+        assertTrue(injector.pullRemoteUplinkEffect(overlay, overlay.size))
+        assertEquals(listOf<Short>(1200, -1200, 600, 0), overlay.toList())
+        assertEquals(null, completedId)
+        assertFalse(injector.pullRemoteUplinkEffect(overlay, overlay.size))
+
+        val playout = ShortArray(4) { 0 }
+        injector.mixIntoLocalPlayout(playout, playout.size)
+        assertEquals("rimshot", completedId)
+        assertFalse(injector.hasPendingLocalMonitor())
+    }
+
+    @Test
     fun parsePcm16MonoWavDecodesValidRiffDataChunk() {
         val pcmBytes = byteArrayOf(
             'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),

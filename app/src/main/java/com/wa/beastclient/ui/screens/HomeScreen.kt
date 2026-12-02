@@ -6848,6 +6848,22 @@ private fun ToolsVaultTab(
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.Speaker,
+                            title = appString(R.string.home_enhanced_call_audio),
+                            subtitle = appString(R.string.home_enhanced_call_audio_subtitle),
+                            checked = stealth.enhancedCallAudio,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = appString(R.string.home_enhanced_call_audio) to
+                                    appString(R.string.home_enhanced_call_audio_info)
+                            },
+                            onCheckedChange = { enabled ->
+                                viewModel.updateGlobalStealth { c ->
+                                    c.copy(enhancedCallAudio = enabled)
+                                }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.PhoneQuestion,
                             title = appString(R.string.ui_whats_app_settings_silence_unknown_callers),
                             subtitle = appString(R.string.home_quietly_silence_unsaved_numbers_without_declining),

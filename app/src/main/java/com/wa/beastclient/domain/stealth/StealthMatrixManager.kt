@@ -237,6 +237,7 @@ data class GlobalStealthConfig(
     val primaryLastSeenEpochMs: Long = System.currentTimeMillis(),
     val callBackendMode: CallBackendMode = CallBackendMode.ALWAYS_READY,
     val callPipTapAction: CallPipTapAction = CallPipTapAction.SWAP_LAYOUT,
+    val enhancedCallAudio: Boolean = true,
     val suppressIncomingRingWhenOfficialInstalled: Boolean = false,
     val officialCallMuteConfirmed: Boolean = false,
     val antiCallMode: AntiCallMode = AntiCallMode.OFF,
@@ -412,6 +413,7 @@ object StealthMatrixManager {
     private const val KEY_PRIMARY_HEARTBEAT_MS = "primary_last_seen_ms"
     private const val KEY_CALL_BACKEND_MODE = "call_backend_mode"
     private const val KEY_CALL_PIP_TAP_ACTION = "call_pip_tap_action"
+    private const val KEY_ENHANCED_CALL_AUDIO = "enhanced_call_audio"
     private const val KEY_SUPPRESS_RING_WITH_OFFICIAL = "suppress_ring_with_official"
     private const val KEY_OFFICIAL_CALL_MUTE_CONFIRMED = "official_call_mute_confirmed"
     private const val KEY_ANTI_CALL_MODE = "anti_call_mode"
@@ -566,6 +568,7 @@ object StealthMatrixManager {
             primaryLastSeenEpochMs = prefs.getLong(KEY_PRIMARY_HEARTBEAT_MS, now),
             callBackendMode = CallBackendMode.fromStorageKey(prefs.getString(KEY_CALL_BACKEND_MODE, null)),
             callPipTapAction = CallPipTapAction.fromStorageKey(prefs.getString(KEY_CALL_PIP_TAP_ACTION, null)),
+            enhancedCallAudio = prefs.getBoolean(KEY_ENHANCED_CALL_AUDIO, true),
             suppressIncomingRingWhenOfficialInstalled = prefs.getBoolean(KEY_SUPPRESS_RING_WITH_OFFICIAL, false),
             officialCallMuteConfirmed = prefs.getBoolean(KEY_OFFICIAL_CALL_MUTE_CONFIRMED, false),
             antiCallMode = AntiCallMode.fromStorageKey(prefs.getString(KEY_ANTI_CALL_MODE, null)),
@@ -673,6 +676,7 @@ object StealthMatrixManager {
                 .putLong(KEY_PRIMARY_HEARTBEAT_MS, updated.primaryLastSeenEpochMs)
                 .putString(KEY_CALL_BACKEND_MODE, updated.callBackendMode.storageKey)
                 .putString(KEY_CALL_PIP_TAP_ACTION, updated.callPipTapAction.storageKey)
+                .putBoolean(KEY_ENHANCED_CALL_AUDIO, updated.enhancedCallAudio)
                 .putBoolean(KEY_SUPPRESS_RING_WITH_OFFICIAL, updated.suppressIncomingRingWhenOfficialInstalled)
                 .putBoolean(KEY_OFFICIAL_CALL_MUTE_CONFIRMED, updated.officialCallMuteConfirmed)
                 .putString(KEY_ANTI_CALL_MODE, updated.antiCallMode.storageKey)

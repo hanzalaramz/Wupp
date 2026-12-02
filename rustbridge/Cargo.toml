@@ -20,6 +20,7 @@ jni = "0.21"
 log = "0.4"
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
+sonora = "0.3"
 tokio = { version = "1.50", features = ["rt-multi-thread", "sync", "time", "macros"] }
 whatsapp-rust = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev = "620a148b60c2e6ebb4aa01d8a354f849155f3316", default-features = false, features = [
     "sqlite-storage-bundled",

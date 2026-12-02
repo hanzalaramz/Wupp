@@ -955,6 +955,9 @@
     <string name="home_quietly_silence_unsaved_numbers_without_declining">Kayıtsız numaraları reddetmeden sessizce susturur; kayıtlı kişiler normal şekilde çalar</string>
     <string name="home_silences_wupp_s_incoming_ringtone_and">Bu telefonda resmi WhatsApp yüklüyse Wupp\'ın gelen arama zil sesini ve açılır penceresini susturur.</string>
     <string name="home_let_official_whatsapp_ring_instead">Bunun yerine resmi WhatsApp çalsın</string>
+    <string name="home_enhanced_call_audio">Gelişmiş yankı engelleme</string>
+    <string name="home_enhanced_call_audio_subtitle">Yazılımsal yankı engelleme, gürültü azaltma ve otomatik ses seviyesi</string>
+    <string name="home_enhanced_call_audio_info">Hoparlör yankısını engellemek, arka plan gürültüsünü azaltmak ve ses seviyenizi dengelemek için telefonunuzda WebRTC ses işleme kullanır. Telefonun yerleşik donanım yankı engelleyicisine dönmek için kapatın.</string>
     <string name="home_in_app_calling_setup_amp_mode">Uygulama içi arama kurulumu ve modu</string>
     <string name="home_active_backend">Etkin altyapı: %1$s</string>
     <string name="home_paused_while_offline_mode_is_enabled">Çevrimdışı mod açıkken duraklatıldı</string>

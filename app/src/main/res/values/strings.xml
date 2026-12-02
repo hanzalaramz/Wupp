@@ -1364,6 +1364,9 @@
     <string name="home_quietly_silence_unsaved_numbers_without_declining">Quietly silence unsaved numbers without declining; saved contacts ring normally</string>
     <string name="home_silences_wupp_s_incoming_ringtone_and">Silences Wupp\'s incoming ringtone and popup when Official WhatsApp is installed on this phone.</string>
     <string name="home_let_official_whatsapp_ring_instead">Let Official WhatsApp Ring Instead</string>
+    <string name="home_enhanced_call_audio">Enhanced Echo Cancellation</string>
+    <string name="home_enhanced_call_audio_subtitle">Software echo cancellation, noise suppression, and auto voice level</string>
+    <string name="home_enhanced_call_audio_info">Uses WebRTC audio processing on your phone to stop speakerphone echo, reduce background noise, and balance your voice volume. Turn off to fall back to your phone\'s built-in hardware echo canceller.</string>
     <string name="home_in_app_calling_setup_amp_mode">In-App Calling Setup &amp; Mode</string>
     <string name="home_active_backend">Active backend: %1$s</string>
     <string name="home_paused_while_offline_mode_is_enabled">Paused while Offline Mode is enabled</string>

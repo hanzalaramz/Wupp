@@ -12,6 +12,7 @@ use whatsapp_rust::wacore::types::call::{CallAction, ElsewhereOutcome, IncomingC
 use whatsapp_rust::wacore::voip_control::signaling::CallPhase as SdkCallPhase;
 use whatsapp_rust::wacore_binary::JidExt;
 
+use crate::audio_dsp::{mix_soundboard_overlay, VoipAudioProcessor};
 use crate::jid_helpers::{canonical_jid_str, parse_jid_flexible};
 use crate::runtime::{now_secs, BridgeRuntime};
 
@@ -143,6 +144,7 @@ struct ActiveCall {
     handle: Arc<CallHandle>,
     audio_capture_tx: Sender<Vec<i16>>,
     audio_playout_rx: Receiver<Vec<i16>>,
+    apm: Mutex<Option<VoipAudioProcessor>>,
     video_capture_tx: RwLock<Option<Sender<TimedVideoFrame>>>,
     video_playout_rx: RwLock<Option<Receiver<VideoFrame>>>,
     video_op_lock: tokio::sync::Mutex<()>,
@@ -531,6 +533,7 @@ impl VoipRegistry {
             handle: Arc::new(handle),
             audio_capture_tx: cap_tx,
             audio_playout_rx: play_rx,
+            apm: Mutex::new(None),
             video_capture_tx: RwLock::new(vtx_opt),
             video_playout_rx: RwLock::new(vrx_opt),
             video_op_lock: tokio::sync::Mutex::new(()),
@@ -603,6 +606,7 @@ impl VoipRegistry {
             handle: Arc::new(handle),
             audio_capture_tx: cap_tx,
             audio_playout_rx: play_rx,
+            apm: Mutex::new(None),
             video_capture_tx: RwLock::new(vtx_opt),
             video_playout_rx: RwLock::new(vrx_opt),
             video_op_lock: tokio::sync::Mutex::new(()),
@@ -844,15 +848,63 @@ impl VoipRegistry {
         }
     }
 
-    pub fn push_audio_capture(&self, call_id: &str, pcm: &[i16]) -> i32 {
+    pub fn feed_audio_render_ref(&self, call_id: &str, pcm: &[i16], stream_delay_ms: i32) {
+        let Some(call) = self.get_active_call(call_id) else {
+            return;
+        };
+        if call.ended.load(Ordering::Relaxed) || pcm.is_empty() {
+            return;
+        }
+        let mut guard = call.apm.lock().unwrap_or_else(|e| e.into_inner());
+        let processor = guard.get_or_insert_with(VoipAudioProcessor::new);
+        processor.feed_render(pcm, stream_delay_ms);
+    }
+
+    pub fn reset_audio_processor(&self, call_id: &str) {
+        let Some(call) = self.get_active_call(call_id) else {
+            return;
+        };
+        if call.ended.load(Ordering::Relaxed) {
+            return;
+        }
+        let mut guard = call.apm.lock().unwrap_or_else(|e| e.into_inner());
+        if let Some(processor) = guard.as_mut() {
+            processor.reset();
+        }
+    }
+
+    pub fn push_audio_capture(
+        &self,
+        call_id: &str,
+        pcm: &[i16],
+        overlay: Option<&[i16]>,
+        use_webrtc_apm: bool,
+        is_muted: bool,
+    ) -> i32 {
         let Some(call) = self.get_active_call(call_id) else {
             return -1;
         };
         if call.ended.load(Ordering::Relaxed) {
             return -1;
         }
-        match call.audio_capture_tx.try_send(pcm.to_vec()) {
-            Ok(()) => pcm.len() as i32,
+
+        let mut frame = if use_webrtc_apm {
+            let mut guard = call.apm.lock().unwrap_or_else(|e| e.into_inner());
+            let processor = guard.get_or_insert_with(VoipAudioProcessor::new);
+            processor.process_capture(pcm, is_muted)
+        } else if is_muted {
+            vec![0i16; pcm.len()]
+        } else {
+            pcm.to_vec()
+        };
+
+        if let Some(effect) = overlay {
+            mix_soundboard_overlay(&mut frame, effect);
+        }
+
+        let len = frame.len() as i32;
+        match call.audio_capture_tx.try_send(frame) {
+            Ok(()) => len,
             Err(_) => 0,
         }
     }
