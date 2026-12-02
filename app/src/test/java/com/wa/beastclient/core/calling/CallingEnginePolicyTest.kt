@@ -718,6 +718,17 @@ class CallingEnginePolicyTest {
     }
 
     @Test
+    fun computeVoipBufferBytesBalancesLowLatencyAndHalMinimum() {
+        val frameBytes = 960 * 2 // 60 ms @ 16 kHz mono PCM16 = 1920 bytes
+        // Small HAL minimum -> tight 80 ms target (2560 bytes) instead of 120 ms (3840)
+        assertEquals(2560, computeVoipBufferBytes(minBufBytes = 1280, frameBytes = frameBytes))
+        // Larger HAL minimum -> always honor device minimum to prevent underruns
+        assertEquals(4096, computeVoipBufferBytes(minBufBytes = 4096, frameBytes = frameBytes))
+        // Negative/error minBufBytes -> safely falls back to 80 ms target
+        assertEquals(2560, computeVoipBufferBytes(minBufBytes = -2, frameBytes = frameBytes))
+    }
+
+    @Test
     fun parsePcm16MonoWavDecodesValidRiffDataChunk() {
         val pcmBytes = byteArrayOf(
             'R'.code.toByte(), 'I'.code.toByte(), 'F'.code.toByte(), 'F'.code.toByte(),

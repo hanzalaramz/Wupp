@@ -159,6 +159,14 @@ internal class CallRecordingWriter(
     }
 }
 
+internal fun computeVoipBufferBytes(minBufBytes: Int, frameBytes: Int): Int {
+    // Keep a 20 ms cushion above one 60 ms frame (4/3 of frameBytes = 80 ms) while always
+    // honoring the device HAL's reported minimum buffer size so low-end phones never underrun.
+    val targetBytes = frameBytes + (frameBytes / 3)
+    val safeMin = if (minBufBytes > 0) minBufBytes else frameBytes
+    return maxOf(safeMin, targetBytes)
+}
+
 /**
  * Full-duplex 16 kHz mono PCM pipeline bridging Android AudioRecord/AudioTrack to
  * Rust whatsapp-rust VoIP (which internally encodes/decodes pure-Rust MLow frames).
@@ -173,6 +181,7 @@ class NativeVoipAudioPipeline(
         private const val TAG = "NativeVoipAudio"
         private const val SAMPLE_RATE = 16_000
         private const val FRAME_SAMPLES = 960 // 60 ms @ 16 kHz mono
+        private const val IO_CHUNK_SAMPLES = 320 // 20 ms @ 16 kHz mono for responsive draining
         private const val MONITOR_SAMPLES = 320 // 20 ms @ 16 kHz mono (2 x 10 ms WebRTC subframes)
     }
 
@@ -288,26 +297,34 @@ class NativeVoipAudioPipeline(
             .build()
         repeat(8) { attempt ->
             if (!running.get()) return null
+            // Prefer Android's low-latency audio path first; fall back to default mode
+            // on attempts 5..7 if a device HAL rejects PERFORMANCE_MODE_LOW_LATENCY.
+            val perfMode = if (attempt < 5) {
+                AudioTrack.PERFORMANCE_MODE_LOW_LATENCY
+            } else {
+                AudioTrack.PERFORMANCE_MODE_NONE
+            }
             val candidate = runCatching {
                 AudioTrack.Builder()
                     .setAudioAttributes(attrs)
                     .setAudioFormat(format)
                     .setBufferSizeInBytes(trackBufBytes)
                     .setTransferMode(AudioTrack.MODE_STREAM)
+                    .setPerformanceMode(perfMode)
                     .build()
             }.getOrNull()
             if (candidate != null && candidate.state == AudioTrack.STATE_INITIALIZED) {
                 return candidate
             }
             runCatching { candidate?.release() }
-            Log.w(TAG, "AudioTrack init attempt ${attempt + 1} failed, retrying…")
+            Log.w(TAG, "AudioTrack init attempt ${attempt + 1} failed (perfMode=$perfMode), retrying…")
             runCatching { Thread.sleep(120L) }
         }
         return null
     }
 
     private fun runCaptureLoop() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         if (enhancedAudioEnabled) {
             runCatching {
                 val active = Whatsbridge.configureVoipAudioProcessor(
@@ -324,8 +341,8 @@ class NativeVoipAudioPipeline(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,
             AudioFormat.ENCODING_PCM_16BIT
-        ).coerceAtLeast(FRAME_SAMPLES * 2)
-        val recBufBytes = minBufBytes.coerceAtLeast(FRAME_SAMPLES * 2 * 2)
+        )
+        val recBufBytes = computeVoipBufferBytes(minBufBytes, FRAME_SAMPLES * 2)
         captureBufMs = ((recBufBytes / 2) * 1000) / SAMPLE_RATE
 
         var recorder: AudioRecord? = null
@@ -336,6 +353,10 @@ class NativeVoipAudioPipeline(
             if (recorder == null) {
                 Log.w(TAG, "AudioRecord failed to initialize after retries")
                 return
+            }
+            val actualFrames = runCatching { recorder.bufferSizeInFrames }.getOrDefault(0)
+            if (actualFrames > 0) {
+                captureBufMs = (actualFrames * 1000) / SAMPLE_RATE
             }
 
             // Avoid double-processing: only attach Android's hardware AEC/NS when
@@ -361,10 +382,11 @@ class NativeVoipAudioPipeline(
             while (running.get()) {
                 var offset = 0
                 while (offset < FRAME_SAMPLES && running.get()) {
+                    val want = minOf(IO_CHUNK_SAMPLES, FRAME_SAMPLES - offset)
                     val read = recorder.read(
                         frame,
                         offset,
-                        FRAME_SAMPLES - offset,
+                        want,
                         AudioRecord.READ_BLOCKING
                     )
                     if (read <= 0) {
@@ -412,13 +434,13 @@ class NativeVoipAudioPipeline(
     }
 
     private fun runPlayoutLoop() {
-        Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+        Process.setThreadPriority(Process.THREAD_PRIORITY_URGENT_AUDIO)
         val minBufBytes = AudioTrack.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_OUT_MONO,
             AudioFormat.ENCODING_PCM_16BIT
-        ).coerceAtLeast(FRAME_SAMPLES * 2)
-        val trackBufBytes = minBufBytes.coerceAtLeast(FRAME_SAMPLES * 2 * 2)
+        )
+        val trackBufBytes = computeVoipBufferBytes(minBufBytes, FRAME_SAMPLES * 2)
         playoutBufMs = ((trackBufBytes / 2) * 1000) / SAMPLE_RATE
 
         var track: AudioTrack? = null
@@ -427,6 +449,10 @@ class NativeVoipAudioPipeline(
             if (track == null) {
                 Log.w(TAG, "AudioTrack failed to initialize after retries")
                 return
+            }
+            val actualFrames = runCatching { track.bufferSizeInFrames }.getOrDefault(0)
+            if (actualFrames > 0) {
+                playoutBufMs = (actualFrames * 1000) / SAMPLE_RATE
             }
 
             track.play()
