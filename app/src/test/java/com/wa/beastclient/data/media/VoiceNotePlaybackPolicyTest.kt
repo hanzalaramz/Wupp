@@ -1,6 +1,9 @@
 package com.wa.beastclient.data.media
 
+import android.media.AudioDeviceInfo
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VoiceNotePlaybackPolicyTest {
@@ -30,5 +33,45 @@ class VoiceNotePlaybackPolicyTest {
         assertEquals(0L, VoiceNotePlaybackManager.computeSeekPositionMs(-0.2f, 10_000L))
         assertEquals(2_500L, VoiceNotePlaybackManager.computeSeekPositionMs(0.25f, 10_000L))
         assertEquals(10_000L, VoiceNotePlaybackManager.computeSeekPositionMs(1.4f, 10_000L))
+    }
+
+    @Test
+    fun isProximityNear_handlesBinaryAndAnalogSensors() {
+        assertTrue(VoiceNotePlaybackManager.isProximityNear(0.0f, 5.0f))
+        assertFalse(VoiceNotePlaybackManager.isProximityNear(5.0f, 5.0f))
+        assertTrue(VoiceNotePlaybackManager.isProximityNear(2.5f, 8.0f))
+        assertFalse(VoiceNotePlaybackManager.isProximityNear(6.0f, 8.0f))
+        assertFalse(VoiceNotePlaybackManager.isProximityNear(0.0f, 0.0f))
+        assertFalse(VoiceNotePlaybackManager.isProximityNear(-1.0f, 5.0f))
+    }
+
+    @Test
+    fun hasExternalAudioOutputDeviceTypes_detectsHeadsetsAndIgnoresBuiltIn() {
+        assertFalse(
+            VoiceNotePlaybackManager.hasExternalAudioOutputDeviceTypes(
+                intArrayOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BUILTIN_EARPIECE)
+            )
+        )
+        assertTrue(
+            VoiceNotePlaybackManager.hasExternalAudioOutputDeviceTypes(
+                intArrayOf(AudioDeviceInfo.TYPE_BUILTIN_SPEAKER, AudioDeviceInfo.TYPE_BLUETOOTH_A2DP)
+            )
+        )
+        assertTrue(
+            VoiceNotePlaybackManager.hasExternalAudioOutputDeviceTypes(
+                intArrayOf(AudioDeviceInfo.TYPE_WIRED_HEADPHONES)
+            )
+        )
+        assertTrue(
+            VoiceNotePlaybackManager.hasExternalAudioOutputDeviceTypes(
+                intArrayOf(AudioDeviceInfo.TYPE_USB_HEADSET)
+            )
+        )
+    }
+
+    @Test
+    fun computeEarpieceRewindPositionMs_clampsAtZero() {
+        assertEquals(0L, VoiceNotePlaybackManager.computeEarpieceRewindPositionMs(200L, 500L))
+        assertEquals(1_500L, VoiceNotePlaybackManager.computeEarpieceRewindPositionMs(2_000L, 500L))
     }
 }

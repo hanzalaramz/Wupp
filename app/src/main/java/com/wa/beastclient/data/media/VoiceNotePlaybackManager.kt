@@ -9,8 +9,15 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.hardware.Sensor
+import android.hardware.SensorEvent
+import android.hardware.SensorEventListener
+import android.hardware.SensorManager
+import android.media.AudioDeviceInfo
+import android.media.AudioManager
 import android.net.Uri
 import android.os.Build
+import android.os.PowerManager
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.media3.common.AudioAttributes
@@ -21,6 +28,8 @@ import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.wa.beastclient.MainActivity
 import com.wa.beastclient.R
+import com.wa.beastclient.core.calling.CallPhase
+import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.service.NotificationActionReceiver
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -43,7 +52,8 @@ data class VoiceNotePlaybackState(
     val isEnded: Boolean = false,
     val currentPositionMs: Long = 0L,
     val durationMs: Long = 0L,
-    val speedIndex: Int = 0
+    val speedIndex: Int = 0,
+    val isEarpieceActive: Boolean = false
 )
 
 /**
@@ -53,6 +63,8 @@ data class VoiceNotePlaybackState(
 object VoiceNotePlaybackManager {
     private const val VOICE_CHANNEL_ID = "wa_voice_playback_channel"
     private const val VOICE_NOTIF_ID = 1049
+    private const val EARPIECE_REWIND_MS = 500L
+    private const val PROXIMITY_WAKE_LOCK_TIMEOUT_MS = 10L * 60L * 1000L
     internal val PLAYBACK_SPEEDS = listOf(1.0f, 1.5f, 2.0f)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -64,6 +76,24 @@ object VoiceNotePlaybackManager {
     private var exoPlayer: ExoPlayer? = null
     private var tickerJob: Job? = null
     private var channelCreated = false
+
+    private var proximityRegistered = false
+    private var isNearEar = false
+    private var isEarpieceRouted = false
+    private var proximityWakeLock: PowerManager.WakeLock? = null
+    private var proximitySensorListener: SensorEventListener? = null
+
+    private fun mediaAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(C.USAGE_MEDIA)
+            .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+            .build()
+
+    private fun earpieceAudioAttributes(): AudioAttributes =
+        AudioAttributes.Builder()
+            .setUsage(C.USAGE_VOICE_COMMUNICATION)
+            .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
+            .build()
 
     private val playerListener = object : Player.Listener {
         override fun onIsPlayingChanged(isPlaying: Boolean) {
@@ -78,8 +108,10 @@ object VoiceNotePlaybackManager {
             )
             if (isPlaying) {
                 startTicker()
+                appContext?.let { startProximityMonitoring(it) }
             } else {
                 stopTicker()
+                appContext?.let { stopProximityMonitoringAndRestoreAudio(it) }
             }
             appContext?.let { updatePlaybackNotification(it) }
         }
@@ -91,13 +123,15 @@ object VoiceNotePlaybackManager {
                 _state.value = _state.value.copy(durationMs = dur)
             } else if (playbackState == Player.STATE_ENDED) {
                 stopTicker()
+                appContext?.let { stopProximityMonitoringAndRestoreAudio(it) }
                 player.playWhenReady = false
                 player.seekTo(0L)
                 _state.value = _state.value.copy(
                     isPlaying = false,
                     isEnded = true,
                     currentPositionMs = 0L,
-                    durationMs = resolveDurationMs(player)
+                    durationMs = resolveDurationMs(player),
+                    isEarpieceActive = false
                 )
                 appContext?.let { cancelPlaybackNotification(it) }
             }
@@ -108,12 +142,8 @@ object VoiceNotePlaybackManager {
         val ctx = context.applicationContext
         appContext = ctx
         exoPlayer?.let { return it }
-        val audioAttrs = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_SPEECH)
-            .build()
         return ExoPlayer.Builder(ctx)
-            .setAudioAttributes(audioAttrs, true)
+            .setAudioAttributes(mediaAudioAttributes(), true)
             .setHandleAudioBecomingNoisy(true)
             .setWakeMode(C.WAKE_MODE_LOCAL)
             .build()
@@ -323,9 +353,160 @@ object VoiceNotePlaybackManager {
         appContext = ctx
         scope.launch {
             stopTicker()
+            stopProximityMonitoringAndRestoreAudio(ctx)
             exoPlayer?.stop()
             _state.value = VoiceNotePlaybackState(speedIndex = _state.value.speedIndex)
             cancelPlaybackNotification(ctx)
+        }
+    }
+
+    private fun isVoipCallActive(): Boolean =
+        runCatching { CallStateManager.uiState.value.phase != CallPhase.IDLE }.getOrDefault(false)
+
+    private fun hasExternalAudioOutput(context: Context): Boolean {
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return false
+        val outputs = am.getDevices(AudioManager.GET_DEVICES_OUTPUTS)
+        val types = IntArray(outputs.size) { outputs[it].type }
+        return hasExternalAudioOutputDeviceTypes(types)
+    }
+
+    private fun startProximityMonitoring(context: Context) {
+        if (proximityRegistered || isVoipCallActive()) return
+        val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager ?: return
+        val sensor = sm.getDefaultSensor(Sensor.TYPE_PROXIMITY) ?: return
+        val maxRange = sensor.maximumRange
+
+        val listener = object : SensorEventListener {
+            override fun onSensorChanged(event: SensorEvent) {
+                if (event.sensor.type != Sensor.TYPE_PROXIMITY) return
+                val dist = event.values.firstOrNull() ?: return
+                val near = isProximityNear(dist, maxRange)
+                scope.launch {
+                    handleProximityChanged(context, near)
+                }
+            }
+
+            override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit
+        }
+        val registered = runCatching {
+            sm.registerListener(listener, sensor, SensorManager.SENSOR_DELAY_NORMAL)
+        }.getOrDefault(false)
+        if (registered) {
+            proximitySensorListener = listener
+            proximityRegistered = true
+            isNearEar = false
+        }
+    }
+
+    private fun handleProximityChanged(context: Context, near: Boolean) {
+        val player = exoPlayer ?: return
+        if (!player.isPlaying || isVoipCallActive()) return
+        if (hasExternalAudioOutput(context)) {
+            if (isEarpieceRouted) {
+                restoreSpeakerAudioRouting(context)
+            }
+            return
+        }
+        if (near == isNearEar) return
+        isNearEar = near
+
+        if (near) {
+            routeToEarpiece(context, player)
+        } else if (isEarpieceRouted) {
+            // Pause on lowering the phone so private voice notes never blast from loudspeaker.
+            player.pause()
+        }
+    }
+
+    @Suppress("DEPRECATION")
+    private fun routeToEarpiece(context: Context, player: ExoPlayer) {
+        if (isEarpieceRouted || isVoipCallActive()) return
+        val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
+        runCatching {
+            am.mode = AudioManager.MODE_IN_COMMUNICATION
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                val earpiece = am.availableCommunicationDevices.firstOrNull {
+                    it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                }
+                if (earpiece != null) {
+                    am.setCommunicationDevice(earpiece)
+                } else {
+                    am.isSpeakerphoneOn = false
+                }
+            } else {
+                am.isSpeakerphoneOn = false
+            }
+        }
+        runCatching {
+            player.setAudioAttributes(earpieceAudioAttributes(), true)
+            val rewindMs = computeEarpieceRewindPositionMs(player.currentPosition, EARPIECE_REWIND_MS)
+            player.seekTo(rewindMs)
+        }
+        acquireProximityWakeLock(context)
+        isEarpieceRouted = true
+        _state.value = _state.value.copy(isEarpieceActive = true)
+    }
+
+    @Suppress("DEPRECATION")
+    private fun restoreSpeakerAudioRouting(context: Context) {
+        releaseProximityWakeLock()
+        if (!isEarpieceRouted) return
+        isEarpieceRouted = false
+        if (!isVoipCallActive()) {
+            val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
+            if (am != null) {
+                runCatching {
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        am.clearCommunicationDevice()
+                    }
+                    am.isSpeakerphoneOn = false
+                    am.mode = AudioManager.MODE_NORMAL
+                }
+            }
+        }
+        runCatching {
+            exoPlayer?.setAudioAttributes(mediaAudioAttributes(), true)
+        }
+        _state.value = _state.value.copy(isEarpieceActive = false)
+    }
+
+    private fun stopProximityMonitoringAndRestoreAudio(context: Context) {
+        if (proximityRegistered) {
+            val sm = context.getSystemService(Context.SENSOR_SERVICE) as? SensorManager
+            val listener = proximitySensorListener
+            if (sm != null && listener != null) {
+                runCatching { sm.unregisterListener(listener) }
+            }
+            proximitySensorListener = null
+            proximityRegistered = false
+        }
+        isNearEar = false
+        restoreSpeakerAudioRouting(context)
+    }
+
+    private fun acquireProximityWakeLock(context: Context) {
+        runCatching {
+            val pm = context.getSystemService(Context.POWER_SERVICE) as? PowerManager ?: return
+            if (!pm.isWakeLockLevelSupported(PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK)) return
+            val lock = proximityWakeLock ?: pm.newWakeLock(
+                PowerManager.PROXIMITY_SCREEN_OFF_WAKE_LOCK,
+                "Wupp:VoiceNoteProximityLock"
+            ).apply {
+                setReferenceCounted(false)
+                proximityWakeLock = this
+            }
+            if (!lock.isHeld) {
+                lock.acquire(PROXIMITY_WAKE_LOCK_TIMEOUT_MS)
+            }
+        }
+    }
+
+    private fun releaseProximityWakeLock() {
+        runCatching {
+            val lock = proximityWakeLock
+            if (lock != null && lock.isHeld) {
+                lock.release()
+            }
         }
     }
 
@@ -453,4 +634,33 @@ object VoiceNotePlaybackManager {
         if (durationMs <= 0L) return 0L
         return (durationMs * fraction.coerceIn(0f, 1f)).toLong().coerceIn(0L, durationMs)
     }
+
+    internal fun isProximityNear(distanceCm: Float, maxRangeCm: Float): Boolean {
+        if (maxRangeCm <= 0f || distanceCm < 0f) return false
+        val threshold = minOf(maxRangeCm, 5.0f)
+        return distanceCm < threshold && distanceCm < maxRangeCm
+    }
+
+    internal fun hasExternalAudioOutputDeviceTypes(outputDeviceTypes: IntArray): Boolean {
+        for (type in outputDeviceTypes) {
+            when (type) {
+                AudioDeviceInfo.TYPE_WIRED_HEADSET,
+                AudioDeviceInfo.TYPE_WIRED_HEADPHONES,
+                AudioDeviceInfo.TYPE_USB_HEADSET,
+                AudioDeviceInfo.TYPE_USB_DEVICE,
+                AudioDeviceInfo.TYPE_BLUETOOTH_A2DP,
+                AudioDeviceInfo.TYPE_BLUETOOTH_SCO,
+                23, // AudioDeviceInfo.TYPE_HEARING_AID (API 28+)
+                26, // AudioDeviceInfo.TYPE_BLE_HEADSET (API 31+)
+                27  // AudioDeviceInfo.TYPE_BLE_SPEAKER (API 31+)
+                -> return true
+            }
+        }
+        return false
+    }
+
+    internal fun computeEarpieceRewindPositionMs(
+        currentPosMs: Long,
+        rewindMs: Long = EARPIECE_REWIND_MS
+    ): Long = (currentPosMs - rewindMs.coerceAtLeast(0L)).coerceAtLeast(0L)
 }
