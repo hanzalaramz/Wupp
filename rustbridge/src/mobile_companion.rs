@@ -276,7 +276,11 @@ pub fn load_android_companion_config(files_dir: &str) -> Option<LoadedAndroidCom
     dp_version.quaternary = Some(q);
 
     let mut device_props = wa::DeviceProps::default();
-    device_props.os = Some("Android".to_string());
+    // The phone's Linked devices list shows this as "Android (<os>)". The official Android app
+    // sends the OS version here ("Android (17)"); a literal "Android" ("Android (Android)") is
+    // a label no genuine client produces. Device props are not part of the stored session
+    // binding, so this only affects new links.
+    device_props.os = Some(os_version.clone());
     device_props.version = MessageField::some(dp_version);
     device_props.platform_type = Some(wa::device_props::PlatformType::ANDROID_PHONE);
 
@@ -524,6 +528,20 @@ mod tests {
         let encoded = session.encode_attempt_payload(&stored, 0).expect("encode payload");
         let payload = codec::client_payload_decode(&encoded).expect("decode payload");
         assert!(payload.device_pairing_data.is_set());
+        let pairing_props = codec::device_props_decode(
+            payload
+                .device_pairing_data
+                .as_option()
+                .and_then(|data| data.device_props.as_deref())
+                .expect("pairing device props"),
+        )
+        .expect("decode pairing device props");
+        // Shows as "Android (15)" in Linked devices, like the official app.
+        assert_eq!(pairing_props.os.as_deref(), Some("15"));
+        assert_eq!(
+            pairing_props.platform_type,
+            Some(wa::device_props::PlatformType::ANDROID_PHONE)
+        );
         assert!(payload.web_info.is_unset());
         assert_eq!(payload.username, None);
         assert_eq!(payload.passive, None);
