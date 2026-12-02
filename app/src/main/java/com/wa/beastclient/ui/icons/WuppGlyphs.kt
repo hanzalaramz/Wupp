@@ -294,6 +294,30 @@ object WuppGlyphs {
 
     // Notifications
     val BellDot = glyph("BellDot", BELL, "M10 20.5a2 2 0 0 0 4 0", c(18.5f, 5.5f, 2.2f))
+    /** Two cards tucked behind one: grouped notifications (#351). */
+    val NotifyStack = glyph(
+        "NotifyStack",
+        "M5.5 9h13a1.5 1.5 0 0 1 1.5 1.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5v-8A1.5 1.5 0 0 1 5.5 9z",
+        "M6.5 6h11", "M8.5 3.5h7", "M7.5 13h6", "M7.5 16h9"
+    )
+    /** Dashed status ring held by two bars: stop statuses moving on (#363). */
+    val StatusHold = glyph(
+        "StatusHold",
+        "M12 3.5a8.5 8.5 0 0 1 8.5 8.5", "M20.5 12a8.5 8.5 0 0 1-4 7.2", "M13.5 20.4a8.5 8.5 0 0 1-6.5-1.6",
+        "M5 17a8.5 8.5 0 0 1-1.5-5", "M3.5 12A8.5 8.5 0 0 1 9 4.1", "M10 9v6", "M14 9v6"
+    )
+    /** Peeled sticker with a tick: ask before sending a sticker (#267). */
+    val StickerCheck = glyph(
+        "StickerCheck",
+        "M5 4.5h14a.5.5 0 0 1 .5.5v7", "M11.5 19.5H5a.5.5 0 0 1-.5-.5V5",
+        c(9.5f, 9.5f, .8f), c(14.5f, 9.5f, .8f), "M13.5 18l2.5 2.5l4.5-5"
+    )
+    /** Ghost with a turn arrow: flip between privacy profiles (#315). */
+    val GhostSwap = glyph(
+        "GhostSwap",
+        "M4 20V11a5 5 0 0 1 10 0v9l-1.7-1.3L10.7 20L9 18.7L7.3 20L5.7 18.7z",
+        "M7.5 11.5v.8", "M10.5 11.5v.8", "M16.5 5.5a4.5 4.5 0 0 1 3.5 4.4", "M18.3 11.5L20 9.9l1.5 1.8"
+    )
     val BellRinging = glyph(
         "BellRinging", BELL, "M10 20.5a2 2 0 0 0 4 0", "M2.5 8a7 7 0 0 1 2-4", "M21.5 8a7 7 0 0 0-2-4"
     )

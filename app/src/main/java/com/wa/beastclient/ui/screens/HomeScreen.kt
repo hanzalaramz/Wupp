@@ -439,7 +439,8 @@ fun HomeScreen(
     highlightTelegramInSettings: Boolean = false,
     onTelegramSettingsHighlightConsumed: () -> Unit = {},
     pendingShortcutAction: com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction? = null,
-    onShortcutActionConsumed: () -> Unit = {}
+    onShortcutActionConsumed: () -> Unit = {},
+    onCameraCaptured: (android.net.Uri) -> Unit = {}
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -510,6 +511,7 @@ fun HomeScreen(
     var overflowExpanded by remember { mutableStateOf(false) }
     var showPairingDialog by remember { mutableStateOf(false) }
     var showQuickContactPicker by remember { mutableStateOf(false) }
+    var showMultiSendComposer by remember { mutableStateOf(false) }
     var showContactQrSheet by remember { mutableStateOf(false) }
     var contactQrInitialTab by remember { mutableIntStateOf(0) }
     var showHomeCrashDialog by remember { mutableStateOf(AppLogManager.hasPendingCrashNotice(context)) }
@@ -763,8 +765,15 @@ fun HomeScreen(
             onSelectTab(3)
         }
     }
+    val openCameraToChat = com.wa.beastclient.ui.components.rememberCameraToChatLauncher(onCameraCaptured)
     LaunchedEffect(pendingShortcutAction, activeTabOrder) {
         when (pendingShortcutAction) {
+            com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.CAMERA -> {
+                settingsScreenOpen = false
+                com.wa.beastclient.core.shortcuts.AppShortcutManager.reportCameraUsed(context)
+                onShortcutActionConsumed()
+                openCameraToChat()
+            }
             com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.NEW_CHAT -> {
                 settingsScreenOpen = false
                 showQuickContactPicker = true
@@ -1268,6 +1277,14 @@ fun HomeScreen(
                                         }
                                     )
                                     DropdownMenuItem(
+                                        text = { Text(stringResource(R.string.multi_send_title)) },
+                                        leadingIcon = { Icon(Icons.Rounded.Campaign, null) },
+                                        onClick = {
+                                            overflowExpanded = false
+                                            showMultiSendComposer = true
+                                        }
+                                    )
+                                    DropdownMenuItem(
                                         text = { Text(stringResource(R.string.ui_chat_scheduled_messages)) },
                                         leadingIcon = { Icon(Icons.Rounded.Schedule, null) },
                                         onClick = {
@@ -1502,6 +1519,34 @@ fun HomeScreen(
                                         )
                                     }
                                 }
+                                // #315: one tap flips between the saved Ghost and Visible profiles.
+                                if (stealth.ghostProfilesEnabled && bridgeStatus.isLoggedIn) {
+                                    val visibleLive = stealth.ghostProfileVisibleActive
+                                    val chipTint = if (visibleLive) colors.brightGreen else colors.textSecondary
+                                    Row(
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(999.dp))
+                                            .background(chipTint.copy(alpha = 0.14f))
+                                            .clickable { viewModel.switchGhostProfile() }
+                                            .padding(horizontal = 8.dp, vertical = 3.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                    ) {
+                                        Icon(
+                                            imageVector = WuppGlyphs.Ghost,
+                                            contentDescription = appString(R.string.ghost_profiles_title),
+                                            tint = chipTint,
+                                            modifier = Modifier.size(12.dp)
+                                        )
+                                        Text(
+                                            text = if (visibleLive) appString(R.string.ghost_profile_visible) else appString(R.string.ghost_profile_ghost),
+                                            color = chipTint,
+                                            fontSize = WuppTextSize.Caption,
+                                            fontWeight = FontWeight.SemiBold,
+                                            lineHeight = 12.sp
+                                        )
+                                    }
+                                }
                             }
                         }
                     }
@@ -1530,13 +1575,33 @@ fun HomeScreen(
                         text = { Text(stringResource(R.string.ui_home_appearance_new_chat), fontWeight = FontWeight.SemiBold) }
                     )
                 } else {
-                    FloatingActionButton(
-                        onClick = { showQuickContactPicker = true },
-                        containerColor = homeAccent,
-                        contentColor = homeAccent.contrastingContentColor(),
-                        shape = RoundedCornerShape(WuppRadius.XLarge)
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
-                        Icon(Icons.Rounded.Edit, contentDescription = appString(R.string.ui_home_appearance_new_chat))
+                        // #384: a separate camera button above New chat (hidden with the camera shortcut setting).
+                        if (!stealth.hideHomeCameraShortcut && bridgeStatus.isLoggedIn) {
+                            androidx.compose.material3.SmallFloatingActionButton(
+                                onClick = { openCameraToChat() },
+                                containerColor = colors.elevatedBar,
+                                contentColor = colors.textPrimary,
+                                shape = RoundedCornerShape(WuppRadius.Large)
+                            ) {
+                                Icon(
+                                    imageVector = WuppGlyphs.AttachCamera,
+                                    contentDescription = appString(R.string.chat_camera),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
+                        FloatingActionButton(
+                            onClick = { showQuickContactPicker = true },
+                            containerColor = homeAccent,
+                            contentColor = homeAccent.contrastingContentColor(),
+                            shape = RoundedCornerShape(WuppRadius.XLarge)
+                        ) {
+                            Icon(Icons.Rounded.Edit, contentDescription = appString(R.string.ui_home_appearance_new_chat))
+                        }
                     }
                 }
             }
@@ -2017,6 +2082,18 @@ fun HomeScreen(
                     Text(stringResource(R.string.applock_unlock_button), color = Color.White)
                 }
             }
+        )
+    }
+
+    if (showMultiSendComposer) {
+        val lockedAnnounce by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsState()
+        val hiddenLocked by viewModel.hiddenLockedJids.collectAsState()
+        com.wa.beastclient.ui.components.MultiSendComposerDialog(
+            allChats = remember(allChats, hiddenLocked) { allChats.filter { it.jid !in hiddenLocked } },
+            announceLockedGroups = lockedAnnounce,
+            colors = colors,
+            onDismiss = { showMultiSendComposer = false },
+            onSend = { targets, text -> viewModel.sendTextToMany(targets, text) }
         )
     }
 
@@ -4229,10 +4306,12 @@ private fun ChatListRow(
                         )
                     }
                     if (chat.isPinned) {
+                        // Wupp-only pins (#352) use the accent so they stand apart from WhatsApp pins.
+                        val localPin = chat.pinOrder < 0L
                         Icon(
                             painter = painterResource(R.drawable.ic_pin),
-                            contentDescription = appString(R.string.message_info_pinned),
-                            tint = colors.textSecondary,
+                            contentDescription = if (localPin) appString(R.string.local_pin_label) else appString(R.string.message_info_pinned),
+                            tint = if (localPin) homeAccent else colors.textSecondary,
                             modifier = Modifier.size(15.dp)
                         )
                     }
@@ -5909,6 +5988,8 @@ private fun ToolsVaultTab(
     var showProfileEditorDialog by remember { mutableStateOf(false) }
     var showDiagnosticsLogsDialog by rememberSaveable { mutableStateOf(false) }
     var pendingViewOnceModeToggle by remember { mutableStateOf<Boolean?>(null) }
+    // #349: (feature key, feature name, what to do after Continue)
+    var pendingExperimental by remember { mutableStateOf<Triple<String, String, () -> Unit>?>(null) }
     var settingsBackupMode by rememberSaveable { mutableStateOf<SettingsBackupMode?>(null) }
     LaunchedEffect(editProfileRequestNonce) {
         if (editProfileRequestNonce > 0) {
@@ -6135,7 +6216,7 @@ private fun ToolsVaultTab(
             )
         val showPrivacySection = showCategory(SettingsCategory.PRIVACY) && (
             matchesSearch("offline mode", "pause sync", "disconnect") ||
-                matchesSearch("ghost mode", "freeze last seen", "online", "outbound") ||
+                matchesSearch("ghost mode", "freeze last seen", "online", "outbound", "ghost profile", "profiles", "visible") ||
                 matchesSearch("hide read receipts", "blue ticks", "blue ticks after reply", "after reply", "seen") ||
                 matchesSearch("hide played receipts", "voice notes", "audio") ||
                 matchesSearch("hide typing", "recording") ||
@@ -6155,13 +6236,13 @@ private fun ToolsVaultTab(
             matchesSearch(stringResource(R.string.settings_manage_storage_title), "storage", "cache", "auto-download", "mobile data", "wifi", "roaming", "media visibility", "gallery", "hide contact media")
             )
         val showAppearanceSection = showCategory(SettingsCategory.APPEARANCE) && (
-            matchesSearch("theme", "oled", "material you", "accent", "bubble", "font", "wallpaper", "reactions", "emoji", "language", "enter sends")
+            matchesSearch("theme", "oled", "material you", "accent", "bubble", "font", "wallpaper", "reactions", "emoji", "language", "enter sends", "sticker", "confirm")
             )
         val showLooksSection = showCategory(SettingsCategory.APPEARANCE) && (
-            matchesSearch("status", "vertical", "bio", "classic", "compact", "chat preview", "peek", "long press", "popup", "seconds", "time format", "clock", "camera", "badges", "separate groups", "channels", "local contact names", "fallback", "phonebook", "prefer", "navigation bar", "bottom bar", "tabs", "customize")
+            matchesSearch("status", "auto advance", "auto-advance", "vertical", "bio", "classic", "compact", "chat preview", "peek", "long press", "popup", "seconds", "time format", "clock", "camera", "badges", "separate groups", "channels", "local contact names", "fallback", "phonebook", "prefer", "navigation bar", "bottom bar", "tabs", "customize")
             )
         val showAlertsSection = showCategory(SettingsCategory.ALERTS) && (
-            matchesSearch("notifications", "dm", "group", "preview", "vibrate", "conversation sounds", "chat sounds", "sound", "sync banner", "battery", "unrestricted", "24/7", "read", "pop-up", "popup", "seen", "position")
+            matchesSearch("notifications", "dm", "group", "bundle", "stack", "preview", "vibrate", "conversation sounds", "chat sounds", "sound", "sync banner", "battery", "unrestricted", "24/7", "read", "pop-up", "popup", "seen", "position")
             )
         val showUpdatesSection = showCategory(SettingsCategory.UPDATES) && (
             matchesSearch("update", "pre-release", "bug", "feature", "feedback", "github", "telegram", "community", "group", "version", "about", "log", "logs", "crash", "diagnostic", "share", "save", "export", "import", "backup", "restore", "json", "settings")
@@ -6473,6 +6554,19 @@ private fun ToolsVaultTab(
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.GhostSwap,
+                            title = appString(R.string.ghost_profiles_title),
+                            checked = stealth.ghostProfilesEnabled,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = appString(R.string.ghost_profiles_title) to
+                                    appString(R.string.ghost_profiles_info)
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(ghostProfilesEnabled = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.ConfirmSend,
                             title = appString(R.string.home_outbound_activity_confirmation),
                             checked = stealth.ghostOutboundGuardPrompt,
@@ -6493,7 +6587,8 @@ private fun ToolsVaultTab(
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
                                 infoDialogContent = appString(R.string.home_hide_read_receipts) to
-                                    appString(R.string.home_read_incoming_messages_privately_without_sending)
+                                    (appString(R.string.home_read_incoming_messages_privately_without_sending) +
+                                        "\n\n" + appString(R.string.hide_read_receipts_still_see_others))
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hideReadReceipts = it) }
@@ -6562,7 +6657,14 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = { wantEnabled ->
                                 if (wantEnabled != bridgeStatus.isAndroidCompanion) {
-                                    pendingViewOnceModeToggle = wantEnabled
+                                    val key = com.wa.beastclient.ui.components.ExperimentalFeatures.VIEW_ONCE_LINKING
+                                    if (wantEnabled && !com.wa.beastclient.ui.components.ExperimentalFeatures.hasSeen(context, key)) {
+                                        pendingExperimental = Triple(key, appString(R.string.home_view_once_media)) {
+                                            pendingViewOnceModeToggle = true
+                                        }
+                                    } else {
+                                        pendingViewOnceModeToggle = wantEnabled
+                                    }
                                 }
                             }
                         )
@@ -6764,7 +6866,16 @@ private fun ToolsVaultTab(
                                 infoDialogContent = appString(R.string.home_auto_record_in_app_calls) to
                                     appString(R.string.home_automatically_saves_dual_sided_call_audio)
                             },
-                            onCheckedChange = { viewModel.setAutoRecordCalls(it) }
+                            onCheckedChange = { on ->
+                                val key = com.wa.beastclient.ui.components.ExperimentalFeatures.CALL_RECORDING
+                                if (on && !com.wa.beastclient.ui.components.ExperimentalFeatures.hasSeen(context, key)) {
+                                    pendingExperimental = Triple(key, appString(R.string.home_auto_record_in_app_calls)) {
+                                        viewModel.setAutoRecordCalls(true)
+                                    }
+                                } else {
+                                    viewModel.setAutoRecordCalls(on)
+                                }
+                            }
                         )
                     }
                 }
@@ -7017,6 +7128,19 @@ private fun ToolsVaultTab(
                                 viewModel.updateGlobalStealth { c -> c.copy(enterIsSend = it) }
                             }
                         )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.StickerCheck,
+                            title = stringResource(R.string.settings_confirm_sticker_title),
+                            checked = stealth.confirmStickerSend,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.settings_confirm_sticker_title) to
+                                    context.getString(R.string.settings_confirm_sticker_subtitle)
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(confirmStickerSend = it) }
+                            }
+                        )
                         ExpressiveSegmentedActionRow(
                             icon = WuppGlyphs.ReactionAdd,
                             title = stringResource(R.string.settings_reactions_title),
@@ -7049,6 +7173,19 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(statusVerticalLayout = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.StatusHold,
+                            title = stringResource(R.string.settings_status_auto_advance_title),
+                            checked = stealth.statusAutoAdvance,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.settings_status_auto_advance_title) to
+                                    context.getString(R.string.settings_status_auto_advance_subtitle)
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(statusAutoAdvance = it) }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
@@ -7324,6 +7461,19 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(notifyShowPreview = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.NotifyStack,
+                            title = stringResource(R.string.settings_notify_group_bundle_title),
+                            checked = stealth.groupMessageNotifications,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.settings_notify_group_bundle_title) to
+                                    context.getString(R.string.settings_notify_group_bundle_subtitle)
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(groupMessageNotifications = it) }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
@@ -7752,6 +7902,18 @@ private fun ToolsVaultTab(
     if (showDiagnosticsLogsDialog) {
         DiagnosticsLogsDialog(
             onDismiss = { showDiagnosticsLogsDialog = false }
+        )
+    }
+
+    pendingExperimental?.let { (key, name, proceed) ->
+        com.wa.beastclient.ui.components.ExperimentalFeatureDialog(
+            featureName = name,
+            onContinue = {
+                com.wa.beastclient.ui.components.ExperimentalFeatures.markSeen(context, key)
+                pendingExperimental = null
+                proceed()
+            },
+            onCancel = { pendingExperimental = null }
         )
     }
 

@@ -590,7 +590,11 @@ open class MainActivity : FragmentActivity() {
                                             telegramSettingsHighlightDone = true
                                         },
                                         pendingShortcutAction = requestedShortcutAction.takeIf { !isAppLocked },
-                                        onShortcutActionConsumed = { pendingShortcutAction.value = null }
+                                        onShortcutActionConsumed = { pendingShortcutAction.value = null },
+                                        onCameraCaptured = { uri ->
+                                            // Photo first, then the usual "send to" picker (#297, #384).
+                                            pendingShareData.value = IncomingShareData(uris = listOf(uri), mimeType = "image/jpeg")
+                                        }
                                     )
                                 }
                                 entry<WuppRoute.Chat> { route ->

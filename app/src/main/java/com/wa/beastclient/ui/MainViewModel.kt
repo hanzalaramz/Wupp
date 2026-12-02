@@ -110,6 +110,28 @@ enum class HomeFilterChip(@androidx.annotation.StringRes val labelRes: Int) {
 
 internal const val MAX_PINNED_CHATS = 3
 
+/**
+ * Wupp-only pins sort below WhatsApp's synced pins (#352). Synced pins use a timestamp (>= 0), so
+ * local ones get a negative order; newer local pins still come first.
+ */
+internal const val LOCAL_PIN_ORDER_BASE = -4_000_000_000_000L
+
+/** True for a chat shown pinned only because of a Wupp-only pin. */
+internal fun ChatEntity.isLocalPin(): Boolean = isPinned && pinOrder < 0L
+
+/** Marks chats pinned in Wupp only so lists sort and badge them like pinned chats (#352). */
+internal fun applyLocalPins(chats: List<ChatEntity>, localPins: Map<String, Long>): List<ChatEntity> {
+    if (localPins.isEmpty()) return chats
+    return chats.map { chat ->
+        val pinnedAt = localPins[chat.jid]
+        if (pinnedAt != null && !chat.isPinned) {
+            chat.copy(isPinned = true, pinOrder = LOCAL_PIN_ORDER_BASE + pinnedAt.coerceIn(0L, 3_000_000_000_000L))
+        } else {
+            chat
+        }
+    }
+}
+
 internal fun canPinMoreChats(
     chats: List<ChatEntity>,
     targetJids: Collection<String>
@@ -549,13 +571,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }.stateIn(viewModelScope, SharingStarted.Lazily, 0)
 
+    private val localPinnedChats = stealthConfig
+        .map { it.localPinnedChats }
+        .distinctUntilChanged()
+
     private val homeFilterCriteria = combine(
         allChats,
         _homeSearchQuery,
         appLockConfig,
-        lockedChatsRevealed
-    ) { chats, query, lockCfg, revealed ->
-        QuadFilterState(chats, query, AppLockManager.shouldHideLockedChats(lockCfg, revealed))
+        lockedChatsRevealed,
+        localPinnedChats
+    ) { chats, query, lockCfg, revealed, localPins ->
+        QuadFilterState(applyLocalPins(chats, localPins), query, AppLockManager.shouldHideLockedChats(lockCfg, revealed))
     }
 
     private data class QuadFilterState(
@@ -876,6 +903,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ownJids = setOf(own.ownJid, own.ownLid)
             )
         }
+
+    /** Flips between the saved Ghost and Visible privacy profiles (#315). */
+    fun switchGhostProfile() {
+        updateGlobalStealth { com.wa.beastclient.domain.stealth.GhostProfiles.switch(it) }
+        val nowVisible = stealthConfig.value.ghostProfileVisibleActive
+        showToast(
+            if (nowVisible) appString(R.string.ghost_profile_switched_visible)
+            else appString(R.string.ghost_profile_switched_ghost)
+        )
+    }
 
     fun toggleGhostPresence() {
         val next = !stealthConfig.value.ghostPresence
@@ -1340,15 +1377,30 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Adds or removes a Wupp-only pin. Never talks to WhatsApp (#352). */
+    private fun setLocalPin(jid: String, pinned: Boolean) {
+        StealthMatrixManager.updateConfig { c ->
+            val next = if (pinned) c.localPinnedChats + (jid to System.currentTimeMillis()) else c.localPinnedChats - jid
+            c.copy(localPinnedChats = next)
+        }
+    }
+
     fun togglePinChat(chat: ChatEntity) {
-        val targetPinned = !chat.isPinned
+        val isLocalPin = chat.jid in stealthConfig.value.localPinnedChats
         viewModelScope.launch(Dispatchers.IO) {
+            val syncedPinned = dao.getChat(chat.jid)?.isPinned == true
+            if (isLocalPin) {
+                setLocalPin(chat.jid, pinned = false)
+                if (!syncedPinned) return@launch
+            }
+            val targetPinned = !syncedPinned && !isLocalPin
             if (targetPinned &&
                 !chat.jid.endsWith("@newsletter") &&
-                dao.getChat(chat.jid)?.isPinned != true &&
                 dao.countPinnedChats() >= MAX_PINNED_CHATS
             ) {
-                showToast(appString(R.string.main_view_model_you_can_only_pin_up_to, MAX_PINNED_CHATS))
+                // WhatsApp only syncs 3 pins; the rest stay in Wupp (#352).
+                setLocalPin(chat.jid, pinned = true)
+                showToast(appString(R.string.local_pin_added, MAX_PINNED_CHATS))
                 return@launch
             }
             dao.updatePinned(chat.jid, targetPinned, if (targetPinned) System.currentTimeMillis() else 0L)
@@ -1360,24 +1412,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (jids.isEmpty()) return
         val distinctJids = jids.filter { it.isNotBlank() }.distinct()
         if (distinctJids.isEmpty()) return
+        val localPins = stealthConfig.value.localPinnedChats
         viewModelScope.launch(Dispatchers.IO) {
-            if (pinned) {
-                val currentlyPinned = dao.countPinnedChats()
-                val newNonNewsletterPins = distinctJids.count { jid ->
-                    !jid.endsWith("@newsletter") &&
-                        jid != "status@broadcast" &&
-                        !jid.endsWith("@broadcast") &&
-                        dao.getChat(jid)?.isPinned != true
+            if (!pinned) {
+                distinctJids.forEach { jid ->
+                    val wasLocal = jid in localPins
+                    if (wasLocal) setLocalPin(jid, pinned = false)
+                    // A Wupp-only pin was never on WhatsApp, so there is nothing to unpin there.
+                    if (wasLocal && dao.getChat(jid)?.isPinned != true) return@forEach
+                    dao.updatePinned(jid, false, 0L)
+                    WaRealtimeService.syncChatPin(getApplication(), jid, false)
                 }
-                if (currentlyPinned + newNonNewsletterPins > MAX_PINNED_CHATS) {
-                    showToast(appString(R.string.main_view_model_you_can_only_pin_up_to, MAX_PINNED_CHATS))
-                    return@launch
-                }
+                return@launch
             }
-            val order = if (pinned) System.currentTimeMillis() else 0L
+            var freeSyncedSlots = (MAX_PINNED_CHATS - dao.countPinnedChats()).coerceAtLeast(0)
+            var addedLocally = 0
+            val order = System.currentTimeMillis()
             distinctJids.forEach { jid ->
-                dao.updatePinned(jid, pinned, order)
-                WaRealtimeService.syncChatPin(getApplication(), jid, pinned)
+                if (jid in localPins || dao.getChat(jid)?.isPinned == true) return@forEach
+                val countsTowardLimit = !jid.endsWith("@newsletter") &&
+                    jid != "status@broadcast" &&
+                    !jid.endsWith("@broadcast")
+                if (countsTowardLimit && freeSyncedSlots == 0) {
+                    setLocalPin(jid, pinned = true)
+                    addedLocally++
+                    return@forEach
+                }
+                if (countsTowardLimit) freeSyncedSlots--
+                dao.updatePinned(jid, true, order)
+                WaRealtimeService.syncChatPin(getApplication(), jid, true)
+            }
+            if (addedLocally > 0) {
+                showToast(appString(R.string.local_pin_added, MAX_PINNED_CHATS))
             }
         }
     }
@@ -1627,6 +1693,23 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             action = WaRealtimeService.ACTION_RECONNECT
         }
         appContext.startService(intent)
+    }
+
+    /**
+     * Sends one text to several chats (#396), at most [WaRealtimeService.MAX_FORWARD_RECIPIENTS],
+     * a few random seconds apart so it doesn't go out as one burst.
+     */
+    fun sendTextToMany(targets: List<String>, text: String) {
+        val clean = text.trim()
+        val jids = targets.filter { it.isNotBlank() }.distinct().take(WaRealtimeService.MAX_FORWARD_RECIPIENTS)
+        if (clean.isEmpty() || jids.isEmpty()) return
+        viewModelScope.launch {
+            jids.forEachIndexed { index, jid ->
+                if (index > 0) kotlinx.coroutines.delay(multiSendGapMs(kotlin.random.Random.Default))
+                sendText(chatJid = jid, text = clean, quoted = null, ghostMentionEveryone = false)
+            }
+            showToast(appString(R.string.multi_send_done, jids.size))
+        }
     }
 
     fun sendText(
@@ -3204,3 +3287,6 @@ internal fun resolveFavoriteStickerEntities(
 
 /** Bottom bar id of the Communities tab (see DEFAULT_NAV_TAB_ORDER). */
 internal const val COMMUNITIES_TAB_ID = 2
+
+/** Gap between messages when sending one text to several chats: 2 to 4.5 seconds (#396). */
+internal fun multiSendGapMs(random: kotlin.random.Random): Long = random.nextLong(2_000L, 4_500L)

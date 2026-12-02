@@ -260,8 +260,73 @@ data class GlobalStealthConfig(
     val preferPhonebookContactNames: Boolean = false,
     val hideChatContactNames: Boolean = false,
     val hideChatProfilePictures: Boolean = false,
-    val chatPreviewOnLongPress: Boolean = false
+    val chatPreviewOnLongPress: Boolean = false,
+    /** Statuses move on by themselves; off = each one stays until you tap (#363). */
+    val statusAutoAdvance: Boolean = true,
+    /** Ask before a tapped sticker is sent (#267). */
+    val confirmStickerSend: Boolean = false,
+    /** Bundle chat notifications under one summary, like the official app (#351). */
+    val groupMessageNotifications: Boolean = true,
+    /** Shows the Ghost/Visible quick switch on the Chats screen (#315). */
+    val ghostProfilesEnabled: Boolean = false,
+    /** Which saved privacy profile is live: false = Ghost, true = Visible (#315). */
+    val ghostProfileVisibleActive: Boolean = false,
+    val ghostProfileGhostMask: Int = GhostProfiles.DEFAULT_GHOST_MASK,
+    val ghostProfileVisibleMask: Int = GhostProfiles.DEFAULT_VISIBLE_MASK,
+    /** Extra pins kept only in Wupp once WhatsApp's 3 synced pins are used. jid -> pinned at (#352). */
+    val localPinnedChats: Map<String, Long> = emptyMap()
 )
+
+/**
+ * Two saved sets of the main privacy switches you can flip between in one tap (#315).
+ * Switching saves the live switches into the profile you leave and loads the other one, so
+ * changes made in Settings while a profile is live are remembered for that profile.
+ */
+object GhostProfiles {
+    const val GHOST = 1
+    const val GUARD_PROMPT = 2
+    const val HIDE_READ = 4
+    const val HIDE_PLAYED = 8
+    const val HIDE_TYPING = 16
+    const val DEFAULT_GHOST_MASK = GHOST or HIDE_READ or HIDE_PLAYED or HIDE_TYPING
+    const val DEFAULT_VISIBLE_MASK = 0
+
+    fun maskOf(c: GlobalStealthConfig): Int =
+        (if (c.ghostPresence) GHOST else 0) or
+            (if (c.ghostOutboundGuardPrompt) GUARD_PROMPT else 0) or
+            (if (c.hideReadReceipts) HIDE_READ else 0) or
+            (if (c.hidePlayedReceipts) HIDE_PLAYED else 0) or
+            (if (c.hideTypingRecording) HIDE_TYPING else 0)
+
+    fun applyMask(c: GlobalStealthConfig, mask: Int): GlobalStealthConfig = c.copy(
+        ghostPresence = mask and GHOST != 0,
+        ghostOutboundGuardPrompt = mask and GUARD_PROMPT != 0,
+        hideReadReceipts = mask and HIDE_READ != 0,
+        hidePlayedReceipts = mask and HIDE_PLAYED != 0,
+        hideTypingRecording = mask and HIDE_TYPING != 0
+    )
+
+    fun switch(c: GlobalStealthConfig): GlobalStealthConfig {
+        val live = maskOf(c)
+        return if (c.ghostProfileVisibleActive) {
+            applyMask(c, c.ghostProfileGhostMask).copy(ghostProfileVisibleActive = false, ghostProfileVisibleMask = live)
+        } else {
+            applyMask(c, c.ghostProfileVisibleMask).copy(ghostProfileVisibleActive = true, ghostProfileGhostMask = live)
+        }
+    }
+
+    internal fun encodeLocalPins(pins: Map<String, Long>): String =
+        pins.entries.joinToString("\n") { (jid, at) -> "${jid.replace("\n", "")}|$at" }
+
+    internal fun decodeLocalPins(raw: String?): Map<String, Long> {
+        if (raw.isNullOrBlank()) return emptyMap()
+        return raw.lineSequence().mapNotNull { line ->
+            val jid = line.substringBeforeLast('|', "").trim()
+            val at = line.substringAfterLast('|', "").trim().toLongOrNull()
+            if (jid.isEmpty() || at == null) null else jid to at
+        }.toMap()
+    }
+}
 
 data class EffectiveChatPrivacy(
     val sendReadReceipts: Boolean,
@@ -364,6 +429,14 @@ object StealthMatrixManager {
     private const val KEY_VAULT_LOCK_ENABLED = "vault_lock_enabled"
     private const val KEY_AUTO_RECORD_CALLS = "auto_record_calls"
     private const val KEY_CHAT_SOUNDS_ENABLED = "chat_sounds_enabled"
+    private const val KEY_STATUS_AUTO_ADVANCE = "status_auto_advance"
+    private const val KEY_CONFIRM_STICKER_SEND = "confirm_sticker_send"
+    private const val KEY_GROUP_MESSAGE_NOTIFICATIONS = "group_message_notifications"
+    private const val KEY_GHOST_PROFILES_ENABLED = "ghost_profiles_enabled"
+    private const val KEY_GHOST_PROFILE_VISIBLE_ACTIVE = "ghost_profile_visible_active"
+    private const val KEY_GHOST_PROFILE_GHOST_MASK = "ghost_profile_ghost_mask"
+    private const val KEY_GHOST_PROFILE_VISIBLE_MASK = "ghost_profile_visible_mask"
+    private const val KEY_LOCAL_PINNED_CHATS = "local_pinned_chats"
     private const val KEY_READ_POPUP_SCOPE = "read_popup_scope"
     private const val KEY_READ_POPUP_POSITION = "read_popup_position"
     private const val KEY_LOCAL_CONTACT_FALLBACK = "local_contact_fallback_enabled"
@@ -511,7 +584,15 @@ object StealthMatrixManager {
             preferPhonebookContactNames = prefs.getBoolean(KEY_PREFER_PHONEBOOK_NAMES, false),
             hideChatContactNames = prefs.getBoolean(KEY_HIDE_CHAT_CONTACT_NAMES, false),
             hideChatProfilePictures = prefs.getBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, false),
-            chatPreviewOnLongPress = prefs.getBoolean(KEY_CHAT_PREVIEW_ON_LONG_PRESS, false)
+            chatPreviewOnLongPress = prefs.getBoolean(KEY_CHAT_PREVIEW_ON_LONG_PRESS, false),
+            statusAutoAdvance = prefs.getBoolean(KEY_STATUS_AUTO_ADVANCE, true),
+            confirmStickerSend = prefs.getBoolean(KEY_CONFIRM_STICKER_SEND, false),
+            groupMessageNotifications = prefs.getBoolean(KEY_GROUP_MESSAGE_NOTIFICATIONS, true),
+            ghostProfilesEnabled = prefs.getBoolean(KEY_GHOST_PROFILES_ENABLED, false),
+            ghostProfileVisibleActive = prefs.getBoolean(KEY_GHOST_PROFILE_VISIBLE_ACTIVE, false),
+            ghostProfileGhostMask = prefs.getInt(KEY_GHOST_PROFILE_GHOST_MASK, GhostProfiles.DEFAULT_GHOST_MASK),
+            ghostProfileVisibleMask = prefs.getInt(KEY_GHOST_PROFILE_VISIBLE_MASK, GhostProfiles.DEFAULT_VISIBLE_MASK),
+            localPinnedChats = GhostProfiles.decodeLocalPins(prefs.getString(KEY_LOCAL_PINNED_CHATS, null))
         )
 
     fun updateConfig(transform: (GlobalStealthConfig) -> GlobalStealthConfig) {
@@ -604,6 +685,14 @@ object StealthMatrixManager {
                 .putBoolean(KEY_HIDE_CHAT_CONTACT_NAMES, updated.hideChatContactNames)
                 .putBoolean(KEY_HIDE_CHAT_PROFILE_PICTURES, updated.hideChatProfilePictures)
                 .putBoolean(KEY_CHAT_PREVIEW_ON_LONG_PRESS, updated.chatPreviewOnLongPress)
+                .putBoolean(KEY_STATUS_AUTO_ADVANCE, updated.statusAutoAdvance)
+                .putBoolean(KEY_CONFIRM_STICKER_SEND, updated.confirmStickerSend)
+                .putBoolean(KEY_GROUP_MESSAGE_NOTIFICATIONS, updated.groupMessageNotifications)
+                .putBoolean(KEY_GHOST_PROFILES_ENABLED, updated.ghostProfilesEnabled)
+                .putBoolean(KEY_GHOST_PROFILE_VISIBLE_ACTIVE, updated.ghostProfileVisibleActive)
+                .putInt(KEY_GHOST_PROFILE_GHOST_MASK, updated.ghostProfileGhostMask)
+                .putInt(KEY_GHOST_PROFILE_VISIBLE_MASK, updated.ghostProfileVisibleMask)
+                .putString(KEY_LOCAL_PINNED_CHATS, GhostProfiles.encodeLocalPins(updated.localPinnedChats))
 
     /**
      * Keys left out of settings export/import. They point at files or chats on this phone,

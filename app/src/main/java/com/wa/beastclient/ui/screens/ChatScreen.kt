@@ -323,6 +323,7 @@ import com.wa.beastclient.domain.scheduling.ScheduledMessage
 import com.wa.beastclient.ui.components.ScheduleMessageDialog
 import com.wa.beastclient.ui.components.ScheduledMessagesSheet
 import com.wa.beastclient.ui.components.formatMessageClock
+import com.wa.beastclient.ui.components.formatLastSeenWhen
 import com.wa.beastclient.ui.components.insertTextAtSelection
 import com.wa.beastclient.ui.components.isDocumentMessage
 import com.wa.beastclient.ui.components.openDocumentNatively
@@ -449,6 +450,8 @@ fun ChatScreen(
     val canSendOutbound = true
     val allowUnsavedColdStartFlag = !isKnownChatOrContact || coldStartConfirmed
     var pendingGhostGuardAction by remember(chatJid) { mutableStateOf<(() -> Unit)?>(null) }
+    var ghostGuardDontAskAgain by remember(chatJid) { mutableStateOf(false) }
+    var pendingStickerConfirmFile by remember(chatJid) { mutableStateOf<File?>(null) }
     var pendingColdStartAction by remember(chatJid) { mutableStateOf<(() -> Unit)?>(null) }
     val runWithGhostGuardOnly: (() -> Unit) -> Unit = { action ->
         if (stealthConfig.ghostPresence && stealthConfig.ghostOutboundGuardPrompt) {
@@ -466,6 +469,15 @@ fun ChatScreen(
             }
         }
         runWithGhostGuardOnly(afterGhost)
+    }
+    val sendStickerWithConfirm: (File) -> Unit = { file ->
+        if (stealthConfig.confirmStickerSend) {
+            pendingStickerConfirmFile = file
+        } else {
+            runWithOutboundGuard {
+                viewModel.sendSticker(chatJid, file, allowUnsavedColdStart = allowUnsavedColdStartFlag)
+            }
+        }
     }
     val isRecordingVoice by viewModel.isRecordingVoice.collectAsState()
     val isVoiceRecordingPaused by viewModel.isVoiceRecordingPaused.collectAsState()
@@ -1915,7 +1927,10 @@ fun ChatScreen(
                                                 isChannel -> appString(R.string.chat_public_channel)
                                                 chat?.isGroup == true && groupMembersSubtitle.isNotBlank() -> groupMembersSubtitle
                                                 chat?.isOnline == true -> stringResource(R.string.chat_status_online)
-                                                (chat?.lastSeen ?: 0L) > 0L -> appString(R.string.chat_last_seen, formatMessageClock(chat!!.lastSeen, includeSeconds = showSeconds, use24Hour = use24Hour))
+                                                (chat?.lastSeen ?: 0L) > 0L -> appString(
+                                                    R.string.chat_last_seen,
+                                                    formatLastSeenWhen(chat!!.lastSeen, includeSeconds = showSeconds, use24Hour = use24Hour)
+                                                )
                                                 effectiveAbout.isNotBlank() -> effectiveAbout
                                                 else -> ""
                                             }
@@ -4551,23 +4566,17 @@ fun ChatScreen(
                                     if (!path.isNullOrBlank()) {
                                         val file = File(path)
                                         if (file.exists() && file.length() > 0L) {
-                                            runWithOutboundGuard {
-                                                viewModel.sendSticker(chatJid, file, allowUnsavedColdStart = allowUnsavedColdStartFlag)
-                                            }
+                                            sendStickerWithConfirm(file)
                                         }
                                     }
                                 },
                                 onSendBuiltinSticker = { builtinSticker ->
-                                    runWithOutboundGuard {
-                                        viewModel.sendSticker(chatJid, builtinSticker.file, allowUnsavedColdStart = allowUnsavedColdStartFlag)
-                                    }
+                                    sendStickerWithConfirm(builtinSticker.file)
                                 },
                                 onSendCustomSticker = { customSticker ->
                                     val file = File(customSticker.filePath)
                                     if (file.exists() && file.length() > 0L) {
-                                        runWithOutboundGuard {
-                                            viewModel.sendSticker(chatJid, file, allowUnsavedColdStart = allowUnsavedColdStartFlag)
-                                        }
+                                        sendStickerWithConfirm(file)
                                     }
                                 },
                                 onDeleteCustomSticker = { customSticker ->
@@ -5691,16 +5700,43 @@ fun ChatScreen(
             textContentColor = colors.textSecondary,
             title = { Text(stringResource(R.string.ui_chat_send_in_ghost_mode), fontWeight = FontWeight.SemiBold) },
             text = {
-                Text(
-                    stringResource(R.string.ui_chat_ghost_mode_is_active_wupp),
-                    fontSize = WuppTextSize.Body
-                )
+                Column {
+                    Text(
+                        stringResource(R.string.ui_chat_ghost_mode_is_active_wupp),
+                        fontSize = WuppTextSize.Body
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
+                    // #390: stop asking for every message; it can be turned back on in Privacy settings.
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(WuppRadius.Medium))
+                            .clickable { ghostGuardDontAskAgain = !ghostGuardDontAskAgain }
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        androidx.compose.material3.Checkbox(
+                            checked = ghostGuardDontAskAgain,
+                            onCheckedChange = { ghostGuardDontAskAgain = it }
+                        )
+                        Text(
+                            stringResource(R.string.ghost_guard_dont_show_again),
+                            fontSize = WuppTextSize.Body,
+                            color = colors.textPrimary
+                        )
+                    }
+                }
             },
             confirmButton = {
                 TextButton(
                     onClick = {
                         val act = pendingGhostGuardAction
                         pendingGhostGuardAction = null
+                        if (ghostGuardDontAskAgain) {
+                            ghostGuardDontAskAgain = false
+                            viewModel.updateGlobalStealth { c -> c.copy(ghostOutboundGuardPrompt = false) }
+                            Toast.makeText(context, appString(R.string.ghost_guard_turned_off_hint), Toast.LENGTH_LONG).show()
+                        }
                         act?.invoke()
                     }
                 ) {
@@ -5711,6 +5747,43 @@ fun ChatScreen(
                 TextButton(
                     onClick = { pendingGhostGuardAction = null }
                 ) {
+                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
+                }
+            }
+        )
+    }
+
+    pendingStickerConfirmFile?.let { stickerFile ->
+        // #267: preview the sticker before it goes out.
+        AlertDialog(
+            onDismissRequest = { pendingStickerConfirmFile = null },
+            containerColor = colors.elevatedBar,
+            titleContentColor = colors.textPrimary,
+            title = { Text(stringResource(R.string.sticker_confirm_title), fontWeight = FontWeight.SemiBold) },
+            text = {
+                Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
+                    AnimatedStickerImage(
+                        file = stickerFile,
+                        contentDescription = appString(R.string.ui_chat_sticker),
+                        maxDecodeDimPx = 320,
+                        modifier = Modifier.size(150.dp)
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        pendingStickerConfirmFile = null
+                        runWithOutboundGuard {
+                            viewModel.sendSticker(chatJid, stickerFile, allowUnsavedColdStart = allowUnsavedColdStartFlag)
+                        }
+                    }
+                ) {
+                    Text(stringResource(R.string.common_send), color = colors.brightGreen, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { pendingStickerConfirmFile = null }) {
                     Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }

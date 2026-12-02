@@ -427,6 +427,11 @@ private fun StatusGroupPage(
     }.collectAsState(initial = emptyList())
 
     val isPaused = !isPageActive || isPressed || showOverflow || isReplying || showViewers
+    // #363: with auto-advance off, a status stays on screen until you tap or swipe.
+    val autoAdvance by remember {
+        com.wa.beastclient.domain.stealth.StealthMatrixManager.config
+    }.collectAsState()
+    val advanceWhenDone = autoAdvance.statusAutoAdvance
 
     val mediaFile = remember(current.id, current.localMediaPath) {
         current.localMediaPath?.takeIf { it.isNotBlank() }?.let { path ->
@@ -467,7 +472,7 @@ private fun StatusGroupPage(
             delay(stepMs)
             progress = (progress + stepMs.toFloat() / totalMs.toFloat()).coerceAtMost(1f)
         }
-        onAdvanceNext()
+        if (advanceWhenDone) onAdvanceNext()
     }
 
     val singleGroupSwipeModifier = if (allowSingleGroupHorizontalSwipe) {
@@ -526,7 +531,7 @@ private fun StatusGroupPage(
                         file = mediaFile,
                         isPaused = isPaused,
                         onProgress = { progress = it },
-                        onEnded = onAdvanceNext
+                        onEnded = { if (advanceWhenDone) onAdvanceNext() }
                     )
                 }
             } else if (bitmap != null) {

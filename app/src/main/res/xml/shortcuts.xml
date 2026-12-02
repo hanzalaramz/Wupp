@@ -1,6 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
     <shortcut
+        android:shortcutId="shortcut_camera"
+        android:enabled="true"
+        android:icon="@drawable/ic_shortcut_camera"
+        android:shortcutShortLabel="@string/shortcut_camera_short"
+        android:shortcutLongLabel="@string/shortcut_camera_long"
+        android:shortcutDisabledMessage="@string/shortcut_unavailable">
+        <intent
+            android:action="com.wupp.app.action.SHORTCUT_CAMERA"
+            android:targetPackage="com.wupp.app"
+            android:targetClass="com.wa.beastclient.MainActivity" />
+    </shortcut>
+
+    <shortcut
         android:shortcutId="shortcut_new_chat"
         android:enabled="true"
         android:icon="@drawable/ic_shortcut_new_chat"

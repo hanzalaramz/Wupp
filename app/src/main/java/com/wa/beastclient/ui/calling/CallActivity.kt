@@ -46,6 +46,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -621,6 +622,18 @@ private fun CallScreenContent(
                 }
                 .zIndex(if (isDraggingPip) 4f else 2f)
 
+            // #234: in the system picture-in-picture window, the small tile becomes a fixed inset
+            // in the corner (no dragging or tapping there) instead of being hidden.
+            val pipWindowInsetModifier = Modifier
+                .align(Alignment.BottomEnd)
+                .padding(6.dp)
+                .fillMaxWidth(0.32f)
+                .aspectRatio(3f / 4f)
+                .clip(RoundedCornerShape(8.dp))
+                .background(Color(0xFF101C22))
+                .border(1.dp, Color.White.copy(alpha = 0.35f), RoundedCornerShape(8.dp))
+                .zIndex(2f)
+
             val handlePipTap = {
                 if (pipTapAction == CallPipTapAction.SWAP_LAYOUT && canSwapViews) {
                     isLayoutSwapped = !isLayoutSwapped
@@ -630,9 +643,13 @@ private fun CallScreenContent(
             }
 
             // Remote video feed (either Full-Screen main view or Mini PiP when swapped)
-            if (state.hasRemoteVideo && !(effectiveSwapped && isInPip)) {
+            if (state.hasRemoteVideo) {
                 Box(
-                    modifier = (if (effectiveSwapped) pipCardModifier.clickable(onClick = handlePipTap) else Modifier.fillMaxSize().zIndex(0f))
+                    modifier = when {
+                        !effectiveSwapped -> Modifier.fillMaxSize().zIndex(0f)
+                        isInPip -> pipWindowInsetModifier
+                        else -> pipCardModifier.clickable(onClick = handlePipTap)
+                    }
                 ) {
                     AndroidView(
                         factory = { ctx ->
@@ -701,7 +718,7 @@ private fun CallScreenContent(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (effectiveSwapped) {
+                    if (effectiveSwapped && !isInPip) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)
@@ -724,12 +741,12 @@ private fun CallScreenContent(
             }
 
             // Local camera feed (Full-Screen while dialing / peer camera off / swapped, or Mini PiP)
-            if (!state.isCameraOff && (!showLocalAsPip || !isInPip)) {
+            if (!state.isCameraOff) {
                 Box(
-                    modifier = if (showLocalAsPip) {
-                        pipCardModifier.clickable(onClick = handlePipTap)
-                    } else {
-                        Modifier.fillMaxSize().zIndex(0f)
+                    modifier = when {
+                        !showLocalAsPip -> Modifier.fillMaxSize().zIndex(0f)
+                        isInPip -> pipWindowInsetModifier
+                        else -> pipCardModifier.clickable(onClick = handlePipTap)
                     }
                 ) {
                     AndroidView(
@@ -817,7 +834,7 @@ private fun CallScreenContent(
                         },
                         modifier = Modifier.fillMaxSize()
                     )
-                    if (showLocalAsPip && state.isMuted) {
+                    if (showLocalAsPip && state.isMuted && !isInPip) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopStart)
@@ -835,7 +852,7 @@ private fun CallScreenContent(
                             )
                         }
                     }
-                    if (showLocalAsPip) {
+                    if (showLocalAsPip && !isInPip) {
                         Box(
                             modifier = Modifier
                                 .align(Alignment.BottomCenter)

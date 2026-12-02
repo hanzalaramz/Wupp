@@ -2337,7 +2337,7 @@ class WaRealtimeService : Service() {
             if (msg.isFromMe) {
                 UnreadMentionManager.markMentionsSeenUpTo(msg.chatJid, msg.timestamp)
                 val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                runCatching { mgr?.cancel(notificationIdForChat(msg.chatJid)) }
+                runCatching { mgr?.cancel(notificationIdForChat(msg.chatJid)) }; refreshMessageGroupSummary(mgr)
             }
             if (isActiveChat && shouldAutoRead && runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
                 val senderParam = if (isGrp) msg.senderJid else ""
@@ -3035,7 +3035,7 @@ class WaRealtimeService : Service() {
                 dao.clearLocalUnread(target)
                 dao.markIncomingReadUpTo(target, readCutoffTs, timestamp)
                 UnreadMentionManager.markMentionsSeenUpTo(target, readCutoffTs)
-                runCatching { mgr?.cancel(notificationIdForChat(target)) }
+                runCatching { mgr?.cancel(notificationIdForChat(target)) }; refreshMessageGroupSummary(mgr)
             }
         }
         // On 1:1 DMs, a READ/DELIVERED receipt advances prior outgoing ticks up to that message timestamp
@@ -3091,9 +3091,12 @@ class WaRealtimeService : Service() {
         val altJid = stripJidDevice(json.optString("altJid"))
         val jid = canonicalizeAndMergeAlias(rawJid, altJid).ifBlank { rawJid }
         val isOnline = json.optBoolean("isOnline", false)
-        val lastSeen = json.optLong("lastSeen", 0L)
         val ts = json.optLong("timestamp", System.currentTimeMillis())
         if (jid.isBlank()) return
+        // #200: an "offline" update often has no timestamp. If we saw them online, they were
+        // last seen just now, so record that instead of keeping an old value.
+        val reportedLastSeen = json.optLong("lastSeen", 0L)
+        val lastSeen = if (!isOnline && reportedLastSeen <= 0L && dao.getChat(jid)?.isOnline == true) ts else reportedLastSeen
         dao.updateChatPresenceOnline(jid, isOnline, lastSeen)
         val resolvedName = resolveSenderNameLocally(jid, altJid, "", jid)
         val name = resolvedName.ifBlank {
@@ -3440,7 +3443,7 @@ class WaRealtimeService : Service() {
                         dao.clearLocalUnread(t)
                         dao.markIncomingReadUpTo(t, readCutoffTs, readTs)
                         UnreadMentionManager.clearChatMentions(t)
-                        runCatching { mgr?.cancel(notificationIdForChat(t)) }
+                        runCatching { mgr?.cancel(notificationIdForChat(t)) }; refreshMessageGroupSummary(mgr)
                     }
                 } else {
                     targets.forEach { t ->
@@ -3465,7 +3468,7 @@ class WaRealtimeService : Service() {
                     } else {
                         UnreadMentionManager.clearChatMentions(t)
                     }
-                    runCatching { mgr?.cancel(notificationIdForChat(t)) }
+                    runCatching { mgr?.cancel(notificationIdForChat(t)) }; refreshMessageGroupSummary(mgr)
                 }
 
                 if (kind == "DELETE_CHAT" && !(lastMsgTsMs > 0L && latestTs > lastMsgTsMs + 1000L)) {
@@ -3954,7 +3957,7 @@ class WaRealtimeService : Service() {
         private fun clearNotificationsAndSessionUiState(appCtx: Context) {
             val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
             notificationThreads.keys.toList().forEach { jid ->
-                runCatching { mgr?.cancel(notificationIdForChat(jid)) }
+                runCatching { mgr?.cancel(notificationIdForChat(jid)) }; refreshMessageGroupSummary(mgr)
             }
             notificationThreads.clear()
             lastChatHistoryAnchorMs.clear()
@@ -4880,7 +4883,7 @@ class WaRealtimeService : Service() {
         fun cancelChatNotification(context: Context, chatJid: String) {
             notificationThreads.remove(chatJid)
             val mgr = context.applicationContext.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-            runCatching { mgr?.cancel(notificationIdForChat(chatJid)) }
+            runCatching { mgr?.cancel(notificationIdForChat(chatJid)) }; refreshMessageGroupSummary(mgr)
         }
 
         suspend fun appendSelfReplyToNotification(
@@ -4934,7 +4937,7 @@ class WaRealtimeService : Service() {
             val chatEntity = dao.getChat(chatJid)
             if (AppLockManager.shouldSuppressAlertsForChat(chatEntity?.isLocked == true)) {
                 notificationThreads.remove(chatJid)
-                runCatching { mgr.cancel(notificationIdForChat(chatJid)) }
+                runCatching { mgr.cancel(notificationIdForChat(chatJid)) }; refreshMessageGroupSummary(mgr)
                 return
             }
             ensureMessageNotificationChannel(mgr)
@@ -5004,7 +5007,7 @@ class WaRealtimeService : Service() {
                 .setSilent(alertOnce || (isUiForeground && !alertWhileOpen))
                 .setWhen(latest?.timestamp ?: System.currentTimeMillis())
                 .setShowWhen(true)
-                .setGroup("wupp_messages")
+                .setGroup(MESSAGE_GROUP_KEY)
                 .setContentIntent(contentPendingIntent)
 
             if (conversationHandle != null) {
@@ -5120,8 +5123,85 @@ class WaRealtimeService : Service() {
                 builder.setVibrate(longArrayOf(0L))
             }
 
+            // #351: the chat's photo as the notification icon (only when previews are shown), so
+            // bubble/notification apps can show who it's from.
+            if (showPreview && !privateConversation) {
+                decodeNotificationAvatar(chatEntity?.avatarPath)?.let { builder.setLargeIcon(it) }
+            }
+
             runCatching { mgr.notify(notifId, builder.build()) }
                 .onFailure { Log.w(TAG, "Failed to post message notification: ${it.message}") }
+            refreshMessageGroupSummary(mgr)
+        }
+
+        private const val MESSAGE_GROUP_KEY = "wupp_messages"
+        private const val MESSAGE_SUMMARY_ID = 19_999
+
+        /**
+         * Bundles chat notifications under one "N messages from M chats" summary, like the
+         * official app (#351). Android only bundles a group once it has a summary. The summary
+         * never makes a sound itself; each chat notification still alerts as before.
+         */
+        private fun refreshMessageGroupSummary(mgr: NotificationManager?) {
+            mgr ?: return
+            runCatching {
+                val children = mgr.activeNotifications.filter {
+                    it.id != MESSAGE_SUMMARY_ID &&
+                        it.notification.group == MESSAGE_GROUP_KEY &&
+                        (it.notification.flags and Notification.FLAG_GROUP_SUMMARY) == 0
+                }
+                val ctx = com.wa.beastclient.core.i18n.AppStrings.localizedContext()
+                if (ctx == null || !StealthMatrixManager.config.value.groupMessageNotifications || children.size < 2) {
+                    mgr.cancel(MESSAGE_SUMMARY_ID)
+                    return@runCatching
+                }
+                val chatCount = children.size
+                val messageCount = notificationThreads.values.sumOf { it.entries.count { e -> !e.isSelf } }
+                    .coerceAtLeast(chatCount)
+                val summaryText = appString(R.string.notification_summary_messages_from_chats, messageCount, chatCount)
+                val openIntent = PendingIntent.getActivity(
+                    ctx,
+                    MESSAGE_SUMMARY_ID,
+                    Intent(ctx, MainActivity::class.java).apply {
+                        flags = Intent.FLAG_ACTIVITY_SINGLE_TOP or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                    },
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                )
+                val summary = NotificationCompat.Builder(ctx, MESSAGES_CHANNEL_ID)
+                    .setSmallIcon(R.drawable.ic_stat_wupp)
+                    .setContentTitle(summaryText)
+                    .setContentText(summaryText)
+                    .setSubText(summaryText)
+                    .setStyle(NotificationCompat.InboxStyle().setSummaryText(summaryText))
+                    .setCategory(NotificationCompat.CATEGORY_MESSAGE)
+                    .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+                    .setGroup(MESSAGE_GROUP_KEY)
+                    .setGroupSummary(true)
+                    .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+                    .setOnlyAlertOnce(true)
+                    .setAutoCancel(true)
+                    .setContentIntent(openIntent)
+                    .build()
+                mgr.notify(MESSAGE_SUMMARY_ID, summary)
+            }.onFailure { Log.w(TAG, "Message summary update failed: ${it.message}") }
+        }
+
+        /** Small, downscaled copy of a chat photo for a notification icon; null if there is none. */
+        private fun decodeNotificationAvatar(path: String?): android.graphics.Bitmap? {
+            if (path.isNullOrBlank()) return null
+            return runCatching {
+                val file = java.io.File(path)
+                if (!file.exists() || file.length() <= 0L) return null
+                val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                android.graphics.BitmapFactory.decodeFile(file.absolutePath, bounds)
+                if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+                var sample = 1
+                while (minOf(bounds.outWidth, bounds.outHeight) / (sample * 2) >= 192) sample *= 2
+                android.graphics.BitmapFactory.decodeFile(
+                    file.absolutePath,
+                    android.graphics.BitmapFactory.Options().apply { inSampleSize = sample }
+                )
+            }.getOrNull()
         }
 
         private fun notificationIdForChat(chatJid: String): Int =
@@ -5225,6 +5305,7 @@ class WaRealtimeService : Service() {
             runCatching {
                 val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
                 mgr.cancel(notificationIdForChat(chatJid))
+                refreshMessageGroupSummary(mgr)
             }
             companionScope.launch {
                 val dao = WaUiDatabase.getInstance(appCtx).waDao()
@@ -6649,7 +6730,7 @@ class WaRealtimeService : Service() {
                 chatJids.distinct().forEach { jid ->
                     val latest = dao.getLatestMessageForChat(jid)
 
-                    runCatching { mgr?.cancel(notificationIdForChat(jid)) }
+                    runCatching { mgr?.cancel(notificationIdForChat(jid)) }; refreshMessageGroupSummary(mgr)
                     UnreadMentionManager.clearChatMentions(jid)
                     dao.deleteMessagesForChat(jid)
                     dao.deleteChatRow(jid)

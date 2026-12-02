@@ -291,6 +291,51 @@ fun OutboundMediaPreviewDialog(
         }
     }
 
+    // #348: crop happens in its own step. Any drawing, text or filter is baked in first, and the
+    // cropped copy replaces this item (its caption moves with it).
+    var cropSourceFile by remember(stagedItems) { mutableStateOf<File?>(null) }
+    val openCropEditor: () -> Unit = {
+        if (!isRendering && !staged.isVideo) {
+            scope.launch {
+                val source = if (hasPhotoEdits) {
+                    isRendering = true
+                    val rendered = runCatching {
+                        renderEditedPhotoToFile(
+                            context = context,
+                            sourceFile = staged.file,
+                            rotationAngle = rotationAngle,
+                            filter = activeFilter,
+                            strokes = strokes.toList(),
+                            textOverlays = textOverlays.toList(),
+                            stickerOverlays = stickerOverlays.toList()
+                        )
+                    }.getOrDefault(staged.file)
+                    isRendering = false
+                    rendered
+                } else {
+                    staged.file
+                }
+                cropSourceFile = source
+            }
+        }
+    }
+    cropSourceFile?.let { source ->
+        PhotoCropDialog(
+            sourceFile = source,
+            onCancel = { cropSourceFile = null },
+            onDone = { cropped ->
+                cropSourceFile = null
+                val idx = safeIndex
+                val current = activeItems.getOrNull(idx)
+                if (current != null) {
+                    val movedCaption = captionsByPath.remove(current.file.absolutePath)
+                    activeItems[idx] = current.copy(file = cropped, mimeType = "image/jpeg", fileSize = cropped.length())
+                    if (movedCaption != null) captionsByPath[cropped.absolutePath] = movedCaption
+                }
+            }
+        )
+    }
+
     val darkOrbBg = Color(0xFF14171A)
     val darkOrbBorder = Color.White.copy(alpha = 0.08f)
 
@@ -600,7 +645,7 @@ fun OutboundMediaPreviewDialog(
                         // Crop / Rotate 90°
                         val isRotated = rotationAngle % 360 != 0
                         PreviewGlassOrbButton(
-                            onClick = { rotationAngle = (rotationAngle + 90) % 360 },
+                            onClick = openCropEditor,
                             bgColor = darkOrbBg,
                             borderColor = if (isRotated) Color.White.copy(alpha = 0.28f) else darkOrbBorder
                         ) {

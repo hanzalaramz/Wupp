@@ -410,6 +410,48 @@ fun formatMessageClock(
     return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs))
 }
 
+/**
+ * How many calendar days ago [epochMs] was: 0 = today, 1 = yesterday, and so on (#200).
+ * Never negative, so a clock slightly ahead of ours still reads as today.
+ */
+internal fun calendarDaysAgo(
+    epochMs: Long,
+    nowMs: Long,
+    zone: java.util.TimeZone = java.util.TimeZone.getDefault()
+): Int {
+    fun dayIndex(ms: Long): Long = Math.floorDiv(ms + zone.getOffset(ms), 86_400_000L)
+    return (dayIndex(nowMs) - dayIndex(epochMs)).coerceAtLeast(0L).coerceAtMost(100_000L).toInt()
+}
+
+/** "today at 9:12 am", "yesterday at 9:12 am", "Mon at 9:12 am" or "3 Nov at 9:12 am" (#200). */
+fun formatLastSeenWhen(
+    epochMs: Long,
+    nowMs: Long = System.currentTimeMillis(),
+    includeSeconds: Boolean = com.wa.beastclient.domain.stealth.StealthMatrixManager.config.value.showSecondsInTimestamps,
+    use24Hour: Boolean = com.wa.beastclient.domain.stealth.StealthMatrixManager.defaultUse24Hour()
+): String {
+    if (epochMs <= 0L) return ""
+    val clock = formatMessageClock(epochMs, includeSeconds = includeSeconds, use24Hour = use24Hour)
+    val days = calendarDaysAgo(epochMs, nowMs)
+    return when {
+        days == 0 -> com.wa.beastclient.core.i18n.appString(R.string.last_seen_today_at, clock)
+        days == 1 -> com.wa.beastclient.core.i18n.appString(R.string.last_seen_yesterday_at, clock)
+        days < 7 -> com.wa.beastclient.core.i18n.appString(
+            R.string.last_seen_date_at,
+            SimpleDateFormat("EEE", Locale.getDefault()).format(Date(epochMs)),
+            clock
+        )
+        else -> {
+            val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM")
+            com.wa.beastclient.core.i18n.appString(
+                R.string.last_seen_date_at,
+                SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs)),
+                clock
+            )
+        }
+    }
+}
+
 private val WA_URL_REGEX = Regex("""(?:https?://|www\.)[^\s<>\]\[()"']+""")
 
 /** International numbers like "+92 304 5476244" or "+1 (555) 123-4567" (#356). */

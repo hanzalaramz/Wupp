@@ -42,19 +42,20 @@ object AppShortcutManager {
 
     const val SHORTCUT_ID_NEW_CHAT = "shortcut_new_chat"
     const val SHORTCUT_ID_SETTINGS = "shortcut_settings"
+    const val SHORTCUT_ID_CAMERA = "shortcut_camera"
 
     const val ACTION_SHORTCUT_NEW_CHAT = "com.wupp.app.action.SHORTCUT_NEW_CHAT"
     const val ACTION_SHORTCUT_SETTINGS = "com.wupp.app.action.SHORTCUT_SETTINGS"
+    const val ACTION_SHORTCUT_CAMERA = "com.wupp.app.action.SHORTCUT_CAMERA"
     const val ACTION_SHORTCUT_OPEN_CHAT = "com.wupp.app.action.SHORTCUT_OPEN_CHAT"
 
     const val EXTRA_SHORTCUT_ACCOUNT_ID = "shortcut_account_id"
 
     /**
-     * Static shortcuts declared in `res/xml/shortcuts.xml` occupy 2 slots; keeping dynamic
-     * shortcuts capped at 2 keeps the launcher popup within Android's recommended 4-shortcut
-     * budget for clean visual presentation.
+     * Static shortcuts declared in `res/xml/shortcuts.xml` (Camera, New chat, Settings) occupy
+     * 3 slots; dynamic chat shortcuts are capped at 2 so the launcher popup stays short.
      */
-    private const val STATIC_SHORTCUT_COUNT = 2
+    private const val STATIC_SHORTCUT_COUNT = 3
     private const val MAX_DYNAMIC_CHAT_SHORTCUTS = 2
     private const val SHORT_LABEL_MAX_CHARS = 10
     private const val LONG_LABEL_MAX_CHARS = 25
@@ -62,7 +63,8 @@ object AppShortcutManager {
 
     enum class StaticShortcutAction {
         NEW_CHAT,
-        SETTINGS
+        SETTINGS,
+        CAMERA
     }
 
     @Volatile
@@ -72,6 +74,7 @@ object AppShortcutManager {
         return when (intent?.action) {
             ACTION_SHORTCUT_NEW_CHAT -> StaticShortcutAction.NEW_CHAT
             ACTION_SHORTCUT_SETTINGS -> StaticShortcutAction.SETTINGS
+            ACTION_SHORTCUT_CAMERA -> StaticShortcutAction.CAMERA
             else -> null
         }
     }
@@ -271,6 +274,12 @@ object AppShortcutManager {
     fun reportNewChatUsed(context: Context) {
         runCatching {
             ShortcutManagerCompat.reportShortcutUsed(context.applicationContext, SHORTCUT_ID_NEW_CHAT)
+        }
+    }
+
+    fun reportCameraUsed(context: Context) {
+        runCatching {
+            ShortcutManagerCompat.reportShortcutUsed(context.applicationContext, SHORTCUT_ID_CAMERA)
         }
     }
 

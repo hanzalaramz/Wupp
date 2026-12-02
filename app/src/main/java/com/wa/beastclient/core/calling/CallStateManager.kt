@@ -32,6 +32,8 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -105,6 +107,13 @@ object CallStateManager {
                 audioController?.telecomRoutingActive = active
             }
         ).also { it.registerApp() }
+        // #346: ringback tone while the other phone rings, so you know the call is going through.
+        val ringback = OutgoingRingback()
+        mainScope.launch {
+            _uiState.map { shouldPlayOutgoingRingback(it) }
+                .distinctUntilChanged()
+                .collect { play -> if (play) ringback.start() else ringback.stop() }
+        }
         initialized = true
     }
 
