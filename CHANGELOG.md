@@ -2,10 +2,18 @@
 
 ## [Unreleased]
 
+## [0.4.4-pre.12] - 2026-12-02
+
 ### ✨ Features
+- Raise the phone to your ear while playing a voice note to listen through the earpiece, and lower it to pause (#113).
+- Built-in WebRTC echo cancellation and automatic voice leveling stop speakerphone echo on calls while keeping Audio Emojis crisp (#414).
+- Two-tier AI noise suppression on calls: fast RNNoise works on every phone, and strong 64-bit phones quietly download the DeepFilterNet3 Studio model over Wi-Fi (#418).
+- Video calls now adjust bitrate automatically on weak networks instead of freezing (#420).
 - Channel and group links now open in Wupp, with a Follow or Join button, instead of going to WhatsApp.
 
 ### ⚡ Improvements
+- Lower call audio delay and fewer glitches with low-latency speaker output and tighter audio buffers (#419).
+- Smoother photo zoom, drag-to-reorder navigation items, and upgraded video playback controls (#413).
 - "Last seen" under the contact's name in the chat header scrolls sideways when it doesn't fit next to the call buttons, instead of being cut off.
 - The message reaction picker is a compact grid with no empty space.
 - The "Open WhatsApp links in Wupp" setting now shows whether it's on.
@@ -15,6 +23,7 @@
 - The attach menu takes about half the space, with one icon style and small one-line quick tools.
 
 ### 🛠️ Fixes
+- Fixed 16 KB memory page alignment for the 64-bit Rust library so Wupp loads cleanly on Android 15+ devices (#411).
 - The names under a group's title in the chat header are now only that group's members, instead of people from other groups or chats you opened.
 - Stickers (and stickers or GIFs from the keyboard) sent while replying now go out as a reply instead of on their own.
 - Chats pinned past the first 3 now show "Unpin" everywhere, so pin and unpin are separate again.
