@@ -388,6 +388,17 @@ pub async fn normalize_message(
         }
     }
 
+    // A sticker with sound carries a whole audio message inside it (#403). Save its download
+    // details under a separate id so the app can fetch it on demand, when the user taps the
+    // speaker. Nothing is downloaded here.
+    if msg_type == "STICKER"
+        && let Some(sound) = base.sticker_message.as_option().and_then(sticker_sound)
+        && let Some(shared) = runtime.shared_db_arc()
+    {
+        let row = sticker_sound_meta(sound, &msg_id, &chat_jid, &sender_jid, info.source.is_from_me);
+        let _ = upsert_media_meta(&shared, row).await;
+    }
+
     // The small preview that comes with a sticker, shown before it is downloaded (#403).
     if msg_type == "STICKER" {
         if let Some(png) = base.sticker_message.as_option().and_then(|st| st.png_thumbnail.as_ref()) {
@@ -695,6 +706,52 @@ fn parse_outgoing_link_preview(raw: &str) -> Option<OutgoingLinkPreview> {
     })
 }
 
+/// Suffix for the download id of a sticker's sound. The real message id is the part before it.
+pub const STICKER_SOUND_SUFFIX: &str = "__sound";
+
+pub(crate) fn is_sticker_sound_id(message_id: &str) -> bool {
+    message_id.len() > STICKER_SOUND_SUFFIX.len() && message_id.ends_with(STICKER_SOUND_SUFFIX)
+}
+
+/// The sound attached to a sticker, if it has one that can actually be downloaded.
+fn sticker_sound(stk: &wa::message::StickerMessage) -> Option<&wa::message::AudioMessage> {
+    let audio = match stk.audio.as_ref()? {
+        wa::message::sticker_message::Audio::AudioMessage(audio) => audio,
+        _ => return None,
+    };
+    let has_key = audio.media_key.as_ref().is_some_and(|k| k.len() == 32);
+    let has_path = audio.direct_path.as_ref().is_some_and(|p| !p.is_empty())
+        || audio.url.as_ref().is_some_and(|u| !u.is_empty());
+    (has_key && has_path).then_some(audio.as_ref())
+}
+
+fn sticker_sound_meta(
+    audio: &wa::message::AudioMessage,
+    sticker_id: &str,
+    chat_jid: &str,
+    sender_jid: &str,
+    is_from_me: bool,
+) -> MediaMetaRow {
+    MediaMetaRow {
+        message_id: format!("{sticker_id}{STICKER_SOUND_SUFFIX}"),
+        chat_jid: chat_jid.into(),
+        sender_jid: sender_jid.into(),
+        msg_type: "AUDIO".into(),
+        direct_path: pick_direct_path(audio.direct_path.as_ref(), None, audio.url.as_ref()),
+        media_key: audio.media_key.clone().unwrap_or_default(),
+        file_enc_sha256: audio.file_enc_sha256.clone().unwrap_or_default(),
+        file_sha256: audio.file_sha256.clone().unwrap_or_default(),
+        file_length: audio.file_length.unwrap_or(0) as i64,
+        mime_type: audio
+            .mimetype
+            .clone()
+            .filter(|m| m.starts_with("audio/"))
+            .unwrap_or_else(|| "audio/ogg; codecs=opus".into()),
+        file_name: String::new(),
+        is_from_me: i32::from(is_from_me),
+    }
+}
+
 fn classify_message(
     base: &wa::Message,
     msg_id: &str,
@@ -902,13 +959,18 @@ fn classify_message(
             file_name: String::new(),
             is_from_me: i32::from(is_from_me),
         };
+        // Stickers have no duration of their own, so this carries the length of the sticker's
+        // sound (at least 1s) when it has one. The app shows a speaker button for those (#403).
+        let sound_secs = sticker_sound(stk)
+            .map(|a| a.seconds.unwrap_or(0).max(1) as i32)
+            .unwrap_or(0);
         return (
             "STICKER".into(),
             String::new(),
             String::new(),
             mime,
             String::new(),
-            0,
+            sound_secs,
             len,
             String::new(),
             Some(meta),
@@ -1327,10 +1389,13 @@ async fn download_and_save_media(
                     .await
                     .map_err(|http_err| format!("download failed ({first_err}); cdn fallback: {http_err}"))?
             }
+            // A sticker's sound has no message of its own to ask the sender to re-upload,
+            // so never send a re-upload request for it.
             Err(_err)
                 if !meta.chat_jid.is_empty()
                     && !meta.chat_jid.ends_with("@newsletter")
-                    && meta.media_key.len() == 32 =>
+                    && meta.media_key.len() == 32
+                    && !is_sticker_sound_id(&meta.message_id) =>
             {
                 if !runtime.is_session_authenticated(expected_gen) {
                     return Err("session changed before reupload".to_string());
@@ -1631,14 +1696,32 @@ pub async fn request_media_download(
             );
             return Ok(());
         }
+        // Peer recovery asks the sender's phone about a real message id; a sticker sound
+        // download id is not one.
+        let recovery_ts = (!is_sticker_sound_id(&meta.message_id)).then_some(ts_ms);
         spawn_auto_download(
             Arc::clone(runtime),
             meta,
             false,
             is_status,
             false,
-            Some(ts_ms),
+            recovery_ts,
             true,
+        );
+        return Ok(());
+    }
+
+    // No saved details for a sticker sound (for example a sticker received before this was
+    // supported). There is no real message to recover it from, so stop here without any traffic.
+    if is_sticker_sound_id(message_id) {
+        runtime.emit_json(
+            "MEDIA_DOWNLOAD_STATUS",
+            json!({
+                "messageId": message_id,
+                "chatJid": chat_jid,
+                "status": "FAILED",
+                "reason": "sticker sound unavailable",
+            }),
         );
         return Ok(());
     }
@@ -2710,6 +2793,53 @@ mod tests {
             extract_member_label(&labelled_text(Some(""), Some(10)), 5_000),
             Some((String::new(), 10_000))
         );
+    }
+
+    fn sticker_with_sound(key_len: usize, path: &str) -> wa::message::StickerMessage {
+        let mut audio = wa::message::AudioMessage::default();
+        audio.media_key = Some(vec![7; key_len]);
+        audio.direct_path = Some(path.into());
+        audio.seconds = Some(3);
+        audio.file_length = Some(4_096);
+        audio.mimetype = Some("audio/ogg; codecs=opus".into());
+        let mut stk = wa::message::StickerMessage::default();
+        stk.audio = Some(wa::message::sticker_message::Audio::AudioMessage(Box::new(audio)));
+        stk
+    }
+
+    #[test]
+    fn sticker_sound_needs_a_real_key_and_path() {
+        assert!(sticker_sound(&wa::message::StickerMessage::default()).is_none());
+        assert!(sticker_sound(&sticker_with_sound(32, "/v/t62/x")).is_some());
+        assert!(sticker_sound(&sticker_with_sound(31, "/v/t62/x")).is_none());
+        assert!(sticker_sound(&sticker_with_sound(32, "")).is_none());
+    }
+
+    #[test]
+    fn sticker_sound_gets_its_own_audio_download_id() {
+        let stk = sticker_with_sound(32, "/v/t62/x");
+        let row = sticker_sound_meta(sticker_sound(&stk).unwrap(), "ABC", "g@g.us", "s@lid", false);
+        assert_eq!(row.message_id, "ABC__sound");
+        assert_eq!(row.msg_type, "AUDIO");
+        assert!(matches!(row.media_type(), MediaType::Audio));
+        assert_eq!(row.file_length, 4_096);
+        assert!(is_sticker_sound_id(&row.message_id));
+        assert!(!is_sticker_sound_id("ABC"));
+        assert!(!is_sticker_sound_id(STICKER_SOUND_SUFFIX));
+    }
+
+    #[test]
+    fn sticker_duration_carries_sound_length() {
+        let mut msg = wa::Message::default();
+        msg.sticker_message = MessageField::some(sticker_with_sound(32, "/v/t62/x"));
+        let (kind, _, _, _, _, secs, _, _, _) = classify_message(&msg, "ABC", "g@g.us", "s@lid", false);
+        assert_eq!(kind, "STICKER");
+        assert_eq!(secs, 3);
+
+        let mut silent = wa::Message::default();
+        silent.sticker_message = MessageField::some(wa::message::StickerMessage::default());
+        let (_, _, _, _, _, secs, _, _, _) = classify_message(&silent, "ABC", "g@g.us", "s@lid", false);
+        assert_eq!(secs, 0);
     }
 
     #[test]

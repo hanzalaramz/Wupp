@@ -737,6 +737,7 @@ class WaRealtimeService : Service() {
             while (syncChannel.tryReceive().isSuccess) {}
         }
         pendingDownloadedMedia.clear()
+        clearStickerSoundPaths()
         pushnameCache.clear()
         requestedAvatarJids.clear()
         pendingReactions.clear()
@@ -2905,6 +2906,15 @@ class WaRealtimeService : Service() {
             downloadingStartedAtMs.remove(messageId)
             _downloadingMediaIds.value = _downloadingMediaIds.value - messageId
             _failedMediaIds.value = _failedMediaIds.value - messageId
+        }
+
+        // A sticker's sound (#403). It is not a message of its own, so it never touches the
+        // message table, gallery export or transcription.
+        if (isStickerSoundId(messageId)) {
+            if (localPath.isNotBlank() && File(localPath).let { it.exists() && it.length() > 0L }) {
+                rememberStickerSoundPath(messageId.removeSuffix(STICKER_SOUND_SUFFIX), localPath)
+            }
+            return
         }
 
         if (isStatus) {
@@ -5701,6 +5711,71 @@ class WaRealtimeService : Service() {
                 .onSuccess {
                     galleryPrefs.edit().putBoolean(exportKey, true).apply()
                 }
+        }
+
+        /** Download id of a sticker's sound; must match the bridge's `STICKER_SOUND_SUFFIX`. */
+        internal const val STICKER_SOUND_SUFFIX = "__sound"
+        private const val STICKER_SOUND_REQUEST_TIMEOUT_MS = 30_000L
+        private const val MAX_STICKER_SOUND_PATHS = 300
+
+        internal fun stickerSoundId(stickerId: String): String = stickerId + STICKER_SOUND_SUFFIX
+
+        internal fun isStickerSoundId(id: String): Boolean =
+            id.length > STICKER_SOUND_SUFFIX.length && id.endsWith(STICKER_SOUND_SUFFIX)
+
+        /** Downloaded sticker sounds this session, by sticker message id. */
+        private val _stickerSoundPaths = MutableStateFlow<Map<String, String>>(emptyMap())
+        val stickerSoundPaths: StateFlow<Map<String, String>> = _stickerSoundPaths.asStateFlow()
+
+        private fun rememberStickerSoundPath(stickerId: String, path: String) {
+            val current = _stickerSoundPaths.value
+            val trimmed = if (current.size >= MAX_STICKER_SOUND_PATHS) {
+                current.entries.drop(current.size - MAX_STICKER_SOUND_PATHS + 1).associate { it.key to it.value }
+            } else {
+                current
+            }
+            _stickerSoundPaths.value = trimmed + (stickerId to path)
+        }
+
+        internal fun clearStickerSoundPaths() {
+            _stickerSoundPaths.value = emptyMap()
+        }
+
+        /**
+         * Fetches a sticker's sound when the user taps its speaker (#403). Only ever user-started,
+         * one sticker at a time, like the official app. If the file is already on the phone the
+         * bridge answers straight away without any server traffic.
+         */
+        fun requestStickerSoundDownload(context: Context, msg: MessageEntity) {
+            if (msg.id.isBlank() || msg.msgType != "STICKER" || msg.durationSec <= 0) return
+            val soundId = stickerSoundId(msg.id)
+            val nowMs = System.currentTimeMillis()
+            val startedAt = downloadingStartedAtMs[soundId]
+            if (_downloadingMediaIds.value.contains(soundId) &&
+                startedAt != null && nowMs - startedAt < STICKER_SOUND_REQUEST_TIMEOUT_MS
+            ) return
+            if (StealthMatrixManager.config.value.offlineMode) {
+                _failedMediaIds.value = _failedMediaIds.value +
+                    (soundId to appString(R.string.wa_realtime_offline_go_live_to_download))
+                return
+            }
+            downloadingStartedAtMs[soundId] = nowMs
+            _downloadingMediaIds.value = _downloadingMediaIds.value + soundId
+            _failedMediaIds.value = _failedMediaIds.value - soundId
+            companionScope.launch {
+                val sent = runCatching {
+                    Whatsbridge.requestMediaDownload(msg.chatJid, msg.senderJid, soundId, msg.timestamp)
+                }
+                if (sent.isFailure) {
+                    Log.w(TAG, "sticker sound request failed for ${msg.id}: ${sent.exceptionOrNull()?.message}")
+                }
+                if (sent.isSuccess) delay(STICKER_SOUND_REQUEST_TIMEOUT_MS)
+                if (_downloadingMediaIds.value.contains(soundId) && !_stickerSoundPaths.value.containsKey(msg.id)) {
+                    downloadingStartedAtMs.remove(soundId)
+                    _downloadingMediaIds.value = _downloadingMediaIds.value - soundId
+                    _failedMediaIds.value = _failedMediaIds.value + (soundId to "Tap to retry")
+                }
+            }
         }
 
         fun requestMediaDownload(context: Context, msg: MessageEntity, userInitiated: Boolean = true) {
