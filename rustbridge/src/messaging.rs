@@ -413,6 +413,10 @@ pub async fn normalize_message(
         }
     }
 
+    // Photo and video size as sent, so the app can lay out the bubble at its real shape before
+    // the file is downloaded (no jump when it loads).
+    let (media_w, media_h) = extract_media_dimensions(base);
+
     // Only messages that actually carry a label say anything about it. Most messages (plain
     // text in particular) carry no context info at all, which must not wipe a stored label.
     let member_label = extract_member_label(raw_msg, ts_ms);
@@ -435,6 +439,8 @@ pub async fn normalize_message(
         "mediaPath": local_media_path,
         "durationSec": duration_sec,
         "fileSize": file_size,
+        "mediaWidth": media_w,
+        "mediaHeight": media_h,
         "waveformCsv": waveform_csv,
         "deliveryStatus": if info.source.is_from_me { "SENT" } else { "DELIVERED" },
         "isViewOnce": is_view_once,
@@ -491,6 +497,22 @@ fn extract_member_label(msg: &wa::Message, msg_ts_ms: i64) -> Option<(String, i6
         clean_member_label(ml.label.as_deref().unwrap_or("")),
         member_label_ts_ms(ml.label_timestamp, msg_ts_ms),
     ))
+}
+
+/// Width and height of a photo or video as the sender reported them, or (0, 0) when unknown
+/// or implausible.
+fn extract_media_dimensions(base: &wa::Message) -> (u32, u32) {
+    let dims = if let Some(img) = base.image_message.as_option() {
+        (img.width.unwrap_or(0), img.height.unwrap_or(0))
+    } else if let Some(vid) = base.video_message.as_option() {
+        (vid.width.unwrap_or(0), vid.height.unwrap_or(0))
+    } else {
+        (0, 0)
+    };
+    match dims {
+        (w, h) if (1..=20_000).contains(&w) && (1..=20_000).contains(&h) => (w, h),
+        _ => (0, 0),
+    }
 }
 
 pub(crate) fn clean_member_label(raw: &str) -> String {
@@ -2840,6 +2862,31 @@ mod tests {
         silent.sticker_message = MessageField::some(wa::message::StickerMessage::default());
         let (_, _, _, _, _, secs, _, _, _) = classify_message(&silent, "ABC", "g@g.us", "s@lid", false);
         assert_eq!(secs, 0);
+    }
+
+    #[test]
+    fn media_dimensions_come_from_image_and_video_messages() {
+        let mut img = wa::message::ImageMessage::default();
+        img.width = Some(1080);
+        img.height = Some(1920);
+        let mut msg = wa::Message::default();
+        msg.image_message = MessageField::some(img);
+        assert_eq!(extract_media_dimensions(&msg), (1080, 1920));
+
+        let mut vid = wa::message::VideoMessage::default();
+        vid.width = Some(1280);
+        vid.height = Some(720);
+        let mut msg = wa::Message::default();
+        msg.video_message = MessageField::some(vid);
+        assert_eq!(extract_media_dimensions(&msg), (1280, 720));
+
+        let mut bad = wa::message::ImageMessage::default();
+        bad.width = Some(0);
+        bad.height = Some(500);
+        let mut msg = wa::Message::default();
+        msg.image_message = MessageField::some(bad);
+        assert_eq!(extract_media_dimensions(&msg), (0, 0));
+        assert_eq!(extract_media_dimensions(&wa::Message::default()), (0, 0));
     }
 
     #[test]

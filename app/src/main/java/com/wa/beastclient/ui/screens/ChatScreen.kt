@@ -263,6 +263,7 @@ import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.MessageReactionEntity
 import com.wa.beastclient.data.media.OutboundQualityMode
+import com.wa.beastclient.ui.components.MediaBubbleSizing
 import com.wa.beastclient.data.media.StickerSoundPlayer
 import com.wa.beastclient.data.media.isStickerMatchedByFavoriteKeys
 import com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
@@ -6330,6 +6331,16 @@ private fun MessageBubbleRow(
     val context = LocalContext.current
     val effectiveOutgoing = msg.isFromMe && !isChannel
     val isSticker = msg.msgType == "STICKER" && !msg.isDeletedBySender
+    val isMediaCard = (msg.msgType == "IMAGE" || msg.msgType == "VIDEO" || msg.msgType == "GIF") &&
+        !msg.isViewOnce &&
+        msg.msgType != "VIEW_ONCE_STRIPPED" &&
+        !msg.isDeletedBySender
+    // A photo/video with nothing else in the bubble (no caption, reply or group sender name).
+    // It is drawn without a frame: no outline, and its corners follow the bubble.
+    val isBareMedia = isMediaCard && !isChannel &&
+        msg.body.isBlank() &&
+        msg.quotedId.isNullOrBlank() &&
+        !(isGroup && !effectiveOutgoing && showSenderHeader)
     val bubbleStyle = com.wa.beastclient.ui.theme.LocalWuppBubbleStyle.current
     val classicBubbles = bubbleStyle == com.wa.beastclient.ui.theme.WuppBubbleStyle.CLASSIC ||
         bubbleStyle == com.wa.beastclient.ui.theme.WuppBubbleStyle.AUTO
@@ -6338,12 +6349,13 @@ private fun MessageBubbleRow(
     val drawTail = showTail && classicBubbles
     val bubbleColor = when {
         isSticker -> Color.Transparent
+        outlineBubbles && isBareMedia -> Color.Transparent
         outlineBubbles -> colors.chatCanvas.copy(alpha = 0.88f)
         effectiveOutgoing -> colors.outgoingBubble
         else -> colors.incomingBubble
     }
     val bubbleBorderColor = when {
-        !outlineBubbles -> Color.Transparent
+        !outlineBubbles || isBareMedia -> Color.Transparent
         effectiveOutgoing -> colors.accentGreen.copy(alpha = 0.75f)
         else -> colors.textSecondary.copy(alpha = 0.38f)
     }
@@ -6401,10 +6413,6 @@ private fun MessageBubbleRow(
         }
     }
     val isLocationCard = parsedLocation != null
-    val isMediaCard = (msg.msgType == "IMAGE" || msg.msgType == "VIDEO" || msg.msgType == "GIF") &&
-        !msg.isViewOnce &&
-        msg.msgType != "VIEW_ONCE_STRIPPED" &&
-        !msg.isDeletedBySender
 
     val tailOffsetDp = 5.5.dp
     val sideStartPad = when {
@@ -6427,7 +6435,7 @@ private fun MessageBubbleRow(
     }
     val bubbleMaxW = when {
         isSticker -> 160.dp
-        isMediaCard -> 282.dp
+        isMediaCard -> (MediaBubbleSizing.MAX_WIDTH_DP + 8f).dp
         isLocationCard -> 276.dp
         isContactCard -> 270.dp
         isDocCard -> 285.dp
@@ -6505,7 +6513,7 @@ private fun MessageBubbleRow(
                 modifier = Modifier
                     .align(Alignment.CenterVertically)
                     .padding(end = 10.dp)
-                    .size(34.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(if (colors.isDark) Color(0xD41F2428) else Color(0xE0FFFFFF))
                     .clickable(onClick = onQuickForward),
@@ -6515,7 +6523,7 @@ private fun MessageBubbleRow(
                     imageVector = Icons.AutoMirrored.Rounded.Forward,
                     contentDescription = appString(R.string.chat_forward_media),
                     tint = if (colors.isDark) Color.White else colors.textPrimary,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }
@@ -6530,7 +6538,7 @@ private fun MessageBubbleRow(
                 }
                 .clip(shape)
                 .background(bubbleColor)
-                .then(if (outlineBubbles) Modifier.border(1.2.dp, bubbleBorderColor, shape) else Modifier)
+                .then(if (outlineBubbles && !isBareMedia) Modifier.border(1.2.dp, bubbleBorderColor, shape) else Modifier)
                 .combinedClickable(
                     onClick = {
                         if (isSelectionMode) {
@@ -7153,33 +7161,41 @@ private fun MessageBubbleRow(
                             null
                         }
                         // Official WhatsApp HD thresholds: videos >= 720p, photos >= 2000px longest side
-                        val isHdMedia = if (origW > 0 && origH > 0) {
-                            val minSide = minOf(origW, origH)
-                            val maxSide = maxOf(origW, origH)
+                        // Also "HD" when WhatsApp sent an HD copy (hidden as a duplicate, #412), and judged from the
+                        // size the sender reported, so the badge shows before download too.
+                        val hdCheckW = if (origW > 0 && origH > 0) origW else msg.mediaWidth
+                        val hdCheckH = if (origW > 0 && origH > 0) origH else msg.mediaHeight
+                        val isHdMedia = (msg.hasHdCopy && !isImageGif) || if (hdCheckW > 0 && hdCheckH > 0) {
+                            val minSide = minOf(hdCheckW, hdCheckH)
+                            val maxSide = maxOf(hdCheckW, hdCheckH)
                             if (isPureVideo) (minSide >= 720 || maxSide >= 1280)
                             else if (!isVideo && !isImageGif) maxSide >= 2000
                             else false
                         } else {
                             false
                         }
-                        // Auto-adjust card width & height cleanly according to portrait / square / landscape aspect ratio
-                        val (mediaWidthDp, mediaHeightDp) = when {
-                            isChannel -> null to (mediaRatio?.let { (340f / it).coerceIn(170f, 340f).dp } ?: 220.dp)
-                            localFile == null -> 248.dp to 206.dp
-                            isImageGif -> 248.dp to 210.dp
-                            mediaRatio == null -> 248.dp to 215.dp
-                            mediaRatio < 0.90f -> {
-                                val w = 248f
-                                w.dp to (w / mediaRatio).coerceIn(235f, 325f).dp
-                            }
-                            mediaRatio <= 1.15f -> {
-                                val w = 256f
-                                w.dp to (w / mediaRatio).coerceIn(220f, 275f).dp
-                            }
-                            else -> {
-                                val w = 272f
-                                w.dp to (w / mediaRatio).coerceIn(148f, 232f).dp
-                            }
+                        // Real shape inside a max box: uses the decoded file when we have it, else the
+                        // size the sender reported, so the bubble is right before download and doesn't jump.
+                        val mediaScreenWidthDp = LocalConfiguration.current.screenWidthDp.toFloat()
+                        val (mediaWidthDp, mediaHeightDp) = if (isChannel) {
+                            null to (mediaRatio?.let { (340f / it).coerceIn(170f, 340f).dp } ?: 220.dp)
+                        } else {
+                            val knownW = if (origW > 0 && origH > 0) origW else msg.mediaWidth
+                            val knownH = if (origW > 0 && origH > 0) origH else msg.mediaHeight
+                            val fitted = MediaBubbleSizing.fit(
+                                mediaWidth = knownW,
+                                mediaHeight = knownH,
+                                maxWidthDp = MediaBubbleSizing.maxWidthFor(mediaScreenWidthDp)
+                            )
+                            fitted.widthDp.dp to fitted.heightDp.dp
+                        }
+                        // Image corners follow the bubble: inset by the thin edge, or flush when the
+                        // outline style draws no frame around a bare photo.
+                        val bubbleRadiusDp = LocalWuppBubbleRadiusDp.current.toFloat()
+                        val mediaCornerRadius = when {
+                            isChannel -> WuppRadius.Medium
+                            outlineBubbles && isBareMedia -> bubbleRadiusDp.dp
+                            else -> (bubbleRadiusDp - 3f).coerceAtLeast(4f).dp
                         }
                         val mediaBoxSizeMod = if (mediaWidthDp != null) {
                             Modifier.width(mediaWidthDp).height(mediaHeightDp)
@@ -7188,7 +7204,7 @@ private fun MessageBubbleRow(
                         }
                         Box(
                             modifier = mediaBoxSizeMod
-                                .clip(RoundedCornerShape(WuppRadius.Medium))
+                                .clip(RoundedCornerShape(mediaCornerRadius))
                                 .combinedClickable(
                                     onClick = {
                                         if (isSelectionMode) {
@@ -7354,7 +7370,8 @@ private fun MessageBubbleRow(
                                         isFromMe = msg.isFromMe,
                                         deliveryStatus = msg.deliveryStatus,
                                         tintOverride = Color.White.copy(alpha = 0.94f),
-                                        isPinned = msg.isPinned
+                                        isPinned = msg.isPinned,
+                                        compact = true
                                     )
                                 }
                             }
@@ -7586,7 +7603,7 @@ private fun MessageBubbleRow(
                 modifier = Modifier
                     .align(Alignment.CenterVertically)
                     .padding(start = 10.dp)
-                    .size(34.dp)
+                    .size(30.dp)
                     .clip(CircleShape)
                     .background(if (colors.isDark) Color(0xD41F2428) else Color(0xE0FFFFFF))
                     .clickable(onClick = onQuickForward),
@@ -7596,7 +7613,7 @@ private fun MessageBubbleRow(
                     imageVector = Icons.AutoMirrored.Rounded.Forward,
                     contentDescription = appString(R.string.chat_forward_media),
                     tint = if (colors.isDark) Color.White else colors.textPrimary,
-                    modifier = Modifier.size(19.dp)
+                    modifier = Modifier.size(17.dp)
                 )
             }
         }

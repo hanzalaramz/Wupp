@@ -75,4 +75,36 @@ class DatabaseSchemaMigrationTest {
             executedSql
         )
     }
+
+    @Test
+    fun migration11To12AddsMediaSizeAndHdCopyColumnsWithDefaults() {
+        val executedSql = mutableListOf<String>()
+        val db = Proxy.newProxyInstance(
+            SupportSQLiteDatabase::class.java.classLoader,
+            arrayOf(SupportSQLiteDatabase::class.java)
+        ) { _, method, args ->
+            if (method.name == "execSQL" && args != null && args.isNotEmpty()) {
+                executedSql.add(args[0] as String)
+            }
+            when (method.returnType) {
+                Boolean::class.javaPrimitiveType -> false
+                Int::class.javaPrimitiveType -> 0
+                Long::class.javaPrimitiveType -> 0L
+                else -> null
+            }
+        } as SupportSQLiteDatabase
+
+        WaUiDatabase.MIGRATION_11_12.migrate(db)
+
+        assertEquals(11, WaUiDatabase.MIGRATION_11_12.startVersion)
+        assertEquals(12, WaUiDatabase.MIGRATION_11_12.endVersion)
+        assertEquals(
+            listOf(
+                "ALTER TABLE messages ADD COLUMN media_width INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE messages ADD COLUMN media_height INTEGER NOT NULL DEFAULT 0",
+                "ALTER TABLE messages ADD COLUMN has_hd_copy INTEGER NOT NULL DEFAULT 0"
+            ),
+            executedSql
+        )
+    }
 }

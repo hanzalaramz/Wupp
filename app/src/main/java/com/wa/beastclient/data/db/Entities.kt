@@ -173,7 +173,15 @@ data class MessageEntity(
     @ColumnInfo(name = "link_description", defaultValue = "")
     val linkDescription: String = "",
     @ColumnInfo(name = "link_thumb_path", defaultValue = "")
-    val linkThumbPath: String = ""
+    val linkThumbPath: String = "",
+    /** Photo/video size the sender reported, so the bubble has its real shape before download. 0 = unknown. */
+    @ColumnInfo(name = "media_width", defaultValue = "0")
+    val mediaWidth: Int = 0,
+    @ColumnInfo(name = "media_height", defaultValue = "0")
+    val mediaHeight: Int = 0,
+    /** WhatsApp also delivered an HD copy of this photo/video (hidden as a duplicate, #412). */
+    @ColumnInfo(name = "has_hd_copy", defaultValue = "0")
+    val hasHdCopy: Boolean = false
 )
 
 @Fts4(contentEntity = MessageEntity::class)

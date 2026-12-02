@@ -810,6 +810,10 @@ interface WaDao {
     @Insert(onConflict = OnConflictStrategy.IGNORE)
     suspend fun insertMessagesIgnore(messages: List<MessageEntity>)
 
+    /** WhatsApp also sent an HD copy of these photos/videos; the copy itself is hidden (#412). */
+    @Query("UPDATE messages SET has_hd_copy = 1 WHERE id IN (:messageIds) AND has_hd_copy = 0")
+    suspend fun markHasHdCopy(messageIds: List<String>)
+
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun upsertMessage(message: MessageEntity)
 
@@ -1729,7 +1733,10 @@ interface WaDao {
                     linkUrl = effectiveMessage.linkUrl.ifBlank { existing.linkUrl },
                     linkTitle = effectiveMessage.linkTitle.ifBlank { existing.linkTitle },
                     linkDescription = effectiveMessage.linkDescription.ifBlank { existing.linkDescription },
-                    linkThumbPath = effectiveMessage.linkThumbPath.ifBlank { existing.linkThumbPath }
+                    linkThumbPath = effectiveMessage.linkThumbPath.ifBlank { existing.linkThumbPath },
+                    mediaWidth = effectiveMessage.mediaWidth.takeIf { it > 0 } ?: existing.mediaWidth,
+                    mediaHeight = effectiveMessage.mediaHeight.takeIf { it > 0 } ?: existing.mediaHeight,
+                    hasHdCopy = effectiveMessage.hasHdCopy || existing.hasHdCopy
                 )
             )
         } else {

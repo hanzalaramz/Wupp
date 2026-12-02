@@ -1896,6 +1896,7 @@ class WaRealtimeService : Service() {
             }
 
             val msgList = mutableListOf<MessageEntity>()
+            val hdParentIds = mutableListOf<String>()
             val msgsArr = json.optJSONArray("messages")
             if (msgsArr != null) {
                 val batchIds = HashSet<String>(msgsArr.length() * 2)
@@ -1905,7 +1906,10 @@ class WaRealtimeService : Service() {
                 for (i in 0 until msgsArr.length()) {
                     val m = msgsArr.optJSONObject(i) ?: continue
                     val hdParentId = m.optString("hdParentId")
-                    if (hdParentId.isNotBlank() && (hdParentId in batchIds || dao.getMessage(hdParentId) != null)) continue
+                    if (hdParentId.isNotBlank() && (hdParentId in batchIds || dao.getMessage(hdParentId) != null)) {
+                        hdParentIds.add(hdParentId)
+                        continue
+                    }
                     var entity = parseNormalizedMessage(m)
                     val canonMsgChat = canonicalizeAndMergeAlias(entity.chatJid, m.optString("altChatJid"))
                     if (canonMsgChat != entity.chatJid) {
@@ -1956,6 +1960,7 @@ class WaRealtimeService : Service() {
             }
 
             dao.insertHistorySyncBatch(chatsList, msgList)
+            if (hdParentIds.isNotEmpty()) dao.markHasHdCopy(hdParentIds.distinct())
             reconcileHistoryPins(chatsList)
             val statusSnap = _bridgeStatus.value
             if (unreadByChat.isNotEmpty()) {
@@ -2314,7 +2319,11 @@ class WaRealtimeService : Service() {
     private suspend fun handleMessageUpsert(json: JSONObject) {
         // The HD copy of a photo or video we already have: keep just the first one (#412).
         val hdParentId = json.optString("hdParentId")
-        if (hdParentId.isNotBlank() && dao.getMessage(hdParentId) != null) return
+        if (hdParentId.isNotBlank() && dao.getMessage(hdParentId) != null) {
+            // Show "HD" on the copy we kept.
+            dao.markHasHdCopy(listOf(hdParentId))
+            return
+        }
         var msg = parseNormalizedMessage(json)
         if (msg.msgType == "UNKNOWN" && msg.body.isBlank() && !msg.isViewOnce) {
             return
@@ -3858,6 +3867,8 @@ class WaRealtimeService : Service() {
             localMediaPath = existingMediaPath,
             durationSec = json.optInt("durationSec", 0),
             fileSize = json.optLong("fileSize", 0L),
+            mediaWidth = json.optInt("mediaWidth", 0).coerceAtLeast(0),
+            mediaHeight = json.optInt("mediaHeight", 0).coerceAtLeast(0),
             deliveryStatus = json.optString("deliveryStatus").ifBlank { defaultStatus },
             isViewOnce = isViewOnce,
             viewOnceState = resolvedVoState,

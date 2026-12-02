@@ -307,7 +307,9 @@ fun MessageMetaCluster(
     isFromMe: Boolean,
     deliveryStatus: String,
     tintOverride: Color? = null,
-    isPinned: Boolean = false
+    isPinned: Boolean = false,
+    /** One size smaller, for the time drawn over photos and videos. */
+    compact: Boolean = false
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -350,7 +352,7 @@ fun MessageMetaCluster(
         }
         Text(
             text = timeText,
-            fontSize = WuppTextSize.Label,
+            fontSize = if (compact) WuppTextSize.Caption else WuppTextSize.Label,
             color = secondary
         )
         if (isFromMe) {
