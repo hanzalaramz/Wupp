@@ -3744,7 +3744,7 @@ class WaRealtimeService : Service() {
         const val OFFLINE_OUTBOUND_ERROR = "Wupp is in Offline mode — tap Offline to go Live"
         const val MAX_FORWARD_RECIPIENTS = 5
         const val META_AI_BOT_JID = "13135550002@bot"
-        internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 47, 78)
+        internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 48, 5)
         private const val EXP_VERSION_JSON_URL =
             "https://raw.githubusercontent.com/hanzalaramz/Wupp/main/exp_android_version.json"
         private const val EXP_VERSION_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L

@@ -14,12 +14,12 @@ use whatsapp_rust::wacore::handshake::WA_CERT_PUB_KEY;
 use whatsapp_rust::wacore::libsignal::protocol::KeyPair;
 use whatsapp_rust::wacore::store::traits::DeviceStore;
 use whatsapp_rust::wacore::store::{Device as CoreDevice, MobileDeviceKeys};
+use whatsapp_rust::wacore::time::Clock;
 use whatsapp_rust::wacore_binary::{token::DICT_VERSION, Server};
 use whatsapp_rust::waproto::protobuf::MessageField;
-use whatsapp_rust::waproto::whatsapp::{self as wa, client_payload as cp};
+use whatsapp_rust::waproto::whatsapp as wa;
 use whatsapp_rust::{
-    MobileCompanionSession, MobileEphemeralKeyProvider, MobileLoginAttempt,
-    MobileLoginOptionsProvider, MobileMediaHttpProfile, Runtime,
+    MobileCompanionSession, MobileEphemeralKeyProvider, MobileMediaHttpProfile, Runtime,
 };
 
 pub const WHATSAPP_MOBILE_TCP_HOST: &str = "g.whatsapp.net";
@@ -33,9 +33,10 @@ pub const WHATSAPP_MOBILE_TCP_PORT_FALLBACK: u16 = 5222;
 /// `MobileCompanionSession` stores will fail environment-binding validation.
 const MOBILE_ENVIRONMENT_ID: &str = "wupp-android-companion";
 const MOBILE_REGISTRATION_ENDPOINT: &str = "https://v.whatsapp.net/v2";
+/// Native WhatsApp mobile registration public key (companion login makes no registration HTTP call).
 const WA_MOBILE_REGISTRATION_PUB_KEY: [u8; 32] = [
-    0x8e, 0x8c, 0x0f, 0x74, 0xc3, 0xeb, 0xa5, 0xd0, 0xa6, 0x73, 0xf5, 0x68, 0xb0, 0xd5, 0x0d, 0xc8,
-    0x45, 0x73, 0x2b, 0x4f, 0x0d, 0x66, 0x06, 0x26, 0x2b, 0x09, 0x09, 0xf3, 0x1f, 0xe6, 0x90, 0x4b,
+    0x8e, 0x8c, 0x0f, 0x74, 0xc3, 0xeb, 0xc5, 0xd7, 0xa6, 0x86, 0x5c, 0x6c, 0x3c, 0x84, 0x38, 0x56,
+    0xb0, 0x61, 0x21, 0xcc, 0xe8, 0xea, 0x77, 0x4d, 0x22, 0xfb, 0x6f, 0x12, 0x25, 0x12, 0x30, 0x2d,
 ];
 
 const MAX_PROFILE_FIELD_BYTES: usize = 256;
@@ -132,42 +133,6 @@ impl MobileEphemeralKeyProvider for OsRngEphemeralKeyProvider {
     }
 }
 
-/// Selects authentic Android companion `ClientPayload` options per handshake attempt:
-/// - Unlinked pairing (`device.pn.is_none()`): `passive = false`, `pull = false`.
-/// - Paired reconnect (`device.pn.is_some()`): `passive = false`, `pull = true`,
-///   persisted `login_counter` + `lid_db_migrated`, and `USER_ACTIVATED` on initial
-///   attempt vs `ERROR_RECONNECT` on retries.
-struct AndroidCompanionLoginOptionsProvider;
-
-impl MobileLoginOptionsProvider for AndroidCompanionLoginOptionsProvider {
-    fn options(
-        &self,
-        attempt: MobileLoginAttempt<'_>,
-        _base: &MobileLoginOptions,
-    ) -> Result<MobileLoginOptions, MobileSessionError> {
-        let paired = attempt.device.pn.is_some();
-        let connect_reason = if paired && attempt.zero_based_attempt > 0 {
-            cp::ConnectReason::ERROR_RECONNECT
-        } else {
-            cp::ConnectReason::USER_ACTIVATED
-        };
-        let options = MobileLoginOptions::builder()
-            .passive(false)
-            .pull(paired)
-            .short_connect(true)
-            .connect_type(cp::ConnectType::WIFI_UNKNOWN)
-            .connect_reason(connect_reason)
-            .connect_attempt_count(attempt.zero_based_attempt)
-            .maybe_login_counter(paired.then_some(attempt.device.login_counter))
-            .oc(false)
-            .product(cp::Product::WHATSAPP)
-            .maybe_lid_db_migrated(paired.then_some(attempt.device.lid_migrated))
-            .build();
-        options.validate()?;
-        Ok(options)
-    }
-}
-
 /// Validated native Android Companion configuration loaded from
 /// `filesDir/android_companion_mode.json`.
 pub struct LoadedAndroidCompanion {
@@ -204,21 +169,13 @@ impl LoadedAndroidCompanion {
         identity: RegistrationIdentity,
     ) -> Result<MobileCompanionSession, String> {
         let environment = whatsapp_android_environment()?;
-        let base_options = MobileLoginOptions::builder()
-            .passive(false)
-            .pull(false)
-            .short_connect(true)
-            .connect_type(cp::ConnectType::WIFI_UNKNOWN)
-            .connect_reason(cp::ConnectReason::USER_ACTIVATED)
-            .connect_attempt_count(0)
-            .oc(false)
-            .product(cp::Product::WHATSAPP)
-            .build();
 
+        // Matches upstream's live-verified `native_companion.rs` (oxidezap/whatsapp-rust#2177):
+        // keep `MobileLoginOptions::default()` instead of injecting primary-phone login flags.
         let session = MobileCompanionSession::builder()
             .environment(environment)
             .profile(self.profile.clone())
-            .options(base_options)
+            .options(MobileLoginOptions::default())
             .identity(identity)
             .device_props(self.device_props.clone())
             .qr_platform(CompanionQrPlatform::ANDROID_PHONE)
@@ -230,7 +187,8 @@ impl LoadedAndroidCompanion {
             // strictly verifies the WA root CA signature, static key binding, and any present expiry.
             .with_certificate_expiry_policy(MobileCertificateExpiryPolicy::IfPresent)
             .with_media_http_profile(Arc::clone(&self.media_http_profile))
-            .with_login_options_provider(Arc::new(AndroidCompanionLoginOptionsProvider));
+            .with_pairing_display("Android".to_string())
+            .map_err(|e| format!("failed to set native pairing display: {e}"))?;
 
         Ok(session)
     }
@@ -307,8 +265,6 @@ pub fn load_android_companion_config(files_dir: &str) -> Option<LoadedAndroidCom
         .mcc(mcc.clone())
         .mnc(mnc.clone())
         .maybe_device_board(device_board.clone())
-        .release_channel(cp::user_agent::ReleaseChannel::RELEASE)
-        .device_type(cp::user_agent::DeviceType::PHONE)
         .build();
 
     let profile = MobileLoginProfile::new(MobilePlatform::Android, app_version, mobile_device).ok()?;
@@ -351,8 +307,8 @@ fn identity_from_device(device: &CoreDevice) -> RegistrationIdentity {
     )
 }
 
-fn fresh_mobile_device_keys() -> MobileDeviceKeys {
-    let generated = CoreDevice::new();
+fn fresh_mobile_device_keys(clock: &dyn Clock) -> MobileDeviceKeys {
+    let generated = CoreDevice::new_with_clock(clock);
     MobileDeviceKeys {
         registration_id: generated.registration_id,
         noise_key: generated.noise_key,
@@ -370,6 +326,7 @@ fn fresh_mobile_device_keys() -> MobileDeviceKeys {
 pub async fn prepare_mobile_companion_session(
     backend: Arc<SqliteStore>,
     cfg: &LoadedAndroidCompanion,
+    clock: &dyn Clock,
 ) -> Result<(Arc<MobileCompanionSession>, CompanionPrepareOutcome), String> {
     let existing_opt = backend
         .load()
@@ -377,7 +334,7 @@ pub async fn prepare_mobile_companion_session(
         .map_err(|e| format!("failed to load mobile companion device row: {e}"))?;
 
     let Some(mut existing) = existing_opt else {
-        let keys = fresh_mobile_device_keys();
+        let keys = fresh_mobile_device_keys(clock);
         let identity = RegistrationIdentity::from_public_keys(
             keys.identity_key.public_key.public_key_bytes(),
             keys.noise_key.public_key.public_key_bytes(),
@@ -537,7 +494,7 @@ mod tests {
         let dir_str = dir.to_string_lossy().into_owned();
         std::fs::write(
             dir.join("android_companion_mode.json"),
-            r#"{"enabled":true,"appVersion":[2,26,47,78],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"550e8400-e29b-41d4-a716-446655440000","mcc":"310","mnc":"260","deviceBoard":"shiba"}"#,
+            r#"{"enabled":true,"appVersion":[2,26,48,5],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"550e8400-e29b-41d4-a716-446655440000","mcc":"310","mnc":"260","deviceBoard":"shiba"}"#,
         )
         .unwrap();
 
@@ -549,9 +506,10 @@ mod tests {
         let clock: Arc<dyn Clock> = Arc::new(GlobalClock);
         let backend = Arc::new(db.store(1).with_clock(Arc::clone(&clock)));
 
-        let (session, outcome) = prepare_mobile_companion_session(Arc::clone(&backend), &cfg)
-            .await
-            .expect("fresh provision");
+        let (session, outcome) =
+            prepare_mobile_companion_session(Arc::clone(&backend), &cfg, &*clock)
+                .await
+                .expect("fresh provision");
         assert_eq!(outcome, CompanionPrepareOutcome::ProvisionedFresh);
         assert_eq!(session.qr_platform(), CompanionQrPlatform::ANDROID_PHONE);
         assert_eq!(session.prologue().as_bytes(), b"WA\x05\x03");
@@ -568,24 +526,19 @@ mod tests {
         assert!(payload.device_pairing_data.is_set());
         assert!(payload.web_info.is_unset());
         assert_eq!(payload.username, None);
-        assert_eq!(payload.passive, Some(false));
-        assert_eq!(payload.pull, Some(false));
-        assert_eq!(payload.product, Some(cp::Product::WHATSAPP));
+        assert_eq!(payload.passive, None);
+        assert_eq!(payload.pull, None);
+        assert_eq!(payload.product, None);
         let ua = &payload.user_agent;
         assert_eq!(ua.platform, Some(cp::user_agent::Platform::ANDROID));
-        assert_eq!(ua.device_type, Some(cp::user_agent::DeviceType::PHONE));
-        assert_eq!(
-            ua.release_channel,
-            Some(cp::user_agent::ReleaseChannel::RELEASE)
-        );
         assert_eq!(ua.device_board.as_deref(), Some("shiba"));
         assert_eq!(ua.mcc.as_deref(), Some("310"));
         assert_eq!(ua.mnc.as_deref(), Some("260"));
         let ver = &ua.app_version;
         assert_eq!(ver.primary, Some(2));
         assert_eq!(ver.secondary, Some(26));
-        assert_eq!(ver.tertiary, Some(47));
-        assert_eq!(ver.quaternary, Some(78));
+        assert_eq!(ver.tertiary, Some(48));
+        assert_eq!(ver.quaternary, Some(5));
 
         // Verify media HTTP profile strips WA Web Origin and sets Android UA.
         let media_profile = session.media_http_profile().expect("media profile");
@@ -600,7 +553,7 @@ mod tests {
         assert!(!applied.headers.keys().any(|k| k.eq_ignore_ascii_case("origin")));
         assert_eq!(
             applied.headers.get("User-Agent").map(String::as_str),
-            Some("WhatsApp/2.26.47.78 Android/15 Device/Google-Pixel_8")
+            Some("WhatsApp/2.26.48.5 Android/15 Device/Google-Pixel_8")
         );
 
         // App version, OS, and carrier updates must still restore the same companion binding.
@@ -611,7 +564,7 @@ mod tests {
         .unwrap();
         let upgraded_cfg = load_android_companion_config(&dir_str).expect("upgraded config");
         let (restored_session, restore_outcome) =
-            prepare_mobile_companion_session(Arc::clone(&backend), &upgraded_cfg)
+            prepare_mobile_companion_session(Arc::clone(&backend), &upgraded_cfg, &*clock)
                 .await
                 .expect("restore after version bump");
         assert_eq!(restore_outcome, CompanionPrepareOutcome::RestoredNative);
@@ -652,7 +605,7 @@ mod tests {
         let dir_str = dir.to_string_lossy().into_owned();
         std::fs::write(
             dir.join("android_companion_mode.json"),
-            r#"{"enabled":true,"appVersion":[2,26,47,78],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"legacy-phone-id-001","mcc":"410","mnc":"01"}"#,
+            r#"{"enabled":true,"appVersion":[2,26,48,5],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"legacy-phone-id-001","mcc":"410","mnc":"01"}"#,
         )
         .unwrap();
 
@@ -667,13 +620,11 @@ mod tests {
         // Build a realistic legacy pre-3aedaaaa paired Android Companion row:
         // mobile_session = None, stale Android version in app_version_*, empty default JID in lid,
         // and cryptographically valid ADV account proof.
-        let mut legacy = CoreDevice::new();
+        let mut legacy = CoreDevice::new_with_clock(&*clock);
         legacy.app_version_primary = 2;
         legacy.app_version_secondary = 26;
         legacy.app_version_tertiary = 47;
         legacy.app_version_last_fetched_ms = 1_796_000_000_000;
-        legacy.login_counter = 4;
-        legacy.lid_migrated = true;
         legacy.pn = Some("99910000000:7@s.whatsapp.net".parse().unwrap());
         legacy.lid = Some(Jid::default()); // legacy bug when pair-success omitted lid
 
@@ -707,9 +658,10 @@ mod tests {
         legacy.account = Some(Arc::new(account));
         backend.save(&legacy).await.expect("save legacy device");
 
-        let (session, outcome) = prepare_mobile_companion_session(Arc::clone(&backend), &cfg)
-            .await
-            .expect("legacy migration should succeed");
+        let (session, outcome) =
+            prepare_mobile_companion_session(Arc::clone(&backend), &cfg, &*clock)
+                .await
+                .expect("legacy migration should succeed");
         assert_eq!(
             outcome,
             CompanionPrepareOutcome::MigratedLegacy { paired: true }
@@ -728,7 +680,7 @@ mod tests {
         assert_eq!(migrated.app_version_tertiary, 0);
         assert_eq!(migrated.app_version_last_fetched_ms, 0);
 
-        // Verify paired reconnect ClientPayload for attempt 0 and retry attempt 1.
+        // Verify paired reconnect ClientPayload matches upstream's minimal companion shape.
         let first = codec::client_payload_decode(
             &session.encode_attempt_payload(&migrated, 0).expect("attempt 0"),
         )
@@ -736,24 +688,14 @@ mod tests {
         assert_eq!(first.username, Some(99_910_000_000));
         assert_eq!(first.device, Some(7));
         assert!(first.device_pairing_data.is_unset());
-        assert_eq!(first.passive, Some(false));
-        assert_eq!(first.pull, Some(true));
-        assert_eq!(first.lc, Some(4));
-        assert_eq!(first.lid_db_migrated, Some(true));
-        assert_eq!(first.connect_reason, Some(cp::ConnectReason::USER_ACTIVATED));
-        assert_eq!(first.connect_attempt_count, Some(0));
-
-        let retry = codec::client_payload_decode(
-            &session.encode_attempt_payload(&migrated, 1).expect("attempt 1"),
-        )
-        .unwrap();
-        assert_eq!(retry.connect_reason, Some(cp::ConnectReason::ERROR_RECONNECT));
-        assert_eq!(retry.connect_attempt_count, Some(1));
+        assert_eq!(first.passive, None);
+        assert_eq!(first.pull, None);
 
         // Second open must take the RestoredNative path.
-        let (_, second_outcome) = prepare_mobile_companion_session(Arc::clone(&backend), &cfg)
-            .await
-            .expect("second restore");
+        let (_, second_outcome) =
+            prepare_mobile_companion_session(Arc::clone(&backend), &cfg, &*clock)
+                .await
+                .expect("second restore");
         assert_eq!(second_outcome, CompanionPrepareOutcome::RestoredNative);
 
         let _ = std::fs::remove_dir_all(&dir);

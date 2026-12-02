@@ -182,7 +182,7 @@ fun DiagnosticsLogsDialog(
                             onValueChange = { expVersionInput = it },
                             singleLine = true,
                             label = { Text(appString(R.string.diagnostics_logs_view_once_app_version), fontSize = WuppTextSize.Caption) },
-                            placeholder = { Text("2.26.47.78", fontSize = WuppTextSize.BodySmall) },
+                            placeholder = { Text("2.26.48.5", fontSize = WuppTextSize.BodySmall) },
                             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Ascii),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedTextColor = colors.textPrimary,

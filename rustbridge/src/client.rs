@@ -56,7 +56,8 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
         init_storage(&files_dir, &shared).await?;
         *runtime.shared_db.write().unwrap_or_else(|e| e.into_inner()) = Some(shared);
 
-        let (session, outcome) = prepare_mobile_companion_session(Arc::clone(&backend), cfg).await?;
+        let (session, outcome) =
+            prepare_mobile_companion_session(Arc::clone(&backend), cfg, &*clock).await?;
         prepare_outcome = Some(outcome);
 
         let clocked_runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new(
@@ -374,7 +375,7 @@ pub async fn logout_session_at_dir(runtime: &BridgeRuntime, session_dir: String)
                 return false;
             }
         }
-        let session = match prepare_mobile_companion_session(Arc::clone(&backend), cfg).await {
+        let session = match prepare_mobile_companion_session(Arc::clone(&backend), cfg, &*clock).await {
             Ok((session, _)) => session,
             Err(e) => {
                 runtime.emit_log(format!(

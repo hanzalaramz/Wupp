@@ -10,7 +10,7 @@ class ConnectionModeConfigTest {
 
     @Test
     fun parseAndroidVersionPartsValidatesFourSegmentBounds() {
-        assertEquals(listOf(2, 26, 47, 78), WaRealtimeService.DEFAULT_ANDROID_COMPANION_VERSION)
+        assertEquals(listOf(2, 26, 48, 5), WaRealtimeService.DEFAULT_ANDROID_COMPANION_VERSION)
         assertEquals(listOf(2, 26, 47, 72), WaRealtimeService.parseAndroidVersionParts("2.26.47.72"))
         assertEquals(listOf(2, 27, 1, 0), WaRealtimeService.parseAndroidVersionParts("  2.27.1.0  "))
         assertNull(WaRealtimeService.parseAndroidVersionParts("2.26.47"))
