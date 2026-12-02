@@ -190,6 +190,62 @@ internal enum class RealtimeEventRoute {
     REALTIME
 }
 
+/**
+ * Holds events that must wait for a staged View Once link to finish, without blocking the
+ * consumer that owns them.
+ *
+ * The old consumers suspended on the migration gate inline. `CONNECTION_STATE: CONNECTED` is the
+ * event that opens that gate, and it shares the realtime channel with ordinary events, so any
+ * ordinary event queued just before it deadlocked the link on "Finishing link...". This buffer
+ * lets bypass events through immediately, keeps held events in arrival order, and releases them
+ * (or drops them if the link was cancelled) once their gate settles.
+ *
+ * Not thread-safe: each consumer coroutine owns its own instance.
+ */
+internal class GatedEventBuffer<T> {
+    private val held = ArrayDeque<T>()
+
+    /** The gate the held events are waiting on, or null when nothing is held. */
+    var heldGate: CompletableDeferred<Boolean>? = null
+        private set
+
+    val heldCount: Int get() = held.size
+
+    /** Returns the events that can be dispatched now, in order. */
+    suspend fun accept(
+        event: T,
+        isBypass: Boolean,
+        currentGate: CompletableDeferred<Boolean>?
+    ): List<T> {
+        val ready = releaseIfSettled().toMutableList()
+        when {
+            isBypass -> ready.add(event)
+            currentGate != null && !currentGate.isCompleted -> {
+                held.addLast(event)
+                heldGate = currentGate
+            }
+            // An older batch is still waiting: queue behind it so order is kept.
+            held.isNotEmpty() -> held.addLast(event)
+            else -> ready.add(event)
+        }
+        return ready
+    }
+
+    /**
+     * Once the held gate has settled, returns the held events if the link finished
+     * (`true`) or drops them if it was cancelled (`false`). Returns nothing while pending.
+     */
+    suspend fun releaseIfSettled(): List<T> {
+        val gate = heldGate ?: return emptyList()
+        if (!gate.isCompleted) return emptyList()
+        val allowed = runCatching { gate.await() }.getOrDefault(false)
+        val out = if (allowed) held.toList() else emptyList()
+        held.clear()
+        heldGate = null
+        return out
+    }
+}
+
 /** Routes heavy background sync & alias maintenance off the live message channel. */
 internal fun resolveEventChannelRoute(eventType: String): RealtimeEventRoute = when (eventType) {
     "CALL_INCOMING",
@@ -1312,52 +1368,53 @@ class WaRealtimeService : Service() {
         }.getOrDefault(false)
     }
 
-    private suspend fun awaitPendingMigrationIfNeeded(eventType: String): Boolean {
-        if (eventType in MIGRATION_BYPASS_EVENTS) return true
-        val gate = pendingMigrationGate ?: return true
-        return runCatching { gate.await() }.getOrDefault(false)
+    private fun startEventConsumer() {
+        consumeGatedEvents(callChannel)
+        consumeGatedEvents(realtimeChannel)
+        consumeGatedEvents(mediaChannel)
+        consumeGatedEvents(syncChannel)
     }
 
-    private fun startEventConsumer() {
+    /**
+     * Dispatches one channel in order. While a View Once link is staged, ordinary events are held
+     * (not awaited inline) so `CONNECTION_STATE` can still reach [finalizePendingViewOnceMigration]
+     * and open the gate. When the gate settles, a release marker wakes this consumer so held
+     * events are flushed even if no new event arrives on this channel.
+     */
+    private fun consumeGatedEvents(channel: Channel<Pair<String, String>>) {
         serviceScope.launch {
-            for ((eventType, payloadJson) in callChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
+            val buffer = GatedEventBuffer<Pair<String, String>>()
+            for (event in channel) {
+                val ready = if (event.first == MIGRATION_GATE_RELEASED_EVENT) {
+                    buffer.releaseIfSettled()
+                } else {
+                    val previousGate = buffer.heldGate
+                    val out = buffer.accept(
+                        event = event,
+                        isBypass = event.first in MIGRATION_BYPASS_EVENTS,
+                        currentGate = pendingMigrationGate
+                    )
+                    val heldGate = buffer.heldGate
+                    if (heldGate != null && heldGate !== previousGate) {
+                        serviceScope.launch {
+                            runCatching { heldGate.await() }
+                            channel.trySend(MIGRATION_GATE_RELEASED_EVENT to "{}")
+                        }
+                    }
+                    out
                 }
+                ready.forEach { dispatchEventSafely(it.first, it.second) }
+                // Dispatching CONNECTED may itself have settled the gate (finalize runs inline).
+                buffer.releaseIfSettled().forEach { dispatchEventSafely(it.first, it.second) }
             }
         }
-        serviceScope.launch {
-            for ((eventType, payloadJson) in realtimeChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
-                }
-            }
-        }
-        serviceScope.launch {
-            for ((eventType, payloadJson) in mediaChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
-                }
-            }
-        }
-        serviceScope.launch {
-            for ((eventType, payloadJson) in syncChannel) {
-                if (!awaitPendingMigrationIfNeeded(eventType)) continue
-                runCatching {
-                    dispatchEvent(eventType, JSONObject(payloadJson))
-                }.onFailure { err ->
-                    Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
-                }
-            }
+    }
+
+    private suspend fun dispatchEventSafely(eventType: String, payloadJson: String) {
+        runCatching {
+            dispatchEvent(eventType, JSONObject(payloadJson))
+        }.onFailure { err ->
+            Log.e(TAG, "Error dispatching $eventType: ${err.message}", err)
         }
     }
 
@@ -3788,6 +3845,8 @@ class WaRealtimeService : Service() {
         private const val VIEW_ONCE_MIGRATION_PREFS = "wupp_view_once_migration_prefs"
         private const val KEY_PENDING_STAGING_DIR = "pending_staging_dir"
         private const val BACKEND_LOGOUT_DIR_PREFIX = "pending_backend_logout_"
+        /** Internal wake-up marker sent into a consumer's own channel; never reaches dispatch. */
+        private const val MIGRATION_GATE_RELEASED_EVENT = "__MIGRATION_GATE_RELEASED__"
         private val MIGRATION_BYPASS_EVENTS = setOf(
             "ENGINE_READY",
             "QR",
@@ -4343,7 +4402,9 @@ class WaRealtimeService : Service() {
 
         fun readAndroidCompanionVersion(context: Context): String {
             return runCatching {
-                val cfgFile = File(AccountManager.dataDir(context), "android_companion_mode.json")
+                // Read from the folder the bridge is actually using: during a staged View Once
+                // link that is the staging slot, not the still-active source account.
+                val cfgFile = File(activeBridgeDataDir(context), "android_companion_mode.json")
                 if (!cfgFile.exists() || cfgFile.length() == 0L) {
                     return DEFAULT_ANDROID_COMPANION_VERSION.joinToString(".")
                 }
@@ -4363,7 +4424,10 @@ class WaRealtimeService : Service() {
                 }
                 val nums = parseAndroidVersionParts(rawVersion)
                     ?: throw IllegalArgumentException(appString(R.string.wa_realtime_use_4_numbers_like_2_26))
-                val dataRoot = AccountManager.dataDir(context)
+                // Write to the folder the bridge is actually using. During a staged View Once
+                // link the active account is still the Standard Web source, so writing there
+                // would be ignored by the staged login and would flip the source to View Once.
+                val dataRoot = activeBridgeDataDir(context)
                 dataRoot.mkdirs()
                 val cfgFile = File(dataRoot, "android_companion_mode.json")
                 val (liveMcc, liveMnc) = readSimMccMnc(context)
