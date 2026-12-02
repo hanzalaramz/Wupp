@@ -56,8 +56,14 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.material.icons.rounded.DragHandle
+import androidx.compose.runtime.key
+import androidx.compose.ui.graphics.graphicsLayer
+import sh.calvin.reorderable.ReorderableColumn
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -882,52 +888,88 @@ private fun SectionOrderControls(cfg: HomeAppearanceConfig) {
     val accent = cfg.accentStyle.resolve(colors.isDark)
 
     Text(stringResource(R.string.ui_home_appearance_section_order), color = colors.textPrimary, fontSize = WuppTextSize.Body, fontWeight = FontWeight.SemiBold)
-    cfg.sectionOrder.forEachIndexed { idx, section ->
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .clip(RoundedCornerShape(WuppRadius.Medium))
-                .background(colors.elevatedBar)
-                .padding(horizontal = 12.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.SpaceBetween
-        ) {
-            Text(
-                text = "${idx + 1}. ${section.label}",
-                color = colors.textPrimary,
-                fontSize = WuppTextSize.BodySmall,
-                fontWeight = FontWeight.Medium
-            )
-            Row {
-                IconButton(
-                    enabled = idx > 0,
-                    onClick = {
-                        HomeAppearanceManager.update {
-                            it.copy(sectionOrder = moveSectionInOrder(it.sectionOrder, section, -1))
+    var order by remember { mutableStateOf(cfg.sectionOrder) }
+    var dragging by remember { mutableStateOf(false) }
+    // Follow saved changes (arrows, restore) but never swap the list out from under an active drag.
+    LaunchedEffect(cfg.sectionOrder) {
+        if (!dragging) order = cfg.sectionOrder
+    }
+    ReorderableColumn(
+        list = order,
+        onSettle = { from, to ->
+            val next = order.toMutableList().apply { add(to, removeAt(from)) }
+            order = next
+            HomeAppearanceManager.update { it.copy(sectionOrder = next) }
+        },
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) { idx, section, isDragging ->
+        key(section) {
+            ReorderableItem {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .graphicsLayer {
+                            shadowElevation = if (isDragging) 8.dp.toPx() else 0f
+                            shape = RoundedCornerShape(WuppRadius.Medium)
                         }
-                    }
+                        .clip(RoundedCornerShape(WuppRadius.Medium))
+                        .background(colors.elevatedBar)
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowUpward,
-                        contentDescription = appString(R.string.nav_edit_move_up),
-                        tint = if (idx > 0) accent else colors.textSecondary.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp)
+                    Box(
+                        modifier = Modifier
+                            .size(40.dp)
+                            .draggableHandle(
+                                onDragStarted = { dragging = true },
+                                onDragStopped = { dragging = false }
+                            ),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.DragHandle,
+                            contentDescription = null,
+                            tint = if (isDragging) accent else colors.textSecondary,
+                            modifier = Modifier.size(22.dp)
+                        )
+                    }
+                    Text(
+                        text = "${idx + 1}. ${section.label}",
+                        color = colors.textPrimary,
+                        fontSize = WuppTextSize.BodySmall,
+                        fontWeight = FontWeight.Medium,
+                        modifier = Modifier.weight(1f)
                     )
-                }
-                IconButton(
-                    enabled = idx < cfg.sectionOrder.lastIndex,
-                    onClick = {
-                        HomeAppearanceManager.update {
-                            it.copy(sectionOrder = moveSectionInOrder(it.sectionOrder, section, 1))
+                    IconButton(
+                        enabled = idx > 0 && !dragging,
+                        onClick = {
+                            HomeAppearanceManager.update {
+                                it.copy(sectionOrder = moveSectionInOrder(it.sectionOrder, section, -1))
+                            }
                         }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowUpward,
+                            contentDescription = appString(R.string.nav_edit_move_up),
+                            tint = if (idx > 0) accent else colors.textSecondary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
                     }
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.ArrowDownward,
-                        contentDescription = appString(R.string.nav_edit_move_down),
-                        tint = if (idx < cfg.sectionOrder.lastIndex) accent else colors.textSecondary.copy(alpha = 0.35f),
-                        modifier = Modifier.size(18.dp)
-                    )
+                    IconButton(
+                        enabled = idx < order.lastIndex && !dragging,
+                        onClick = {
+                            HomeAppearanceManager.update {
+                                it.copy(sectionOrder = moveSectionInOrder(it.sectionOrder, section, 1))
+                            }
+                        }
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.ArrowDownward,
+                            contentDescription = appString(R.string.nav_edit_move_down),
+                            tint = if (idx < order.lastIndex) accent else colors.textSecondary.copy(alpha = 0.35f),
+                            modifier = Modifier.size(18.dp)
+                        )
+                    }
                 }
             }
         }

@@ -1101,7 +1101,6 @@ private fun StatusVideoPlayer(
     }
     AspectFitVideoSurface(
         player = player,
-        file = file,
         modifier = Modifier.fillMaxSize()
     )
 }

@@ -6,13 +6,23 @@ import android.graphics.BitmapFactory
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.snap
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.platform.LocalContext
+import coil3.request.ImageRequest
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.rememberCoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
+import me.saket.telephoto.zoomable.rememberZoomableImageState
+import me.saket.telephoto.zoomable.rememberZoomableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -39,20 +49,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.FilterQuality
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -75,34 +77,53 @@ fun ProfilePhotoLightbox(
     onRequestFullAvatar: (() -> Unit)? = null,
     onSaveAvatar: (() -> Unit)? = null
 ) {
-    val bmp = remember(avatarPath) {
-        avatarPath?.let { path ->
-            File(path).takeIf { it.exists() && it.length() > 0L }
-                ?.let { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }
+    // Bounds-only decode off the main thread, tagged with the path it was read for. produceState
+    // keeps its old value when the key changes, so a result for another path counts as "pending".
+    val probe by produceState<Pair<String?, Pair<Int, Int>>?>(initialValue = null, avatarPath) {
+        value = avatarPath to withContext(Dispatchers.IO) {
+            val f = avatarPath?.let { File(it) }?.takeIf { it.exists() && it.length() > 0L }
+            if (f == null) {
+                0 to 0
+            } else {
+                val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                runCatching { BitmapFactory.decodeFile(f.absolutePath, opts) }
+                if (opts.outWidth > 0 && opts.outHeight > 0) opts.outWidth to opts.outHeight else 0 to 0
+            }
+        }
+    }
+    val bounds = probe?.takeIf { it.first == avatarPath }?.second
+    val boundsLoaded = bounds != null
+    val hasImage = (bounds?.first ?: 0) > 0 && (bounds?.second ?: 0) > 0
+    val isLowResPreview = !hasImage || (bounds!!.first <= 160 && bounds.second <= 160)
+    // Ask for the HD photo at most once per open, so a new file path can never trigger a repeat fetch.
+    var fullAvatarRequested by remember(jid) { mutableStateOf(false) }
+    LaunchedEffect(jid, avatarPath, boundsLoaded) {
+        if (boundsLoaded && isLowResPreview && !fullAvatarRequested && onRequestFullAvatar != null) {
+            fullAvatarRequested = true
+            onRequestFullAvatar()
         }
     }
 
-    val isLowResPreview = bmp == null || (bmp.width <= 160 && bmp.height <= 160)
-    LaunchedEffect(jid, avatarPath) {
-        if (isLowResPreview) {
-            onRequestFullAvatar?.invoke()
+    // Path currently on screen. It only switches once the new file is known to be readable, and the
+    // previous image stays as the placeholder while the new one loads, so low-res to HD never flashes black.
+    var shownPath by remember { mutableStateOf<String?>(null) }
+    var previousShownPath by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(avatarPath, boundsLoaded, hasImage) {
+        if (!boundsLoaded) return@LaunchedEffect
+        val next = if (hasImage) avatarPath else null
+        if (next != shownPath) {
+            previousShownPath = shownPath
+            shownPath = next
         }
     }
 
-    var scale by remember(avatarPath) { mutableFloatStateOf(1f) }
-    var offset by remember(avatarPath) { mutableStateOf(Offset.Zero) }
-    val transformState = rememberTransformableState { zoomChange, panChange, _ ->
-        val nextScale = (scale * zoomChange).coerceIn(1f, 4f)
-        scale = nextScale
-        offset = if (nextScale > 1.02f) {
-            Offset(
-                x = (offset.x + panChange.x).coerceIn(-600f, 600f),
-                y = (offset.y + panChange.y).coerceIn(-600f, 600f)
-            )
-        } else {
-            Offset.Zero
-        }
-    }
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val zoomState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 4f))
+    val imageState = rememberZoomableImageState(zoomState)
+    LaunchedEffect(shownPath) { zoomState.resetZoom(snap()) }
+    val zoomFraction = zoomState.zoomFraction ?: 0f
+    val isZoomed = zoomFraction > 0.01f
 
     val headerTitle = when {
         jid.endsWith("@g.us") -> appString(R.string.profile_photo_lightbox_group_icon)
@@ -126,38 +147,27 @@ fun ProfilePhotoLightbox(
                 .background(Color.Black)
         ) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(avatarPath) {
-                        detectTapGestures(
-                            onDoubleTap = {
-                                if (scale > 1.15f) {
-                                    scale = 1f
-                                    offset = Offset.Zero
-                                } else {
-                                    scale = 2.4f
-                                }
-                            }
-                        )
-                    }
-                    .transformable(state = transformState),
+                modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                if (bmp != null) {
-                    Image(
-                        bitmap = bmp,
+                val path = shownPath
+                if (path != null) {
+                    val request = remember(path, previousShownPath) {
+                        ImageRequest.Builder(context)
+                            .data(File(path))
+                            .memoryCacheKey(path)
+                            .placeholderMemoryCacheKey(previousShownPath)
+                            .build()
+                    }
+                    ZoomableAsyncImage(
+                        model = request,
                         contentDescription = headerTitle,
+                        state = imageState,
                         contentScale = ContentScale.Fit,
-                        filterQuality = FilterQuality.High,
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                scaleX = scale
-                                scaleY = scale
-                                translationX = offset.x
-                                translationY = offset.y
-                            }
+                        modifier = Modifier.fillMaxSize()
                     )
+                } else if (probe == null) {
+                    // Black only on the very first read, so the "no photo" placeholder never flashes in.
                 } else {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
                         Box(
@@ -241,7 +251,7 @@ fun ProfilePhotoLightbox(
                         )
                     }
                 }
-                if (bmp != null && onSaveAvatar != null) {
+                if (shownPath != null && onSaveAvatar != null) {
                     Spacer(modifier = Modifier.width(8.dp))
                     val saveInteraction = remember { MutableInteractionSource() }
                     Box(
@@ -270,7 +280,7 @@ fun ProfilePhotoLightbox(
 
             // Bottom Zoom Reset Pill (shown when pinched or double-tapped)
             AnimatedVisibility(
-                visible = scale > 1.05f && bmp != null,
+                visible = isZoomed && shownPath != null,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier
@@ -283,14 +293,11 @@ fun ProfilePhotoLightbox(
                         .clip(CircleShape)
                         .background(darkOrbBg)
                         .border(0.65.dp, darkOrbBorder, CircleShape)
-                        .clickable {
-                            scale = 1f
-                            offset = Offset.Zero
-                        }
+                        .clickable { scope.launch { zoomState.resetZoom() } }
                         .padding(horizontal = 16.dp, vertical = 8.dp)
                 ) {
                     Text(
-                        text = appString(R.string.profile_photo_lightbox_scale_tap_to_reset, String.format(Locale.US, "%.1f", scale)),
+                        text = appString(R.string.profile_photo_lightbox_scale_tap_to_reset, String.format(Locale.US, "%.1f", zoomState.contentTransformation.scaleMetadata.userZoom)),
                         color = Color.White,
                         fontSize = WuppTextSize.BodySmall,
                         fontWeight = FontWeight.Medium
@@ -299,7 +306,7 @@ fun ProfilePhotoLightbox(
             }
 
             // Bottom Loading HD Photo Pill
-            if (isLowResPreview && bmp != null && onRequestFullAvatar != null && scale <= 1.05f) {
+            if (isLowResPreview && shownPath != null && onRequestFullAvatar != null && !isZoomed) {
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)

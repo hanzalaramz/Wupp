@@ -370,7 +370,6 @@ fun OutboundMediaPreviewDialog(
                 ) {
                     AspectFitVideoSurface(
                         player = player,
-                        file = staged.file,
                         modifier = Modifier.fillMaxSize()
                     )
                     AnimatedVisibility(

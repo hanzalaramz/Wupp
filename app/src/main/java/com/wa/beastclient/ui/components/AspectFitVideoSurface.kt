@@ -1,27 +1,15 @@
 package com.wa.beastclient.ui.components
 
+import androidx.annotation.OptIn
 import android.media.MediaMetadataRetriever
-import android.view.TextureView
-import androidx.compose.foundation.layout.BoxWithConstraints
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxHeight
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.ui.layout.ContentScale
 import androidx.media3.common.Player
-import androidx.media3.common.VideoSize
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.SURFACE_TYPE_TEXTURE_VIEW
 import java.io.File
-import kotlin.math.abs
-import kotlin.math.roundToInt
 
 internal data class ProbedVideoMeta(
     val aspectRatio: Float?,
@@ -68,67 +56,20 @@ internal fun probeVideoMetadata(file: File): ProbedVideoMeta {
 }
 
 /**
- * Renders [player] into a [TextureView] fitted to the video's true aspect ratio inside the available box,
- * avoiding full-screen stretching across portrait, landscape, and square videos.
+ * Renders [player] fitted to the video's true aspect ratio inside the available box, using the
+ * official media3 Compose [ContentFrame]. A TextureView is used on purpose: it behaves inside
+ * dialogs and animated containers where a SurfaceView would punch through or flicker.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun AspectFitVideoSurface(
-    player: ExoPlayer,
-    file: File,
+    player: Player,
     modifier: Modifier = Modifier
 ) {
-    var videoRatio by remember(file.absolutePath) {
-        mutableStateOf(probeVideoMetadata(file).aspectRatio)
-    }
-
-    DisposableEffect(player) {
-        val sizeListener = object : Player.Listener {
-            override fun onVideoSizeChanged(videoSize: VideoSize) {
-                computeVideoDisplayRatio(
-                    width = videoSize.width,
-                    height = videoSize.height,
-                    rotationDegrees = 0,
-                    pixelWidthHeightRatio = videoSize.pixelWidthHeightRatio
-                )?.let { next ->
-                    val current = videoRatio
-                    if (current == null || abs(current - next) > 0.01f) {
-                        videoRatio = next
-                    }
-                }
-            }
-        }
-        player.addListener(sizeListener)
-        onDispose {
-            player.removeListener(sizeListener)
-        }
-    }
-
-    BoxWithConstraints(
+    ContentFrame(
+        player = player,
         modifier = modifier,
-        contentAlignment = Alignment.Center
-    ) {
-        val ratio = videoRatio
-        val containerRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else 0f
-        val surfaceModifier = if (ratio != null && ratio > 0f && containerRatio > 0f) {
-            if (ratio >= containerRatio) {
-                Modifier.fillMaxWidth().aspectRatio(ratio)
-            } else {
-                Modifier.fillMaxHeight().aspectRatio(ratio)
-            }
-        } else {
-            Modifier.fillMaxSize()
-        }
-
-        AndroidView(
-            factory = { ctx ->
-                TextureView(ctx).also { tv ->
-                    player.setVideoTextureView(tv)
-                }
-            },
-            update = { tv ->
-                player.setVideoTextureView(tv)
-            },
-            modifier = surfaceModifier
-        )
-    }
+        surfaceType = SURFACE_TYPE_TEXTURE_VIEW,
+        contentScale = ContentScale.Fit
+    )
 }

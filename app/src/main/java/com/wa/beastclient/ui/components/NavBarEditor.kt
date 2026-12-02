@@ -1,7 +1,6 @@
 package com.wa.beastclient.ui.components
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -35,7 +34,6 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -46,8 +44,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -58,7 +54,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.zIndex
+import sh.calvin.reorderable.ReorderableColumn
 import com.wa.beastclient.R
 import com.wa.beastclient.domain.appearance.HomeAppearanceManager
 import com.wa.beastclient.domain.appearance.mergeNavTabSubset
@@ -114,17 +110,14 @@ fun NavBarEditorDialog(
 ) {
     val colors = LocalWaColors.current
     val haptics = LocalHapticFeedback.current
-    val density = LocalDensity.current
     val appearance by HomeAppearanceManager.config.collectAsState()
 
     val savedRows = sanitizeNavTabOrder(appearance.navTabOrder).filter { it != 6 || channelsAvailable }
     var rows by remember { mutableStateOf(savedRows) }
-    var draggingId by remember { mutableStateOf<Int?>(null) }
-    var dragOffsetPx by remember { mutableFloatStateOf(0f) }
+    var dragging by remember { mutableStateOf(false) }
     LaunchedEffect(savedRows) {
-        if (draggingId == null) rows = savedRows
+        if (!dragging) rows = savedRows
     }
-    val rowStepPx = with(density) { (EditorRowHeight + EditorRowGap).toPx() }
 
     fun isVisible(tabId: Int): Boolean =
         if (tabId == 4) separateGroupsAndChats && 4 !in appearance.hiddenNavTabs else tabId !in appearance.hiddenNavTabs
@@ -158,87 +151,69 @@ fun NavBarEditorDialog(
                     fontSize = 12.5.sp
                 )
                 Spacer(Modifier.height(10.dp))
-                Column(verticalArrangement = Arrangement.spacedBy(EditorRowGap)) {
-                    rows.forEach { tabId ->
-                        // Keyed by tab so a row (and its drag gesture) moves with the tab when rows
-                        // swap, instead of the gesture jumping to whichever tab now sits in that slot (#389).
-                        key(tabId) {
-                        val label = navTabLabel(tabId)
-                        val visible = isVisible(tabId)
-                        val isDragging = draggingId == tabId
-                        val moveUpLabel = stringResource(R.string.nav_edit_move_up)
-                        val moveDownLabel = stringResource(R.string.nav_edit_move_down)
-                        val handleLabel = stringResource(R.string.nav_edit_reorder_handle, label)
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(EditorRowHeight)
-                                .zIndex(if (isDragging) 1f else 0f)
-                                .graphicsLayer {
-                                    translationY = if (isDragging) dragOffsetPx else 0f
-                                    shadowElevation = if (isDragging) 8.dp.toPx() else 0f
-                                    shape = RoundedCornerShape(14.dp)
-                                }
-                                .clip(RoundedCornerShape(14.dp))
-                                .background(
-                                    if (isDragging) colors.appSurface else colors.appSurface.copy(alpha = 0.55f)
-                                ),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Box(
+                ReorderableColumn(
+                    list = rows,
+                    onSettle = { from, to ->
+                        rows = rows.toMutableList().apply { add(to, removeAt(from)) }
+                        commitRows()
+                    },
+                    verticalArrangement = Arrangement.spacedBy(EditorRowGap),
+                    onMove = { haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove) }
+                ) { _, tabId, isDragging ->
+                    // The library keeps each drag tied to its row until it settles, and the `dragging` guard
+                    // above stops saved-order updates from swapping the list mid-drag (#389).
+                    key(tabId) {
+                        ReorderableItem {
+                            val label = navTabLabel(tabId)
+                            val visible = isVisible(tabId)
+                            val moveUpLabel = stringResource(R.string.nav_edit_move_up)
+                            val moveDownLabel = stringResource(R.string.nav_edit_move_down)
+                            val handleLabel = stringResource(R.string.nav_edit_reorder_handle, label)
+                            Row(
                                 modifier = Modifier
-                                    .width(48.dp)
-                                    .fillMaxHeight()
-                                    .semantics {
-                                        contentDescription = handleLabel
-                                        customActions = listOf(
-                                            CustomAccessibilityAction(moveUpLabel) {
-                                                moveRow(tabId, -1).also { if (it) commitRows() }
-                                            },
-                                            CustomAccessibilityAction(moveDownLabel) {
-                                                moveRow(tabId, 1).also { if (it) commitRows() }
-                                            }
-                                        )
+                                    .fillMaxWidth()
+                                    .height(EditorRowHeight)
+                                    .graphicsLayer {
+                                        shadowElevation = if (isDragging) 8.dp.toPx() else 0f
+                                        shape = RoundedCornerShape(14.dp)
                                     }
-                                    .pointerInput(tabId) {
-                                        detectDragGestures(
-                                            onDragStart = {
-                                                draggingId = tabId
-                                                dragOffsetPx = 0f
+                                    .clip(RoundedCornerShape(14.dp))
+                                    .background(
+                                        if (isDragging) colors.appSurface else colors.appSurface.copy(alpha = 0.55f)
+                                    ),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(48.dp)
+                                        .fillMaxHeight()
+                                        .semantics {
+                                            contentDescription = handleLabel
+                                            customActions = listOf(
+                                                CustomAccessibilityAction(moveUpLabel) {
+                                                    moveRow(tabId, -1).also { if (it) commitRows() }
+                                                },
+                                                CustomAccessibilityAction(moveDownLabel) {
+                                                    moveRow(tabId, 1).also { if (it) commitRows() }
+                                                }
+                                            )
+                                        }
+                                        .draggableHandle(
+                                            onDragStarted = {
+                                                dragging = true
                                                 haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                             },
-                                            onDrag = { change, amount ->
-                                                change.consume()
-                                                dragOffsetPx += amount.y
-                                                if (dragOffsetPx > rowStepPx / 2 && moveRow(tabId, 1)) {
-                                                    dragOffsetPx -= rowStepPx
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                } else if (dragOffsetPx < -rowStepPx / 2 && moveRow(tabId, -1)) {
-                                                    dragOffsetPx += rowStepPx
-                                                    haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                                }
-                                            },
-                                            onDragEnd = {
-                                                commitRows()
-                                                draggingId = null
-                                                dragOffsetPx = 0f
-                                            },
-                                            onDragCancel = {
-                                                commitRows()
-                                                draggingId = null
-                                                dragOffsetPx = 0f
-                                            }
-                                        )
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.DragHandle,
-                                    contentDescription = null,
-                                    tint = if (isDragging) colors.accentGreen else colors.textSecondary,
-                                    modifier = Modifier.size(22.dp)
-                                )
-                            }
+                                            onDragStopped = { dragging = false }
+                                        ),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Rounded.DragHandle,
+                                        contentDescription = null,
+                                        tint = if (isDragging) colors.accentGreen else colors.textSecondary,
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                }
                             Row(
                                 modifier = Modifier
                                     .weight(1f)
@@ -277,7 +252,7 @@ fun NavBarEditorDialog(
                                     )
                                 )
                             }
-                        }
+                            }
                         }
                     }
                 }

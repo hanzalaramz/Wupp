@@ -191,6 +191,10 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.11.1")
     implementation("androidx.media3:media3-common:1.11.1")
     implementation("androidx.media3:media3-transformer:1.11.1")
+    implementation("androidx.media3:media3-ui-compose:1.11.1")
+    implementation("androidx.media3:media3-ui-compose-material3:1.11.1")
+    implementation("me.saket.telephoto:zoomable-image-coil3:0.19.0")
+    implementation("sh.calvin.reorderable:reorderable:3.1.0")
 
     implementation("com.airbnb.android:lottie-compose:6.4.0")
     implementation("com.squareup.okhttp3:okhttp:5.5.1")

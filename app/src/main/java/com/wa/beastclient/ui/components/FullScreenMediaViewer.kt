@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.annotation.OptIn
 import com.wa.beastclient.core.i18n.appString
 
 import android.graphics.BitmapFactory
@@ -7,15 +8,21 @@ import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.foundation.Image
+import androidx.compose.animation.core.snap
+import androidx.media3.common.C
+import androidx.media3.common.util.ExperimentalApi
+import androidx.media3.common.util.UnstableApi
+import androidx.media3.ui.compose.material3.indicator.ProgressSlider
+import androidx.media3.ui.compose.state.rememberErrorState
+import androidx.media3.ui.compose.state.rememberPlayPauseButtonState
+import androidx.media3.ui.compose.state.rememberProgressStateWithTickInterval
+import me.saket.telephoto.zoomable.ZoomSpec
+import me.saket.telephoto.zoomable.coil3.ZoomableAsyncImage
+import me.saket.telephoto.zoomable.rememberZoomableImageState
+import me.saket.telephoto.zoomable.rememberZoomableState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.calculatePan
-import androidx.compose.foundation.gestures.calculateZoom
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -46,15 +53,12 @@ import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.DropdownMenuItem
 import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.Slider
 import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -62,15 +66,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.ImageBitmap
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.input.pointer.PointerInputScope
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.input.pointer.positionChanged
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -80,7 +77,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.media3.common.MediaItem
-import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
 import com.wa.beastclient.data.db.MessageEntity
@@ -89,7 +85,6 @@ import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -108,50 +103,6 @@ internal fun resolveLightboxStartIndex(pages: List<MessageEntity>, targetId: Str
 
 internal fun resolveLightboxPageKey(pages: List<MessageEntity>, index: Int): String =
     pages.getOrNull(index)?.id ?: "page_$index"
-
-/** Largest side kept in memory for full-screen photos so big camera images never OOM. */
-private const val LIGHTBOX_MAX_BITMAP_SIDE = 2400
-
-private fun decodeLightboxBitmap(file: File): ImageBitmap? {
-    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
-    runCatching { BitmapFactory.decodeFile(file.absolutePath, bounds) }
-    var sample = 1
-    if (bounds.outWidth > 0 && bounds.outHeight > 0) {
-        while (bounds.outWidth / sample > LIGHTBOX_MAX_BITMAP_SIDE ||
-            bounds.outHeight / sample > LIGHTBOX_MAX_BITMAP_SIDE
-        ) {
-            sample *= 2
-        }
-    }
-    val opts = BitmapFactory.Options().apply { inSampleSize = sample }
-    return runCatching { BitmapFactory.decodeFile(file.absolutePath, opts)?.asImageBitmap() }.getOrNull()
-}
-
-/**
- * Pinch-zoom + pan detector that only claims touches while zooming (two fingers) or while the
- * image is already zoomed in, so one-finger swipes at 1x still reach the surrounding pager.
- */
-private suspend fun PointerInputScope.detectLightboxZoomPan(
-    isZoomed: () -> Boolean,
-    onGesture: (zoom: Float, pan: Offset) -> Unit
-) {
-    awaitEachGesture {
-        awaitFirstDown(requireUnconsumed = false)
-        do {
-            val event = awaitPointerEvent()
-            val pressedCount = event.changes.count { it.pressed }
-            val canceled = event.changes.any { it.isConsumed }
-            if (!canceled && (pressedCount > 1 || isZoomed())) {
-                val zoom = event.calculateZoom()
-                val pan = event.calculatePan()
-                if (zoom != 1f || pan != Offset.Zero) {
-                    onGesture(zoom, pan)
-                    event.changes.forEach { if (it.positionChanged()) it.consume() }
-                }
-            }
-        } while (!canceled && event.changes.any { it.pressed })
-    }
-}
 
 @Composable
 fun FullScreenMediaViewer(
@@ -511,8 +462,6 @@ private fun LightboxDarkOrb(
     }
 }
 
-private class LightboxImageLoad(val bitmap: ImageBitmap?)
-
 @Composable
 private fun MediaLightboxPage(
     msg: MessageEntity,
@@ -548,13 +497,11 @@ private fun MediaLightboxPage(
         }
 
         isImageGif && mediaFile != null -> {
-            coil3.compose.AsyncImage(
-                model = mediaFile,
+            ZoomableLightboxPhoto(
+                file = mediaFile,
                 contentDescription = msg.body,
-                contentScale = ContentScale.Fit,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clickable(onClick = onToggleChrome)
+                isActivePage = isActivePage,
+                onToggleChrome = onToggleChrome
             )
         }
 
@@ -572,21 +519,22 @@ private fun MediaLightboxPage(
         }
 
         mediaFile != null -> {
-            val load by produceState<LightboxImageLoad?>(initialValue = null, mediaFile) {
-                value = LightboxImageLoad(
-                    withContext(Dispatchers.IO) { decodeLightboxBitmap(mediaFile) }
-                )
+            // Cheap bounds-only decode so unreadable files still show the placeholder.
+            val readable by produceState<Boolean?>(initialValue = null, mediaFile) {
+                value = withContext(Dispatchers.IO) {
+                    val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                    runCatching { BitmapFactory.decodeFile(mediaFile.absolutePath, bounds) }
+                    bounds.outWidth > 0 && bounds.outHeight > 0
+                }
             }
-            val bitmap = load?.bitmap
-            when {
-                bitmap != null -> ZoomableLightboxImage(
-                    msgId = msg.id,
-                    bitmap = bitmap,
+            when (readable) {
+                null -> Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+                true -> ZoomableLightboxPhoto(
+                    file = mediaFile,
                     contentDescription = msg.body,
+                    isActivePage = isActivePage,
                     onToggleChrome = onToggleChrome
                 )
-
-                load == null -> Box(modifier = Modifier.fillMaxSize().background(Color.Black))
                 else -> LightboxMessagePlaceholder(msg = msg, onToggleChrome = onToggleChrome)
             }
         }
@@ -596,63 +544,25 @@ private fun MediaLightboxPage(
 }
 
 @Composable
-private fun ZoomableLightboxImage(
-    msgId: String,
-    bitmap: ImageBitmap,
+private fun ZoomableLightboxPhoto(
+    file: File,
     contentDescription: String,
+    isActivePage: Boolean,
     onToggleChrome: () -> Unit
 ) {
-    var scale by remember(msgId) { mutableFloatStateOf(1f) }
-    var offsetX by remember(msgId) { mutableFloatStateOf(0f) }
-    var offsetY by remember(msgId) { mutableFloatStateOf(0f) }
-
-    Box(
-        modifier = Modifier
-            .fillMaxSize()
-            .pointerInput(msgId) {
-                detectTapGestures(
-                    onTap = { onToggleChrome() },
-                    onDoubleTap = {
-                        if (scale > 1.2f) {
-                            scale = 1f
-                            offsetX = 0f
-                            offsetY = 0f
-                        } else {
-                            scale = 2.4f
-                        }
-                    }
-                )
-            }
-            .pointerInput(msgId) {
-                detectLightboxZoomPan(isZoomed = { scale > 1.02f }) { zoom, pan ->
-                    val nextScale = (scale * zoom).coerceIn(1f, 4f)
-                    scale = nextScale
-                    if (nextScale > 1.02f) {
-                        val maxOffset = (nextScale - 1f) * 650f
-                        offsetX = (offsetX + pan.x).coerceIn(-maxOffset, maxOffset)
-                        offsetY = (offsetY + pan.y).coerceIn(-maxOffset, maxOffset)
-                    } else {
-                        offsetX = 0f
-                        offsetY = 0f
-                    }
-                }
-            },
-        contentAlignment = Alignment.Center
-    ) {
-        Image(
-            bitmap = bitmap,
-            contentDescription = contentDescription,
-            contentScale = ContentScale.Fit,
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer(
-                    scaleX = scale,
-                    scaleY = scale,
-                    translationX = offsetX,
-                    translationY = offsetY
-                )
-        )
+    val zoomState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 2f))
+    val imageState = rememberZoomableImageState(zoomState)
+    LaunchedEffect(isActivePage) {
+        if (!isActivePage) zoomState.resetZoom(snap())
     }
+    ZoomableAsyncImage(
+        model = file,
+        contentDescription = contentDescription,
+        state = imageState,
+        contentScale = ContentScale.Fit,
+        onClick = { onToggleChrome() },
+        modifier = Modifier.fillMaxSize()
+    )
 }
 
 @Composable
@@ -688,6 +598,7 @@ private fun LightboxMessagePlaceholder(
     }
 }
 
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 @Composable
 private fun VideoLightboxStage(
     file: File,
@@ -702,43 +613,17 @@ private fun VideoLightboxStage(
             playWhenReady = true
         }
     }
-    var isPlaying by remember(player) { mutableStateOf(true) }
-    var playbackFailed by remember(player) { mutableStateOf(false) }
-    var positionMs by remember { mutableLongStateOf(0L) }
-    var durationMs by remember { mutableLongStateOf(0L) }
+    val playPauseState = rememberPlayPauseButtonState(player)
+    val errorState = rememberErrorState(player)
+    val progressState = rememberProgressStateWithTickInterval(player, 200L)
+    val showPlay = playPauseState.showPlay
+    val playbackFailed = errorState.error != null
+    val durationMs = progressState.durationMs
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
     DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                playbackFailed = true
-                isPlaying = false
-            }
-
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
-            override fun onPlaybackStateChanged(playbackState: Int) {
-                if (playbackState == Player.STATE_ENDED) {
-                    isPlaying = false
-                }
-            }
-        }
-        player.addListener(listener)
-        onDispose {
-            player.removeListener(listener)
-            player.release()
-        }
-    }
-
-    LaunchedEffect(player, isPlaying) {
-        while (true) {
-            durationMs = player.duration.coerceAtLeast(0L)
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            delay(200L)
-        }
+        onDispose { player.release() }
     }
 
     Box(
@@ -753,11 +638,10 @@ private fun VideoLightboxStage(
     ) {
         AspectFitVideoSurface(
             player = player,
-            file = file,
             modifier = Modifier.fillMaxSize()
         )
         AnimatedVisibility(
-            visible = showChrome || !isPlaying,
+            visible = showChrome || showPlay,
             enter = fadeIn(),
             exit = fadeOut()
         ) {
@@ -766,27 +650,14 @@ private fun VideoLightboxStage(
                     .size(62.dp)
                     .clip(CircleShape)
                     .background(Color.Black.copy(alpha = 0.56f))
-                    .clickable {
-                        if (playbackFailed) {
-                            playbackFailed = false
-                            player.prepare()
-                            player.play()
-                        } else if (player.playbackState == Player.STATE_ENDED) {
-                            player.seekTo(0L)
-                            player.play()
-                        } else if (player.isPlaying) {
-                            player.pause()
-                        } else {
-                            player.play()
-                        }
-                    },
+                    .clickable { playPauseState.onClick() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    imageVector = if (!showPlay) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = when {
                         playbackFailed -> appString(R.string.full_screen_media_viewer_retry_playback)
-                        isPlaying -> appString(R.string.full_screen_media_viewer_pause)
+                        !showPlay -> appString(R.string.full_screen_media_viewer_pause)
                         else -> appString(R.string.full_screen_media_viewer_play)
                     },
                     tint = Color.White,
@@ -802,7 +673,7 @@ private fun VideoLightboxStage(
             )
         }
         AnimatedVisibility(
-            visible = !playbackFailed && durationMs > 0L && (showChrome || !isPlaying),
+            visible = !playbackFailed && durationMs > 0L && durationMs != C.TIME_UNSET && (showChrome || showPlay),
             enter = fadeIn(),
             exit = fadeOut(),
             modifier = Modifier.align(Alignment.BottomCenter)
@@ -810,11 +681,8 @@ private fun VideoLightboxStage(
             Column(
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 92.dp)
             ) {
-                Slider(
-                    value = (positionMs.toFloat() / durationMs.toFloat()).coerceIn(0f, 1f),
-                    onValueChange = { frac ->
-                        player.seekTo((frac * durationMs).toLong())
-                    },
+                ProgressSlider(
+                    player = player,
                     colors = SliderDefaults.colors(
                         thumbColor = Color(0xFF2BC46D),
                         activeTrackColor = Color(0xFF2BC46D),
@@ -826,6 +694,7 @@ private fun VideoLightboxStage(
     }
 }
 
+@OptIn(UnstableApi::class, ExperimentalApi::class)
 @Composable
 private fun AudioLightboxStage(
     file: File,
@@ -841,28 +710,22 @@ private fun AudioLightboxStage(
             playWhenReady = true
         }
     }
-    var isPlaying by remember(player) { mutableStateOf(true) }
-    var playbackFailed by remember(player) { mutableStateOf(false) }
-    var positionMs by remember { mutableLongStateOf(0L) }
-    var durationMs by remember { mutableLongStateOf((durationSec.coerceAtLeast(0) * 1000L)) }
+    val playPauseState = rememberPlayPauseButtonState(player)
+    val errorState = rememberErrorState(player)
+    val progressState = rememberProgressStateWithTickInterval(player, 1000L)
+    val showPlay = playPauseState.showPlay
+    val playbackFailed = errorState.error != null
+    val playerDurationMs = progressState.durationMs
+    val durationKnown = playerDurationMs > 0L && playerDurationMs != C.TIME_UNSET
+    val durationMs = if (durationKnown) playerDurationMs else durationSec.coerceAtLeast(0) * 1000L
+    val positionMs = progressState.currentPositionMs
 
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { player.pause() }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
-            override fun onPlayerError(error: PlaybackException) {
-                playbackFailed = true
-                isPlaying = false
-            }
-
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
             override fun onPlaybackStateChanged(playbackState: Int) {
                 if (playbackState == Player.STATE_ENDED) {
-                    isPlaying = false
-                    positionMs = 0L
                     player.seekTo(0L)
                     player.playWhenReady = false
                 }
@@ -872,15 +735,6 @@ private fun AudioLightboxStage(
         onDispose {
             player.removeListener(listener)
             player.release()
-        }
-    }
-
-    LaunchedEffect(player) {
-        while (true) {
-            val dur = player.duration
-            if (dur > 0L) durationMs = dur
-            positionMs = player.currentPosition.coerceAtLeast(0L)
-            delay(100L)
         }
     }
 
@@ -927,46 +781,33 @@ private fun AudioLightboxStage(
                     .size(64.dp)
                     .clip(CircleShape)
                     .background(Color(0xFF2BC46D))
-                    .clickable {
-                        if (playbackFailed) {
-                            playbackFailed = false
-                            player.prepare()
-                            player.play()
-                        } else if (player.playbackState == Player.STATE_ENDED) {
-                            player.seekTo(0L)
-                            player.play()
-                        } else if (player.isPlaying) {
-                            player.pause()
-                        } else {
-                            player.play()
-                        }
-                    },
+                    .clickable { playPauseState.onClick() },
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = if (isPlaying) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
+                    imageVector = if (!showPlay) Icons.Rounded.Pause else Icons.Rounded.PlayArrow,
                     contentDescription = when {
                         playbackFailed -> appString(R.string.full_screen_media_viewer_retry_playback)
-                        isPlaying -> appString(R.string.full_screen_media_viewer_pause)
+                        !showPlay -> appString(R.string.full_screen_media_viewer_pause)
                         else -> appString(R.string.full_screen_media_viewer_play)
                     },
                     tint = Color(0xFF0C1317),
                     modifier = Modifier.size(36.dp)
                 )
             }
-            val safeDur = durationMs.coerceAtLeast(1L)
-            Slider(
-                value = (positionMs.toFloat() / safeDur.toFloat()).coerceIn(0f, 1f),
-                enabled = !playbackFailed && durationMs > 0L,
-                onValueChange = { frac ->
-                    player.seekTo((frac * safeDur).toLong())
-                },
-                colors = SliderDefaults.colors(
-                    thumbColor = Color(0xFF2BC46D),
-                    activeTrackColor = Color(0xFF2BC46D),
-                    inactiveTrackColor = Color.White.copy(alpha = 0.3f)
+            if (durationKnown && !playbackFailed) {
+                ProgressSlider(
+                    player = player,
+                    colors = SliderDefaults.colors(
+                        thumbColor = Color(0xFF2BC46D),
+                        activeTrackColor = Color(0xFF2BC46D),
+                        inactiveTrackColor = Color.White.copy(alpha = 0.3f)
+                    )
                 )
-            )
+            } else {
+                // Same height as the slider so the time text doesn't jump when it appears.
+                Spacer(modifier = Modifier.fillMaxWidth().height(44.dp))
+            }
             Text(
                 text = "${formatSec(positionMs)} / ${formatSec(durationMs)}",
                 color = Color(0xFFD0D6DA),
