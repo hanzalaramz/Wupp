@@ -253,6 +253,82 @@ object AccountManager {
         return true
     }
 
+    fun allocateNextAccountId(context: Context): String {
+        init(context)
+        synchronized(this) {
+            val existing = _accounts.value
+            val nextNum = existing.size + 1
+            var candidateId = "acc_$nextNum"
+            var bump = nextNum
+            while (existing.any { it.id == candidateId }) {
+                bump += 1
+                candidateId = "acc_$bump"
+            }
+            return candidateId
+        }
+    }
+
+    fun registerPreparedAccount(
+        context: Context,
+        accountId: String,
+        label: String = "",
+        ownJid: String = "",
+        pushName: String = ""
+    ): WuppAccount {
+        init(context)
+        val cleanId = sanitizeAccountId(accountId)
+        synchronized(this) {
+            val existing = _accounts.value.toMutableList()
+            existing.firstOrNull { it.id == cleanId }?.let { found ->
+                val nextJid = ownJid.trim().ifBlank { found.ownJid }
+                val nextPush = pushName.trim().ifBlank { found.pushName }
+                val nextLabel = label.trim().ifBlank { found.label }
+                val updatedAcc = found.copy(label = nextLabel, ownJid = nextJid, pushName = nextPush)
+                val replaced = existing.map { if (it.id == cleanId) updatedAcc else it }
+                _accounts.value = replaced
+                persistLocked(registryPrefs(context), replaced, _activeAccountId.value)
+                return updatedAcc
+            }
+            val now = System.currentTimeMillis()
+            val cleanJid = ownJid.trim()
+            val fallbackNum = existing.size + 1
+            val phoneLabel = normalizeAccountPhoneDigits(cleanJid).takeIf { it.isNotBlank() }?.let { "+$it" }.orEmpty()
+            val cleanLabel = label.trim()
+                .ifBlank { phoneLabel }
+                .ifBlank { appString(R.string.account_account, fallbackNum) }
+            val created = WuppAccount(
+                id = cleanId,
+                label = cleanLabel,
+                ownJid = cleanJid,
+                pushName = pushName.trim(),
+                createdAtMs = now,
+                lastActiveAtMs = now
+            )
+            dataDir(context, created.id)
+            existing += created
+            _accounts.value = existing
+            persistLocked(registryPrefs(context), existing, _activeAccountId.value)
+            return created
+        }
+    }
+
+    fun findAccountByIdentity(
+        ownJid: String,
+        ownLid: String = "",
+        excludeAccountId: String? = null
+    ): WuppAccount? {
+        val cleanExclude = excludeAccountId?.let(::sanitizeAccountId)
+        return _accounts.value.firstOrNull { acc ->
+            (cleanExclude == null || acc.id != cleanExclude) &&
+                isSameWhatsAppAccount(
+                    sourceJid = acc.ownJid,
+                    sourceLid = "",
+                    linkedJid = ownJid,
+                    linkedLid = ownLid
+                )
+        }
+    }
+
     private fun registryPrefs(context: Context): SharedPreferences =
         context.applicationContext.getSharedPreferences(REGISTRY_PREFS, Context.MODE_PRIVATE)
 
@@ -272,6 +348,82 @@ object AccountManager {
             id = DEFAULT_ACCOUNT_ID,
             label = appString(R.string.account_primary_account)
         )
+}
+
+internal sealed interface ViewOnceLinkResolution {
+    data class SameAccount(val targetAccountId: String) : ViewOnceLinkResolution
+    data class ExistingOtherAccount(val targetAccountId: String) : ViewOnceLinkResolution
+    data class NewDifferentAccount(val newAccountId: String) : ViewOnceLinkResolution
+}
+
+internal fun normalizeAccountPhoneDigits(raw: String): String {
+    val clean = raw.trim().lowercase()
+    if (clean.isEmpty()) return ""
+    if (clean.endsWith("@lid")) return ""
+    val beforeAt = clean.substringBefore("@")
+    val beforeDevice = beforeAt.substringBefore(":")
+    val digits = beforeDevice.filter { it.isDigit() }
+    return if (digits.length >= 6 && (clean.contains("@s.whatsapp.net") || clean.contains("@c.us") || !clean.contains("@"))) {
+        digits
+    } else {
+        ""
+    }
+}
+
+internal fun normalizeAccountLidDigits(raw: String): String {
+    val clean = raw.trim().lowercase()
+    if (!clean.endsWith("@lid")) return ""
+    val beforeDevice = clean.substringBefore("@").substringBefore(":")
+    return beforeDevice.filter { it.isDigit() }
+}
+
+internal fun isSameWhatsAppAccount(
+    sourceJid: String,
+    sourceLid: String,
+    linkedJid: String,
+    linkedLid: String
+): Boolean {
+    val sourcePn = normalizeAccountPhoneDigits(sourceJid)
+    val linkedPn = normalizeAccountPhoneDigits(linkedJid)
+    if (sourcePn.isNotEmpty() && linkedPn.isNotEmpty()) {
+        return sourcePn == linkedPn
+    }
+    val sourceLidDigits = normalizeAccountLidDigits(sourceLid).ifEmpty { normalizeAccountLidDigits(sourceJid) }
+    val linkedLidDigits = normalizeAccountLidDigits(linkedLid).ifEmpty { normalizeAccountLidDigits(linkedJid) }
+    if (sourceLidDigits.isNotEmpty() && linkedLidDigits.isNotEmpty()) {
+        return sourceLidDigits == linkedLidDigits
+    }
+    return false
+}
+
+internal fun resolveViewOnceLinkOutcome(
+    sourceAccountId: String,
+    sourceOwnJid: String,
+    sourceOwnLid: String,
+    linkedOwnJid: String,
+    linkedOwnLid: String,
+    stagingAccountId: String,
+    existingAccounts: List<WuppAccount>
+): ViewOnceLinkResolution {
+    val cleanSourceId = sanitizeAccountId(sourceAccountId)
+    val cleanStagingId = sanitizeAccountId(stagingAccountId)
+    if (isSameWhatsAppAccount(sourceOwnJid, sourceOwnLid, linkedOwnJid, linkedOwnLid)) {
+        return ViewOnceLinkResolution.SameAccount(cleanSourceId)
+    }
+    val existingMatch = existingAccounts.firstOrNull { acc ->
+        acc.id != cleanSourceId &&
+            acc.id != cleanStagingId &&
+            isSameWhatsAppAccount(
+                sourceJid = acc.ownJid,
+                sourceLid = "",
+                linkedJid = linkedOwnJid,
+                linkedLid = linkedOwnLid
+            )
+    }
+    if (existingMatch != null) {
+        return ViewOnceLinkResolution.ExistingOtherAccount(existingMatch.id)
+    }
+    return ViewOnceLinkResolution.NewDifferentAccount(cleanStagingId)
 }
 
 internal fun sanitizeAccountId(raw: String): String {

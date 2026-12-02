@@ -38,10 +38,45 @@ fn get_rt(env: &mut JNIEnv) -> Option<Arc<BridgeRuntime>> {
     }
 }
 
+fn resolve_http_bridge_class(env: &mut JNIEnv, thiz: &JObject) -> Option<jni::objects::GlobalRef> {
+    // Kotlin `object Whatsbridge` declares `nativeInitClient` as a non-static external method,
+    // so JNI passes `Whatsbridge.INSTANCE` (a `jobject`, NOT a `jclass`) as the 2nd argument.
+    // Passing that instance directly to `call_static_method` crashes Android ART with SIGABRT/SIGSEGV
+    // on the first Android-mode HTTPS call (HistorySync / media / avatar download).
+    let cls = match env.find_class("com/wa/bridge/whatsbridge/Whatsbridge") {
+        Ok(c) => c,
+        Err(_) => {
+            let _ = env.exception_clear();
+            match env.get_object_class(thiz) {
+                Ok(c) => c,
+                Err(_) => {
+                    let _ = env.exception_clear();
+                    return None;
+                }
+            }
+        }
+    };
+    let has_method = env
+        .get_static_method_id(
+            &cls,
+            "executeNativeHttp",
+            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)[B",
+        )
+        .is_ok();
+    if !has_method {
+        let _ = env.exception_clear();
+        log::error!(
+            "Whatsbridge.executeNativeHttp static method not found; falling back to Rust HTTP"
+        );
+        return None;
+    }
+    env.new_global_ref(cls).ok()
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeInitClient<'a>(
     mut env: JNIEnv<'a>,
-    cls: JClass<'a>,
+    thiz: JObject<'a>,
     files_dir: JString<'a>,
     callback: JObject<'a>,
 ) {
@@ -55,7 +90,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeInitClie
         throw_rt(&mut env, "failed to retain callback GlobalRef");
         return;
     };
-    let cls_ref = env.new_global_ref(cls).ok();
+    let cls_ref = resolve_http_bridge_class(&mut env, &thiz);
 
     let rt = match BridgeRuntime::init_global(jvm, cb_ref) {
         Ok(rt) => rt,
@@ -120,6 +155,23 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeLogoutCl
 ) {
     let Some(rt) = BridgeRuntime::get() else { return };
     rt.rt.block_on(client::logout_client(&rt));
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeLogoutSessionAtDir<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    session_dir: JString<'a>,
+) -> jboolean {
+    let Some(rt) = BridgeRuntime::get() else {
+        return JNI_FALSE;
+    };
+    let dir = jstr(&mut env, &session_dir);
+    if rt.rt.block_on(client::logout_session_at_dir(&rt, dir)) {
+        JNI_TRUE
+    } else {
+        JNI_FALSE
+    }
 }
 
 #[unsafe(no_mangle)]

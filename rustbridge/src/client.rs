@@ -321,6 +321,180 @@ pub async fn logout_client(runtime: &BridgeRuntime) {
     shutdown_client(runtime).await;
 }
 
+/// Opens a superseded session directory (e.g. an old Standard Web `wa_rust.db` moved aside after
+/// the same account successfully linked in Android View Once mode) in a standalone temporary Bot,
+/// briefly connects, sends WhatsApp's `RemoveCompanionDevice` logout IQ so the old device slot is
+/// deregistered on WhatsApp's backend, and shuts the temporary client down without touching the
+/// active `BridgeRuntime` client or emitting any UI events.
+pub async fn logout_session_at_dir(runtime: &BridgeRuntime, session_dir: String) -> bool {
+    let trimmed = session_dir.trim();
+    if trimmed.is_empty() {
+        return true;
+    }
+    let db_path = Path::new(trimmed).join("wa_rust.db");
+    if !db_path.exists() {
+        return true;
+    }
+    let db_url = db_path.to_string_lossy().into_owned();
+    let db = match SqliteDatabase::open(
+        &db_url,
+        SqliteDatabaseConfig::default().with_read_pool_size(1),
+    )
+    .await
+    {
+        Ok(db) => db,
+        Err(e) => {
+            runtime.emit_log(format!(
+                "[DIAG] BACKEND_LOGOUT open_failed err={e}"
+            ));
+            return false;
+        }
+    };
+    let backend = db.store(1);
+    let android_companion = load_android_companion_config(trimmed);
+
+    enum TempReady {
+        Connected,
+        AlreadyLoggedOut,
+        Failed,
+    }
+    let (ready_tx, ready_rx) = tokio::sync::oneshot::channel::<TempReady>();
+    let ready_tx = Arc::new(std::sync::Mutex::new(Some(ready_tx)));
+    let on_temp_event = move |event: Arc<whatsapp_rust::types::events::Event>,
+                              _client: Arc<whatsapp_rust::client::Client>| {
+        let tx_arc = Arc::clone(&ready_tx);
+        async move {
+            let signal = match &*event {
+                whatsapp_rust::types::events::Event::Connected(_) => Some(TempReady::Connected),
+                whatsapp_rust::types::events::Event::LoggedOut(_) => {
+                    Some(TempReady::AlreadyLoggedOut)
+                }
+                whatsapp_rust::types::events::Event::ConnectFailure(cf) => {
+                    if cf.reason.is_logged_out() {
+                        Some(TempReady::AlreadyLoggedOut)
+                    } else if !cf.reason.should_reconnect() {
+                        Some(TempReady::Failed)
+                    } else {
+                        None
+                    }
+                }
+                _ => None,
+            };
+            if let Some(sig) = signal {
+                if let Some(tx) = tx_arc.lock().unwrap_or_else(|e| e.into_inner()).take() {
+                    let _ = tx.send(sig);
+                }
+            }
+        }
+    };
+
+    let bot_res = if let Some(ref cfg) = android_companion {
+        match cfg.build_tcp_transport_factory(Arc::new(TokioRuntime)) {
+            Ok(tcp_factory) => match Bot::builder()
+                .with_backend(backend)
+                .with_presence_policy(PresencePolicy::Manual)
+                .with_transport_factory_arc(tcp_factory)
+                .with_android_companion(cfg)
+            {
+                Ok(builder) => builder.on_event(on_temp_event).build().await,
+                Err(e) => {
+                    runtime.emit_log(format!(
+                        "[DIAG] BACKEND_LOGOUT android_cfg_failed err={e}"
+                    ));
+                    return false;
+                }
+            },
+            Err(e) => {
+                runtime.emit_log(format!(
+                    "[DIAG] BACKEND_LOGOUT tcp_factory_failed err={e}"
+                ));
+                return false;
+            }
+        }
+    } else {
+        let mut device_os_ver = AppVersion::default();
+        device_os_ver.primary = Some(10);
+        device_os_ver.secondary = Some(0);
+        device_os_ver.tertiary = Some(0);
+        Bot::builder()
+            .with_backend(backend)
+            .with_presence_policy(PresencePolicy::Manual)
+            .with_device_props(
+                DevicePropsOverride::new()
+                    .with_os("Windows")
+                    .with_version(device_os_ver)
+                    .with_platform_type(PlatformType::CHROME),
+            )
+            .on_event(on_temp_event)
+            .build()
+            .await
+    };
+
+    let bot = match bot_res {
+        Ok(b) => b,
+        Err(e) => {
+            runtime.emit_log(format!("[DIAG] BACKEND_LOGOUT build_failed err={e}"));
+            return false;
+        }
+    };
+
+    let temp_client = bot.client();
+    let snap = temp_client.persistence_manager().get_device_snapshot();
+    if snap.pn.is_none() && snap.lid.is_none() {
+        let _ = tokio::time::timeout(Duration::from_secs(2), temp_client.shutdown()).await;
+        return true;
+    }
+    if android_companion.is_none() {
+        let mut profile = ClientProfile::web();
+        profile.os_version = "10.0.0".to_string();
+        temp_client.set_client_profile(profile).await;
+    }
+
+    let device_slot = snap.pn.as_ref().map(|j| j.device).unwrap_or(0);
+    let handle = bot.spawn();
+    let result = match tokio::time::timeout(Duration::from_secs(12), ready_rx).await {
+        Ok(Ok(TempReady::Connected)) => {
+            match tokio::time::timeout(Duration::from_secs(6), temp_client.logout()).await {
+                Ok(report) => {
+                    runtime.emit_log(format!(
+                        "[DIAG] BACKEND_LOGOUT_RESULT oldDeviceSlot={device_slot} deregistration={:?}",
+                        report.deregistration
+                    ));
+                    true
+                }
+                Err(_) => {
+                    runtime.emit_log(format!(
+                        "[DIAG] BACKEND_LOGOUT_RESULT oldDeviceSlot={device_slot} logout_timeout_6s"
+                    ));
+                    false
+                }
+            }
+        }
+        Ok(Ok(TempReady::AlreadyLoggedOut)) => {
+            runtime.emit_log(format!(
+                "[DIAG] BACKEND_LOGOUT_RESULT oldDeviceSlot={device_slot} already_logged_out"
+            ));
+            true
+        }
+        Ok(Ok(TempReady::Failed)) => {
+            runtime.emit_log(format!(
+                "[DIAG] BACKEND_LOGOUT_RESULT oldDeviceSlot={device_slot} connect_failed"
+            ));
+            false
+        }
+        Ok(Err(_)) | Err(_) => {
+            runtime.emit_log(format!(
+                "[DIAG] BACKEND_LOGOUT_RESULT oldDeviceSlot={device_slot} connect_timeout_12s"
+            ));
+            false
+        }
+    };
+
+    let _ = tokio::time::timeout(Duration::from_secs(2), temp_client.shutdown()).await;
+    handle.abort();
+    result
+}
+
 /// Cleanly halts the active account's Bot loop and releases SQLite handles + mode state so another
 /// account directory or connection mode can be opened cleanly inside the same process.
 pub async fn shutdown_client(runtime: &BridgeRuntime) {

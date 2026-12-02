@@ -278,6 +278,18 @@ fun LinkDeviceScreen(
                         }
                     }
                 }
+                if (bridgeStatus.hasPendingModeMigration) {
+                    TextButton(
+                        enabled = !isSwitchingAccount,
+                        onClick = { onSelectAndroidCompanion(true) }
+                    ) {
+                        Text(
+                            text = stringResource(R.string.common_cancel),
+                            color = colors.textSecondary,
+                            fontSize = WuppTextSize.Label
+                        )
+                    }
+                }
             } else {
                 Column(
                     modifier = Modifier.fillMaxWidth(),

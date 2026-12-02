@@ -54,6 +54,8 @@ import com.wa.beastclient.data.media.OutboundQualityMode
 import com.wa.beastclient.data.media.SoundPoolManager
 import com.wa.beastclient.data.media.StickerFavoritesStore
 import com.wa.beastclient.domain.accounts.AccountManager
+import com.wa.beastclient.domain.accounts.ViewOnceLinkResolution
+import com.wa.beastclient.domain.accounts.resolveViewOnceLinkOutcome
 import java.util.concurrent.atomic.AtomicBoolean
 import com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
 import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
@@ -64,6 +66,7 @@ import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.components.isOwnStatusSender
 import com.wa.bridge.whatsbridge.NativeBridgeCallback
 import com.wa.bridge.whatsbridge.Whatsbridge
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -95,7 +98,8 @@ data class BridgeStatus(
     val syncProgressPct: Int = 0,
     val isSyncing: Boolean = false,
     val lastError: String? = null,
-    val isAndroidCompanion: Boolean = false
+    val isAndroidCompanion: Boolean = false,
+    val hasPendingModeMigration: Boolean = false
 )
 
 data class UnreadDividerState(
@@ -549,6 +553,7 @@ class WaRealtimeService : Service() {
         super.onCreate()
         instance = this
         AccountManager.init(applicationContext)
+        cleanupOrphanedMigrationArtifactsOnStartup(applicationContext)
         dao = WaUiDatabase.getInstance(applicationContext).waDao()
         loadPersistedAliases(applicationContext)
         EagerMediaVault.ensureDirectories(applicationContext)
@@ -664,7 +669,7 @@ class WaRealtimeService : Service() {
         }
     }
 
-    internal fun clearSessionCachesBeforeSwitch() {
+    internal fun clearSessionCachesBeforeSwitch(drainEventChannels: Boolean = true) {
         postConnectSyncJob?.cancel()
         postConnectSyncJob = null
         missingAvatarSyncJob?.cancel()
@@ -676,10 +681,12 @@ class WaRealtimeService : Service() {
         }
         typingExpiryJobs.values.forEach { it.cancel() }
         typingExpiryJobs.clear()
-        while (callChannel.tryReceive().isSuccess) {}
-        while (realtimeChannel.tryReceive().isSuccess) {}
-        while (mediaChannel.tryReceive().isSuccess) {}
-        while (syncChannel.tryReceive().isSuccess) {}
+        if (drainEventChannels) {
+            while (callChannel.tryReceive().isSuccess) {}
+            while (realtimeChannel.tryReceive().isSuccess) {}
+            while (mediaChannel.tryReceive().isSuccess) {}
+            while (syncChannel.tryReceive().isSuccess) {}
+        }
         pendingDownloadedMedia.clear()
         pushnameCache.clear()
         requestedAvatarJids.clear()
@@ -717,7 +724,7 @@ class WaRealtimeService : Service() {
         runCatching { Whatsbridge.shutdownClient() }
             .onFailure { runCatching { Whatsbridge.disconnectClient() } }
         if (wipeSessionFiles) {
-            deleteRustSessionFiles(AccountManager.dataDir(applicationContext))
+            deleteRustSessionFiles(activeBridgeDataDir(applicationContext))
         }
         val androidMode = isAndroidCompanionEnabled(applicationContext)
         _bridgeStatus.value = _bridgeStatus.value.copy(
@@ -730,6 +737,157 @@ class WaRealtimeService : Service() {
             isAndroidCompanion = androidMode
         )
         initializeGoBridgeLocked()
+    }
+
+    /**
+     * Resolves an in-flight View Once / mode-change QR link once the staged session reaches
+     * `CONNECTED` with a confirmed WhatsApp JID:
+     * - Different account: registers & switches cleanly to the isolated staged account with zero
+     *   socket restart and zero consultation with the previous Web account.
+     * - Same account: moves the previous Web `wa_rust.db*` aside for asynchronous backend logout,
+     *   promotes the newly paired Android session into the account's directory (keeping local
+     *   chats/Vault intact), and restarts the bridge on that directory.
+     * - Existing inactive other account: updates that other account cleanly without touching the
+     *   previous Web account.
+     *
+     * Returns `true` if a bridge re-initialization was started on a target directory (so the
+     * caller should skip duplicate post-connect work on the just-closed staging session).
+     */
+    private suspend fun finalizePendingViewOnceMigration(
+        ownJid: String,
+        ownLid: String
+    ): Boolean = bridgeLifecycleMutex.withLock {
+        val pending = pendingViewOnceMigration ?: return@withLock false
+        val appCtx = applicationContext
+        val effectiveOwnJid = ownJid.trim().ifBlank {
+            runCatching { Whatsbridge.getOwnJID() }.getOrDefault("").trim()
+        }
+        val resolution = resolveViewOnceLinkOutcome(
+            sourceAccountId = pending.sourceAccountId,
+            sourceOwnJid = pending.sourceOwnJid,
+            sourceOwnLid = pending.sourceOwnLid,
+            linkedOwnJid = effectiveOwnJid,
+            linkedOwnLid = ownLid,
+            stagingAccountId = pending.stagingAccountId,
+            existingAccounts = AccountManager.accounts.value
+        )
+        val stagingDir = File(pending.stagingDirPath)
+        when (resolution) {
+            is ViewOnceLinkResolution.NewDifferentAccount -> {
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "INFO",
+                    "ViewOnceMode",
+                    "[DIAG] Linked different account -> activating isolated slot ${resolution.newAccountId} without touching ${pending.sourceAccountId}"
+                )
+                clearNotificationsAndSessionUiState(appCtx)
+                clearSessionCachesBeforeSwitch(drainEventChannels = false)
+                WaUiDatabase.closeAndResetInstance()
+
+                AccountManager.registerPreparedAccount(
+                    context = appCtx,
+                    accountId = resolution.newAccountId,
+                    ownJid = effectiveOwnJid
+                )
+                AccountManager.setActiveAccount(appCtx, resolution.newAccountId)
+                dao = WaUiDatabase.getInstance(appCtx).waDao()
+                reloadAccountScopedManagers(appCtx)
+                launchStartupMaintenance()
+
+                clearPendingMigrationState(appCtx, allowBufferedEvents = true)
+                _bridgeStatus.value = _bridgeStatus.value.copy(
+                    isAndroidCompanion = pending.targetEnableViewOnce
+                )
+                false
+            }
+            is ViewOnceLinkResolution.SameAccount -> {
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "INFO",
+                    "ViewOnceMode",
+                    "[DIAG] Linked same account (${resolution.targetAccountId}) -> promoting session and logging out old backend session"
+                )
+                val targetDir = AccountManager.dataDir(appCtx, resolution.targetAccountId)
+                targetDir.mkdirs()
+                val logoutDir = prepareBackendLogoutDir(appCtx, targetDir)
+
+                runCatching { Whatsbridge.shutdownClient() }
+                    .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+                moveRustSessionFiles(fromDir = stagingDir, toDir = targetDir)
+                syncAndroidCompanionConfigFile(
+                    fromDir = stagingDir,
+                    toDir = targetDir,
+                    appCtx = appCtx,
+                    enableViewOnce = pending.targetEnableViewOnce
+                )
+                runCatching { stagingDir.deleteRecursively() }
+
+                clearPendingMigrationState(appCtx, allowBufferedEvents = true)
+                if (effectiveOwnJid.isNotBlank()) {
+                    AccountManager.updateActiveIdentity(appCtx, ownJid = effectiveOwnJid)
+                }
+                _bridgeStatus.value = _bridgeStatus.value.copy(
+                    engineReady = true,
+                    isLoggedIn = false,
+                    connectionState = "PAIRED",
+                    latestQrCode = null,
+                    latestPairCode = null,
+                    lastError = null,
+                    isAndroidCompanion = pending.targetEnableViewOnce
+                )
+                initializeGoBridgeLocked()
+                if (logoutDir != null) {
+                    launchBackgroundBackendLogout(appCtx, logoutDir)
+                }
+                true
+            }
+            is ViewOnceLinkResolution.ExistingOtherAccount -> {
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "INFO",
+                    "ViewOnceMode",
+                    "[DIAG] Linked existing other account (${resolution.targetAccountId}) -> switching without touching ${pending.sourceAccountId}"
+                )
+                val targetDir = AccountManager.dataDir(appCtx, resolution.targetAccountId)
+                targetDir.mkdirs()
+                val logoutDir = prepareBackendLogoutDir(appCtx, targetDir)
+
+                runCatching { Whatsbridge.shutdownClient() }
+                    .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+                moveRustSessionFiles(fromDir = stagingDir, toDir = targetDir)
+                syncAndroidCompanionConfigFile(
+                    fromDir = stagingDir,
+                    toDir = targetDir,
+                    appCtx = appCtx,
+                    enableViewOnce = pending.targetEnableViewOnce
+                )
+                runCatching { stagingDir.deleteRecursively() }
+
+                clearNotificationsAndSessionUiState(appCtx)
+                clearSessionCachesBeforeSwitch(drainEventChannels = false)
+                WaUiDatabase.closeAndResetInstance()
+                AccountManager.setActiveAccount(appCtx, resolution.targetAccountId)
+                if (effectiveOwnJid.isNotBlank()) {
+                    AccountManager.updateActiveIdentity(appCtx, ownJid = effectiveOwnJid)
+                }
+                dao = WaUiDatabase.getInstance(appCtx).waDao()
+                reloadAccountScopedManagers(appCtx)
+                launchStartupMaintenance()
+
+                clearPendingMigrationState(appCtx, allowBufferedEvents = true)
+                _bridgeStatus.value = _bridgeStatus.value.copy(
+                    engineReady = true,
+                    isLoggedIn = false,
+                    connectionState = "PAIRED",
+                    latestQrCode = null,
+                    latestPairCode = null,
+                    lastError = null,
+                    isAndroidCompanion = pending.targetEnableViewOnce
+                )
+                initializeGoBridgeLocked()
+                if (logoutDir != null) {
+                    launchBackgroundBackendLogout(appCtx, logoutDir)
+                }
+                true
+            }
+        }
     }
 
     internal fun startFreshBridgeAfterRelink() {
@@ -1025,14 +1183,14 @@ class WaRealtimeService : Service() {
             }
             terminalSyncHalted = false
             rateLimitedUntilElapsedMs = 0L
-            val dataRoot = AccountManager.dataDir(applicationContext)
+            val dataRoot = activeBridgeDataDir(applicationContext)
             val androidMode = refreshAndroidCompanionConfigIfEnabled(dataRoot)
             Whatsbridge.initClient(dataRoot.absolutePath, callback)
             Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
             syncAutoDownloadPolicy(applicationContext)
             val loggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
             val own = if (loggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("") else ""
-            if (loggedIn && StealthMatrixManager.config.value.offlineMode) {
+            if (loggedIn && StealthMatrixManager.config.value.offlineMode && pendingViewOnceMigration == null) {
                 runCatching { Whatsbridge.disconnectClient() }
                 _bridgeStatus.value = resolveEngineReadyBridgeStatus(
                     current = _bridgeStatus.value,
@@ -1118,9 +1276,16 @@ class WaRealtimeService : Service() {
         }.getOrDefault(false)
     }
 
+    private suspend fun awaitPendingMigrationIfNeeded(eventType: String): Boolean {
+        if (eventType in MIGRATION_BYPASS_EVENTS) return true
+        val gate = pendingMigrationGate ?: return true
+        return runCatching { gate.await() }.getOrDefault(false)
+    }
+
     private fun startEventConsumer() {
         serviceScope.launch {
             for ((eventType, payloadJson) in callChannel) {
+                if (!awaitPendingMigrationIfNeeded(eventType)) continue
                 runCatching {
                     dispatchEvent(eventType, JSONObject(payloadJson))
                 }.onFailure { err ->
@@ -1130,6 +1295,7 @@ class WaRealtimeService : Service() {
         }
         serviceScope.launch {
             for ((eventType, payloadJson) in realtimeChannel) {
+                if (!awaitPendingMigrationIfNeeded(eventType)) continue
                 runCatching {
                     dispatchEvent(eventType, JSONObject(payloadJson))
                 }.onFailure { err ->
@@ -1139,6 +1305,7 @@ class WaRealtimeService : Service() {
         }
         serviceScope.launch {
             for ((eventType, payloadJson) in mediaChannel) {
+                if (!awaitPendingMigrationIfNeeded(eventType)) continue
                 runCatching {
                     dispatchEvent(eventType, JSONObject(payloadJson))
                 }.onFailure { err ->
@@ -1148,6 +1315,7 @@ class WaRealtimeService : Service() {
         }
         serviceScope.launch {
             for ((eventType, payloadJson) in syncChannel) {
+                if (!awaitPendingMigrationIfNeeded(eventType)) continue
                 runCatching {
                     dispatchEvent(eventType, JSONObject(payloadJson))
                 }.onFailure { err ->
@@ -1170,9 +1338,12 @@ class WaRealtimeService : Service() {
                     nativeLoggedIn = nativeLoggedIn,
                     nativeOwnJid = nativeOwn,
                     offlineMode = StealthMatrixManager.config.value.offlineMode
-                ).copy(isAndroidCompanion = isAndroid)
+                ).copy(
+                    isAndroidCompanion = isAndroid,
+                    hasPendingModeMigration = pendingViewOnceMigration != null
+                )
                 _bridgeStatus.value = resolved
-                if (resolved.isLoggedIn && resolved.ownJid.isNotBlank()) {
+                if (pendingViewOnceMigration == null && resolved.isLoggedIn && resolved.ownJid.isNotBlank()) {
                     AccountManager.updateActiveIdentity(applicationContext, ownJid = resolved.ownJid)
                 }
             }
@@ -1201,7 +1372,13 @@ class WaRealtimeService : Service() {
                 val code = json.optString("code", "")
                 val own = json.optString("ownJid", _bridgeStatus.value.ownJid)
                 val ownLid = json.optString("ownLid", _bridgeStatus.value.ownLid)
-                if (own.endsWith("@s.whatsapp.net") && ownLid.endsWith("@lid")) {
+                if (st == "CONNECTED" && pendingViewOnceMigration != null) {
+                    val handledByReinit = finalizePendingViewOnceMigration(ownJid = own, ownLid = ownLid)
+                    if (handledByReinit) {
+                        return
+                    }
+                }
+                if (pendingViewOnceMigration == null && own.endsWith("@s.whatsapp.net") && ownLid.endsWith("@lid")) {
                     rememberAndPersistAlias(applicationContext, lidJid = ownLid, pnJid = own)
                 }
                 when (st) {
@@ -1281,13 +1458,17 @@ class WaRealtimeService : Service() {
                         _bridgeStatus.value.latestQrCode
                     },
                     latestPairCode = if (nextLoggedIn || st == "PAIRED" || st == "LOGGED_OUT") null else _bridgeStatus.value.latestPairCode,
-                    lastError = errSummary ?: if (st == "CONNECTED" || st == "PAIRED" || st == "QR_EXPIRED") null else _bridgeStatus.value.lastError
+                    lastError = errSummary ?: if (st == "CONNECTED" || st == "PAIRED" || st == "QR_EXPIRED") null else _bridgeStatus.value.lastError,
+                    hasPendingModeMigration = pendingViewOnceMigration != null
                 )
                 if (st == "LOGGED_OUT") {
+                    val isStaging = pendingViewOnceMigration != null
                     clearSessionCachesBeforeSwitch()
                     _downloadingMediaIds.value = emptySet()
                     _failedMediaIds.value = emptyMap()
-                    AccountManager.clearActiveIdentity(applicationContext)
+                    if (!isStaging) {
+                        AccountManager.clearActiveIdentity(applicationContext)
+                    }
                     // Wipe dead Rust credentials (e.g. after 516 device-removed during pairing) so
                     // Reload QR or app restart starts cleanly unlinked while keeping chats, Vault,
                     // and `android_companion_mode.json` intact.
@@ -1295,11 +1476,11 @@ class WaRealtimeService : Service() {
                         bridgeLifecycleMutex.withLock {
                             if (_bridgeStatus.value.connectionState == "LOGGED_OUT") {
                                 runCatching { Whatsbridge.shutdownClient() }
-                                deleteRustSessionFiles(AccountManager.dataDir(applicationContext))
+                                deleteRustSessionFiles(activeBridgeDataDir(applicationContext))
                             }
                         }
                     }
-                } else if (nextLoggedIn && own.isNotBlank()) {
+                } else if (nextLoggedIn && own.isNotBlank() && pendingViewOnceMigration == null) {
                     AccountManager.updateActiveIdentity(applicationContext, ownJid = own)
                 }
                 val statusLine = when {
@@ -3487,6 +3668,91 @@ class WaRealtimeService : Service() {
             localMediaPathBlank: Boolean
         ): Boolean = insertedNew && !isSync && isMedia && !isFromMe && localMediaPathBlank
 
+        private const val VIEW_ONCE_MIGRATION_PREFS = "wupp_view_once_migration_prefs"
+        private const val KEY_PENDING_STAGING_DIR = "pending_staging_dir"
+        private const val BACKEND_LOGOUT_DIR_PREFIX = "pending_backend_logout_"
+        private val MIGRATION_BYPASS_EVENTS = setOf(
+            "ENGINE_READY",
+            "QR",
+            "PAIR_CODE",
+            "CONNECTION_STATE"
+        )
+
+        internal data class PendingViewOnceMigration(
+            val sourceAccountId: String,
+            val sourceOwnJid: String,
+            val sourceOwnLid: String,
+            val stagingAccountId: String,
+            val stagingDirPath: String,
+            val targetEnableViewOnce: Boolean
+        )
+
+        @Volatile
+        private var pendingViewOnceMigration: PendingViewOnceMigration? = null
+
+        @Volatile
+        private var pendingMigrationGate: CompletableDeferred<Boolean>? = null
+
+        private fun persistPendingStagingDir(context: Context, path: String?) {
+            runCatching {
+                val prefs = context.applicationContext.getSharedPreferences(
+                    VIEW_ONCE_MIGRATION_PREFS,
+                    Context.MODE_PRIVATE
+                )
+                prefs.edit().apply {
+                    if (path.isNullOrBlank()) remove(KEY_PENDING_STAGING_DIR)
+                    else putString(KEY_PENDING_STAGING_DIR, path)
+                }.apply()
+            }
+        }
+
+        private fun clearPendingMigrationState(context: Context, allowBufferedEvents: Boolean) {
+            pendingViewOnceMigration = null
+            persistPendingStagingDir(context, null)
+            val gate = pendingMigrationGate
+            pendingMigrationGate = null
+            gate?.complete(allowBufferedEvents)
+        }
+
+        private fun activeBridgeDataDir(context: Context): File {
+            val pending = pendingViewOnceMigration
+            return if (pending != null) {
+                File(pending.stagingDirPath).apply { if (!exists()) mkdirs() }
+            } else {
+                AccountManager.dataDir(context)
+            }
+        }
+
+        private fun cleanupOrphanedMigrationArtifactsOnStartup(context: Context) {
+            val appCtx = context.applicationContext
+            runCatching {
+                val prefs = appCtx.getSharedPreferences(VIEW_ONCE_MIGRATION_PREFS, Context.MODE_PRIVATE)
+                val staleStagingPath = prefs.getString(KEY_PENDING_STAGING_DIR, null)
+                if (!staleStagingPath.isNullOrBlank()) {
+                    val staleDir = File(staleStagingPath)
+                    val registeredDirs = AccountManager.accounts.value
+                        .map { AccountManager.dataDir(appCtx, it.id).canonicalPath }
+                        .toSet()
+                    if (staleDir.exists() && staleDir.canonicalPath !in registeredDirs) {
+                        staleDir.deleteRecursively()
+                    }
+                    prefs.edit().remove(KEY_PENDING_STAGING_DIR).apply()
+                }
+            }
+            val pendingLogoutDirs = appCtx.filesDir
+                ?.listFiles { f -> f.isDirectory && f.name.startsWith(BACKEND_LOGOUT_DIR_PREFIX) }
+                ?.toList()
+                .orEmpty()
+            pendingLogoutDirs.forEach { dir ->
+                val dbFile = File(dir, "wa_rust.db")
+                if (!dbFile.exists()) {
+                    runCatching { dir.deleteRecursively() }
+                } else {
+                    launchBackgroundBackendLogout(appCtx, dir, initialDelayMs = 5_000L)
+                }
+            }
+        }
+
         private fun deleteRustSessionFiles(dataRoot: File) {
             listOf("wa_rust.db", "wa_rust.db-wal", "wa_rust.db-shm").forEach { name ->
                 runCatching {
@@ -3494,6 +3760,182 @@ class WaRealtimeService : Service() {
                     if (f.exists()) f.delete()
                 }
             }
+        }
+
+        private fun copyOrMoveFile(src: File, dst: File) {
+            if (!src.exists()) return
+            if (dst.exists()) dst.delete()
+            if (!src.renameTo(dst)) {
+                src.copyTo(dst, overwrite = true)
+                src.delete()
+            }
+        }
+
+        private fun moveRustSessionFiles(fromDir: File, toDir: File) {
+            toDir.mkdirs()
+            deleteRustSessionFiles(toDir)
+            listOf("wa_rust.db", "wa_rust.db-wal", "wa_rust.db-shm").forEach { name ->
+                val src = File(fromDir, name)
+                if (src.exists()) {
+                    runCatching { copyOrMoveFile(src, File(toDir, name)) }
+                }
+            }
+        }
+
+        /**
+         * Moves an existing session's `wa_rust.db*` (and its `android_companion_mode.json` if any)
+         * into a temporary folder so it can be logged out cleanly on WhatsApp's backend without
+         * blocking or colliding with the newly linked session.
+         */
+        private fun prepareBackendLogoutDir(appCtx: Context, oldSessionDir: File): File? {
+            val oldDb = File(oldSessionDir, "wa_rust.db")
+            if (!oldDb.exists()) return null
+            val logoutDir = File(appCtx.filesDir, "${BACKEND_LOGOUT_DIR_PREFIX}${System.currentTimeMillis()}_${UUID.randomUUID().toString().take(6)}")
+            logoutDir.mkdirs()
+            moveRustSessionFiles(fromDir = oldSessionDir, toDir = logoutDir)
+            val oldCfg = File(oldSessionDir, "android_companion_mode.json")
+            if (oldCfg.exists()) {
+                runCatching { copyOrMoveFile(oldCfg, File(logoutDir, "android_companion_mode.json")) }
+            }
+            return logoutDir
+        }
+
+        private fun writeAndroidCompanionConfigFile(
+            appCtx: Context,
+            dataRoot: File,
+            enableViewOnce: Boolean,
+            preservePhoneId: Boolean
+        ) {
+            val cfgFile = File(dataRoot, "android_companion_mode.json")
+            if (!enableViewOnce) {
+                if (cfgFile.exists()) cfgFile.delete()
+                return
+            }
+            val (liveMcc, liveMnc) = readSimMccMnc(appCtx)
+            val locale = java.util.Locale.getDefault()
+            val existing = if (preservePhoneId && cfgFile.exists() && cfgFile.length() > 0L) {
+                runCatching { JSONObject(cfgFile.readText()) }.getOrNull()
+            } else {
+                null
+            }
+            val phoneId = existing?.optString("phoneId")?.takeIf { it.isNotBlank() }
+                ?: UUID.randomUUID().toString()
+            val json = JSONObject().apply {
+                put("enabled", true)
+                put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
+                put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
+                put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
+                put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
+                put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+                put("phoneId", phoneId)
+                put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
+                put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
+                put("mcc", liveMcc)
+                put("mnc", liveMnc)
+            }
+            cfgFile.writeText(json.toString(2))
+        }
+
+        private fun syncAndroidCompanionConfigFile(
+            fromDir: File,
+            toDir: File,
+            appCtx: Context,
+            enableViewOnce: Boolean
+        ) {
+            val dstCfg = File(toDir, "android_companion_mode.json")
+            if (!enableViewOnce) {
+                if (dstCfg.exists()) dstCfg.delete()
+                return
+            }
+            val srcCfg = File(fromDir, "android_companion_mode.json")
+            if (srcCfg.exists() && srcCfg.length() > 0L) {
+                runCatching { copyOrMoveFile(srcCfg, dstCfg) }
+            } else {
+                writeAndroidCompanionConfigFile(appCtx, toDir, enableViewOnce = true, preservePhoneId = false)
+            }
+        }
+
+        private fun launchBackgroundBackendLogout(
+            appCtx: Context,
+            logoutDir: File,
+            initialDelayMs: Long = 1_500L
+        ) {
+            val scope = instance?.serviceScope
+            val runner: suspend () -> Unit = {
+                if (initialDelayMs > 0L) delay(initialDelayMs)
+                runCatching {
+                    Whatsbridge.logoutSessionAtDir(logoutDir.absolutePath)
+                }.onFailure { err ->
+                    Log.w(TAG, "Background backend logout warning: ${err.message}")
+                }
+                runCatching { logoutDir.deleteRecursively() }
+            }
+            if (scope != null) {
+                scope.launch(Dispatchers.IO) { runner() }
+            } else {
+                kotlinx.coroutines.CoroutineScope(SupervisorJob() + Dispatchers.IO).launch { runner() }
+            }
+        }
+
+        private fun clearNotificationsAndSessionUiState(appCtx: Context) {
+            val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            notificationThreads.keys.toList().forEach { jid ->
+                runCatching { mgr?.cancel(notificationIdForChat(jid)) }
+            }
+            notificationThreads.clear()
+            lastChatHistoryAnchorMs.clear()
+            sentStatusReceiptIds.clear()
+            _announceLockedGroups.value = emptySet()
+            activeChatJid.value = null
+            _activeUnreadDivider.value = null
+            terminalSyncHalted = false
+            rateLimitedUntilElapsedMs = 0L
+            _downloadingMediaIds.value = emptySet()
+            _failedMediaIds.value = emptyMap()
+        }
+
+        private fun reloadAccountScopedManagers(appCtx: Context) {
+            EagerMediaVault.ensureDirectories(appCtx)
+            StealthMatrixManager.reloadForActiveAccount(appCtx)
+            UnreadMentionManager.reloadForActiveAccount()
+            CustomStickerStore.getInstance(appCtx).reloadForActiveAccount()
+            StickerFavoritesStore.getInstance(appCtx).reloadForActiveAccount()
+            com.wa.beastclient.domain.scheduling.ScheduledMessageManager.reloadForActiveAccount(appCtx)
+            resetAliasesForAccountSwitch(appCtx)
+            reloadGroupLocks(appCtx)
+        }
+
+        private suspend fun cancelPendingViewOnceMigrationLocked(appCtx: Context, restoreSourceBridge: Boolean): Boolean {
+            val pending = pendingViewOnceMigration ?: return false
+            runCatching { Whatsbridge.shutdownClient() }
+                .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+            clearPendingMigrationState(appCtx, allowBufferedEvents = false)
+            instance?.clearSessionCachesBeforeSwitch(drainEventChannels = true)
+            runCatching {
+                val stagingDir = File(pending.stagingDirPath)
+                if (stagingDir.exists()) stagingDir.deleteRecursively()
+            }
+            com.wa.beastclient.core.logging.AppLogManager.log(
+                "INFO",
+                "ViewOnceMode",
+                "[DIAG] Cancelled pending View Once link — restored source account ${pending.sourceAccountId}"
+            )
+            if (restoreSourceBridge) {
+                val restoredAndroidMode = isAndroidCompanionEnabled(appCtx)
+                _bridgeStatus.value = BridgeStatus(
+                    engineReady = false,
+                    isLoggedIn = false,
+                    connectionState = "REINITIALIZING",
+                    isAndroidCompanion = restoredAndroidMode
+                )
+                val svc = instance
+                if (svc != null) {
+                    svc.initializeGoBridgeLocked()
+                } else {
+                    ensureStarted(appCtx)
+                }
+            }
+            return true
         }
 
         internal fun parseAndroidVersionParts(rawVersion: String): List<Int>? {
@@ -3529,6 +3971,7 @@ class WaRealtimeService : Service() {
         }
 
         fun isAndroidCompanionEnabled(context: Context): Boolean {
+            pendingViewOnceMigration?.let { return it.targetEnableViewOnce }
             return runCatching {
                 val cfgFile = File(AccountManager.dataDir(context), "android_companion_mode.json")
                 if (!cfgFile.exists() || cfgFile.length() == 0L) return false
@@ -3540,7 +3983,8 @@ class WaRealtimeService : Service() {
          * Switches the active unlinked account between Standard Web (default) and Native Android
          * Companion mode, cleanly shutting down the Rust client and wiping `wa_rust.db*` first
          * so cached Android/Web versions and ephemeral keys never leak across modes.
-         * Locked once an account is paired so Web and Android sessions can never mix.
+         * If a View Once migration QR is currently staged on top of a logged-in Web account,
+         * tapping cancel restores the original account without logging it out.
          */
         suspend fun setAccountConnectionMode(
             context: Context,
@@ -3549,6 +3993,11 @@ class WaRealtimeService : Service() {
             runCatching {
                 val appCtx = context.applicationContext
                 bridgeLifecycleMutex.withLock {
+                    val pending = pendingViewOnceMigration
+                    if (pending != null && androidCompanion != pending.targetEnableViewOnce) {
+                        cancelPendingViewOnceMigrationLocked(appCtx, restoreSourceBridge = true)
+                        return@withLock isAndroidCompanionEnabled(appCtx)
+                    }
                     val alreadyLoggedIn = _bridgeStatus.value.isLoggedIn ||
                         runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
                     check(!alreadyLoggedIn) {
@@ -3564,45 +4013,21 @@ class WaRealtimeService : Service() {
                     // Unlinked session only: wipe Rust SQLite store so a 24h-cached Android version
                     // (e.g. 2.26.47) can never poison Standard Web with 405 ClientOutdated.
                     deleteRustSessionFiles(dataRoot)
-
-                    val cfgFile = File(dataRoot, "android_companion_mode.json")
-                    if (androidCompanion) {
-                        val (liveMcc, liveMnc) = readSimMccMnc(appCtx)
-                        val locale = java.util.Locale.getDefault()
-                        val existing = if (cfgFile.exists() && cfgFile.length() > 0L) {
-                            runCatching { JSONObject(cfgFile.readText()) }.getOrNull()
-                        } else null
-                        val phoneId = existing?.optString("phoneId")?.takeIf { it.isNotBlank() }
-                            ?: UUID.randomUUID().toString()
-                        val json = JSONObject().apply {
-                            put("enabled", true)
-                            put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
-                            put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
-                            put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
-                            put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
-                            put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
-                            put("phoneId", phoneId)
-                            put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
-                            put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
-                            put("mcc", liveMcc)
-                            put("mnc", liveMnc)
-                        }
-                        cfgFile.writeText(json.toString(2))
-                        com.wa.beastclient.core.logging.AppLogManager.log(
-                            "INFO",
-                            "ConnectionMode",
+                    writeAndroidCompanionConfigFile(
+                        appCtx = appCtx,
+                        dataRoot = dataRoot,
+                        enableViewOnce = androidCompanion,
+                        preservePhoneId = true
+                    )
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "ConnectionMode",
+                        if (androidCompanion) {
                             "[DIAG] Switched unlinked account to View Once (Android) mode"
-                        )
-                    } else {
-                        if (cfgFile.exists()) {
-                            cfgFile.delete()
-                        }
-                        com.wa.beastclient.core.logging.AppLogManager.log(
-                            "INFO",
-                            "ConnectionMode",
+                        } else {
                             "[DIAG] Switched unlinked account to Standard Web mode"
-                        )
-                    }
+                        }
+                    )
                     _bridgeStatus.value = _bridgeStatus.value.copy(
                         engineReady = false,
                         isLoggedIn = false,
@@ -3624,9 +4049,16 @@ class WaRealtimeService : Service() {
         }
 
         /**
-         * Cleanly logs out the current linked session, clears only the Rust protocol session DB
-         * (preserving local chats and Media Vault), toggles View Once (Android) vs. Standard mode,
-         * and starts a fresh bridge session so the Link QR screen opens immediately.
+         * Starts a View Once (Android Companion) vs. Standard Web link transition.
+         *
+         * When currently logged into an account, this keeps the existing account untouched in its
+         * own directory (NO premature logout or DB wipe!) and opens the QR pairing flow inside an
+         * isolated staging account slot. Once the new QR link finishes (`CONNECTED`):
+         * - Scanning a DIFFERENT WhatsApp account cleanly switches to the new isolated account
+         *   without consulting or mixing with the previous Web account.
+         * - Scanning the SAME WhatsApp account promotes the new session into the account (keeping
+         *   local chats & Media Vault) and logs out the superseded Web session on WhatsApp's backend.
+         * - Cancelling before completion restores the previous account untouched.
          */
         suspend fun relinkForViewOnceMode(
             context: Context,
@@ -3638,66 +4070,81 @@ class WaRealtimeService : Service() {
             }
             try {
                 bridgeLifecycleMutex.withLock {
-                    val wasLoggedIn = _bridgeStatus.value.isLoggedIn ||
-                        runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
-                    try {
-                        Whatsbridge.logoutClient()
-                    } catch (_: UnsatisfiedLinkError) {
-                        runCatching { Whatsbridge.shutdownClient() }
-                            .onFailure { runCatching { Whatsbridge.disconnectClient() } }
-                    } catch (err: Throwable) {
-                        Log.w(TAG, "logoutClient warning during View Once relink: ${err.message}")
-                        runCatching { Whatsbridge.shutdownClient() }
-                    }
+                    AccountManager.init(appCtx)
+                    val activeAccount = AccountManager.getActiveAccount()
+                    val nativeLoggedIn = runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+                    val wasLoggedIn = _bridgeStatus.value.isLoggedIn || nativeLoggedIn
+                    val sourceOwnJid = _bridgeStatus.value.ownJid.trim()
+                        .ifBlank { if (nativeLoggedIn) runCatching { Whatsbridge.getOwnJID() }.getOrDefault("").trim() else "" }
+                        .ifBlank { activeAccount.ownJid.trim() }
+                    val sourceOwnLid = _bridgeStatus.value.ownLid.trim()
 
-                    instance?.clearSessionCachesBeforeSwitch()
-                    terminalSyncHalted = false
-                    rateLimitedUntilElapsedMs = 0L
-                    _downloadingMediaIds.value = emptySet()
-                    _failedMediaIds.value = emptyMap()
-                    AccountManager.clearActiveIdentity(appCtx)
-
-                    val dataRoot = AccountManager.dataDir(appCtx)
-                    dataRoot.mkdirs()
-                    deleteRustSessionFiles(dataRoot)
-
-                    if (wasLoggedIn) {
-                        // Give WhatsApp's servers a brief settle window to finish deregistering
-                        // the previous device slot before opening a brand-new Noise pairing socket.
-                        delay(1_500L)
-                    }
-
-                    val cfgFile = File(dataRoot, "android_companion_mode.json")
-                    if (enableViewOnce) {
-                        val (liveMcc, liveMnc) = readSimMccMnc(appCtx)
-                        val locale = java.util.Locale.getDefault()
-                        val json = JSONObject().apply {
-                            put("enabled", true)
-                            put("appVersion", JSONArray(DEFAULT_ANDROID_COMPANION_VERSION))
-                            put("osVersion", Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14")
-                            put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
-                            put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
-                            put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
-                            put("phoneId", UUID.randomUUID().toString())
-                            put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
-                            put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")
-                            put("mcc", liveMcc)
-                            put("mnc", liveMnc)
+                    if (wasLoggedIn && sourceOwnJid.isNotBlank()) {
+                        // Safe staged migration: keep the existing account & Web credentials intact
+                        // until the newly scanned QR actually reaches CONNECTED.
+                        if (pendingViewOnceMigration != null) {
+                            cancelPendingViewOnceMigrationLocked(appCtx, restoreSourceBridge = false)
+                        } else {
+                            runCatching { Whatsbridge.shutdownClient() }
+                                .onFailure { runCatching { Whatsbridge.disconnectClient() } }
                         }
-                        cfgFile.writeText(json.toString(2))
+
+                        instance?.clearSessionCachesBeforeSwitch(drainEventChannels = true)
+                        terminalSyncHalted = false
+                        rateLimitedUntilElapsedMs = 0L
+                        _downloadingMediaIds.value = emptySet()
+                        _failedMediaIds.value = emptyMap()
+
+                        val stagingAccountId = AccountManager.allocateNextAccountId(appCtx)
+                        val stagingDir = AccountManager.dataDir(appCtx, stagingAccountId)
+                        runCatching { if (stagingDir.exists()) stagingDir.deleteRecursively() }
+                        stagingDir.mkdirs()
+                        writeAndroidCompanionConfigFile(
+                            appCtx = appCtx,
+                            dataRoot = stagingDir,
+                            enableViewOnce = enableViewOnce,
+                            preservePhoneId = false
+                        )
+
+                        pendingMigrationGate = CompletableDeferred()
+                        pendingViewOnceMigration = PendingViewOnceMigration(
+                            sourceAccountId = activeAccount.id,
+                            sourceOwnJid = sourceOwnJid,
+                            sourceOwnLid = sourceOwnLid,
+                            stagingAccountId = stagingAccountId,
+                            stagingDirPath = stagingDir.absolutePath,
+                            targetEnableViewOnce = enableViewOnce
+                        )
+                        persistPendingStagingDir(appCtx, stagingDir.absolutePath)
+
                         com.wa.beastclient.core.logging.AppLogManager.log(
                             "INFO",
                             "ViewOnceMode",
-                            "[DIAG] Enabled View Once mode — cleared session for Android QR re-link"
+                            "[DIAG] Staged View Once mode=$enableViewOnce in isolated slot $stagingAccountId (preserving ${activeAccount.id} until linked)"
                         )
                     } else {
-                        if (cfgFile.exists()) {
-                            cfgFile.delete()
-                        }
+                        // Already unlinked: switch mode directly on the active empty account slot.
+                        runCatching { Whatsbridge.shutdownClient() }
+                            .onFailure { runCatching { Whatsbridge.disconnectClient() } }
+                        instance?.clearSessionCachesBeforeSwitch(drainEventChannels = true)
+                        terminalSyncHalted = false
+                        rateLimitedUntilElapsedMs = 0L
+                        _downloadingMediaIds.value = emptySet()
+                        _failedMediaIds.value = emptyMap()
+
+                        val dataRoot = AccountManager.dataDir(appCtx)
+                        dataRoot.mkdirs()
+                        deleteRustSessionFiles(dataRoot)
+                        writeAndroidCompanionConfigFile(
+                            appCtx = appCtx,
+                            dataRoot = dataRoot,
+                            enableViewOnce = enableViewOnce,
+                            preservePhoneId = false
+                        )
                         com.wa.beastclient.core.logging.AppLogManager.log(
                             "INFO",
                             "ViewOnceMode",
-                            "[DIAG] Disabled View Once mode — cleared session for standard re-link"
+                            "[DIAG] Set unlinked View Once mode=$enableViewOnce directly on ${activeAccount.id}"
                         )
                     }
 
@@ -3705,7 +4152,8 @@ class WaRealtimeService : Service() {
                         engineReady = false,
                         isLoggedIn = false,
                         connectionState = "INITIALIZING",
-                        isAndroidCompanion = enableViewOnce
+                        isAndroidCompanion = enableViewOnce,
+                        hasPendingModeMigration = pendingViewOnceMigration != null
                     )
 
                     val svc = instance
@@ -6726,64 +7174,52 @@ class WaRealtimeService : Service() {
             if (AccountManager.accounts.value.none { it.id == cleanTarget }) {
                 return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_account_not_found)))
             }
-            if (cleanTarget == AccountManager.activeAccountId.value && _bridgeStatus.value.engineReady) {
+            if (pendingViewOnceMigration == null &&
+                cleanTarget == AccountManager.activeAccountId.value &&
+                _bridgeStatus.value.engineReady
+            ) {
                 return@withContext Result.success(Unit)
             }
             if (!accountSwitchInFlight.compareAndSet(false, true)) {
                 return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_account_switch_already_in_progress)))
             }
             try {
-                try {
-                    Whatsbridge.shutdownClient()
-                } catch (_: UnsatisfiedLinkError) {
-                    runCatching { Whatsbridge.disconnectClient() }
-                } catch (err: Throwable) {
-                    Log.w(TAG, "shutdownClient warning during account switch: ${err.message}")
+                bridgeLifecycleMutex.withLock {
+                    if (pendingViewOnceMigration != null) {
+                        cancelPendingViewOnceMigrationLocked(appCtx, restoreSourceBridge = false)
+                    } else {
+                        try {
+                            Whatsbridge.shutdownClient()
+                        } catch (_: UnsatisfiedLinkError) {
+                            runCatching { Whatsbridge.disconnectClient() }
+                        } catch (err: Throwable) {
+                            Log.w(TAG, "shutdownClient warning during account switch: ${err.message}")
+                        }
+                    }
+
+                    clearNotificationsAndSessionUiState(appCtx)
+                    instance?.clearSessionCachesBeforeSwitch()
+                    WaUiDatabase.closeAndResetInstance()
+
+                    if (!AccountManager.setActiveAccount(appCtx, cleanTarget)) {
+                        return@withLock Result.failure(IllegalStateException(appString(R.string.wa_realtime_unable_to_activate_account)))
+                    }
+
+                    reloadAccountScopedManagers(appCtx)
+                    _bridgeStatus.value = BridgeStatus(
+                        engineReady = false,
+                        connectionState = "SWITCHING_ACCOUNT",
+                        isAndroidCompanion = isAndroidCompanionEnabled(appCtx)
+                    )
+
+                    val svc = instance
+                    if (svc != null) {
+                        svc.rebindAfterAccountSwitch()
+                    } else {
+                        ensureStarted(appCtx)
+                    }
+                    Result.success(Unit)
                 }
-
-                val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                notificationThreads.keys.toList().forEach { jid ->
-                    runCatching { mgr?.cancel(notificationIdForChat(jid)) }
-                }
-                notificationThreads.clear()
-                lastChatHistoryAnchorMs.clear()
-                sentStatusReceiptIds.clear()
-                _announceLockedGroups.value = emptySet()
-                activeChatJid.value = null
-                _activeUnreadDivider.value = null
-                terminalSyncHalted = false
-                rateLimitedUntilElapsedMs = 0L
-                _downloadingMediaIds.value = emptySet()
-                _failedMediaIds.value = emptyMap()
-
-                instance?.clearSessionCachesBeforeSwitch()
-                WaUiDatabase.closeAndResetInstance()
-
-                if (!AccountManager.setActiveAccount(appCtx, cleanTarget)) {
-                    return@withContext Result.failure(IllegalStateException(appString(R.string.wa_realtime_unable_to_activate_account)))
-                }
-
-                EagerMediaVault.ensureDirectories(appCtx)
-                StealthMatrixManager.reloadForActiveAccount(appCtx)
-                UnreadMentionManager.reloadForActiveAccount()
-                CustomStickerStore.getInstance(appCtx).reloadForActiveAccount()
-                StickerFavoritesStore.getInstance(appCtx).reloadForActiveAccount()
-                com.wa.beastclient.domain.scheduling.ScheduledMessageManager.reloadForActiveAccount(appCtx)
-                resetAliasesForAccountSwitch(appCtx)
-                reloadGroupLocks(appCtx)
-                _bridgeStatus.value = BridgeStatus(
-                    engineReady = false,
-                    connectionState = "SWITCHING_ACCOUNT",
-                    isAndroidCompanion = isAndroidCompanionEnabled(appCtx)
-                )
-
-                val svc = instance
-                if (svc != null) {
-                    svc.rebindAfterAccountSwitch()
-                } else {
-                    ensureStarted(appCtx)
-                }
-                Result.success(Unit)
             } catch (t: Throwable) {
                 Log.e(TAG, "switchActiveAccount failed", t)
                 Result.failure(t)

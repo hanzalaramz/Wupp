@@ -327,7 +327,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 UnreadMentionManager.reloadForActiveAccount()
                 _selectedFilter.value = HomeFilterChip.ALL
                 _selectedGroupsFilter.value = HomeFilterChip.ALL
+                _archivedScreenOpen.value = false
+                _archivedScreenGroupFilter.value = null
                 _participantMeta.value = emptyMap()
+                _quotedMsgMeta.value = emptyMap()
                 viewModelScope.launch(Dispatchers.IO) {
                     purgeExpiredStatuses()
                 }

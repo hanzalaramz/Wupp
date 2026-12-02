@@ -175,53 +175,47 @@ impl BridgeRuntime {
             .attach_current_thread()
             .map_err(|e| (false, format!("JNI attach failed: {e}")))?;
 
-        let j_method = env
-            .new_string(method)
-            .map_err(|e| (false, format!("JNI method string failed: {e}")))?;
-        let j_url = env
-            .new_string(url)
-            .map_err(|e| (false, format!("JNI url string failed: {e}")))?;
-        let j_headers = env
-            .new_string(headers_json)
-            .map_err(|e| (false, format!("JNI headers string failed: {e}")))?;
-        let j_body: JObject = match body {
-            Some(bytes) => env
-                .byte_array_from_slice(bytes)
-                .map_err(|e| (false, format!("JNI body byte[] failed: {e}")))?
-                .into(),
-            None => JObject::null(),
-        };
+        let raw: Vec<u8> = env
+            .with_local_frame(16, |env| {
+                let j_method = env.new_string(method)?;
+                let j_url = env.new_string(url)?;
+                let j_headers = env.new_string(headers_json)?;
+                let j_body: JObject = match body {
+                    Some(bytes) => env.byte_array_from_slice(bytes)?.into(),
+                    None => JObject::null(),
+                };
 
-        let cls: &JClass = cls_ref.as_obj().into();
-        let res = env.call_static_method(
-            cls,
-            "executeNativeHttp",
-            "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)[B",
-            &[
-                JValue::Object(&j_method),
-                JValue::Object(&j_url),
-                JValue::Object(&j_headers),
-                JValue::Object(&j_body),
-            ],
-        );
-        if env.exception_check().unwrap_or(false) {
-            let _ = env.exception_clear();
-            return Err((
-                false,
-                "Android executeNativeHttp threw a Java exception".to_string(),
-            ));
-        }
-        let ret_obj = res
-            .map_err(|e| (false, format!("JNI executeNativeHttp call failed: {e}")))?
-            .l()
-            .map_err(|e| (false, format!("JNI executeNativeHttp return unwrap failed: {e}")))?;
-        if ret_obj.is_null() {
-            return Err((false, "Android executeNativeHttp returned null".to_string()));
-        }
-        let arr = JByteArray::from(ret_obj);
-        let raw = env
-            .convert_byte_array(arr)
-            .map_err(|e| (false, format!("JNI byte[] conversion failed: {e}")))?;
+                let cls: &JClass = cls_ref.as_obj().into();
+                let ret_val = env.call_static_method(
+                    cls,
+                    "executeNativeHttp",
+                    "(Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;[B)[B",
+                    &[
+                        JValue::Object(&j_method),
+                        JValue::Object(&j_url),
+                        JValue::Object(&j_headers),
+                        JValue::Object(&j_body),
+                    ],
+                )?;
+                let ret_obj = ret_val.l()?;
+                if ret_obj.is_null() {
+                    return Err(jni::errors::Error::NullPtr("executeNativeHttp returned null"));
+                }
+                let arr = JByteArray::from(ret_obj);
+                env.convert_byte_array(arr)
+            })
+            .map_err(|e| {
+                if env.exception_check().unwrap_or(false) {
+                    let _ = env.exception_clear();
+                    (
+                        false,
+                        format!("Android executeNativeHttp threw a Java exception: {e}"),
+                    )
+                } else {
+                    (false, format!("JNI executeNativeHttp failed: {e}"))
+                }
+            })?;
+
         if raw.len() < 2 {
             return Err((
                 false,
