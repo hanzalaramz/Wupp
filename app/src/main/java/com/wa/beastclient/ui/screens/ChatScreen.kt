@@ -194,6 +194,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -916,6 +917,26 @@ fun ChatScreen(
             if (scrollToBottomPending || newest.isFromMe || nearBottom) {
                 scrollToBottomPending = false
                 listState.animateScrollToItem(0)
+            }
+        }
+    }
+    // Keep the reading position while a visible message grows, e.g. Meta AI typing a long
+    // answer (#415). The list is bottom-anchored, so new text used to push what you were
+    // reading upward. Only while scrolled up into that message: at the very bottom the chat
+    // still follows new text. Purely local scrolling.
+    LaunchedEffect(listState) {
+        var lastKey: Any? = null
+        var lastSize = 0
+        snapshotFlow {
+            val anchorIndex = listState.firstVisibleItemIndex
+            val anchor = listState.layoutInfo.visibleItemsInfo.firstOrNull { it.index == anchorIndex }
+            Triple(anchor?.key, anchor?.size ?: 0, listState.firstVisibleItemScrollOffset)
+        }.collect { (key, size, offset) ->
+            val growth = if (key != null && key == lastKey) size - lastSize else 0
+            lastKey = key
+            lastSize = size
+            if (growth > 0 && offset > 0 && !listState.isScrollInProgress) {
+                listState.scrollBy(growth.toFloat())
             }
         }
     }

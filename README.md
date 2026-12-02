@@ -112,6 +112,12 @@ Messaging a brand-new number with no prior history from a linked device can trig
 </details>
 
 <details>
+<summary><b>Google Play Protect warns about Wupp. Is it safe?</b></summary>
+<br/>
+Play Protect warns about many apps installed from outside the Play Store, mostly because few people have installed that exact APK. Tap <b>Scan app</b>, or <b>More details &gt; Install anyway</b>. Every release is signed with the same key, and you can check the APK against <code>SHA256SUMS.txt</code> on the release page.
+</details>
+
+<details>
 <summary><b>Where can I report bugs or suggest ideas?</b></summary>
 <br/>
 In Wupp, go to <b>Settings &gt; Updates &amp; GitHub Support</b> (or top-right menu &gt; <b>Report bug / Feedback</b>). You can also open a <a href="https://github.com/hanzalaramz/Wupp/issues">GitHub Issue</a> or post in <a href="https://github.com/hanzalaramz/Wupp/discussions">Discussions</a>.
@@ -124,7 +130,7 @@ In Wupp, go to <b>Settings &gt; Updates &amp; GitHub Support</b> (or top-right m
 <details>
 <summary><b>Build from source</b></summary>
 
-- `app/` holds the Kotlin + Jetpack Compose Android app (`com.wupp.app`, `minSdk 26`, `targetSdk 34`).
+- `app/` holds the Kotlin + Jetpack Compose Android app (`com.wupp.app`, `minSdk 26`, `targetSdk 36`).
 - `rustbridge/` holds the Rust JNI bridge built on [`whatsapp-rust`](https://github.com/oxidezap/whatsapp-rust).
 
 Requires Rust (`aarch64-linux-android`), JDK 21, Gradle 9.6.1+, and Android SDK + NDK 27.

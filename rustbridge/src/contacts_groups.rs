@@ -1484,24 +1484,54 @@ pub async fn get_blocklist_json(runtime: &BridgeRuntime) -> Result<String, Strin
         .map_err(|e| format!("get_blocklist failed: {e}"))?;
     let shared = runtime.shared_db_arc();
     let mut arr = Vec::with_capacity(entries.len());
+    let mut seen: std::collections::HashSet<String> = std::collections::HashSet::new();
     for entry in entries {
         let jid_s = canonical_jid_str(&entry.jid.to_string());
+        if jid_s.is_empty() {
+            continue;
+        }
+        // The server now lists blocked users by LID, so look up the phone JID too.
+        // Names and chats are mostly stored under the phone JID. Local lookups only.
+        let mut alt_s = String::new();
+        if let Ok(Some(map)) = client.get_lid_pn_entry(&entry.jid).await {
+            if entry.jid.is_lid() && !map.phone_number.is_empty() {
+                alt_s = format!("{}@s.whatsapp.net", map.phone_number);
+            } else if entry.jid.is_pn() && !map.lid.is_empty() {
+                alt_s = format!("{}@lid", map.lid);
+            }
+        }
         let mut name = String::new();
         let mut phone = phone_digits_from_jid(&entry.jid);
         if let Some(ref sdb) = shared {
-            if let Some(row) = get_contact_meta(sdb, &jid_s).await {
-                name = if !row.full_name.is_empty() {
-                    row.full_name
-                } else {
-                    row.push_name
-                };
-                if phone.is_empty() && row.jid.ends_with("@s.whatsapp.net") {
-                    phone = row.jid.split('@').next().unwrap_or("").to_string();
+            let mut row = get_contact_meta(sdb, &jid_s).await;
+            if row.is_none() && !alt_s.is_empty() {
+                row = get_contact_meta(sdb, &alt_s).await;
+            }
+            if let Some(row) = row {
+                name = [row.full_name, row.push_name, row.business_name]
+                    .into_iter()
+                    .find(|n| !n.trim().is_empty())
+                    .unwrap_or_default();
+                if alt_s.is_empty() {
+                    if jid_s.ends_with("@lid") && row.jid.ends_with("@s.whatsapp.net") {
+                        alt_s = row.jid.clone();
+                    } else if jid_s.ends_with("@s.whatsapp.net") && row.lid.ends_with("@lid") {
+                        alt_s = row.lid.clone();
+                    }
                 }
             }
         }
+        if phone.is_empty() && alt_s.ends_with("@s.whatsapp.net") {
+            phone = alt_s.split('@').next().unwrap_or("").to_string();
+        }
+        // Same person can come back once as LID and once as phone JID.
+        let dedupe_key = if alt_s.ends_with("@s.whatsapp.net") { alt_s.clone() } else { jid_s.clone() };
+        if !seen.insert(dedupe_key) {
+            continue;
+        }
         arr.push(json!({
             "jid": jid_s,
+            "alt_jid": alt_s,
             "name": name,
             "phone": phone,
             "timestamp": entry.timestamp.unwrap_or(0),

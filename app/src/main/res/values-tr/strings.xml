@@ -674,6 +674,8 @@
     <string name="call_official">Resmi</string>
     <string name="call_answer">Cevapla</string>
     <string name="call_decline">Reddet</string>
+    <string name="call_silence_ring">Sessize al</string>
+    <string name="call_ring_silenced">Zil sesi kapatıldı</string>
     <string name="call_couldn_t_connect_call">Arama bağlanamadı</string>
     <string name="call_flip_camera">Kamerayı çevir</string>
     <string name="call_recording">Kaydediliyor</string>
@@ -1371,6 +1373,7 @@
     <string name="wupp_updater_unable_to_check_github_releases">GitHub sürümleri denetlenemedi</string>
     <string name="update_install_receiver_package_installer_failed_code_try_external">Paket yükleyici başarısız oldu (kod %1$s). Harici yükleyiciyi deneyin veya web\'i açın.</string>
     <string name="update_install_receiver_not_enough_free_storage_space_to">Bu güncellemeyi yüklemek için yeterli boş alan yok.</string>
+    <string name="update_install_receiver_blocked_by_play_protect">Google Play Protect güncellemeyi durdurdu. Tekrar \"Şimdi yükle\" seçeneğine, ardından uyarıdaki \"Yine de yükleyin\" seçeneğine dokunun (\"Diğer ayrıntılar\" altında olabilir).</string>
     <string name="update_install_receiver_this_apk_is_incompatible_with_your">Bu APK cihazınızın işlemcisi veya Android sürümüyle uyumlu değil. GitHub\'daki evrensel APK\'yı deneyin.</string>
     <string name="update_install_receiver_app_signature_conflict_uninstall_your_current">Uygulama imzası çakışması: Önce mevcut Wupp sürümünüzü kaldırın, sonra bu güncellemeyi yükleyin.</string>
     <string name="update_install_receiver_unable_to_open_android_system_installer">Android sistem yükleyici onayı açılamadı</string>
@@ -1549,7 +1552,7 @@
     <string name="ui_git_hub_retry_download">İndirmeyi tekrar dene</string>
     <string name="ui_git_hub_install_now">Şimdi yükle</string>
     <string name="ui_git_hub_download_in_background">Arka planda indir</string>
-    <string name="ui_git_hub_if_google_play_protect_shows">Google Play Protect uygulamayı taramayı önerirse taramayı kabul edin. Play Store dışından gelen GitHub APK\'ları için bu normaldir.</string>
+    <string name="ui_git_hub_if_google_play_protect_shows">Google Play Protect Wupp için uyarı gösterirse \"Uygulamayı tara\" seçeneğine ya da \"Diğer ayrıntılar\" ve ardından \"Yine de yükleyin\" seçeneğine dokunun. GitHub\'dan yüklenen uygulamalar için bu normaldir.</string>
     <string name="ui_git_hub_download_to_device">Cihaza indir</string>
     <string name="ui_git_hub_open_the_web">Web\'i aç</string>
     <string name="ui_home_appearance_home_appearance">Ana sayfa görünümü</string>
@@ -1682,6 +1685,9 @@
     <string name="ui_whats_app_settings_default_message_timer">Varsayılan mesaj süresi</string>
     <string name="ui_whats_app_settings_blocked_list_sync_activates_once">Engellenenler listesi senkronizasyonu WhatsApp\'a bağlanınca etkinleşir.</string>
     <string name="ui_whats_app_settings_no_blocked_contacts_on_your">WhatsApp hesabınızda engellenen kişi yok.</string>
+    <string name="blocked_contacts_unknown_contact">Bilinmeyen kişi</string>
+    <string name="blocked_contacts_retry">Tekrar dene</string>
+    <string name="blocked_contacts_load_failed">Engellenen kişiler yüklenemedi</string>
     <string name="ui_whats_app_settings_unblock">Engeli kaldır</string>
     <string name="ui_whats_app_settings_block_a_contact">Bir kişiyi engelle</string>
     <string name="ui_whats_app_settings_select_contact_to_block">Engellenecek kişiyi seçin</string>
@@ -1973,6 +1979,11 @@
     <string name="history_lock_locked_title">Mesaj geçmişi kilitli</string>
     <string name="history_lock_prompt_title">Mesaj geçmişinin kilidini aç</string>
     <string name="history_lock_unlock">Geçmişin kilidini aç</string>
+    <string name="storage_lock_require_title">Depolamayı açmak için kilit iste</string>
+    <string name="storage_lock_require_desc">Depolamayı göstermeden veya önbelleği temizlemeden önce parmak izi, yüz veya PIN iste</string>
+    <string name="storage_lock_locked_title">Depolama ve önbellek kilitli</string>
+    <string name="storage_lock_prompt_title">Depolama ve önbelleğin kilidini aç</string>
+    <string name="storage_lock_unlock">Kilidi aç</string>
     <string name="private_lock_verification_required">Bunu görmek için parmak izi, yüz veya PIN gerekli.</string>
     <string name="private_lock_verify_identity">Kimliğini doğrula</string>
     <string name="chat_load_older">Eski mesajları yükle</string>

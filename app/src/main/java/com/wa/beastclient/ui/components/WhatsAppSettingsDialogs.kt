@@ -46,6 +46,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -653,10 +654,12 @@ fun BlockedContactsDialog(
             .onSuccess { (list, supported) ->
                 blockedList = list
                 syncSupported = supported
+                errorText = null
                 loading = false
             }
             .onFailure {
-                errorText = it.message
+                errorText = it.message?.takeIf { msg -> msg.isNotBlank() }
+                    ?: appString(R.string.blocked_contacts_load_failed)
                 loading = false
             }
     }
@@ -687,8 +690,11 @@ fun BlockedContactsDialog(
                 } else {
                     if (!errorText.isNullOrBlank()) {
                         Text(errorText.orEmpty(), color = colors.antiDeleteRed, fontSize = WuppTextSize.Label)
+                        TextButton(onClick = { scope.launch { refresh() } }) {
+                            Text(stringResource(R.string.blocked_contacts_retry), color = colors.accentGreen, fontSize = WuppTextSize.BodySmall)
+                        }
                     }
-                    if (blockedList.isEmpty()) {
+                    if (blockedList.isEmpty() && errorText.isNullOrBlank()) {
                         Text(
                             text = stringResource(R.string.ui_whats_app_settings_no_blocked_contacts_on_your),
                             color = colors.textSecondary,
@@ -711,15 +717,24 @@ fun BlockedContactsDialog(
                                     )
                                     Spacer(modifier = Modifier.width(10.dp))
                                     Column(modifier = Modifier.weight(1f)) {
+                                        val title = item.name.ifBlank {
+                                            item.phone.ifBlank { stringResource(R.string.blocked_contacts_unknown_contact) }
+                                        }
                                         Text(
-                                            text = item.name,
+                                            text = title,
                                             color = colors.textPrimary,
                                             fontSize = WuppTextSize.Body,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis
                                         )
-                                        if (item.phone.isNotBlank() && item.phone != item.name) {
-                                            Text(item.phone, color = colors.textSecondary, fontSize = WuppTextSize.Label)
+                                        if (item.phone.isNotBlank() && item.phone != title) {
+                                            Text(
+                                                item.phone,
+                                                color = colors.textSecondary,
+                                                fontSize = WuppTextSize.Label,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
                                     }
                                     TextButton(
@@ -758,7 +773,9 @@ fun BlockedContactsDialog(
     )
 
     if (showAddPicker) {
-        val blockedJids = remember(blockedList) { blockedList.map { it.jid }.toSet() }
+        val blockedJids = remember(blockedList) {
+            blockedList.flatMap { listOf(it.jid, it.altJid) }.filter { it.isNotBlank() }.toSet()
+        }
         val candidates = remember(dmCandidates, blockedJids) {
             dmCandidates.filter { !it.isGroup && !it.jid.endsWith("@newsletter") && it.jid !in blockedJids }
         }
@@ -814,10 +831,39 @@ fun StorageUsageDialog(
     val scope = rememberCoroutineScope()
     var stats by remember { mutableStateOf(WuppStorageStats()) }
     var loading by remember { mutableStateOf(true) }
+    val stealthConfig by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsState()
+    val appLockConfig by com.wa.beastclient.domain.security.AppLockManager.config.collectAsState()
+    // Same lock as Media Vault and message history (#424). Sizes are only read once unlocked.
+    var unlocked by remember { mutableStateOf(!stealthConfig.storageLockEnabled) }
 
-    LaunchedEffect(Unit) {
-        stats = onLoadStats()
-        loading = false
+    LaunchedEffect(unlocked) {
+        if (unlocked) {
+            stats = onLoadStats()
+            loading = false
+        }
+    }
+
+    if (!unlocked) {
+        AlertDialog(
+            onDismissRequest = onDismiss,
+            containerColor = colors.elevatedBar,
+            title = { Text(stringResource(R.string.ui_whats_app_settings_storage_cache), color = colors.textPrimary, fontWeight = FontWeight.Bold) },
+            text = {
+                PrivateLockGate(
+                    title = stringResource(R.string.storage_lock_locked_title),
+                    promptTitle = appString(R.string.storage_lock_prompt_title),
+                    unlockLabel = stringResource(R.string.storage_lock_unlock),
+                    appLockConfig = appLockConfig,
+                    onUnlocked = { unlocked = true }
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = onDismiss) {
+                    Text(stringResource(R.string.common_close), color = colors.textSecondary)
+                }
+            }
+        )
+        return
     }
 
     AlertDialog(
@@ -836,6 +882,14 @@ fun StorageUsageDialog(
                 }
             } else {
                 Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrivateLockToggleRow(
+                        title = stringResource(R.string.storage_lock_require_title),
+                        description = stringResource(R.string.storage_lock_require_desc),
+                        checked = stealthConfig.storageLockEnabled,
+                        onCheckedChange = { on ->
+                            com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(storageLockEnabled = on) }
+                        }
+                    )
                     StorageStatRow(appString(R.string.whats_app_settings_saved_media_vault), formatBytesCompact(stats.vaultBytes))
                     StorageStatRow(appString(R.string.whats_app_settings_local_chat_database), formatBytesCompact(stats.dbBytes))
                     StorageStatRow(appString(R.string.whats_app_settings_temporary_previews_amp_cache), formatBytesCompact(stats.tempCacheBytes))

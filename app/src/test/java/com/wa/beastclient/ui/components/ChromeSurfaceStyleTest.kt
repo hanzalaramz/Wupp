@@ -104,6 +104,29 @@ class ChromeSurfaceStyleTest {
     }
 
     @Test
+    fun computeLiquidNavLabelMaxWidth_keepsLabelsInsideTheRoundPill() {
+        // 5 tabs on a phone: the pill is about 53dp x 54dp, so nearly a circle (0.5dp straight
+        // sides). A label 19dp below the middle gets 2 * sqrt(26.5^2 - 18.5^2) = ~38dp, minus 3dp per side.
+        val narrow = computeLiquidNavLabelMaxWidth(53.dp, 54.dp, 19.dp)
+        assertEquals(31.9f, narrow.value, 0.2f)
+        assertTrue("Narrow pill must be well under the full tab width", narrow < 53.dp - 10.dp)
+
+        // 7 tabs: a tall 39dp x 54dp pill has 7.5dp straight sides, so a label 15dp down only
+        // meets the round end 7.5dp in: 2 * sqrt(19.5^2 - 7.5^2) - 6 = 30dp.
+        assertEquals(30f, computeLiquidNavLabelMaxWidth(39.dp, 54.dp, 15.dp).value, 0.05f)
+
+        // A wide pill (few tabs) has a straight middle, so labels get almost the whole tab.
+        val wide = computeLiquidNavLabelMaxWidth(120.dp, 54.dp, 19.dp)
+        assertEquals(120f - 2 * 27f + 2 * kotlin.math.sqrt(27f * 27f - 19f * 19f) - 6f, wide.value, 0.2f)
+
+        // Label at the middle line: full chord minus padding, never wider than the tab.
+        assertEquals(47f, computeLiquidNavLabelMaxWidth(53.dp, 54.dp, 0.dp).value, 0.01f)
+        // Off the pill or empty sizes: nothing fits.
+        assertEquals(0f, computeLiquidNavLabelMaxWidth(53.dp, 54.dp, 40.dp).value, 0.01f)
+        assertEquals(0f, computeLiquidNavLabelMaxWidth(0.dp, 54.dp, 10.dp).value, 0.01f)
+    }
+
+    @Test
     fun computeLiquidNavBounds_stretchesPillAndClampsInsideParentCapsule() {
         val tabWidth = 70.dp
         val maxWidth = 280.dp

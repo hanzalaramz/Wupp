@@ -554,6 +554,9 @@ object WuppUpdater {
         val installer = appCtx.packageManager.packageInstaller
         val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL).apply {
             setSize(apkFile.length())
+            // Self-update only: Android rejects the session if the APK is any other app.
+            setAppPackageName(appCtx.packageName)
+            setInstallReason(PackageManager.INSTALL_REASON_USER)
         }
         val sessionId = installer.createSession(params)
         val session = installer.openSession(sessionId)

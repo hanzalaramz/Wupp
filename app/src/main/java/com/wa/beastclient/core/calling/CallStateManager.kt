@@ -392,6 +392,16 @@ object CallStateManager {
         }
     }
 
+    /**
+     * Stops the ringtone and vibration but keeps the call ringing on screen, so it can still be
+     * answered or declined (#421). Local only: nothing is sent to WhatsApp.
+     */
+    fun silenceIncomingRing() {
+        if (_uiState.value.phase != CallPhase.INCOMING_RINGING) return
+        audioController?.stopRinging()
+        _uiState.update { if (it.phase == CallPhase.INCOMING_RINGING) it.copy(ringSilenced = true) else it }
+    }
+
     fun answerIncomingCall(audioOnly: Boolean = false) {
         val ctx = appContext ?: return
         val cur = _uiState.value

@@ -59,6 +59,13 @@ class UpdateInstallReceiver : BroadcastReceiver() {
                     appString(R.string.update_install_receiver_not_enough_free_storage_space_to)
                 )
             }
+            // Play Protect (or another verifier) refused the install. Explain how to get past the
+            // warning instead of showing a raw installer error.
+            PackageInstaller.STATUS_FAILURE_BLOCKED -> {
+                WuppUpdater.onPackageInstallFailed(
+                    appString(R.string.update_install_receiver_blocked_by_play_protect)
+                )
+            }
             else -> {
                 if (status != Int.MIN_VALUE) {
                     WuppUpdater.onPackageInstallFailed(

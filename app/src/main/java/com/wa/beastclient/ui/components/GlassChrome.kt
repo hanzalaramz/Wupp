@@ -72,6 +72,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -607,6 +608,23 @@ internal fun computeLiquidNavSquash(span: Float): Float {
     return 1f - (stretchFraction * 0.16f)
 }
 
+/**
+ * Widest a tab label can be and still sit inside the capsule-shaped active pill. With 5+ tabs
+ * the pill is almost a circle, so a label as wide as the tab poked out of its round ends in
+ * languages with long words. [distanceFromCenter] is how far below the pill's middle the label sits.
+ */
+internal fun computeLiquidNavLabelMaxWidth(tabWidth: Dp, tabHeight: Dp, distanceFromCenter: Dp, sidePadding: Dp = 3.dp): Dp {
+    if (tabWidth <= 0.dp || tabHeight <= 0.dp) return 0.dp
+    // Capsule = rounded ends of radius min(w, h) / 2 joined by straight sides: horizontal ones
+    // on a wide pill, vertical ones on a tall pill (7 tabs).
+    val radius = minOf(tabWidth.value, tabHeight.value) / 2f
+    val straightX = (tabWidth.value / 2f - radius).coerceAtLeast(0f)
+    val straightY = (tabHeight.value / 2f - radius).coerceAtLeast(0f)
+    val d = (distanceFromCenter.value - straightY).coerceIn(0f, radius)
+    val halfChord = straightX + kotlin.math.sqrt(radius * radius - d * d)
+    return ((halfChord - sidePadding.value) * 2f).coerceIn(0f, tabWidth.value).dp
+}
+
 internal fun computeLiquidNavBounds(tabWidth: Dp, left: Float, right: Float, maxWidth: Dp): Pair<Dp, Dp> {
     val indicatorOffset = (tabWidth * left).coerceAtLeast(0.dp)
     val span = computeLiquidNavSpan(left, right)
@@ -637,7 +655,7 @@ fun WuppGlassNavBar(
     channelsLabel: String = appString(R.string.nav_channels),
     communitiesLabel: String = appString(R.string.glass_chrome_community),
     callsLabel: String = appString(R.string.nav_calls),
-    youLabel: String = "You",
+    youLabel: String = appString(R.string.nav_you),
     trailingActionIcon: ImageVector? = null,
     trailingActionDrawableRes: Int? = null,
     trailingActionDescription: String = "",
@@ -761,8 +779,8 @@ fun WuppGlassNavBar(
                             )
                             Box(
                                 modifier = Modifier
-                                    .clip(CircleShape)
-                                    .background(if (selected) colors.pillActiveBg else Color.Transparent)
+                                    // Shaped background, not clip(): a clip cut off the unread badge.
+                                    .background(if (selected) colors.pillActiveBg else Color.Transparent, CircleShape)
                                     .padding(horizontal = if (sixTabs) 10.dp else if (fiveTabs) 12.dp else 16.dp, vertical = 5.dp),
                                 contentAlignment = Alignment.Center
                             ) {
@@ -1021,6 +1039,34 @@ fun WuppGlassNavBar(
             )
             val span = computeLiquidNavSpan(currentLeft, currentRight)
             val verticalSquash = computeLiquidNavSquash(span)
+            // Icon box (24dp) + gap (2dp) + one label line, centred in the tab. Measure at the
+            // label's lower glyph edge rather than the empty bottom of its line box.
+            val labelLineHeight = with(density) { 12.sp.toDp() }
+            val labelDistance = (24.dp + 2.dp + labelLineHeight) / 2 - labelLineHeight * 0.3f
+            val labelMaxWidth = computeLiquidNavLabelMaxWidth(tabWidth, maxHeight, labelDistance)
+            // One size for every tab: shrink all labels together (at most 1.5sp) until the
+            // longest fits, then any still too long end in "…". Measured in bold, the widest weight.
+            val labelBaseStyle = androidx.compose.material3.LocalTextStyle.current.merge(
+                androidx.compose.ui.text.TextStyle(lineHeight = 12.sp, fontWeight = FontWeight.Bold)
+            )
+            val labelMeasurer = androidx.compose.ui.text.rememberTextMeasurer()
+            val sharedLabelFontSize = remember(tabs, labelMaxWidth, labelFontSize, labelBaseStyle, density) {
+                val maxPx = with(density) { labelMaxWidth.toPx() }
+                val floor = (labelFontSize.value - 1.5f).coerceAtLeast(8f)
+                var size = labelFontSize.value
+                while (size > floor && tabs.any { tab ->
+                        labelMeasurer.measure(
+                            text = tab.label,
+                            style = labelBaseStyle.copy(fontSize = size.sp),
+                            maxLines = 1,
+                            softWrap = false
+                        ).size.width > maxPx
+                    }
+                ) {
+                    size -= 0.25f
+                }
+                size.coerceAtLeast(floor).sp
+            }
 
             val lensBackdrop = rememberCombinedBackdrop(outerBackdrop, tabsBackdrop)
             val pillSurfaceTint = if (colors.isDark) {
@@ -1059,7 +1105,6 @@ fun WuppGlassNavBar(
                         modifier = Modifier
                             .weight(1f)
                             .fillMaxHeight()
-                            .clip(CircleShape)
                             .semantics { contentDescription = tab.label }
                             .combinedClickable(
                                 interactionSource = interactionSource,
@@ -1136,12 +1181,15 @@ fun WuppGlassNavBar(
                         if (showLabels) {
                             Spacer(modifier = Modifier.height(2.dp))
 
+                            // Capped so the label always stays inside the rounded pill.
                             Text(
                                 text = tab.label,
+                                modifier = Modifier.widthIn(max = labelMaxWidth),
                                 color = tintColor,
-                                fontSize = labelFontSize,
+                                fontSize = sharedLabelFontSize,
                                 lineHeight = 12.sp,
                                 fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                                 maxLines = 1,
                                 softWrap = false,
                                 overflow = TextOverflow.Ellipsis

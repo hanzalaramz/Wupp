@@ -7700,7 +7700,8 @@ class WaRealtimeService : Service() {
         suspend fun fetchBlockedContacts(): Result<Pair<List<BlockedContactUi>, Boolean>> =
             withContext(Dispatchers.IO) {
                 runCatching {
-                    if (!hasBridgeMethod("getBlocklistJson")) {
+                    // Offline, the bridge answers "[]", which would read as "no blocked contacts".
+                    if (!hasBridgeMethod("getBlocklistJson") || !_bridgeStatus.value.engineReady) {
                         return@runCatching emptyList<BlockedContactUi>() to false
                     }
                     val raw = try {
@@ -7716,8 +7717,9 @@ class WaRealtimeService : Service() {
                         if (jid.isBlank()) continue
                         items += BlockedContactUi(
                             jid = jid,
-                            name = o.optString("name", jid.substringBefore("@")),
-                            phone = o.optString("phone", "")
+                            name = o.optString("name").trim(),
+                            phone = o.optString("phone").trim(),
+                            altJid = o.optString("alt_jid").trim()
                         )
                     }
                     items to true
@@ -7903,7 +7905,8 @@ data class AccountPrivacyUi(
 data class BlockedContactUi(
     val jid: String,
     val name: String,
-    val phone: String
+    val phone: String,
+    val altJid: String = ""
 )
 
 data class WuppStorageStats(

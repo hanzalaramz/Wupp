@@ -361,7 +361,7 @@
     <string name="ui_git_hub_retry_download">Reintentar descarga</string>
     <string name="ui_git_hub_install_now">Instalar ahora</string>
     <string name="ui_git_hub_download_in_background">Descargar en segundo plano</string>
-    <string name="ui_git_hub_if_google_play_protect_shows">Si Google Play Protect te recomienda analizar la app, acepta el análisis. Es normal con los APK de GitHub que no vienen de Play Store.</string>
+    <string name="ui_git_hub_if_google_play_protect_shows">Si Google Play Protect muestra una advertencia sobre Wupp, toca \"Analizar app\", o toca \"Más detalles\" y luego \"Instalar de todos modos\". Es normal con las apps instaladas desde GitHub.</string>
     <string name="ui_git_hub_download_to_device">Descargar al dispositivo</string>
     <string name="ui_git_hub_open_the_web">Abrir la web</string>
     <string name="ui_home_appearance_home_appearance">Aspecto de la pantalla principal</string>
@@ -494,6 +494,9 @@
     <string name="ui_whats_app_settings_default_message_timer">Temporizador de mensajes por defecto</string>
     <string name="ui_whats_app_settings_blocked_list_sync_activates_once">La lista de bloqueados se sincroniza en cuanto se conecte a WhatsApp.</string>
     <string name="ui_whats_app_settings_no_blocked_contacts_on_your">No hay contactos bloqueados en tu cuenta de WhatsApp.</string>
+    <string name="blocked_contacts_unknown_contact">Contacto desconocido</string>
+    <string name="blocked_contacts_retry">Reintentar</string>
+    <string name="blocked_contacts_load_failed">No se pudieron cargar los contactos bloqueados</string>
     <string name="ui_whats_app_settings_unblock">Desbloquear</string>
     <string name="ui_whats_app_settings_block_a_contact">Bloquear un contacto</string>
     <string name="ui_whats_app_settings_select_contact_to_block">Elige el contacto que quieres bloquear</string>
@@ -1029,6 +1032,8 @@
     <string name="call_official">Oficial</string>
     <string name="call_answer">Responder</string>
     <string name="call_decline">Rechazar</string>
+    <string name="call_silence_ring">Silenciar</string>
+    <string name="call_ring_silenced">Timbre silenciado</string>
     <string name="call_couldn_t_connect_call">No se pudo conectar la llamada</string>
     <string name="call_flip_camera">Girar cámara</string>
     <string name="call_recording">Grabando</string>
@@ -1726,6 +1731,7 @@
     <string name="wupp_updater_unable_to_check_github_releases">No se pudieron consultar las versiones de GitHub</string>
     <string name="update_install_receiver_package_installer_failed_code_try_external">El instalador de paquetes falló (código %1$s). Prueba con el instalador externo o abre la web.</string>
     <string name="update_install_receiver_not_enough_free_storage_space_to">No hay espacio suficiente para instalar esta actualización.</string>
+    <string name="update_install_receiver_blocked_by_play_protect">Google Play Protect detuvo la actualización. Toca \"Instalar ahora\" otra vez y luego \"Instalar de todos modos\" en la advertencia (puede estar en \"Más detalles\").</string>
     <string name="update_install_receiver_this_apk_is_incompatible_with_your">Este APK no es compatible con la CPU o la versión de Android de tu dispositivo. Prueba con el APK universal de GitHub.</string>
     <string name="update_install_receiver_app_signature_conflict_uninstall_your_current">Conflicto de firma de la app: desinstala primero tu versión actual de Wupp y luego instala esta actualización.</string>
     <string name="update_install_receiver_unable_to_open_android_system_installer">No se pudo abrir la confirmación del instalador de Android</string>
@@ -1974,6 +1980,11 @@
     <string name="history_lock_locked_title">Historial de mensajes bloqueado</string>
     <string name="history_lock_prompt_title">Desbloquear historial de mensajes</string>
     <string name="history_lock_unlock">Desbloquear historial</string>
+    <string name="storage_lock_require_title">Pedir bloqueo para abrir el almacenamiento</string>
+    <string name="storage_lock_require_desc">Pide huella, rostro o PIN antes de mostrar el almacenamiento o vaciar la caché</string>
+    <string name="storage_lock_locked_title">Almacenamiento y caché bloqueados</string>
+    <string name="storage_lock_prompt_title">Desbloquear almacenamiento y caché</string>
+    <string name="storage_lock_unlock">Desbloquear</string>
     <string name="private_lock_verification_required">Se necesita huella, rostro o PIN para ver esto.</string>
     <string name="private_lock_verify_identity">Confirma que eres tú</string>
     <string name="chat_load_older">Cargar mensajes anteriores</string>

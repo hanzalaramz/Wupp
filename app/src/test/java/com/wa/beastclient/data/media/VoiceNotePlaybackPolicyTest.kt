@@ -1,12 +1,32 @@
 package com.wa.beastclient.data.media
 
 import android.media.AudioDeviceInfo
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.setMain
+import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Test
 
+@OptIn(ExperimentalCoroutinesApi::class)
 class VoiceNotePlaybackPolicyTest {
+
+    // VoiceNotePlaybackManager builds a Dispatchers.Main scope when it loads. With
+    // kotlinx-coroutines-test on the test classpath, Main must be set first.
+    @Before
+    fun setMainDispatcher() {
+        Dispatchers.setMain(UnconfinedTestDispatcher())
+    }
+
+    @After
+    fun resetMainDispatcher() {
+        Dispatchers.resetMain()
+    }
 
     @Test
     fun nextSpeedIndex_cyclesThrough1x_1_5x_2x() {

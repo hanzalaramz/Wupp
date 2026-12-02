@@ -59,6 +59,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.VolumeOff
 import androidx.compose.material.icons.automirrored.rounded.VolumeUp
 import androidx.compose.material.icons.rounded.BluetoothAudio
 import androidx.compose.material.icons.rounded.Call
@@ -342,7 +343,8 @@ class CallActivity : ComponentActivity() {
                     onOpenOfficialWa = { CallStateManager.openOfficialWhatsAppFallback() },
                     onDismissFailed = { CallStateManager.dismissFailedScreen() },
                     onAcceptVideoUpgrade = { requestCameraThenUpgrade() },
-                    onDeclineVideoUpgrade = { CallStateManager.declineVideoUpgrade() }
+                    onDeclineVideoUpgrade = { CallStateManager.declineVideoUpgrade() },
+                    onSilenceRing = { CallStateManager.silenceIncomingRing() }
                 )
             }
         }
@@ -368,6 +370,19 @@ class CallActivity : ComponentActivity() {
         super.onPictureInPictureModeChanged(isInPictureInPictureMode, newConfig)
         inPipModeState = isInPictureInPictureMode
     }
+
+    /** Like the phone app: a volume key silences a ringing call without declining it (#421). */
+    override fun onKeyDown(keyCode: Int, event: android.view.KeyEvent?): Boolean {
+        val isVolumeKey = keyCode == android.view.KeyEvent.KEYCODE_VOLUME_DOWN ||
+            keyCode == android.view.KeyEvent.KEYCODE_VOLUME_UP ||
+            keyCode == android.view.KeyEvent.KEYCODE_VOLUME_MUTE
+        val state = CallStateManager.uiState.value
+        if (isVolumeKey && state.phase == CallPhase.INCOMING_RINGING && !state.ringSilenced) {
+            CallStateManager.silenceIncomingRing()
+            return true
+        }
+        return super.onKeyDown(keyCode, event)
+    }
 }
 
 @Composable
@@ -389,7 +404,8 @@ private fun CallScreenContent(
     onOpenOfficialWa: () -> Unit,
     onDismissFailed: () -> Unit,
     onAcceptVideoUpgrade: () -> Unit,
-    onDeclineVideoUpgrade: () -> Unit
+    onDeclineVideoUpgrade: () -> Unit,
+    onSilenceRing: () -> Unit = {}
 ) {
     val mono = LocalWaMonoFamily.current
     val waColors = com.wa.beastclient.ui.theme.LocalWaColors.current
@@ -1146,6 +1162,22 @@ private fun CallScreenContent(
                                     if (state.canAnswerInApp && state.isVideo) {
                                         OutlinedButton(onClick = { onAnswer(true) }) {
                                             Text(stringResource(R.string.ui_call_answer_audio_only), color = Color.White, fontSize = WuppTextSize.BodySmall)
+                                        }
+                                    }
+                                    // Stop the ringtone without declining (#421). The call keeps ringing on screen.
+                                    if (state.ringSilenced) {
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Icon(Icons.AutoMirrored.Rounded.VolumeOff, null, tint = Color.White.copy(alpha = 0.7f), modifier = Modifier.size(16.dp))
+                                            Text(stringResource(R.string.call_ring_silenced), color = Color.White.copy(alpha = 0.7f), fontSize = WuppTextSize.BodySmall)
+                                        }
+                                    } else {
+                                        OutlinedButton(onClick = onSilenceRing) {
+                                            Icon(Icons.AutoMirrored.Rounded.VolumeOff, null, tint = Color.White, modifier = Modifier.size(16.dp))
+                                            Spacer(Modifier.width(6.dp))
+                                            Text(stringResource(R.string.call_silence_ring), color = Color.White, fontSize = WuppTextSize.BodySmall)
                                         }
                                     }
                                 }

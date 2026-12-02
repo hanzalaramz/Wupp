@@ -256,6 +256,8 @@ data class GlobalStealthConfig(
     val vaultLockEnabled: Boolean = false,
     /** Ask for fingerprint, face or PIN before showing deleted and edited messages (#422). */
     val historyLockEnabled: Boolean = false,
+    /** Ask for fingerprint, face or PIN before opening Storage & cache (#424). */
+    val storageLockEnabled: Boolean = false,
     val autoRecordCalls: Boolean = false,
     val chatSoundsEnabled: Boolean = true,
     val readPopupScope: ReadPopupScope = ReadPopupScope.BOTH,
@@ -450,6 +452,7 @@ object StealthMatrixManager {
     private const val KEY_CUSTOM_INCOMING_BUBBLE_ARGB = "custom_incoming_bubble_argb"
     private const val KEY_VAULT_LOCK_ENABLED = "vault_lock_enabled"
     private const val KEY_HISTORY_LOCK_ENABLED = "history_lock_enabled"
+    private const val KEY_STORAGE_LOCK_ENABLED = "storage_lock_enabled"
     private const val KEY_AUTO_RECORD_CALLS = "auto_record_calls"
     private const val KEY_CHAT_SOUNDS_ENABLED = "chat_sounds_enabled"
     private const val KEY_STATUS_AUTO_ADVANCE = "status_auto_advance"
@@ -615,6 +618,7 @@ object StealthMatrixManager {
             customIncomingBubbleArgb = prefs.getLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, 0L),
             vaultLockEnabled = prefs.getBoolean(KEY_VAULT_LOCK_ENABLED, false),
             historyLockEnabled = prefs.getBoolean(KEY_HISTORY_LOCK_ENABLED, false),
+            storageLockEnabled = prefs.getBoolean(KEY_STORAGE_LOCK_ENABLED, false),
             autoRecordCalls = prefs.getBoolean(KEY_AUTO_RECORD_CALLS, false),
             chatSoundsEnabled = prefs.getBoolean(KEY_CHAT_SOUNDS_ENABLED, true),
             readPopupScope = ReadPopupScope.fromStorageKey(prefs.getString(KEY_READ_POPUP_SCOPE, null)),
@@ -727,6 +731,7 @@ object StealthMatrixManager {
                 .putLong(KEY_CUSTOM_INCOMING_BUBBLE_ARGB, updated.customIncomingBubbleArgb)
                 .putBoolean(KEY_VAULT_LOCK_ENABLED, updated.vaultLockEnabled)
                 .putBoolean(KEY_HISTORY_LOCK_ENABLED, updated.historyLockEnabled)
+                .putBoolean(KEY_STORAGE_LOCK_ENABLED, updated.storageLockEnabled)
                 .putBoolean(KEY_AUTO_RECORD_CALLS, updated.autoRecordCalls)
                 .putBoolean(KEY_CHAT_SOUNDS_ENABLED, updated.chatSoundsEnabled)
                 .putString(KEY_READ_POPUP_SCOPE, updated.readPopupScope.storageKey)
@@ -771,6 +776,7 @@ object StealthMatrixManager {
         KEY_CUSTOM_FONT_PATH,
         KEY_VAULT_LOCK_ENABLED,
         KEY_HISTORY_LOCK_ENABLED,
+        KEY_STORAGE_LOCK_ENABLED,
         // Pins are per chat on this phone; importing an older file used to silently unpin chats.
         KEY_LOCAL_PINNED_CHATS,
         KEY_PER_CHAT_HIDE_NAMES,

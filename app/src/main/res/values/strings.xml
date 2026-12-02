@@ -362,7 +362,7 @@
     <string name="ui_git_hub_retry_download">Retry download</string>
     <string name="ui_git_hub_install_now">Install now</string>
     <string name="ui_git_hub_download_in_background">Download in background</string>
-    <string name="ui_git_hub_if_google_play_protect_shows">If Google Play Protect shows \"App scan recommended\", tap \"Scan app\" — normal for GitHub APKs outside Play Store.</string>
+    <string name="ui_git_hub_if_google_play_protect_shows">If Google Play Protect warns about Wupp, tap \"Scan app\", or tap \"More details\" and then \"Install anyway\". This is normal for apps installed from GitHub.</string>
     <string name="ui_git_hub_download_to_device">Download to Device</string>
     <string name="ui_git_hub_open_the_web">Open the web</string>
     <string name="ui_home_appearance_home_appearance">Home appearance</string>
@@ -497,6 +497,9 @@
     <string name="ui_whats_app_settings_default_message_timer">Default message timer</string>
     <string name="ui_whats_app_settings_blocked_list_sync_activates_once">Blocked list sync activates once connected to WhatsApp.</string>
     <string name="ui_whats_app_settings_no_blocked_contacts_on_your">No blocked contacts on your WhatsApp account.</string>
+    <string name="blocked_contacts_unknown_contact">Unknown contact</string>
+    <string name="blocked_contacts_retry">Retry</string>
+    <string name="blocked_contacts_load_failed">Couldn\'t load blocked contacts</string>
     <string name="ui_whats_app_settings_unblock">Unblock</string>
     <string name="ui_whats_app_settings_block_a_contact">Block a contact</string>
     <string name="ui_whats_app_settings_select_contact_to_block">Select contact to block</string>
@@ -1081,6 +1084,8 @@
     <string name="call_official">Official</string>
     <string name="call_answer">Answer</string>
     <string name="call_decline">Decline</string>
+    <string name="call_silence_ring">Silence</string>
+    <string name="call_ring_silenced">Ringing silenced</string>
     <string name="call_couldn_t_connect_call">Couldn\'t connect call</string>
     <string name="call_flip_camera">Flip camera</string>
     <string name="call_recording">Recording</string>
@@ -1823,6 +1828,7 @@
     <!-- Moved out of UpdateInstallReceiver.kt -->
     <string name="update_install_receiver_package_installer_failed_code_try_external">Package installer failed (code %1$s). Try External Installer or Open the web.</string>
     <string name="update_install_receiver_not_enough_free_storage_space_to">Not enough free storage space to install this update.</string>
+    <string name="update_install_receiver_blocked_by_play_protect">Google Play Protect stopped the update. Tap Install now again, then tap \"Install anyway\" on the warning (it may be under \"More details\").</string>
     <string name="update_install_receiver_this_apk_is_incompatible_with_your">This APK is incompatible with your device CPU or Android version. Try the universal APK from GitHub.</string>
     <string name="update_install_receiver_app_signature_conflict_uninstall_your_current">App signature conflict — uninstall your current Wupp build first, then install this update.</string>
     <string name="update_install_receiver_unable_to_open_android_system_installer">Unable to open Android system installer confirmation</string>
@@ -2072,6 +2078,11 @@
     <string name="history_lock_locked_title">Message history locked</string>
     <string name="history_lock_prompt_title">Unlock message history</string>
     <string name="history_lock_unlock">Unlock history</string>
+    <string name="storage_lock_require_title">Require lock to open storage</string>
+    <string name="storage_lock_require_desc">Ask for fingerprint, face or PIN before showing storage or clearing the cache</string>
+    <string name="storage_lock_locked_title">Storage &amp; Cache locked</string>
+    <string name="storage_lock_prompt_title">Unlock storage &amp; cache</string>
+    <string name="storage_lock_unlock">Unlock</string>
     <string name="private_lock_verification_required">Fingerprint, face or PIN needed to see this.</string>
     <string name="private_lock_verify_identity">Verify it\'s you</string>
     <string name="chat_load_older">Load older messages</string>

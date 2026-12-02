@@ -3259,7 +3259,32 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .onSuccess { showToast(appString(R.string.main_view_model_default_timer_updated)) }
             .onFailure { showToast(it.message ?: appString(R.string.main_view_model_failed_to_update_timer)) }
 
-    suspend fun fetchBlockedContacts() = WaRealtimeService.fetchBlockedContacts()
+    suspend fun fetchBlockedContacts() = WaRealtimeService.fetchBlockedContacts().map { (list, supported) ->
+        withContext(Dispatchers.IO) { list.map { resolveBlockedContactName(it) } } to supported
+    }
+
+    /** Fills blank blocklist names from local chats, contacts and the phonebook. No server calls. */
+    private suspend fun resolveBlockedContactName(item: com.wa.beastclient.core.service.BlockedContactUi):
+        com.wa.beastclient.core.service.BlockedContactUi {
+        val keys = listOf(item.jid, item.altJid).filter { it.isNotBlank() }
+        val phoneDigits = item.phone.filter { it.isDigit() }.ifBlank {
+            keys.firstOrNull { it.endsWith("@s.whatsapp.net") }?.substringBefore("@")?.filter { it.isDigit() }.orEmpty()
+        }
+        fun usable(name: String?) = DeviceContactFallbackResolver.isUsableDisplayName(name, item.jid, item.altJid)
+        val name = item.name.takeIf { usable(it) }
+            ?: keys.firstNotNullOfOrNull { key ->
+                runCatching { dao.getContact(key)?.name }.getOrNull()?.takeIf { usable(it) }
+                    ?: runCatching { dao.getChat(key)?.takeIf { !it.isGroup }?.name }.getOrNull()?.takeIf { usable(it) }
+            }
+            ?: runCatching {
+                DeviceContactFallbackResolver.lookupForParticipant(appContext, item.jid, item.altJid, phoneDigits)
+            }.getOrNull()?.takeIf { usable(it) }
+            ?: ""
+        val phone = if (phoneDigits.isNotBlank()) {
+            DeviceContactFallbackResolver.formatIntlPhoneCompact(phoneDigits).ifBlank { "+$phoneDigits" }
+        } else ""
+        return item.copy(name = name, phone = phone)
+    }
 
     suspend fun setContactBlocked(jid: String, blocked: Boolean) =
         WaRealtimeService.setContactBlocked(jid, blocked)

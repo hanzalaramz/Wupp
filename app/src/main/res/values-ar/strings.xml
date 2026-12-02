@@ -332,7 +332,7 @@
     <string name="ui_git_hub_retry_download">إعادة محاولة التنزيل</string>
     <string name="ui_git_hub_install_now">التثبيت الآن</string>
     <string name="ui_git_hub_download_in_background">التنزيل في الخلفية</string>
-    <string name="ui_git_hub_if_google_play_protect_shows">إذا أظهر Google Play Protect رسالة \"يُنصح بفحص التطبيق\"، فانقر على \"فحص التطبيق\" — هذا طبيعي لملفات APK من GitHub خارج متجر Play.</string>
+    <string name="ui_git_hub_if_google_play_protect_shows">إذا حذّرك Google Play Protect من Wupp، فانقر على \"فحص التطبيق\"، أو انقر على \"مزيد من التفاصيل\" ثم \"التثبيت على أي حال\". هذا طبيعي للتطبيقات المثبّتة من GitHub.</string>
     <string name="ui_git_hub_download_to_device">تنزيل إلى الجهاز</string>
     <string name="ui_git_hub_open_the_web">فتح الويب</string>
     <string name="ui_home_appearance_home_appearance">مظهر الرئيسية</string>
@@ -465,6 +465,9 @@
     <string name="ui_whats_app_settings_default_message_timer">المؤقت الافتراضي للرسائل</string>
     <string name="ui_whats_app_settings_blocked_list_sync_activates_once">تبدأ مزامنة قائمة المحظورين بعد الاتصال بواتساب.</string>
     <string name="ui_whats_app_settings_no_blocked_contacts_on_your">لا توجد جهات اتصال محظورة في حساب واتساب.</string>
+    <string name="blocked_contacts_unknown_contact">جهة اتصال غير معروفة</string>
+    <string name="blocked_contacts_retry">إعادة المحاولة</string>
+    <string name="blocked_contacts_load_failed">تعذّر تحميل جهات الاتصال المحظورة</string>
     <string name="ui_whats_app_settings_unblock">إلغاء الحظر</string>
     <string name="ui_whats_app_settings_block_a_contact">حظر جهة اتصال</string>
     <string name="ui_whats_app_settings_select_contact_to_block">اختر جهة اتصال لحظرها</string>
@@ -1004,6 +1007,8 @@
     <string name="call_official">الرسمي</string>
     <string name="call_answer">رد</string>
     <string name="call_decline">رفض</string>
+    <string name="call_silence_ring">كتم الرنين</string>
+    <string name="call_ring_silenced">تم كتم الرنين</string>
     <string name="call_couldn_t_connect_call">تعذر توصيل المكالمة</string>
     <string name="call_flip_camera">قلب الكاميرا</string>
     <string name="call_recording">جارٍ التسجيل</string>
@@ -1701,6 +1706,7 @@
     <string name="wupp_updater_unable_to_check_github_releases">تعذر فحص إصدارات GitHub</string>
     <string name="update_install_receiver_package_installer_failed_code_try_external">فشل مثبت الحزم (الرمز %1$s). جرّب المثبت الخارجي أو افتح الويب.</string>
     <string name="update_install_receiver_not_enough_free_storage_space_to">لا توجد مساحة تخزين كافية لتثبيت هذا التحديث.</string>
+    <string name="update_install_receiver_blocked_by_play_protect">أوقف Google Play Protect التحديث. انقر على \"التثبيت الآن\" مرة أخرى، ثم انقر على \"التثبيت على أي حال\" في التحذير (قد يكون ضمن \"مزيد من التفاصيل\").</string>
     <string name="update_install_receiver_this_apk_is_incompatible_with_your">ملف APK هذا غير متوافق مع معالج جهازك أو إصدار أندرويد. جرّب ملف APK الشامل من GitHub.</string>
     <string name="update_install_receiver_app_signature_conflict_uninstall_your_current">تعارض في توقيع التطبيق — ألغِ تثبيت نسخة Wupp الحالية أولًا، ثم ثبّت هذا التحديث.</string>
     <string name="update_install_receiver_unable_to_open_android_system_installer">تعذر فتح تأكيد مثبت نظام أندرويد</string>
@@ -1948,6 +1954,11 @@
     <string name="history_lock_locked_title">سجل الرسائل مقفل</string>
     <string name="history_lock_prompt_title">فتح سجل الرسائل</string>
     <string name="history_lock_unlock">فتح السجل</string>
+    <string name="storage_lock_require_title">طلب القفل لفتح التخزين</string>
+    <string name="storage_lock_require_desc">طلب البصمة أو الوجه أو الرمز قبل عرض التخزين أو مسح الذاكرة المؤقتة</string>
+    <string name="storage_lock_locked_title">التخزين والذاكرة المؤقتة مقفلة</string>
+    <string name="storage_lock_prompt_title">فتح التخزين والذاكرة المؤقتة</string>
+    <string name="storage_lock_unlock">فتح القفل</string>
     <string name="private_lock_verification_required">يلزم البصمة أو الوجه أو الرمز لعرض هذا.</string>
     <string name="private_lock_verify_identity">تحقق من هويتك</string>
     <string name="chat_load_older">تحميل الرسائل الأقدم</string>

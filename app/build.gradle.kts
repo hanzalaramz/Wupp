@@ -61,7 +61,9 @@ android {
     defaultConfig {
         applicationId = "com.wupp.app"
         minSdk = 26
-        targetSdk = 34
+        // Play Protect warns about apps whose target is more than two Android versions behind
+        // the phone ("built for an older version of Android"). Keep this within two of the latest.
+        targetSdk = 36
         versionCode = wuppVersionCode * 10
         versionName = wuppVersionName
 
@@ -115,6 +117,22 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
+    }
+
+    testOptions {
+        unitTests {
+            // Robolectric + Roborazzi screenshot tests need real resources (translations).
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperty("robolectric.graphicsMode", "NATIVE")
+                it.systemProperty("robolectric.pixelCopyRenderMode", "hardware")
+                // Screenshots are only written with -Proborazzi.record=true.
+                it.systemProperty(
+                    "roborazzi.test.record",
+                    (project.findProperty("roborazzi.record") as? String) ?: "false"
+                )
+            }
+        }
     }
 
     packaging {
@@ -216,5 +234,12 @@ dependencies {
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
     testImplementation("junit:junit:4.13.2")
+    testImplementation("org.jetbrains.kotlinx:kotlinx-coroutines-test:1.11.0")
+    testImplementation("org.robolectric:robolectric:4.18.1")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi:1.78.0")
+    testImplementation("io.github.takahirom.roborazzi:roborazzi-compose:1.78.0")
+    testImplementation(platform("androidx.compose:compose-bom:2026.11.01"))
+    testImplementation("androidx.compose.ui:ui-test-junit4")
+    debugImplementation("androidx.compose.ui:ui-test-manifest")
     debugImplementation("androidx.compose.ui:ui-tooling")
 }
