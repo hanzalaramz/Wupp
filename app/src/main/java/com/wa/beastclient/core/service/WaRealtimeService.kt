@@ -1693,7 +1693,9 @@ class WaRealtimeService : Service() {
                     val jid = canonicalizeAndMergeAlias(rawJid, altJid, nameHint = rawChatName)
                     if (jid == "status@broadcast" || jid.endsWith("@broadcast")) continue
                     val hasUnread = c.has("unreadCount") && !c.isNull("unreadCount")
-                    val unread = if (hasUnread) c.optInt("unreadCount", 0).coerceAtLeast(0) else -1
+                    val rawUnread = if (hasUnread) c.optInt("unreadCount", 0).coerceAtLeast(0) else -1
+                    // "Mark as unread" on the phone has no count; show it as 1 like WhatsApp does.
+                    val unread = if (c.optBoolean("markedUnread", false) && rawUnread <= 0) 1 else rawUnread
                     if (unread >= 0) {
                         unreadByChat[jid] = maxOf(unreadByChat[jid] ?: 0, unread)
                     }

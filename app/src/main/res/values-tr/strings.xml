@@ -1864,13 +1864,19 @@
     <string name="links_settings_subtitle">Dokunun, ardından Varsayılan olarak aç altında WhatsApp bağlantılarını açın</string>
     <string name="links_opened_in_whatsapp">Wupp bu tür bağlantıları henüz açamıyor, bu yüzden WhatsApp\'ta açıldı</string>
     <string name="links_cannot_open">Bu bağlantıyı açacak uygulama yok</string>
-    <string name="links_settings_off">Kapalı. Bu bağlantılar hâlâ WhatsApp'ta açılıyor. Dokun, Bağlantı ekle'yi aç ve hepsini seç</string>
+    <plurals name="invite_link_followers">
+        <item quantity="one">%1$s takipçi</item>
+        <item quantity="other">%1$s takipçi</item>
+    </plurals>
+    <plurals name="invite_link_members">
+        <item quantity="one">%1$s üye</item>
+        <item quantity="other">%1$s üye</item>
+    </plurals>
+    <string name="links_settings_off">Kapalı. Bu bağlantılar hâlâ WhatsApp\'ta açılıyor. Dokun, Bağlantı ekle\'yi aç ve hepsini seç</string>
     <string name="links_settings_partial">%2$d bağlantı türünün %1$d tanesi için açık. Kalanları eklemek için dokun</string>
-    <string name="links_settings_on">Açık. WhatsApp bağlantıları Wupp'ta açılır</string>
+    <string name="links_settings_on">Açık. WhatsApp bağlantıları Wupp\'ta açılır</string>
     <string name="invite_link_channel">Kanal</string>
     <string name="invite_link_group">Grup</string>
-    <string name="invite_link_followers">%1$s takipçi</string>
-    <string name="invite_link_members">%1$s üye</string>
     <string name="invite_link_needs_approval">Yeni üyeleri bir yönetici onaylamalı</string>
     <string name="invite_link_follow">Takip et</string>
     <string name="invite_link_join">Gruba katıl</string>

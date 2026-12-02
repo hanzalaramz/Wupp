@@ -849,6 +849,28 @@ interface WaDao {
     )
     suspend fun updateChatLastMessageStatusIfHigher(messageId: String, status: String, newRank: Int)
 
+    /**
+     * A message of ours that was delivered/read means the ones we sent before it in that chat
+     * were too. Lifts older own messages still on one tick (never touches pending or failed ones).
+     */
+    @Query(
+        """
+        UPDATE messages SET delivery_status = :status
+        WHERE chat_jid = :chatJid AND is_from_me = 1 AND timestamp <= :upToTs
+          AND (CASE delivery_status WHEN 'PLAYED' THEN 4 WHEN 'READ' THEN 3 WHEN 'DELIVERED' THEN 2 WHEN 'SENT' THEN 1 ELSE 0 END) BETWEEN 1 AND :newRank - 1
+        """
+    )
+    suspend fun promoteOlderOwnStatuses(chatJid: String, upToTs: Long, status: String, newRank: Int)
+
+    @Query(
+        """
+        UPDATE chats SET last_message_status = :status
+        WHERE jid = :chatJid AND last_message_from_me = 1 AND last_message_timestamp <= :upToTs
+          AND (CASE last_message_status WHEN 'PLAYED' THEN 4 WHEN 'READ' THEN 3 WHEN 'DELIVERED' THEN 2 WHEN 'SENT' THEN 1 ELSE 0 END) BETWEEN 1 AND :newRank - 1
+        """
+    )
+    suspend fun promoteChatLastOwnStatus(chatJid: String, upToTs: Long, status: String, newRank: Int)
+
     @Query(
         """
         UPDATE messages
@@ -1589,6 +1611,17 @@ interface WaDao {
         }
         // Ensure chat last message previews are refreshed for any newly inserted latest message
         val grouped = messages.groupBy { it.chatJid }
+        // Old synced messages often carry no tick state; the newest delivered/read one covers them.
+        for ((jid, list) in grouped) {
+            val newestAcked = list.asSequence()
+                .filter { it.isFromMe && deliveryRank(it.deliveryStatus) >= 2 }
+                .maxByOrNull { it.timestamp } ?: continue
+            // Played only applies to that voice note; earlier messages count as read.
+            val rank = deliveryRank(newestAcked.deliveryStatus).coerceAtMost(3)
+            val status = if (rank >= 3) "READ" else "DELIVERED"
+            promoteOlderOwnStatuses(jid, newestAcked.timestamp, status, rank)
+            promoteChatLastOwnStatus(jid, newestAcked.timestamp, status, rank)
+        }
         for ((jid, list) in grouped) {
             val latest = list.maxByOrNull { it.timestamp } ?: continue
             val chat = getChat(jid)
@@ -1990,6 +2023,10 @@ interface WaDao {
         ): Int = when {
             isCurrentlyOpen -> 0
             incomingUnreadCount < 0 -> existingUnreadCount.coerceAtLeast(0)
+            // An older history chunk can't clear a count that newer messages set.
+            incomingUnreadCount == 0 &&
+                existingUnreadCount > 0 &&
+                incomingLastTimestamp in 1 until existingLastTimestamp -> existingUnreadCount
             incomingUnreadCount > 0 &&
                 existingLastFromMe &&
                 existingUnreadCount == 0 &&

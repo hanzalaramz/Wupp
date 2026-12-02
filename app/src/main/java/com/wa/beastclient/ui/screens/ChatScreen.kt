@@ -2335,15 +2335,23 @@ fun ChatScreen(
                         // Remember: reverseLayout=true -> index + 1 is visually ABOVE index
                         var nextVisibleIdx = index + 1
                         var above: MessageEntity? = null
+                        // True when the message above isn't loaded yet. Then we can't tell the day,
+                        // so no date pill is drawn (it used to show a wrong extra one mid-day).
+                        var aboveNotLoaded = false
                         while (nextVisibleIdx < pagedItems.itemCount) {
                             val candidate = pagedItems.peek(nextVisibleIdx)
-                            if (candidate != null && !isHiddenPlaceholderMessage(candidate)) {
+                            if (candidate == null) {
+                                aboveNotLoaded = true
+                                break
+                            }
+                            if (!isHiddenPlaceholderMessage(candidate)) {
                                 above = candidate
                                 break
                             }
                             nextVisibleIdx++
                         }
-                        val showDateHeader = above == null || !isSameCalendarDay(msg.timestamp, above.timestamp)
+                        val showDateHeader = !aboveNotLoaded &&
+                            (above == null || !isSameCalendarDay(msg.timestamp, above.timestamp))
                         val msgSenderKey = msg.senderJid.takeIf {
                             it.isNotBlank() && !DeviceContactFallbackResolver.isGroupJidLikeIdentifier(it, msg.chatJid)
                         } ?: msg.senderName.trim()
@@ -2750,6 +2758,34 @@ fun ChatScreen(
                                 overlaySizePx = coords.size
                             }
                     ) {
+                    // Floating date: while scrolling, the day of the topmost message stays visible
+                    // at the top and fades out shortly after the list stops.
+                    val topVisibleTimestamp by remember(listState, pagedItems) {
+                        derivedStateOf {
+                            val top = listState.layoutInfo.visibleItemsInfo.maxByOrNull { it.index }
+                            if (top == null || top.index >= pagedItems.itemCount) 0L
+                            else pagedItems.peek(top.index)?.timestamp ?: 0L
+                        }
+                    }
+                    var showFloatingDate by remember { mutableStateOf(false) }
+                    LaunchedEffect(listState.isScrollInProgress) {
+                        if (listState.isScrollInProgress) {
+                            showFloatingDate = true
+                        } else {
+                            delay(1200)
+                            showFloatingDate = false
+                        }
+                    }
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = showFloatingDate && topVisibleTimestamp > 0L && actionMenuTarget == null,
+                        enter = fadeIn(tween(150)),
+                        exit = fadeOut(tween(250)),
+                        modifier = Modifier
+                            .align(Alignment.TopCenter)
+                            .padding(top = 2.dp)
+                    ) {
+                        DateHeaderPill(timestamp = topVisibleTimestamp)
+                    }
 
                 // Bubble-Anchored Emoji Reaction Pill + Floating Liquid Glass Context Menu Column
                 var lastReactionTarget by remember { mutableStateOf<MessageEntity?>(null) }

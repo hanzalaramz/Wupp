@@ -3,6 +3,7 @@ package com.wa.beastclient.core
 import com.wa.beastclient.core.service.ChatPinRules
 import com.wa.beastclient.core.service.PinRecord
 import com.wa.beastclient.data.db.ChatEntity
+import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.ui.applyLocalPins
 import com.wa.beastclient.ui.localPinKeysFor
 import com.wa.beastclient.ui.withLocalPins
@@ -56,5 +57,15 @@ class PinAndLinkFixesTest {
         val rec = PinRecord(pinned = true, at = 700L, fromWupp = true)
         assertEquals(rec, PinRecord.decode(rec.encode()))
         assertNull(PinRecord.decode("1|2|3"))
+    }
+
+    @Test
+    fun olderHistoryChunkKeepsTheUnreadCount() {
+        // Older snapshot (timestamp before what we have) says 0: keep our 4.
+        assertEquals(4, WaDao.resolveHistorySyncUnreadCount(false, 0, 1_000L, 4, false, 2_000L))
+        // Same or newer snapshot says 0: the chat was read.
+        assertEquals(0, WaDao.resolveHistorySyncUnreadCount(false, 0, 2_000L, 4, false, 2_000L))
+        assertEquals(3, WaDao.resolveHistorySyncUnreadCount(false, 3, 2_500L, 0, false, 2_000L))
+        assertEquals(0, WaDao.resolveHistorySyncUnreadCount(true, 3, 2_500L, 0, false, 2_000L))
     }
 }

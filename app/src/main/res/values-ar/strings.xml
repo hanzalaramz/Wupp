@@ -1817,13 +1817,27 @@
     <string name="links_settings_subtitle">اضغط ثم فعّل روابط واتساب ضمن الفتح تلقائيًا</string>
     <string name="links_opened_in_whatsapp">لا يستطيع Wupp فتح هذا النوع من الروابط بعد، لذا فُتح في واتساب</string>
     <string name="links_cannot_open">لا يوجد تطبيق لفتح هذا الرابط</string>
+    <plurals name="invite_link_followers">
+        <item quantity="zero">%1$s متابع</item>
+        <item quantity="one">متابع واحد</item>
+        <item quantity="two">متابعان</item>
+        <item quantity="few">%1$s متابعين</item>
+        <item quantity="many">%1$s متابعًا</item>
+        <item quantity="other">%1$s متابع</item>
+    </plurals>
+    <plurals name="invite_link_members">
+        <item quantity="zero">%1$s عضو</item>
+        <item quantity="one">عضو واحد</item>
+        <item quantity="two">عضوان</item>
+        <item quantity="few">%1$s أعضاء</item>
+        <item quantity="many">%1$s عضوًا</item>
+        <item quantity="other">%1$s عضو</item>
+    </plurals>
     <string name="links_settings_off">متوقف. ما زال واتساب يفتح هذه الروابط. اضغط، ثم إضافة رابط وحدد الكل</string>
     <string name="links_settings_partial">مفعّل لـ %1$d من %2$d أنواع روابط. اضغط لإضافة البقية</string>
     <string name="links_settings_on">مفعّل. روابط واتساب تفتح في Wupp</string>
     <string name="invite_link_channel">قناة</string>
     <string name="invite_link_group">مجموعة</string>
-    <string name="invite_link_followers">%1$s متابع</string>
-    <string name="invite_link_members">%1$s عضو</string>
     <string name="invite_link_needs_approval">يجب أن يوافق مشرف على الأعضاء الجدد</string>
     <string name="invite_link_follow">متابعة</string>
     <string name="invite_link_join">انضمام للمجموعة</string>

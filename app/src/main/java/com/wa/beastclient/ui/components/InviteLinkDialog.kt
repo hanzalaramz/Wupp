@@ -25,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -101,8 +102,9 @@ fun InviteLinkDialog(
                     if (current.size > 0) {
                         val count = NumberFormat.getIntegerInstance().format(current.size)
                         Text(
-                            text = stringResource(
-                                if (isChannel) R.string.invite_link_followers else R.string.invite_link_members,
+                            text = pluralStringResource(
+                                if (isChannel) R.plurals.invite_link_followers else R.plurals.invite_link_members,
+                                current.size.coerceAtMost(Int.MAX_VALUE.toLong()).toInt(),
                                 count
                             ),
                             color = colors.textSecondary,

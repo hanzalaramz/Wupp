@@ -9,6 +9,7 @@
 - "Last seen" under the contact's name in the chat header scrolls sideways when it doesn't fit next to the call buttons, instead of being cut off.
 - The message reaction picker is a compact grid with no empty space.
 - The "Open WhatsApp links in Wupp" setting now shows whether it's on.
+- A date pill floats at the top of a chat while you scroll.
 - The main Settings page is lighter: plain line icons with no colored boxes, slimmer rows and clearer icons.
 - Voice notes are smaller and simpler, with no avatar or colored mic.
 - The attach menu takes about half the space, with one icon style and small one-line quick tools.
@@ -18,6 +19,9 @@
 - Chats pinned past the first 3 now show "Unpin" everywhere, so pin and unpin are separate again.
 - Pinned chats no longer unpin themselves after a contact's ID changes, after importing settings, or when the phone is full.
 - Chat links tapped inside messages open in Wupp instead of WhatsApp.
+- Messages you sent no longer show one grey tick after syncing when they were already delivered or read.
+- Unread counts survive later sync chunks, and chats marked unread on the phone show as unread.
+- Chats no longer show an extra date pill in the middle of a day while older messages load.
 - Settings opens at the top again instead of where you last left it.
 - Your app language no longer resets after a restart or update when you use a second account.
 - Video calls recover faster after lost video frames (loss detection never worked before).

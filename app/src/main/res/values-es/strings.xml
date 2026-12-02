@@ -1862,13 +1862,21 @@
     <string name="links_settings_subtitle">Toca y activa los enlaces de WhatsApp en Abrir de forma predeterminada</string>
     <string name="links_opened_in_whatsapp">Wupp aún no puede abrir este tipo de enlace, así que se abrió en WhatsApp</string>
     <string name="links_cannot_open">No hay ninguna app para abrir este enlace</string>
+    <plurals name="invite_link_followers">
+        <item quantity="one">%1$s seguidor</item>
+        <item quantity="many">%1$s seguidores</item>
+        <item quantity="other">%1$s seguidores</item>
+    </plurals>
+    <plurals name="invite_link_members">
+        <item quantity="one">%1$s miembro</item>
+        <item quantity="many">%1$s miembros</item>
+        <item quantity="other">%1$s miembros</item>
+    </plurals>
     <string name="links_settings_off">Desactivado. WhatsApp sigue abriendo estos enlaces. Toca, abre Añadir enlace y márcalos todos</string>
     <string name="links_settings_partial">Activado para %1$d de %2$d tipos de enlace. Toca para añadir el resto</string>
     <string name="links_settings_on">Activado. Los enlaces de WhatsApp se abren en Wupp</string>
     <string name="invite_link_channel">Canal</string>
     <string name="invite_link_group">Grupo</string>
-    <string name="invite_link_followers">%1$s seguidores</string>
-    <string name="invite_link_members">%1$s miembros</string>
     <string name="invite_link_needs_approval">Un admin tiene que aprobar a los nuevos miembros</string>
     <string name="invite_link_follow">Seguir</string>
     <string name="invite_link_join">Unirse al grupo</string>

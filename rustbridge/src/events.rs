@@ -1297,6 +1297,7 @@ async fn process_history_sync(runtime: Arc<BridgeRuntime>, lazy: LazyHistorySync
             "parentGroupJid": conv.parent_group_id.as_deref().unwrap_or(""),
             "isDefaultSubgroup": conv.is_default_subgroup.unwrap_or(false),
             "unreadCount": conv.unread_count,
+            "markedUnread": conv.marked_as_unread.unwrap_or(false),
             "archived": conv.archived.unwrap_or(false),
             "locked": conv.locked.unwrap_or(false),
             "pinned": conv.pinned.unwrap_or(0),
@@ -1522,8 +1523,27 @@ async fn process_history_sync(runtime: Arc<BridgeRuntime>, lazy: LazyHistorySync
                 }
             }
 
+            // History keeps the tick state WhatsApp saved for our own messages. Without this every
+            // synced message from us showed a single grey tick.
+            let synced_own_status = if !from_me {
+                None
+            } else if matches!(web_msg.status, Some(wa::web_message_info::Status::PLAYED)) {
+                Some("PLAYED")
+            } else if matches!(web_msg.status, Some(wa::web_message_info::Status::READ)) {
+                Some("READ")
+            } else if matches!(web_msg.status, Some(wa::web_message_info::Status::DELIVERY_ACK)) {
+                Some("DELIVERED")
+            } else {
+                None
+            };
+
             match normalize_message(&runtime, &info, msg_body, true).await {
-                NormalizedItem::Message(m) => msgs_batch.push(m),
+                NormalizedItem::Message(mut m) => {
+                    if let Some(st) = synced_own_status {
+                        m["deliveryStatus"] = json!(st);
+                    }
+                    msgs_batch.push(m)
+                }
                 NormalizedItem::Reaction(r) => rx_batch.push(r),
                 NormalizedItem::Pin(p) => pins_batch.push(p),
                 NormalizedItem::Revoke(rev) => revokes_batch.push(rev),
