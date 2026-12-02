@@ -42,6 +42,11 @@ data class CallUiState(
     val senderName: String = "",
     val direction: CallDirection = CallDirection.OUTGOING,
     val isVideo: Boolean = false,
+    /**
+     * Whether the call started as a video call. Turning video on mid-call changes [isVideo] but
+     * not this, so the call log says "Voice call" like WhatsApp does for an upgraded voice call.
+     */
+    val startedAsVideo: Boolean = false,
     val isGroup: Boolean = false,
     val isMuted: Boolean = false,
     val isCameraOff: Boolean = false,

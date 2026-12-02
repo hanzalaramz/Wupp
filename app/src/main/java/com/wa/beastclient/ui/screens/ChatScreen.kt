@@ -263,6 +263,7 @@ import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.MessageReactionEntity
 import com.wa.beastclient.data.media.OutboundQualityMode
+import com.wa.beastclient.ui.components.CallBackConfirmSheet
 import com.wa.beastclient.ui.components.MediaBubbleSizing
 import com.wa.beastclient.data.media.StickerSoundPlayer
 import com.wa.beastclient.data.media.isStickerMatchedByFavoriteKeys
@@ -677,6 +678,8 @@ fun ChatScreen(
     val initiateCall: (Boolean) -> Unit = { isVideo ->
         initiateCallFor(null, isVideo)
     }
+    // Tapping a call in the chat asks first (voice or video) instead of calling straight away.
+    var callBackConfirmIsVideo by remember(chatJid) { mutableStateOf<Boolean?>(null) }
     val listState = remember(chatJid) { LazyListState() }
     var scrollToBottomPending by remember(chatJid) { mutableStateOf(false) }
     var highlightedMessageId by remember(chatJid) { mutableStateOf<String?>(null) }
@@ -2652,7 +2655,7 @@ fun ChatScreen(
                                         onOpenSticker = { activeStickerActionMsg = msg },
                                         onOpenDocument = handleOpenDocument,
                                         onSaveDocument = handleSaveDocument,
-                                        onCallBackMessage = { isVideoCall -> initiateCall(isVideoCall) },
+                                        onCallBackMessage = { isVideoCall -> callBackConfirmIsVideo = isVideoCall },
                                         onLongClickCallMessage = {
                                             if (isInSelectionMode) toggleMessageSelection(msg)
                                             else callMessageActionTarget = msg
@@ -2708,7 +2711,7 @@ fun ChatScreen(
                                             onOpenSticker = { activeStickerActionMsg = msg },
                                             onOpenDocument = handleOpenDocument,
                                             onSaveDocument = handleSaveDocument,
-                                            onCallBackMessage = { isVideoCall -> initiateCall(isVideoCall) },
+                                            onCallBackMessage = { isVideoCall -> callBackConfirmIsVideo = isVideoCall },
                                             onLongClickCallMessage = {
                                                 if (isInSelectionMode) toggleMessageSelection(msg)
                                                 else callMessageActionTarget = msg
@@ -3948,8 +3951,9 @@ fun ChatScreen(
 
                                 // Middle: Smooth Borderless Pill Input (Embedded Quoted Reply + Message + Folded Sticker Icon)
                                 val pillShape = RoundedCornerShape(if (replyTarget != null) 20.dp else 22.dp)
+                                // Nearly solid so messages scrolling behind the bar don't show through the text.
                                 val pillBg = if (colors.isDark) {
-                                    Color(0xFF262B30).copy(alpha = 0.80f)
+                                    Color(0xFF262B30).copy(alpha = 0.97f)
                                 } else {
                                     Color(0xFFE9EDF0)
                                 }
@@ -4996,6 +5000,38 @@ fun ChatScreen(
     }
 
     // Message Reactions Details Sheet ("Who reacted" — 100% local Room DB, zero extra server calls)
+    callBackConfirmIsVideo?.let { preferVideo ->
+        val hideNames = stealthConfig.hidesNamesIn(chatJid)
+        val hideDps = stealthConfig.hidesDpsIn(chatJid)
+        val sheetName = remember(chat?.name, chatJid, hideNames) {
+            StealthMatrixManager.maskChatTitleIfHidden(
+                rawTitle = chat?.name?.ifBlank { chatJid.substringBefore("@") } ?: chatJid.substringBefore("@"),
+                isGroup = chat?.isGroup == true,
+                isChannel = isChannel,
+                hideNames = hideNames
+            )
+        }
+        CallBackConfirmSheet(
+            name = sheetName,
+            preferVideo = preferVideo,
+            avatar = {
+                ContactAvatar(
+                    jid = chatJid,
+                    avatarPath = if (hideDps) null else chat?.avatarPath,
+                    isGroup = chat?.isGroup == true,
+                    size = 64.dp,
+                    initialChar = if (hideDps || hideNames) null else extractAvatarInitialChar(chat?.name.orEmpty()),
+                    hideAvatar = hideDps
+                )
+            },
+            onCall = { isVideo ->
+                callBackConfirmIsVideo = null
+                initiateCall(isVideo)
+            },
+            onDismiss = { callBackConfirmIsVideo = null }
+        )
+    }
+
     reactionDetailsTarget?.let { target ->
         val storedReactions by remember(target.id) {
             viewModel.observeReactionsFor(target.id)
@@ -7087,9 +7123,11 @@ private fun MessageBubbleRow(
                     // Call entry: what happened, and a tap to call back the same way
                     msg.msgType == "CALL" -> {
                         val callInfo = remember(msg.id, msg.body, msg.durationSec, msg.isFromMe) { parseCallLog(msg) }
-                        Column(modifier = Modifier.widthIn(min = 210.dp, max = 260.dp)) {
+                        // One layer with the time inline, and no ticks: a call isn't a delivered message.
+                        Box(modifier = Modifier.widthIn(min = 210.dp, max = 260.dp)) {
                             CallMessageCard(
                                 info = callInfo,
+                                timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                 onClick = {
                                     if (isSelectionMode) onToggleSelect()
                                     else onCallBackMessage(callInfo.isVideo)
@@ -7099,16 +7137,6 @@ private fun MessageBubbleRow(
                                     else (onLongClickCallMessage ?: onLongPress).invoke()
                                 }
                             )
-                            Spacer(modifier = Modifier.height(3.dp))
-                            Row(modifier = Modifier.align(Alignment.End).padding(horizontal = 2.dp)) {
-                                MessageMetaCluster(
-                                    timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
-                                    isEdited = false,
-                                    isEphemeral = false,
-                                    isFromMe = msg.isFromMe,
-                                    deliveryStatus = msg.deliveryStatus
-                                )
-                            }
                         }
                     }
 
@@ -7656,8 +7684,9 @@ private fun formatChatDateHeader(timestamp: Long): String {
 @Composable
 private fun DateHeaderPill(timestamp: Long) {
     val colors = LocalWaColors.current
-    val pillBg = if (colors.isDark) Color(0xE60F1318) else Color(0xF0ECF2F6)
-    val pillBorder = if (colors.isDark) Color.White.copy(alpha = 0.09f) else Color.Black.copy(alpha = 0.06f)
+    // Solid enough to read over any bubble it floats above, with brighter text.
+    val pillBg = if (colors.isDark) Color(0xFA1B2127) else Color(0xFAECF2F6)
+    val pillBorder = if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -7673,7 +7702,7 @@ private fun DateHeaderPill(timestamp: Long) {
         ) {
             Text(
                 text = formatChatDateHeader(timestamp),
-                color = colors.textSecondary,
+                color = colors.textPrimary.copy(alpha = 0.88f),
                 fontSize = WuppTextSize.Label,
                 fontWeight = FontWeight.Medium
             )

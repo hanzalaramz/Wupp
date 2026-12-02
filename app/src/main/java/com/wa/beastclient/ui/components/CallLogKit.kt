@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -22,6 +23,8 @@ import androidx.compose.material.icons.automirrored.rounded.CallMissed
 import androidx.compose.material.icons.automirrored.rounded.CallReceived
 import androidx.compose.material.icons.rounded.Call
 import androidx.compose.material.icons.rounded.Videocam
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -329,65 +332,174 @@ fun CallLogFilterPill(
 }
 
 /**
- * Call entry inside a chat. The whole card calls back; the trailing glyph shows which kind
- * of call that will be.
+ * A call in the chat: direction icon, call type, what happened and the time on one line.
+ * One layer, sized like a text message. Tapping it asks before calling back.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun CallMessageCard(
     info: CallLogInfo,
+    timeText: String,
     onClick: () -> Unit,
     onLongClick: () -> Unit,
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
     val tone = if (info.isMissed) colors.antiDeleteRed else colors.accentGreen
+    val metaColor = if (info.isOutgoing && colors.isDark) Color.White.copy(alpha = 0.72f) else colors.textSecondary
     Row(
         modifier = modifier
             .fillMaxWidth()
-            .clip(RoundedCornerShape(WuppRadius.Medium))
-            .background(colors.textPrimary.copy(alpha = if (colors.isDark) 0.06f else 0.04f))
-            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
-            .padding(start = 8.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+            .combinedClickable(
+                onClickLabel = appString(R.string.call_log_call_back),
+                onClick = onClick,
+                onLongClick = onLongClick
+            )
+            .padding(vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Box(
             modifier = Modifier
-                .size(36.dp)
-                .clip(RoundedCornerShape(WuppRadius.Medium))
-                .background(tone.copy(alpha = 0.14f)),
+                .size(40.dp)
+                .clip(CircleShape)
+                .background(tone.copy(alpha = 0.15f)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = callDirectionIcon(info),
                 contentDescription = null,
                 tint = tone,
-                modifier = Modifier.size(18.dp)
+                modifier = Modifier.size(20.dp)
             )
         }
         Spacer(Modifier.width(10.dp))
         Column(modifier = Modifier.weight(1f)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    text = info.title,
+                    color = colors.textPrimary,
+                    fontSize = WuppTextSize.Body,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(Modifier.width(5.dp))
+                Icon(
+                    imageVector = if (info.isVideo) Icons.Rounded.Videocam else Icons.Rounded.Call,
+                    contentDescription = null,
+                    tint = metaColor,
+                    modifier = Modifier.size(14.dp)
+                )
+            }
+            Row(verticalAlignment = Alignment.Bottom) {
+                Text(
+                    text = info.subtitle,
+                    color = if (info.isMissed) colors.antiDeleteRed.copy(alpha = 0.85f) else metaColor,
+                    fontSize = WuppTextSize.Label,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f, fill = false)
+                )
+                Spacer(Modifier.width(12.dp))
+                Text(
+                    text = timeText,
+                    color = metaColor,
+                    fontSize = WuppTextSize.Caption,
+                    maxLines = 1
+                )
+            }
+        }
+    }
+}
+
+/**
+ * Asks before calling back from a call in the chat, instead of calling on tap. The button for
+ * the same kind of call as the one tapped comes first and is highlighted.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun CallBackConfirmSheet(
+    name: String,
+    preferVideo: Boolean,
+    avatar: @Composable () -> Unit,
+    onCall: (isVideo: Boolean) -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalWaColors.current
+    ModalBottomSheet(
+        onDismissRequest = onDismiss,
+        containerColor = if (colors.isDark) Color(0xFF121518) else colors.elevatedBar
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 20.dp)
+                .padding(bottom = 26.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            avatar()
             Text(
-                text = info.title,
+                text = name,
                 color = colors.textPrimary,
-                fontSize = WuppTextSize.Body,
-                fontWeight = FontWeight.Medium,
+                fontSize = WuppTextSize.TitleLarge,
+                fontWeight = FontWeight.SemiBold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )
-            Text(
-                text = info.subtitle,
-                color = if (info.isMissed) colors.antiDeleteRed.copy(alpha = 0.85f) else colors.textSecondary,
-                fontSize = WuppTextSize.Label,
-                maxLines = 1
-            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                val first = preferVideo
+                listOf(first, !first).forEach { isVideo ->
+                    CallBackSheetButton(
+                        isVideo = isVideo,
+                        primary = isVideo == preferVideo,
+                        onClick = { onCall(isVideo) },
+                        modifier = Modifier.weight(1f)
+                    )
+                }
+            }
         }
-        Spacer(Modifier.width(8.dp))
+    }
+}
+
+@Composable
+private fun CallBackSheetButton(
+    isVideo: Boolean,
+    primary: Boolean,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalWaColors.current
+    val bg = if (primary) colors.accentGreen else colors.accentGreen.copy(alpha = 0.14f)
+    val fg = if (primary) colors.accentGreen.contrastingContentColor() else colors.accentGreen
+    Row(
+        modifier = modifier
+            .heightIn(min = 50.dp)
+            .clip(RoundedCornerShape(WuppRadius.Large))
+            .background(bg)
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
         Icon(
-            imageVector = if (info.isVideo) Icons.Rounded.Videocam else Icons.Rounded.Call,
-            contentDescription = appString(R.string.call_log_call_back),
-            tint = colors.accentGreen,
+            imageVector = if (isVideo) Icons.Rounded.Videocam else Icons.Rounded.Call,
+            contentDescription = null,
+            tint = fg,
             modifier = Modifier.size(20.dp)
+        )
+        Spacer(Modifier.width(8.dp))
+        Text(
+            text = appString(if (isVideo) R.string.chat_video_call else R.string.chat_voice_call),
+            color = fg,
+            fontSize = WuppTextSize.Body,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
