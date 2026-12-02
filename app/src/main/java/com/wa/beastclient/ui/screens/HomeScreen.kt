@@ -5780,14 +5780,14 @@ private enum class SettingsCategory(
     val icon: ImageVector,
     val tintColor: Color? = null
 ) {
-    ALL(R.string.settings_category_all_label, R.string.settings_category_all_subtitle, Icons.Rounded.Tune),
-    ACCOUNT(R.string.settings_category_account_label, R.string.settings_category_account_subtitle, Icons.Rounded.ManageAccounts),
-    PRIVACY(R.string.chat_privacy, R.string.settings_category_privacy_subtitle, Icons.Rounded.Shield, Color(0xFF38BDF8)),
-    CALLS(R.string.nav_calls, R.string.settings_category_calls_subtitle, Icons.Rounded.Call, Color(0xFF10B981)),
-    MEDIA(R.string.settings_category_media_label, R.string.settings_category_media_subtitle, Icons.Rounded.Collections, Color(0xFFF59E0B)),
-    APPEARANCE(R.string.settings_category_appearance_label, R.string.settings_category_appearance_subtitle, Icons.Rounded.Palette, Color(0xFFA855F7)),
-    ALERTS(R.string.first_install_setup_notifications, R.string.settings_category_alerts_subtitle, Icons.Rounded.Notifications, Color(0xFFEC4899)),
-    UPDATES(R.string.settings_category_updates_label, R.string.settings_category_updates_subtitle, Icons.Rounded.SystemUpdate, Color(0xFF06B6D4));
+    ALL(R.string.settings_category_all_label, R.string.settings_category_all_subtitle, WuppGlyphs.CatAll),
+    ACCOUNT(R.string.settings_category_account_label, R.string.settings_category_account_subtitle, WuppGlyphs.CatAccount),
+    PRIVACY(R.string.chat_privacy, R.string.settings_category_privacy_subtitle, WuppGlyphs.CatPrivacy, Color(0xFF38BDF8)),
+    CALLS(R.string.nav_calls, R.string.settings_category_calls_subtitle, WuppGlyphs.CatCalls, Color(0xFF10B981)),
+    MEDIA(R.string.settings_category_media_label, R.string.settings_category_media_subtitle, WuppGlyphs.CatMedia, Color(0xFFF59E0B)),
+    APPEARANCE(R.string.settings_category_appearance_label, R.string.settings_category_appearance_subtitle, WuppGlyphs.CatAppearance, Color(0xFFA855F7)),
+    ALERTS(R.string.first_install_setup_notifications, R.string.settings_category_alerts_subtitle, WuppGlyphs.CatAlerts, Color(0xFFEC4899)),
+    UPDATES(R.string.settings_category_updates_label, R.string.settings_category_updates_subtitle, WuppGlyphs.CatUpdates, Color(0xFF06B6D4));
 
     val label: String get() = appString(labelRes)
 
@@ -6079,7 +6079,8 @@ private fun ToolsVaultTab(
             matchesSearch("switch", "add", "whatsapp", "account", "multi") ||
                 matchesSearch(stringResource(R.string.settings_wa_privacy_title), "privacy", "last seen", "profile photo") ||
                 matchesSearch(stringResource(R.string.settings_blocked_contacts_title), "blocked", "contacts") ||
-                matchesSearch(stringResource(R.string.settings_account_limits_title), "companion", "limits", "linked")
+                matchesSearch(stringResource(R.string.settings_account_limits_title), "companion", "limits", "linked") ||
+                matchesSearch(stringResource(R.string.links_settings_title), "links", "wa.me", "open by default")
             )
         val showPrivacySection = showCategory(SettingsCategory.PRIVACY) && (
             matchesSearch("offline mode", "pause sync", "disconnect") ||
@@ -6157,11 +6158,11 @@ private fun ToolsVaultTab(
                     ) {
                         Column(modifier = Modifier.fillMaxWidth()) {
                             val quickRows = listOf(
-                                Triple(Icons.Rounded.StarOutline, appString(R.string.ui_home_starred_messages), onOpenStarredChats),
-                                Triple(Icons.Rounded.History, if (savedHistoryCount > 0) appString(R.string.home_message_history, savedHistoryCount) else appString(R.string.ui_home_message_history), onOpenMessageHistory),
-                                Triple(Icons.Rounded.Shield, appString(R.string.ui_home_media_vault), onOpenMediaVault),
-                                Triple(Icons.Rounded.AutoFixHigh, if (customStickerCount > 0) appString(R.string.home_sticker_studio, customStickerCount) else appString(R.string.ui_home_sticker_studio), onOpenStickerStudio),
-                                Triple(Icons.Rounded.QrCode2, appString(R.string.home_my_qr_code_amp_scan), onOpenContactQr)
+                                Triple(WuppGlyphs.QuickStarred, appString(R.string.ui_home_starred_messages), onOpenStarredChats),
+                                Triple(WuppGlyphs.QuickHistory, if (savedHistoryCount > 0) appString(R.string.home_message_history, savedHistoryCount) else appString(R.string.ui_home_message_history), onOpenMessageHistory),
+                                Triple(WuppGlyphs.QuickVault, appString(R.string.ui_home_media_vault), onOpenMediaVault),
+                                Triple(WuppGlyphs.QuickStickers, if (customStickerCount > 0) appString(R.string.home_sticker_studio, customStickerCount) else appString(R.string.ui_home_sticker_studio), onOpenStickerStudio),
+                                Triple(WuppGlyphs.QuickQr, appString(R.string.home_my_qr_code_amp_scan), onOpenContactQr)
                             )
                             quickRows.forEachIndexed { idx, (icon, label, action) ->
                                 Row(
@@ -6373,8 +6374,15 @@ private fun ToolsVaultTab(
                             icon = WuppGlyphs.Gauge,
                             title = stringResource(R.string.settings_account_limits_title),
                             subtitle = stringResource(R.string.settings_account_limits_subtitle),
-                            position = ExpressiveSegmentPosition.BOTTOM,
+                            position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { showCompanionScopeDialog = true }
+                        )
+                        ExpressiveSegmentedActionRow(
+                            icon = WuppGlyphs.LinkOpen,
+                            title = stringResource(R.string.links_settings_title),
+                            subtitle = stringResource(R.string.links_settings_subtitle),
+                            position = ExpressiveSegmentPosition.BOTTOM,
+                            onClick = { com.wa.beastclient.core.links.openLinkDefaultsSettings(context) }
                         )
                     }
                 }
@@ -6857,7 +6865,7 @@ private fun ToolsVaultTab(
                                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                                 ) {
                                     ExpressiveIconBadge(
-                                        icon = Icons.Rounded.Palette,
+                                        icon = WuppGlyphs.CatAppearance,
                                         contentDescription = stringResource(R.string.settings_theme_title),
                                         active = true
                                     )

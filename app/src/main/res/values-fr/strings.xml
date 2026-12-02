@@ -1562,11 +1562,7 @@
     <string name="scheduled_repeat_type_custom_days_label">Jours personnalisés</string>
     <string name="wupp_theme_mode_light_label">Clair</string>
     <string name="wupp_theme_mode_light_tagline">Blanc lumineux et émeraude</string>
-    <string name="wupp_theme_mode_dark_label">Sombre</string>
-    <string name="wupp_theme_mode_dark_tagline">Anthracite ardoise classique</string>
     <string name="wupp_theme_mode_amoled_tagline">Vrai noir OLED #000000</string>
-    <string name="wupp_theme_mode_aurora_label">Aurore de velours</string>
-    <string name="wupp_theme_mode_aurora_tagline">Indigo nuit et menthe lumineuse</string>
     <string name="wupp_theme_mode_synthwave_label">Synthwave</string>
     <string name="wupp_theme_mode_synthwave_tagline">Coucher de soleil néon rétro et magenta</string>
     <string name="wupp_theme_mode_sakura_label">Sakura</string>
@@ -1577,12 +1573,8 @@
     <string name="wupp_theme_mode_paper_ink_tagline">Crème éditorial chaleureux et vert forêt</string>
     <string name="wupp_theme_mode_glacier_label">Glacier</string>
     <string name="wupp_theme_mode_glacier_tagline">Ardoise givrée et cyan glacé</string>
-    <string name="wupp_theme_mode_ios_label">Style iOS</string>
-    <string name="wupp_theme_mode_ios_tagline">Accents bleus façon iOS d’Apple et mise en page claire et épurée</string>
     <string name="wupp_theme_mode_ember_label">Braise pourpre</string>
     <string name="wupp_theme_mode_ember_tagline">Anthracite chaud et orange braise</string>
-    <string name="wupp_theme_mode_lavender_label">Lavande</string>
-    <string name="wupp_theme_mode_lavender_tagline">Lilas doux en journée et violet royal</string>
     <string name="wupp_font_style_robo_clean_label">Sans épurée</string>
     <string name="wupp_font_style_robo_clean_subtitle">Police moderne et équilibrée</string>
     <string name="wupp_font_style_system_label">Police du système</string>

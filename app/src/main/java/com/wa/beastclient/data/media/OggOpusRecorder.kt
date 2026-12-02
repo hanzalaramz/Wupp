@@ -295,6 +295,10 @@ internal class OpusOggVoiceRecorder(
     @Volatile
     private var failed = false
 
+    /** Set when stop timed out: the encoder thread releases the native objects itself on exit. */
+    @Volatile
+    private var releaseByWorker = false
+
     private val rmsBuckets = ArrayList<Int>(512)
     private val lock = Any()
     private val pauseLock = ReentrantLock()
@@ -379,38 +383,50 @@ internal class OpusOggVoiceRecorder(
         }
     }
 
+    /** Blocks up to 5s for the encoder to finish; call it off the main thread. */
     fun stopAndFinalize(): Boolean {
-        running = false
-        pauseLock.withLock {
-            paused = false
-            pauseCondition.signalAll()
-        }
-        runCatching { workerThread?.join(5_000L) }
-        workerThread = null
-        runCatching { audioRecord?.stop() }
-        runCatching { audioRecord?.release() }
-        audioRecord = null
-        runCatching { codec?.stop() }
-        runCatching { codec?.release() }
-        codec = null
-        return !failed && outputFile.exists() && outputFile.length() > 128L
+        val finished = shutdown(joinMs = 5_000L)
+        return finished && !failed && outputFile.exists() && outputFile.length() > 128L
     }
 
     fun cancelAndDelete() {
+        shutdown(joinMs = 2_000L)
+        runCatching { outputFile.delete() }
+    }
+
+    /**
+     * Stops the encoder thread and frees the native recorder and codec. If the thread is still
+     * inside AudioRecord.read or MediaCodec after [joinMs], releasing them here would race native
+     * code and crash the process (#265), so the thread is told to release them when it exits.
+     *
+     * @return true when the encoder thread finished in time.
+     */
+    private fun shutdown(joinMs: Long): Boolean {
         running = false
         pauseLock.withLock {
             paused = false
             pauseCondition.signalAll()
         }
-        runCatching { workerThread?.join(2_000L) }
+        val worker = workerThread
+        runCatching { worker?.join(joinMs) }
         workerThread = null
+        if (worker != null && worker.isAlive) {
+            releaseByWorker = true
+            AppLogManager.log("WARN", "VoiceRecorder", "Encoder still busy after ${joinMs}ms; releasing on its thread")
+            return false
+        }
+        releaseNative()
+        return true
+    }
+
+    @Synchronized
+    private fun releaseNative() {
         runCatching { audioRecord?.stop() }
         runCatching { audioRecord?.release() }
         audioRecord = null
         runCatching { codec?.stop() }
         runCatching { codec?.release() }
         codec = null
-        runCatching { outputFile.delete() }
     }
 
     fun waveformCsv(): String {
@@ -506,6 +522,7 @@ internal class OpusOggVoiceRecorder(
             failed = true
         } finally {
             runCatching { fos?.close() }
+            if (releaseByWorker) releaseNative()
         }
     }
 

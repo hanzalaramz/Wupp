@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- WhatsApp links (wa.me, api.whatsapp.com and more) can open straight in Wupp. Turn it on under Settings → Account → Open WhatsApp links in Wupp (#138).
+- Hold the camera button in a chat to record a video (#294).
+- The main Settings page, the quick shortcuts and the attach menu now use their own icons that follow your icon pack.
+
+### ⚡ Improvements
+- Removed the Dark, Aurora, Lavender and iOS themes because they looked too much like Amoled, Glacier, Sakura and Light. If you used one, Wupp switches you to the closest match.
+
+### 🛠️ Fixes
+- Online and last seen show in the chat header again (#289).
+- Native crashes and freezes are now saved in Diagnostics & Crash Logs (#265).
+- Fixed a possible crash and freeze when stopping or cancelling a voice note (#265).
+
 ## [0.4.4-pre.10] - 2026-12-02
 
 ### ✨ Features

@@ -62,6 +62,30 @@
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
             </intent-filter>
+            <!-- WhatsApp links (#138). Not auto-verified: users turn them on under "Open by default". -->
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="https" />
+                <data android:scheme="http" />
+                <data android:host="wa.me" />
+                <data android:host="www.wa.me" />
+                <data android:host="whatsapp.com" />
+                <data android:host="www.whatsapp.com" />
+                <data android:host="api.whatsapp.com" />
+                <data android:host="chat.whatsapp.com" />
+                <data android:host="call.whatsapp.com" />
+                <data android:host="b.whatsapp.com" />
+                <data android:host="v.whatsapp.com" />
+                <data android:host="event.whatsapp.com" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.VIEW" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <category android:name="android.intent.category.BROWSABLE" />
+                <data android:scheme="whatsapp" android:host="send" />
+            </intent-filter>
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
                 <category android:name="android.intent.category.DEFAULT" />

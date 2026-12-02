@@ -1536,11 +1536,7 @@
     <string name="scheduled_repeat_type_custom_days_label">أيام مخصصة</string>
     <string name="wupp_theme_mode_light_label">فاتح</string>
     <string name="wupp_theme_mode_light_tagline">أبيض نهاري ناصع وزمردي</string>
-    <string name="wupp_theme_mode_dark_label">داكن</string>
-    <string name="wupp_theme_mode_dark_tagline">رمادي فحمي كلاسيكي</string>
     <string name="wupp_theme_mode_amoled_tagline">أسود OLED حقيقي ‎#000000</string>
-    <string name="wupp_theme_mode_aurora_label">الشفق المخملي</string>
-    <string name="wupp_theme_mode_aurora_tagline">نيلي منتصف الليل ونعناعي متوهج</string>
     <string name="wupp_theme_mode_synthwave_label">سينث ويف</string>
     <string name="wupp_theme_mode_synthwave_tagline">غروب نيون كلاسيكي وأرجواني</string>
     <string name="wupp_theme_mode_sakura_label">ساكورا</string>
@@ -1553,14 +1549,10 @@
     <string name="wupp_theme_mode_matcha_tagline">أخضر مريمي نباتي نهاري</string>
     <string name="wupp_theme_mode_glacier_label">جليدي</string>
     <string name="wupp_theme_mode_glacier_tagline">رمادي صقيعي وسماوي جليدي</string>
-    <string name="wupp_theme_mode_ios_label">نمط iOS</string>
-    <string name="wupp_theme_mode_ios_tagline">لمسات زرقاء مثل iOS وتخطيط فاتح نظيف</string>
     <string name="wupp_theme_mode_ember_label">الجمر القرمزي</string>
     <string name="wupp_theme_mode_ember_tagline">فحمي دافئ وبرتقالي متوهج كالجمر</string>
     <string name="wupp_theme_mode_deep_sea_label">أعماق البحر</string>
     <string name="wupp_theme_mode_deep_sea_tagline">أعماق فيروزية داكنة وأزرق مائي ساطع</string>
-    <string name="wupp_theme_mode_lavender_label">لافندر</string>
-    <string name="wupp_theme_mode_lavender_tagline">ليلكي نهاري ناعم وبنفسجي ملكي</string>
     <string name="wupp_font_style_robo_clean_label">خط نظيف</string>
     <string name="wupp_font_style_robo_clean_subtitle">خط عصري متوازن</string>
     <string name="wupp_font_style_system_label">خط الجهاز</string>

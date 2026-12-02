@@ -594,17 +594,13 @@ private fun ThemePreviewCard(
 
     val modeIcon = when (mode) {
         WuppThemeMode.LIGHT -> Icons.Rounded.LightMode
-        WuppThemeMode.DARK -> Icons.Rounded.DarkMode
         WuppThemeMode.AMOLED -> Icons.Rounded.NightlightRound
-        WuppThemeMode.AURORA -> Icons.Rounded.AutoAwesome
         WuppThemeMode.SYNTHWAVE -> Icons.Rounded.Bolt
         WuppThemeMode.SAKURA -> Icons.Rounded.LocalFlorist
         WuppThemeMode.NOIR_GOLD -> Icons.Rounded.WorkspacePremium
         WuppThemeMode.PAPER_INK -> Icons.Rounded.Description
         WuppThemeMode.GLACIER -> Icons.Rounded.AcUnit
-        WuppThemeMode.IOS -> Icons.Rounded.PhoneIphone
         WuppThemeMode.EMBER -> Icons.Rounded.LocalFireDepartment
-        WuppThemeMode.LAVENDER -> Icons.Rounded.Spa
     }
 
     Surface(
@@ -636,7 +632,7 @@ private fun ThemePreviewCard(
                         shape = RoundedCornerShape(WuppRadius.Medium)
                     )
             ) {
-                if (mode == WuppThemeMode.AURORA) {
+                if (mode == WuppThemeMode.SYNTHWAVE) {
                     Box(
                         modifier = Modifier
                             .matchParentSize()

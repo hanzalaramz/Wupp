@@ -11,9 +11,9 @@ class MaterialKolorThemeTest {
     @Test
     fun resolvePaletteStyleMatchesThemeCharacter() {
         assertEquals(PaletteStyle.Vibrant, resolvePaletteStyleForTheme(WuppThemeMode.SYNTHWAVE))
-        assertEquals(PaletteStyle.Vibrant, resolvePaletteStyleForTheme(WuppThemeMode.AURORA))
+        assertEquals(PaletteStyle.Vibrant, resolvePaletteStyleForTheme(WuppThemeMode.EMBER))
         assertEquals(PaletteStyle.Neutral, resolvePaletteStyleForTheme(WuppThemeMode.PAPER_INK))
-        assertEquals(PaletteStyle.Neutral, resolvePaletteStyleForTheme(WuppThemeMode.IOS))
+        assertEquals(PaletteStyle.Neutral, resolvePaletteStyleForTheme(WuppThemeMode.NOIR_GOLD))
         assertEquals(PaletteStyle.Expressive, resolvePaletteStyleForTheme(WuppThemeMode.AMOLED))
         assertEquals(PaletteStyle.Expressive, resolvePaletteStyleForTheme(WuppThemeMode.LIGHT))
     }

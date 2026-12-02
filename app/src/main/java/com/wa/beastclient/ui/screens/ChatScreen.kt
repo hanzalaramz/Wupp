@@ -159,6 +159,7 @@ import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import com.wa.beastclient.ui.icons.Icon
+import com.wa.beastclient.ui.icons.WuppGlyphs
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -417,6 +418,12 @@ fun ChatScreen(
     val bridgeStatus by viewModel.bridgeStatus.collectAsState()
     val isGroupAnnounceLocked by remember(chatJid) { viewModel.isGroupAnnounceLocked(chatJid) }.collectAsState(initial = false)
     var groupAdminJids by remember(chatJid) { mutableStateOf<Set<String>>(emptySet()) }
+    // Ask for this contact's online / last seen while the chat is open (#289).
+    LaunchedEffect(chatJid, bridgeStatus.connectionState) {
+        if (bridgeStatus.connectionState == "CONNECTED") {
+            com.wa.beastclient.core.service.WaRealtimeService.subscribePresenceForChat(chatJid, bridgeStatus.ownJid)
+        }
+    }
     LaunchedEffect(chatJid, isGroupAnnounceLocked, bridgeStatus.connectionState) {
         if (chatJid.endsWith("@g.us") && isGroupAnnounceLocked) {
             groupAdminJids = viewModel.fetchGroupAdmins(chatJid)
@@ -1328,24 +1335,63 @@ fun ChatScreen(
         }
     }
 
+    // Video from the camera (#294): hold the camera button, or the Camera tile, to record.
+    var pendingCameraVideoFile by remember { mutableStateOf<File?>(null) }
+    var pendingCameraVideoUri by remember { mutableStateOf<Uri?>(null) }
+    val captureCameraVideoLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CaptureVideo()
+    ) { saved ->
+        val capUri = pendingCameraVideoUri
+        val capFile = pendingCameraVideoFile
+        pendingCameraVideoUri = null
+        pendingCameraVideoFile = null
+        // Some camera apps save the clip but report "cancelled", so trust a non-empty file too.
+        val hasClip = saved || (capFile != null && capFile.exists() && capFile.length() > 0L)
+        if (hasClip && capUri != null) {
+            handlePickedAttachment(capUri, "video/mp4")
+        } else {
+            runCatching { capFile?.delete() }
+        }
+    }
+
+    fun launchCameraVideoCapture() {
+        runCatching {
+            val captureDir = File(context.cacheDir, "camera_captures").apply { mkdirs() }
+            val videoFile = File(captureDir, "wupp_cam_${System.currentTimeMillis()}.mp4")
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", videoFile)
+            pendingCameraVideoFile = videoFile
+            pendingCameraVideoUri = uri
+            showAttachTray = false
+            AppLockManager.suspendNextBackgroundLock()
+            captureCameraVideoLauncher.launch(uri)
+        }.onFailure {
+            pendingCameraVideoFile = null
+            pendingCameraVideoUri = null
+            Toast.makeText(context, appString(R.string.chat_unable_to_open_camera_on_this), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    var cameraWantsVideo by remember { mutableStateOf(false) }
     val cameraCapturePermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
-            launchCameraPhotoCapture()
+            if (cameraWantsVideo) launchCameraVideoCapture() else launchCameraPhotoCapture()
         } else {
             Toast.makeText(context, appString(R.string.chat_camera_permission_required_to_take_photos), Toast.LENGTH_SHORT).show()
         }
     }
 
-    fun openCameraOrRequestPermission() {
+    fun openCameraOrRequestPermission(video: Boolean = false) {
+        if (!video) maybeShowHoldForVideoHint(context)
         val hasCam = ContextCompat.checkSelfPermission(
             context,
             Manifest.permission.CAMERA
         ) == PackageManager.PERMISSION_GRANTED
         if (hasCam) {
-            launchCameraPhotoCapture()
+            if (video) launchCameraVideoCapture() else launchCameraPhotoCapture()
         } else {
+            cameraWantsVideo = video
             cameraCapturePermLauncher.launch(Manifest.permission.CAMERA)
         }
     }
@@ -4148,16 +4194,17 @@ fun ChatScreen(
                                                     .size(38.dp)
                                                     .expressivePressScale(camInteraction, pressedScale = 0.88f)
                                                     .clip(CircleShape)
-                                                    .clickable(
+                                                    .combinedClickable(
                                                         interactionSource = camInteraction,
                                                         indication = null,
-                                                        onClick = { openCameraOrRequestPermission() }
+                                                        onClick = { openCameraOrRequestPermission() },
+                                                        onLongClick = { openCameraOrRequestPermission(video = true) }
                                                     ),
                                                 contentAlignment = Alignment.Center
                                             ) {
                                                 Icon(
                                                     imageVector = Icons.Rounded.PhotoCamera,
-                                                    contentDescription = appString(R.string.chat_take_photo),
+                                                    contentDescription = appString(R.string.chat_camera_photo_or_video),
                                                     tint = colors.textPrimary,
                                                     modifier = Modifier.size(24.dp)
                                                 )
@@ -4314,7 +4361,7 @@ fun ChatScreen(
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             ComposerAttachTile(
-                                icon = Icons.Rounded.Collections,
+                                icon = WuppGlyphs.AttachGallery,
                                 iconTint = Color(0xFF22C55E),
                                 label = appString(R.string.chat_gallery),
                                 tileBg = tileBg,
@@ -4329,16 +4376,17 @@ fun ChatScreen(
                                 }
                             )
                             ComposerAttachTile(
-                                icon = Icons.Rounded.PhotoCamera,
+                                icon = WuppGlyphs.AttachCamera,
                                 iconTint = Color(0xFFF43F5E),
                                 label = appString(R.string.chat_camera),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
-                                onClick = { openCameraOrRequestPermission() }
+                                onClick = { openCameraOrRequestPermission() },
+                                onLongClick = { openCameraOrRequestPermission(video = true) }
                             )
                             ComposerAttachTile(
-                                icon = Icons.Rounded.Description,
+                                icon = WuppGlyphs.AttachDocument,
                                 iconTint = Color(0xFF7C5CFF),
                                 label = appString(R.string.contact_info_document),
                                 tileBg = tileBg,
@@ -4357,9 +4405,9 @@ fun ChatScreen(
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             ComposerAttachTile(
-                                icon = Icons.Rounded.Person,
+                                icon = WuppGlyphs.AttachContact,
                                 iconTint = Color(0xFF14B8A6),
-                                label = "Contact",
+                                label = appString(R.string.chat_attach_contact),
                                 tileBg = tileBg,
                                 tileBorder = tileBorder,
                                 labelColor = labelColor,
@@ -4369,7 +4417,7 @@ fun ChatScreen(
                                 }
                             )
                             ComposerAttachTile(
-                                icon = Icons.Rounded.Headphones,
+                                icon = WuppGlyphs.AttachAudio,
                                 iconTint = Color(0xFFF97316),
                                 label = appString(R.string.ui_contact_info_audio),
                                 tileBg = tileBg,
@@ -4382,7 +4430,7 @@ fun ChatScreen(
                                 }
                             )
                             ComposerAttachTile(
-                                icon = Icons.Rounded.LocationOn,
+                                icon = WuppGlyphs.AttachLocation,
                                 iconTint = Color(0xFF10B981),
                                 label = appString(R.string.chat_location),
                                 tileBg = tileBg,
@@ -4400,7 +4448,7 @@ fun ChatScreen(
                             horizontalArrangement = Arrangement.SpaceEvenly
                         ) {
                             ComposerAttachTile(
-                                icon = Icons.Rounded.EmojiEmotions,
+                                icon = WuppGlyphs.AttachSticker,
                                 iconTint = Color(0xFFFACC15),
                                 label = appString(R.string.chat_sticker_panel_title),
                                 tileBg = tileBg,
@@ -4414,7 +4462,7 @@ fun ChatScreen(
                                 }
                             )
                             ComposerAttachTile(
-                                icon = Icons.Rounded.Wallpaper,
+                                icon = WuppGlyphs.AttachWallpaper,
                                 iconTint = Color(0xFF38BDF8),
                                 label = appString(R.string.ui_per_chat_quick_controls_wallpaper),
                                 tileBg = tileBg,
@@ -4426,7 +4474,7 @@ fun ChatScreen(
                                 }
                             )
                             ComposerAttachTile(
-                                icon = Icons.Rounded.Shield,
+                                icon = WuppGlyphs.AttachPrivacy,
                                 iconTint = Color(0xFFEC4899),
                                 label = appString(R.string.chat_privacy),
                                 tileBg = tileBg,
@@ -7735,6 +7783,7 @@ private fun ComposerAttachTile(
     tileBg: Color,
     tileBorder: Color,
     labelColor: Color,
+    onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -7742,10 +7791,11 @@ private fun ComposerAttachTile(
         modifier = Modifier
             .width(68.dp)
             .expressivePressScale(interaction, pressedScale = 0.90f)
-            .clickable(
+            .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
-                onClick = onClick
+                onClick = onClick,
+                onLongClick = onLongClick
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(7.dp)
@@ -8626,4 +8676,13 @@ internal fun isSelfInGroupAdminSet(adminJids: Set<String>, ownJid: String): Bool
         val cleanAdmin = admin.trim().substringBefore("@").substringBefore(":")
         admin.equals(ownJid, ignoreCase = true) || (cleanAdmin.isNotBlank() && cleanAdmin == cleanOwn)
     }
+}
+
+/** Shows "hold for video" the first two times someone takes a photo, so the gesture is findable. */
+private fun maybeShowHoldForVideoHint(context: android.content.Context) {
+    val prefs = context.getSharedPreferences("wupp_hints", android.content.Context.MODE_PRIVATE)
+    val shown = prefs.getInt("camera_hold_video_hint", 0)
+    if (shown >= 2) return
+    prefs.edit().putInt("camera_hold_video_hint", shown + 1).apply()
+    Toast.makeText(context, appString(R.string.chat_camera_hold_for_video_hint), Toast.LENGTH_SHORT).show()
 }

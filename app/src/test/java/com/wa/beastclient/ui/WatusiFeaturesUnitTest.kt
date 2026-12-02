@@ -48,7 +48,7 @@ class WatusiFeaturesUnitTest {
         assertEquals(WuppThemeMode.AMOLED, com.wa.beastclient.domain.stealth.GlobalStealthConfig().themeMode)
         assertEquals(WuppThemeMode.AMOLED, WuppThemeMode.fromStorageKey(null, legacyDarkFallback = true))
         assertEquals(WuppThemeMode.LIGHT, WuppThemeMode.fromStorageKey(null, legacyDarkFallback = false))
-        assertEquals(WuppThemeMode.DARK, WuppThemeMode.fromStorageKey("dark", legacyDarkFallback = true))
+        assertEquals(WuppThemeMode.AMOLED, WuppThemeMode.fromStorageKey("dark", legacyDarkFallback = true))
     }
 
     @Test
@@ -238,7 +238,7 @@ class WatusiFeaturesUnitTest {
             error = androidx.compose.ui.graphics.Color(0xFFFFB4AB)
         )
         val themed = com.wa.beastclient.ui.theme.colorsForTheme(
-            mode = com.wa.beastclient.ui.theme.WuppThemeMode.DARK,
+            mode = com.wa.beastclient.ui.theme.WuppThemeMode.AMOLED,
             dynamicScheme = fakeDynamicDark
         )
         assertEquals(fakeDynamicDark.background, themed.appSurface)
@@ -246,8 +246,8 @@ class WatusiFeaturesUnitTest {
         assertEquals(fakeDynamicDark.primary, themed.brightGreen)
         assertEquals(fakeDynamicDark.primaryContainer, themed.pillActiveBg)
         assertEquals(fakeDynamicDark.onPrimaryContainer, themed.pillActiveText)
-        assertTrue(themed.accentGreen != com.wa.beastclient.ui.theme.WaDarkColors.accentGreen)
-        assertTrue(themed.outgoingBubble != com.wa.beastclient.ui.theme.WaDarkColors.outgoingBubble)
+        assertTrue(themed.accentGreen != com.wa.beastclient.ui.theme.WaAmoledColors.accentGreen)
+        assertTrue(themed.outgoingBubble != com.wa.beastclient.ui.theme.WaAmoledColors.outgoingBubble)
     }
 
     @Test

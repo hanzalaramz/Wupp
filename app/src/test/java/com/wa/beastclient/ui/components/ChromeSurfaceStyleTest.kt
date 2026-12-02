@@ -54,8 +54,8 @@ class ChromeSurfaceStyleTest {
 
     @Test
     fun colorsForTheme_appliesCustomAccentOverrideCleanly() {
-        val defaultDark = colorsForTheme(WuppThemeMode.DARK, WuppAccentColor.DEFAULT)
-        val oceanDark = colorsForTheme(WuppThemeMode.DARK, WuppAccentColor.OCEAN)
+        val defaultDark = colorsForTheme(WuppThemeMode.AMOLED, WuppAccentColor.DEFAULT)
+        val oceanDark = colorsForTheme(WuppThemeMode.AMOLED, WuppAccentColor.OCEAN)
 
         assertNotEquals(defaultDark.brightGreen, oceanDark.brightGreen)
         assertEquals(Color(WuppAccentColor.OCEAN.brightArgb), oceanDark.brightGreen)

@@ -2374,7 +2374,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun cancelVoiceRecording() {
         SoundPoolManager.playPttCancel()
-        activeOpusRecorder?.cancelAndDelete()
+        activeOpusRecorder?.let { rec -> viewModelScope.launch(Dispatchers.IO) { rec.cancelAndDelete() } }
         activeOpusRecorder = null
         runCatching { activeRecorder?.stop() }
         runCatching { activeRecorder?.release() }
@@ -2409,30 +2409,33 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         _isVoiceRecordingPaused.value = false
         _isRecordingVoice.value = false
 
-        val stopSucceeded = when {
-            opusRec != null -> opusRec.stopAndFinalize()
-            rec != null -> {
-                val ok = runCatching { rec.stop() }.isSuccess
-                runCatching { rec.release() }
-                ok
-            }
-            else -> false
-        }
-
-        if (!stopSucceeded || elapsedMs < 600L || file == null || !file.exists() || file.length() <= 1024L) {
-            runCatching { file?.delete() }
-            showToast(
-                if (elapsedMs < 600L) appString(R.string.main_view_model_hold_longer_to_record_a_voice)
-                else appString(R.string.main_view_model_voice_recording_failed_please_try_again)
-            )
-            return
-        }
-
-        SoundPoolManager.playPttEnd()
-        val elapsedSec = ((elapsedMs + 500L) / 1000L).toInt().coerceIn(1, 300)
-        val recordedWaveformCsv = opusRec?.waveformCsv().orEmpty()
-
         viewModelScope.launch {
+            // Finalizing waits for the encoder to drain (up to 5s), so keep it off the main thread.
+            val stopSucceeded = kotlinx.coroutines.withContext(Dispatchers.IO) {
+                when {
+                    opusRec != null -> opusRec.stopAndFinalize()
+                    rec != null -> {
+                        val ok = runCatching { rec.stop() }.isSuccess
+                        runCatching { rec.release() }
+                        ok
+                    }
+                    else -> false
+                }
+            }
+
+            if (!stopSucceeded || elapsedMs < 600L || file == null || !file.exists() || file.length() <= 1024L) {
+                kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { file?.delete() } }
+                showToast(
+                    if (elapsedMs < 600L) appString(R.string.main_view_model_hold_longer_to_record_a_voice)
+                    else appString(R.string.main_view_model_voice_recording_failed_please_try_again)
+                )
+                return@launch
+            }
+
+            SoundPoolManager.playPttEnd()
+            val elapsedSec = ((elapsedMs + 500L) / 1000L).toInt().coerceIn(1, 300)
+            val recordedWaveformCsv = opusRec?.waveformCsv().orEmpty()
+
             val validatedDurationSec = kotlinx.coroutines.withContext(Dispatchers.IO) {
                 probeValidRecordedAudioDurationSec(file, elapsedSec)
             }

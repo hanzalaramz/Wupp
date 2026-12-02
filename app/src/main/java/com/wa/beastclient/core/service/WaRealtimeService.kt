@@ -1498,6 +1498,7 @@ class WaRealtimeService : Service() {
                 promoteForeground(statusLine)
                 if (st == "CONNECTED") {
                     watchdogConsecutiveFailures = 0
+                    clearPresenceSubscriptions()
                     SyncWatchdogJobService.schedulePeriodic(applicationContext)
                     runCatching {
                         Whatsbridge.setGhostPresence(StealthMatrixManager.config.value.ghostPresence)
@@ -5318,6 +5319,37 @@ class WaRealtimeService : Service() {
             }.getOrDefault(emptySet())
         }
 
+        private val presenceSubscribedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+
+        /**
+         * Asks WhatsApp to push online / last-seen updates for a 1:1 chat. WhatsApp only sends
+         * presence for contacts a client has subscribed to, so without this the chat header never
+         * shows "online" or "last seen" (#289). Throttled to once per contact per 10 minutes, and
+         * the cache is cleared on reconnect because the server forgets subscriptions then.
+         */
+        fun subscribePresenceForChat(jid: String, ownJid: String = "") {
+            val trimmed = jid.trim()
+            val server = trimmed.substringAfter("@", "")
+            val clean = if (server.isBlank()) trimmed else "${trimmed.substringBefore("@").substringBefore(":")}@$server"
+            if (!isPresenceSubscribable(clean, ownJid)) return
+            if (StealthMatrixManager.config.value.offlineMode) return
+            val now = SystemClock.elapsedRealtime()
+            val last = presenceSubscribedAt[clean]
+            if (last != null && now - last < PRESENCE_RESUBSCRIBE_MS) return
+            presenceSubscribedAt[clean] = now
+            companionScope.launch {
+                runCatching { Whatsbridge.subscribeContactPresence(clean) }
+                    .onFailure {
+                        presenceSubscribedAt.remove(clean)
+                        Log.w(TAG, "subscribePresenceForChat failed for $clean: ${it.message}")
+                    }
+            }
+        }
+
+        internal fun clearPresenceSubscriptions() = presenceSubscribedAt.clear()
+
+        private const val PRESENCE_RESUBSCRIBE_MS = 10 * 60_000L
+
         fun requestAvatarIfNeeded(jid: String) {
             val clean = jid.trim()
             if (clean.isBlank() || clean == "status@broadcast" || clean.endsWith("@broadcast")) return
@@ -7422,4 +7454,13 @@ internal fun isViewOnceSupportedForMediaType(
         "IMAGE", "VIDEO", "PTT", "AUDIO" -> true
         else -> false
     }
+}
+
+/** Only real people get presence: not groups, channels, broadcasts, bots or your own chat. */
+internal fun isPresenceSubscribable(jid: String, ownJid: String): Boolean {
+    if (jid.isBlank()) return false
+    val isPerson = jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid")
+    if (!isPerson) return false
+    val ownUser = ownJid.substringBefore("@").substringBefore(":")
+    return ownUser.isBlank() || jid.substringBefore("@").substringBefore(":") != ownUser
 }

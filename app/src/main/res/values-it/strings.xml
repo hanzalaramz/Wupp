@@ -1562,11 +1562,7 @@
     <string name="scheduled_repeat_type_custom_days_label">Giorni personalizzati</string>
     <string name="wupp_theme_mode_light_label">Chiaro</string>
     <string name="wupp_theme_mode_light_tagline">Bianco diurno nitido e smeraldo</string>
-    <string name="wupp_theme_mode_dark_label">Scuro</string>
-    <string name="wupp_theme_mode_dark_tagline">Antracite ardesia classico</string>
     <string name="wupp_theme_mode_amoled_tagline">Vero nero OLED #000000</string>
-    <string name="wupp_theme_mode_aurora_label">Aurora di velluto</string>
-    <string name="wupp_theme_mode_aurora_tagline">Indaco notte e menta luminosa</string>
     <string name="wupp_theme_mode_synthwave_label">Synthwave</string>
     <string name="wupp_theme_mode_synthwave_tagline">Tramonto neon rétro e magenta</string>
     <string name="wupp_theme_mode_sakura_label">Sakura</string>
@@ -1577,12 +1573,8 @@
     <string name="wupp_theme_mode_paper_ink_tagline">Crema editoriale caldo e verde bosco</string>
     <string name="wupp_theme_mode_glacier_label">Ghiacciaio</string>
     <string name="wupp_theme_mode_glacier_tagline">Ardesia gelata e ciano ghiaccio</string>
-    <string name="wupp_theme_mode_ios_label">Stile iOS</string>
-    <string name="wupp_theme_mode_ios_tagline">Accenti blu in stile iOS di Apple e layout chiaro e pulito</string>
     <string name="wupp_theme_mode_ember_label">Brace cremisi</string>
     <string name="wupp_theme_mode_ember_tagline">Antracite caldo e arancio brace</string>
-    <string name="wupp_theme_mode_lavender_label">Lavanda</string>
-    <string name="wupp_theme_mode_lavender_tagline">Lilla tenue diurno e viola reale</string>
     <string name="wupp_font_style_robo_clean_label">Sans pulito</string>
     <string name="wupp_font_style_robo_clean_subtitle">Carattere moderno ed equilibrato</string>
     <string name="wupp_font_style_system_label">Di sistema</string>

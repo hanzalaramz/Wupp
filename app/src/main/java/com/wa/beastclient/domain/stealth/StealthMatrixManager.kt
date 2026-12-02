@@ -20,6 +20,7 @@ import com.wa.beastclient.ui.theme.WuppBubbleStyle
 import com.wa.beastclient.ui.theme.WuppClockFormat
 import com.wa.beastclient.ui.theme.WuppFontStyle
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import com.wa.beastclient.ui.theme.colorsForTheme
 import com.wa.beastclient.ui.theme.WuppTickStyle
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -535,7 +536,7 @@ object StealthMatrixManager {
                 .putString(KEY_ACCENT_COLOR, updated.accentColor.storageKey)
                 .putBoolean(
                     KEY_DARK_THEME,
-                    updated.themeMode != WuppThemeMode.LIGHT && updated.themeMode != WuppThemeMode.IOS
+                    colorsForTheme(updated.themeMode).isDark
                 )
                 .putBoolean(KEY_USE_SYSTEM_FONT, updated.useSystemFont)
                 .putString(KEY_QUICK_REACTIONS, encodeQuickReactions(updated.quickReactionEmojis))

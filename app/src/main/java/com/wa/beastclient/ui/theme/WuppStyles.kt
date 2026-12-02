@@ -51,17 +51,13 @@ data class WuppThemeLook(
 
 fun WuppThemeMode.look(): WuppThemeLook = when (this) {
     WuppThemeMode.LIGHT -> WuppThemeLook(WuppIconPack.OUTLINE, WuppTickStyle.CLASSIC, WuppBubbleStyle.CLASSIC)
-    WuppThemeMode.DARK -> WuppThemeLook(WuppIconPack.THREAD, WuppTickStyle.THREAD, WuppBubbleStyle.ROUND)
     WuppThemeMode.AMOLED -> WuppThemeLook(WuppIconPack.THREAD, WuppTickStyle.CLASSIC, WuppBubbleStyle.CLASSIC)
-    WuppThemeMode.AURORA -> WuppThemeLook(WuppIconPack.DUOTONE, WuppTickStyle.RINGS, WuppBubbleStyle.STACK)
     WuppThemeMode.SYNTHWAVE -> WuppThemeLook(WuppIconPack.PIXEL, WuppTickStyle.BARS, WuppBubbleStyle.SQUARE)
     WuppThemeMode.SAKURA -> WuppThemeLook(WuppIconPack.DUOTONE, WuppTickStyle.DOTS, WuppBubbleStyle.LEAF)
     WuppThemeMode.NOIR_GOLD -> WuppThemeLook(WuppIconPack.SHARP, WuppTickStyle.DIAMONDS, WuppBubbleStyle.LEAF)
     WuppThemeMode.PAPER_INK -> WuppThemeLook(WuppIconPack.THREAD, WuppTickStyle.THREAD, WuppBubbleStyle.OUTLINE)
     WuppThemeMode.GLACIER -> WuppThemeLook(WuppIconPack.OUTLINE, WuppTickStyle.RINGS, WuppBubbleStyle.ROUND)
-    WuppThemeMode.IOS -> WuppThemeLook(WuppIconPack.CLASSIC, WuppTickStyle.CLASSIC, WuppBubbleStyle.STACK)
-    WuppThemeMode.EMBER -> WuppThemeLook(WuppIconPack.SHARP, WuppTickStyle.BARS, WuppBubbleStyle.SQUARE)
-    WuppThemeMode.LAVENDER -> WuppThemeLook(WuppIconPack.DUOTONE, WuppTickStyle.DOTS, WuppBubbleStyle.ROUND)
+    WuppThemeMode.EMBER -> WuppThemeLook(WuppIconPack.CLASSIC, WuppTickStyle.BARS, WuppBubbleStyle.STACK)
 }
 
 /** Resolves Auto choices against [theme]; explicit picks are kept. */

@@ -45,17 +45,13 @@ enum class WuppThemeMode(
     @androidx.annotation.StringRes val taglineRes: Int
 ) {
     LIGHT("light", R.string.wupp_theme_mode_light_label, R.string.wupp_theme_mode_light_tagline),
-    DARK("dark", R.string.wupp_theme_mode_dark_label, R.string.wupp_theme_mode_dark_tagline),
     AMOLED("amoled", R.string.wupp_theme_mode_amoled_label, R.string.wupp_theme_mode_amoled_tagline),
-    AURORA("aurora", R.string.wupp_theme_mode_aurora_label, R.string.wupp_theme_mode_aurora_tagline),
     SYNTHWAVE("synthwave", R.string.wupp_theme_mode_synthwave_label, R.string.wupp_theme_mode_synthwave_tagline),
     SAKURA("sakura", R.string.wupp_theme_mode_sakura_label, R.string.wupp_theme_mode_sakura_tagline),
     NOIR_GOLD("noir_gold", R.string.wupp_theme_mode_noir_gold_label, R.string.wupp_theme_mode_noir_gold_tagline),
     PAPER_INK("paper_ink", R.string.wupp_theme_mode_paper_ink_label, R.string.wupp_theme_mode_paper_ink_tagline),
     GLACIER("glacier", R.string.wupp_theme_mode_glacier_label, R.string.wupp_theme_mode_glacier_tagline),
-    IOS("ios", R.string.wupp_theme_mode_ios_label, R.string.wupp_theme_mode_ios_tagline),
-    EMBER("ember", R.string.wupp_theme_mode_ember_label, R.string.wupp_theme_mode_ember_tagline),
-    LAVENDER("lavender", R.string.wupp_theme_mode_lavender_label, R.string.wupp_theme_mode_lavender_tagline);
+    EMBER("ember", R.string.wupp_theme_mode_ember_label, R.string.wupp_theme_mode_ember_tagline);
 
     val label: String get() = appString(labelRes)
 
@@ -66,7 +62,10 @@ enum class WuppThemeMode(
             // Matcha and Deep Sea were near copies of Paper & Ink and Glacier, so they were folded in.
             when (key?.lowercase()) {
                 "matcha" -> return PAPER_INK
-                "deep_sea" -> return GLACIER
+                "deep_sea", "aurora" -> return GLACIER
+                "dark" -> return AMOLED
+                "lavender" -> return SAKURA
+                "ios" -> return LIGHT
             }
             entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) }?.let { return it }
             return if (legacyDarkFallback) AMOLED else LIGHT
@@ -232,30 +231,6 @@ data class WaColors(
     val doodleTintAlpha: Float
 )
 
-val WaDarkColors = WaColors(
-    themeMode = WuppThemeMode.DARK,
-    isDark = true,
-    chatCanvas = Color(0xFF0B0E11),
-    appSurface = Color(0xFF0B0E11),
-    elevatedBar = Color(0xFF171C20),
-    outgoingBubble = Color(0xFF1A4A38),
-    incomingBubble = Color(0xFF1F2428),
-    accentGreen = Color(0xFF0FA58A),
-    brightGreen = Color(0xFF2BC46D),
-    blueTick = Color(0xFF4FB3E8),
-    textPrimary = Color(0xFFF3F6F8),
-    textSecondary = Color(0xFF97A1A8),
-    pillActiveBg = Color(0xFF0A332C),
-    pillActiveText = Color(0xFF2BC46D),
-    pillInactiveBg = Color(0xFF1C2328),
-    antiDeleteRed = Color(0xFFF15C6D),
-    warningAmber = Color(0xFFFFB74D),
-    quotedBg = Color(0x45000000),
-    divider = Color(0xFF1D242A),
-    mediaScrim = Color(0x66000000),
-    doodleColor = Color.White,
-    doodleTintAlpha = 0.068f
-)
 
 val WaLightColors = WaColors(
     themeMode = WuppThemeMode.LIGHT,
@@ -307,30 +282,6 @@ val WaAmoledColors = WaColors(
     doodleTintAlpha = 0.055f
 )
 
-val WaAuroraColors = WaColors(
-    themeMode = WuppThemeMode.AURORA,
-    isDark = true,
-    chatCanvas = Color(0xFF0A0D18),
-    appSurface = Color(0xFF0D1120),
-    elevatedBar = Color(0xFF161C32),
-    outgoingBubble = Color(0xFF3E2978),
-    incomingBubble = Color(0xFF1A223B),
-    accentGreen = Color(0xFF00E5B8),
-    brightGreen = Color(0xFF3DF5C8),
-    blueTick = Color(0xFF70D6FF),
-    textPrimary = Color(0xFFF1F4FF),
-    textSecondary = Color(0xFF98A3C7),
-    pillActiveBg = Color(0xFF231E4F),
-    pillActiveText = Color(0xFF3DF5C8),
-    pillInactiveBg = Color(0xFF171E35),
-    antiDeleteRed = Color(0xFFFF6B8B),
-    warningAmber = Color(0xFFFFC86B),
-    quotedBg = Color(0x38000000),
-    divider = Color(0xFF222A48),
-    mediaScrim = Color(0x73050711),
-    doodleColor = Color(0xFF9BB2FF),
-    doodleTintAlpha = 0.075f
-)
 
 val WaSynthwaveColors = WaColors(
     themeMode = WuppThemeMode.SYNTHWAVE,
@@ -458,30 +409,6 @@ val WaGlacierColors = WaColors(
     doodleTintAlpha = 0.07f
 )
 
-val WaiOSColors = WaColors(
-    themeMode = WuppThemeMode.IOS,
-    isDark = false,
-    chatCanvas = Color(0xFFF2F2F7),
-    appSurface = Color(0xFFFFFFFF),
-    elevatedBar = Color(0xFFF6F6F6),
-    outgoingBubble = Color(0xFFDCF7C5),
-    incomingBubble = Color(0xFFFFFFFF),
-    accentGreen = Color(0xFF007AFF),
-    brightGreen = Color(0xFF007AFF),
-    blueTick = Color(0xFF34C759),
-    textPrimary = Color(0xFF000000),
-    textSecondary = Color(0xFF8E8E93),
-    pillActiveBg = Color(0xFFE5F1FF),
-    pillActiveText = Color(0xFF007AFF),
-    pillInactiveBg = Color(0xFFE5E5EA),
-    antiDeleteRed = Color(0xFFFF3B30),
-    warningAmber = Color(0xFFFF9500),
-    quotedBg = Color(0x14000000),
-    divider = Color(0xFFC6C6C8),
-    mediaScrim = Color(0x66000000),
-    doodleColor = Color(0xFF8E8E93),
-    doodleTintAlpha = 0.10f
-)
 
 val WaEmberColors = WaColors(
     themeMode = WuppThemeMode.EMBER,
@@ -509,30 +436,6 @@ val WaEmberColors = WaColors(
 )
 
 
-val WaLavenderColors = WaColors(
-    themeMode = WuppThemeMode.LAVENDER,
-    isDark = false,
-    chatCanvas = Color(0xFFF2EEFB),
-    appSurface = Color(0xFFFBFAFF),
-    elevatedBar = Color(0xFFF1EDFA),
-    outgoingBubble = Color(0xFFE7DEFB),
-    incomingBubble = Color(0xFFFFFFFF),
-    accentGreen = Color(0xFF7C4DD6),
-    brightGreen = Color(0xFF9361E8),
-    blueTick = Color(0xFF4FB3E8),
-    textPrimary = Color(0xFF1E1830),
-    textSecondary = Color(0xFF726A86),
-    pillActiveBg = Color(0xFFEADFFC),
-    pillActiveText = Color(0xFF5B36A8),
-    pillInactiveBg = Color(0xFFF1EDFA),
-    antiDeleteRed = Color(0xFFD32F2F),
-    warningAmber = Color(0xFFE65100),
-    quotedBg = Color(0x14000000),
-    divider = Color(0xFFE7E1F2),
-    mediaScrim = Color(0x66000000),
-    doodleColor = Color(0xFF9A8CB8),
-    doodleTintAlpha = 0.16f
-)
 
 fun colorsForTheme(
     mode: WuppThemeMode,
@@ -544,17 +447,13 @@ fun colorsForTheme(
 ): WaColors {
     val base = when (mode) {
         WuppThemeMode.LIGHT -> WaLightColors
-        WuppThemeMode.DARK -> WaDarkColors
         WuppThemeMode.AMOLED -> WaAmoledColors
-        WuppThemeMode.AURORA -> WaAuroraColors
         WuppThemeMode.SYNTHWAVE -> WaSynthwaveColors
         WuppThemeMode.SAKURA -> WaSakuraColors
         WuppThemeMode.NOIR_GOLD -> WaNoirGoldColors
         WuppThemeMode.PAPER_INK -> WaPaperInkColors
         WuppThemeMode.GLACIER -> WaGlacierColors
-        WuppThemeMode.IOS -> WaiOSColors
         WuppThemeMode.EMBER -> WaEmberColors
-        WuppThemeMode.LAVENDER -> WaLavenderColors
     }
     var resolved = when {
         dynamicScheme != null -> applyDynamicColorSchemeToWaColors(base, dynamicScheme)
@@ -797,13 +696,11 @@ fun WuppTheme(
 internal fun resolvePaletteStyleForTheme(themeMode: WuppThemeMode): com.materialkolor.PaletteStyle {
     return when (themeMode) {
         WuppThemeMode.SYNTHWAVE,
-        WuppThemeMode.AURORA,
         WuppThemeMode.EMBER,
         WuppThemeMode.SAKURA -> com.materialkolor.PaletteStyle.Vibrant
 
         WuppThemeMode.PAPER_INK,
-        WuppThemeMode.NOIR_GOLD,
-        WuppThemeMode.IOS -> com.materialkolor.PaletteStyle.Neutral
+        WuppThemeMode.NOIR_GOLD -> com.materialkolor.PaletteStyle.Neutral
 
         else -> com.materialkolor.PaletteStyle.Expressive
     }

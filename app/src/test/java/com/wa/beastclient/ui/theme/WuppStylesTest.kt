@@ -26,6 +26,11 @@ class WuppStylesTest {
         assertEquals(WuppThemeMode.PAPER_INK, WuppThemeMode.fromStorageKey("matcha", legacyDarkFallback = false))
         assertEquals(WuppThemeMode.GLACIER, WuppThemeMode.fromStorageKey("deep_sea", legacyDarkFallback = true))
         assertEquals(WuppThemeMode.GLACIER, WuppThemeMode.fromStorageKey("glacier", legacyDarkFallback = false))
+        assertEquals(WuppThemeMode.AMOLED, WuppThemeMode.fromStorageKey("dark", legacyDarkFallback = false))
+        assertEquals(WuppThemeMode.GLACIER, WuppThemeMode.fromStorageKey("aurora", legacyDarkFallback = false))
+        assertEquals(WuppThemeMode.SAKURA, WuppThemeMode.fromStorageKey("lavender", legacyDarkFallback = false))
+        assertEquals(WuppThemeMode.LIGHT, WuppThemeMode.fromStorageKey("ios", legacyDarkFallback = true))
+        assertEquals(8, WuppThemeMode.entries.size)
     }
 
     @Test

@@ -347,4 +347,86 @@ object WuppGlyphs {
         "CodeBranch", c(6.5f, 5.5f, 2f), c(6.5f, 18.5f, 2f), c(17.5f, 8f, 2f), "M6.5 7.5v9",
         "M17.5 10c0 4-4 4.5-9.5 6.5"
     )
+
+    val LinkOpen = glyph(
+        "LinkOpen", "M9 15l-2 2a3.5 3.5 0 0 1-5-5l3-3a3.5 3.5 0 0 1 5 0",
+        "M10.5 13.5l3-3", "M14 9l2-2a3.5 3.5 0 0 1 5 5l-3 3a3.5 3.5 0 0 1-5 0", "M15 20.5h5.5V15", "M20.5 20.5l-4-4"
+    )
+
+    // Settings landing: categories
+    val CatAll = glyph("CatAll", "M4 4h6.5v6.5H4z", "M13.5 4H20v6.5h-6.5z", "M4 13.5h6.5V20H4z", c(16.75f, 16.75f, 3.25f))
+    val CatAccount = glyph(
+        "CatAccount", "M4.5 6.5a2 2 0 0 1 2-2h11a2 2 0 0 1 2 2v11a2 2 0 0 1-2 2h-11a2 2 0 0 1-2-2z",
+        c(12f, 10f, 2.6f), "M7.5 18a4.5 4.5 0 0 1 9 0"
+    )
+    val CatPrivacy = glyph(
+        "CatPrivacy", SHIELD, "M8.5 12s1.5-2.3 3.5-2.3s3.5 2.3 3.5 2.3s-1.5 2.3-3.5 2.3S8.5 12 8.5 12z"
+    )
+    val CatCalls = glyph("CatCalls", CALL, "M14.5 7.8a1.7 1.7 0 0 1 1.7 1.7", "M14.5 4.5a5 5 0 0 1 5 5")
+    val CatMedia = glyph(
+        "CatMedia", "M4 5.5A1.5 1.5 0 0 1 5.5 4h13A1.5 1.5 0 0 1 20 5.5v13a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 18.5z",
+        "M8 4v16", "M16 4v16", "M4 8h4", "M4 12h4", "M4 16h4", "M16 8h4", "M16 12h4", "M16 16h4"
+    )
+    val CatAppearance = glyph(
+        "CatAppearance", "M5 4h5v14a2.5 2.5 0 0 1-5 0z", "M10 8.5l3.5-3.5l3.5 3.5l-7 7", "M10 20.5h9.5v-5H15",
+        c(7.5f, 18f, .8f)
+    )
+    val CatAlerts = glyph("CatAlerts", BELL, "M10 20.5a2 2 0 0 0 4 0", "M18 3.5l1.5-1.5", "M20.5 7H22")
+    val CatUpdates = glyph(
+        "CatUpdates", "M12 3c3 2 4.5 5 4.5 9l-2 3h-5l-2-3c0-4 1.5-7 4.5-9z", c(12f, 9.5f, 1.6f),
+        "M9.5 15L7 17.5V20l3-1.5", "M14.5 15l2.5 2.5V20l-3-1.5", "M12 17.5v3"
+    )
+
+    // Settings landing: quick rows
+    val QuickStarred = glyph(
+        "QuickStarred", "M10.5 5.5l2 4l4.4.6l-3.2 3.1l.8 4.4l-4-2.1l-4 2.1l.8-4.4l-3.2-3.1l4.4-.6z",
+        "M19 3v3", "M17.5 4.5h3"
+    )
+    val QuickHistory = glyph("QuickHistory", "M4 12a8 8 0 1 0 2.4-5.7", "M4 4.5V8h3.5", "M10.5 9.5v5l4-2.5z")
+    val QuickVault = glyph(
+        "QuickVault", "M3.5 10h17v8.5a1.5 1.5 0 0 1-1.5 1.5H5a1.5 1.5 0 0 1-1.5-1.5z",
+        "M3.5 10V8a4 4 0 0 1 4-4h9a4 4 0 0 1 4 4v2", "M10.5 10v3h3v-3"
+    )
+    val QuickStickers = glyph(
+        "QuickStickers", "M4.5 19.5l10-10", "M13 8l3 3", "M17 3v3", "M15.5 4.5h3", "M20 9.5v2", "M19 10.5h2",
+        "M8 4v2", "M7 5h2"
+    )
+    val QuickQr = glyph(
+        "QuickQr", "M4 8V5a1 1 0 0 1 1-1h3", "M16 4h3a1 1 0 0 1 1 1v3", "M20 16v3a1 1 0 0 1-1 1h-3",
+        "M8 20H5a1 1 0 0 1-1-1v-3", "M8 8h3v3H8z", "M13 13h3v3h-3z", "M13 8h3", "M8 13v3"
+    )
+
+    // Chat attach sheet
+    val AttachGallery = glyph(
+        "AttachGallery", "M6 5.5l10-1.8a1 1 0 0 1 1.2.8l.3 1.5",
+        "M4.5 8.5a1 1 0 0 1 1-1h13a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1h-13a1 1 0 0 1-1-1z",
+        "M4.5 17l4-3.5l3.5 3l2.5-2l5 3.5", c(15.5f, 11.5f, 1.3f)
+    )
+    val AttachCamera = glyph(
+        "AttachCamera",
+        "M4.5 8H7l1.5-2.5h7L17 8h2.5a1 1 0 0 1 1 1v9.5a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1V9a1 1 0 0 1 1-1z",
+        c(12f, 13.5f, 3.5f), c(12f, 13.5f, 1.2f), "M17.5 11h.8"
+    )
+    val AttachDocument = glyph(
+        "AttachDocument", "M7 3.5h6.5L18 8v11.5a1 1 0 0 1-1 1H7a1 1 0 0 1-1-1v-15a1 1 0 0 1 1-1z",
+        "M13.5 3.5V8H18", "M9.5 9v5.5a1.5 1.5 0 0 0 3 0V10"
+    )
+    val AttachContact = glyph("AttachContact", c(11f, 9f, 3.2f), "M4.5 20a6.5 6.5 0 0 1 13 0", "M18.5 5.5h4", "M20.5 3.5v4")
+    val AttachAudio = glyph("AttachAudio", "M9 18V6l10-2v12", c(6.5f, 18f, 2.5f), c(16.5f, 16f, 2.5f))
+    val AttachLocation = glyph(
+        "AttachLocation", "M12 13.5s-4.5-3.9-4.5-7.5a4.5 4.5 0 0 1 9 0c0 3.6-4.5 7.5-4.5 7.5z", c(12f, 6f, 1.5f),
+        "M7 14.5L3.5 16v4.5l5-2l7 2l5-2V14l-3.5 1"
+    )
+    val AttachSticker = glyph(
+        "AttachSticker", "M12 3.5a8.5 8.5 0 1 0 8.5 8.5", "M12 3.5v5a3.5 3.5 0 0 0 3.5 3.5h5",
+        "M8.5 15a4 4 0 0 0 6 .5", c(9f, 10f, .7f)
+    )
+    val AttachPrivacy = glyph(
+        "AttachPrivacy", SHIELD, "M9 10.5h6", "M9 14h6", c(10.5f, 10.5f, .9f), c(13.5f, 14f, .9f)
+    )
+    val AttachWallpaper = glyph(
+        "AttachWallpaper",
+        "M7 2.5h10A1.5 1.5 0 0 1 18.5 4v16a1.5 1.5 0 0 1-1.5 1.5H7A1.5 1.5 0 0 1 5.5 20V4A1.5 1.5 0 0 1 7 2.5z",
+        "M5.5 16L9 12.5l3 3l2-2l4.5 4.5", c(14.5f, 8f, 1.3f)
+    )
 }

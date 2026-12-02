@@ -107,8 +107,58 @@ open class MainActivity : FragmentActivity() {
     private val pendingShortcutAction = MutableStateFlow<AppShortcutManager.StaticShortcutAction?>(null)
     private val pendingShareData = MutableStateFlow<IncomingShareData?>(null)
 
+    /**
+     * Opens WhatsApp web links in Wupp (#138): chat links open the chat with the text as a draft,
+     * text-only links go to the share picker, and links Wupp can't handle yet are passed on.
+     */
+    private fun handleWhatsAppLinkIntent(targetIntent: Intent?): Boolean {
+        if (targetIntent?.action != Intent.ACTION_VIEW) return false
+        val url = targetIntent.dataString ?: return false
+        val link = com.wa.beastclient.core.links.WhatsAppLinks.parse(url) ?: return false
+        targetIntent.action = Intent.ACTION_MAIN
+        targetIntent.data = null
+        when (link) {
+            is com.wa.beastclient.core.links.WhatsAppLink.OpenChat -> {
+                if (link.text.isNotBlank() &&
+                    com.wa.beastclient.domain.drafts.ChatDraftManager.getDraft(link.jid).isBlank()
+                ) {
+                    com.wa.beastclient.domain.drafts.ChatDraftManager.saveDraft(link.jid, link.text)
+                }
+                pendingOpenChatJid.value = link.jid
+                pendingOpenChatAccountId.value = null
+            }
+            is com.wa.beastclient.core.links.WhatsAppLink.ShareText ->
+                pendingShareData.value = IncomingShareData(text = link.text, mimeType = "text/plain")
+            is com.wa.beastclient.core.links.WhatsAppLink.HandOff -> handOffLink(url)
+        }
+        return true
+    }
+
+    /** Passes a link Wupp can't open to official WhatsApp, or a browser, never back to Wupp. */
+    private fun handOffLink(url: String) {
+        val uri = android.net.Uri.parse(url)
+        for (pkg in listOf("com.whatsapp", "com.whatsapp.w4b")) {
+            val opened = runCatching {
+                startActivity(Intent(Intent.ACTION_VIEW, uri).setPackage(pkg))
+            }.isSuccess
+            if (opened) {
+                android.widget.Toast.makeText(this, appString(R.string.links_opened_in_whatsapp), android.widget.Toast.LENGTH_SHORT).show()
+                return
+            }
+        }
+        runCatching {
+            val chooser = Intent.createChooser(Intent(Intent.ACTION_VIEW, uri), null).apply {
+                putExtra(Intent.EXTRA_EXCLUDE_COMPONENTS, arrayOf(android.content.ComponentName(this@MainActivity, MainActivity::class.java)))
+            }
+            startActivity(chooser)
+        }.onFailure {
+            android.widget.Toast.makeText(this, appString(R.string.links_cannot_open), android.widget.Toast.LENGTH_SHORT).show()
+        }
+    }
+
     private fun handleShortcutAndChatIntent(targetIntent: Intent?) {
         if (targetIntent == null) return
+        if (handleWhatsAppLinkIntent(targetIntent)) return
         val openJid = targetIntent.getStringExtra("open_chat_jid")?.takeIf { it.isNotBlank() }
         if (openJid != null) {
             pendingOpenChatJid.value = openJid

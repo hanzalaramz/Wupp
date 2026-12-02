@@ -31,6 +31,9 @@ object AppLogManager {
     private const val PREFS_NAME = "wupp_diagnostics_prefs"
     private const val KEY_PENDING_CRASH_NOTICE = "pending_crash_notice"
     private const val KEY_LAST_CRASH_EPOCH_MS = "last_crash_epoch_ms"
+    private const val KEY_LAST_EXIT_SCAN_MS = "last_exit_scan_epoch_ms"
+    private const val MAX_TRACE_BYTES = 256 * 1024
+    private const val MAX_TRACE_LINES = 400
     private const val LOGS_DIR_NAME = "logs"
     private const val SESSION_LOG_FILE = "wupp_session.log"
     private const val PREV_LOG_FILE = "wupp_session_prev.log"
@@ -72,6 +75,114 @@ object AppLogManager {
             }
         }
         log("INFO", "App", "Wupp v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE}) started on ${Build.MANUFACTURER} ${Build.MODEL} (Android ${Build.VERSION.RELEASE}, SDK ${Build.VERSION.SDK_INT})")
+        logFlushExecutor.execute { runCatching { capturePreviousAbnormalExit(appCtx) } }
+    }
+
+    /**
+     * Native crashes (Rust bridge, codecs) and ANRs kill the process without reaching the
+     * uncaught-exception handler, so they never produced a crash report (#265). Android keeps the
+     * reason and trace, so on the next start turn the newest unseen one into a crash report.
+     */
+    private fun capturePreviousAbnormalExit(context: Context) {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return
+        val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
+        val am = context.getSystemService(Context.ACTIVITY_SERVICE) as? ActivityManager ?: return
+        val exits = am.getHistoricalProcessExitReasons(context.packageName, 0, 10)
+        if (exits.isEmpty()) return
+        val lastScan = prefs.getLong(KEY_LAST_EXIT_SCAN_MS, 0L)
+        val newest = exits.maxOf { it.timestamp }
+        prefs.edit().putLong(KEY_LAST_EXIT_SCAN_MS, maxOf(newest, lastScan)).commit()
+        // First scan after install/update: only look back a few hours instead of reporting old history.
+        val since = if (lastScan == 0L) System.currentTimeMillis() - 6 * 3600_000L else lastScan
+        val lastJavaCrash = prefs.getLong(KEY_LAST_CRASH_EPOCH_MS, 0L)
+        val exit = exits
+            .filter { it.timestamp > since && isReportableExit(it.reason, it.timestamp, lastJavaCrash) }
+            .maxByOrNull { it.timestamp } ?: return
+
+        val fmt = SimpleDateFormat("yyyy-MM-dd HH:mm:ss.SSS", Locale.US)
+        val reason = formatExitReasonName(exit.reason)
+        val trace = runCatching {
+            exit.traceInputStream?.use { input ->
+                val bytes = input.readNBytesCompat(MAX_TRACE_BYTES)
+                readableTraceText(bytes, isText = exit.reason == ApplicationExitInfo.REASON_ANR)
+            }
+        }.getOrNull().orEmpty()
+        val header = formatDiagnosticReportHeader(
+            versionName = BuildConfig.VERSION_NAME,
+            versionCode = BuildConfig.VERSION_CODE,
+            manufacturer = Build.MANUFACTURER,
+            model = Build.MODEL,
+            androidRelease = Build.VERSION.RELEASE ?: "unknown",
+            sdkInt = Build.VERSION.SDK_INT,
+            abisCsv = Build.SUPPORTED_ABIS.joinToString(", "),
+            generatedAtFormatted = fmt.format(Date())
+        )
+        val body = buildString {
+            append(header)
+            appendLine()
+            appendLine("PREVIOUS SESSION ENDED: $reason at ${fmt.format(Date(exit.timestamp))}")
+            appendLine("process=${exit.processName} status=${exit.status} importance=${exit.importance} pssKb=${exit.pss}")
+            exit.description?.takeIf { it.isNotBlank() }?.let { appendLine("description: $it") }
+            if (trace.isNotBlank()) {
+                appendLine()
+                appendLine("--- System trace ---")
+                appendLine(trace)
+            }
+        }
+        synchronized(writeLock) {
+            val dir = ensureLogDir(context)
+            File(dir, CRASH_LOG_FILE).writeText(body)
+            File(dir, SESSION_LOG_FILE).appendText(
+                "${fmt.format(Date())} [CRASH/System] Previous session ended with $reason (${exit.description.orEmpty()})\n"
+            )
+        }
+        prefs.edit()
+            .putBoolean(KEY_PENDING_CRASH_NOTICE, true)
+            .putLong(KEY_LAST_CRASH_EPOCH_MS, exit.timestamp)
+            .commit()
+    }
+
+    /** Native crashes and ANRs always; Java crashes only if the in-process handler missed them. */
+    internal fun isReportableExit(reason: Int, exitTimestamp: Long, lastJavaCrashMs: Long): Boolean = when (reason) {
+        ApplicationExitInfo.REASON_CRASH_NATIVE, ApplicationExitInfo.REASON_ANR -> true
+        ApplicationExitInfo.REASON_CRASH -> lastJavaCrashMs < exitTimestamp - 10_000L
+        else -> false
+    }
+
+    /**
+     * ANR traces are plain text. Native tombstones (Android 12+) are protobuf, but the frames,
+     * library names and abort message inside are readable strings, so pull those out.
+     */
+    internal fun readableTraceText(bytes: ByteArray, isText: Boolean): String {
+        val lines = if (isText) {
+            String(bytes, Charsets.UTF_8).lineSequence()
+        } else {
+            val runs = ArrayList<String>()
+            val sb = StringBuilder()
+            for (b in bytes) {
+                val c = b.toInt() and 0xFF
+                if (c in 0x20..0x7E) {
+                    sb.append(c.toChar())
+                } else {
+                    if (sb.length >= 6) runs.add(sb.toString())
+                    sb.setLength(0)
+                }
+            }
+            if (sb.length >= 6) runs.add(sb.toString())
+            runs.asSequence()
+        }
+        return lines.filter { it.isNotBlank() }.take(MAX_TRACE_LINES).joinToString("\n")
+    }
+
+    private fun java.io.InputStream.readNBytesCompat(limit: Int): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        val buf = ByteArray(8 * 1024)
+        while (out.size() < limit) {
+            val n = read(buf, 0, minOf(buf.size, limit - out.size()))
+            if (n <= 0) break
+            out.write(buf, 0, n)
+        }
+        return out.toByteArray()
     }
 
     fun log(level: String, tag: String, message: String, throwable: Throwable? = null) {
@@ -179,10 +290,11 @@ object AppLogManager {
                 "$formattedTime [CRASH/${thread.name}] ${throwable.javaClass.simpleName}: ${throwable.message}\n$stack\n"
             )
         }
+        // commit(), not apply(): the process dies right after this handler returns.
         context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE).edit()
             .putBoolean(KEY_PENDING_CRASH_NOTICE, true)
             .putLong(KEY_LAST_CRASH_EPOCH_MS, nowMs)
-            .apply()
+            .commit()
     }
 
     fun hasCrashLog(context: Context): Boolean {
