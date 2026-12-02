@@ -3,7 +3,6 @@ use std::sync::atomic::Ordering;
 use std::sync::Arc;
 use std::time::Duration;
 
-use serde::Deserialize;
 use whatsapp_rust::bot::Bot;
 use whatsapp_rust::features::{PresencePolicy, PresenceStatus};
 use whatsapp_rust::pair_code::PairCodeOptions;
@@ -11,79 +10,24 @@ use whatsapp_rust::runtime_impl::TokioRuntime;
 use whatsapp_rust::store::{SqliteDatabase, SqliteDatabaseConfig};
 use whatsapp_rust::wacore::client_profile::ClientProfile;
 use whatsapp_rust::wacore::store::DevicePropsOverride;
+use whatsapp_rust::wacore::time::{Clock, GlobalClock};
 use whatsapp_rust::waproto::whatsapp::device_props::{AppVersion, PlatformType};
-use whatsapp_rust::AndroidCompanionConfig;
+use whatsapp_rust::{ClockedRuntime, Runtime};
 
 use crate::android_http::AndroidNativeHttpClient;
 use crate::events::handle_sdk_event;
 use crate::jid_helpers::canonical_jid_str;
 use crate::meta_db::{init_storage, reset_stale_web_version_cache};
+use crate::mobile_companion::{
+    load_android_companion_config, prepare_mobile_companion_session, CompanionPrepareOutcome,
+    WHATSAPP_MOBILE_TCP_HOST, WHATSAPP_MOBILE_TCP_PORT_FALLBACK, WHATSAPP_MOBILE_TCP_PORT_PRIMARY,
+};
 use crate::runtime::{now_millis, now_secs, BridgeRuntime, ConnectionMode};
 
-#[derive(Debug, Deserialize)]
-#[serde(rename_all = "camelCase")]
-struct AndroidCompanionFileConfig {
-    #[serde(default)]
-    enabled: bool,
-    app_version: [u32; 4],
-    os_version: String,
-    os_build_number: String,
-    manufacturer: String,
-    device: String,
-    phone_id: String,
-    #[serde(default = "default_lang")]
-    locale_language: String,
-    #[serde(default = "default_country")]
-    locale_country: String,
-    #[serde(default)]
-    mcc: Option<String>,
-    #[serde(default)]
-    mnc: Option<String>,
-}
-
-fn default_lang() -> String {
-    "en".to_string()
-}
-
-fn default_country() -> String {
-    "US".to_string()
-}
-
-fn load_android_companion_config(files_dir: &str) -> Option<AndroidCompanionConfig> {
-    let path = Path::new(files_dir).join("android_companion_mode.json");
-    let raw = std::fs::read_to_string(&path).ok()?;
-    let parsed: AndroidCompanionFileConfig = serde_json::from_str(&raw).ok()?;
-    if !parsed.enabled || parsed.phone_id.trim().is_empty() {
-        return None;
-    }
-    let [p, s, t, q] = parsed.app_version;
-    let mut cfg = AndroidCompanionConfig::new(
-        (p, s, t, q),
-        parsed.os_version,
-        parsed.os_build_number,
-        parsed.manufacturer,
-        parsed.device,
-        parsed.phone_id,
-    )
-    .with_locale(parsed.locale_language, parsed.locale_country);
-    if let (Some(mcc), Some(mnc)) = (parsed.mcc, parsed.mnc) {
-        let mcc = mcc.trim();
-        let mnc = mnc.trim();
-        if mcc.len() == 3
-            && (2..=3).contains(&mnc.len())
-            && mcc.bytes().all(|b| b.is_ascii_digit())
-            && mnc.bytes().all(|b| b.is_ascii_digit())
-        {
-            let mnc_padded = format!("{mnc:0>3}");
-            cfg = cfg.with_mcc_mnc(mcc, mnc_padded);
-        }
-    }
-    Some(cfg)
-}
-
 /// Opens `filesDir/wa_rust.db`, initializes bridge metadata tables, builds either the Standard
-/// WhatsApp Web `Bot` (default) or the isolated Native Android Companion `Bot` (only when
-/// `filesDir/android_companion_mode.json` has `"enabled": true`), and spawns the event/socket loop.
+/// WhatsApp Web `Bot` (default) or the isolated Native Android Companion `Bot` via upstream
+/// `MobileCompanionSession` (only when `filesDir/android_companion_mode.json` has `"enabled": true`),
+/// and spawns the event/socket loop.
 pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Result<(), String> {
     if runtime.client_arc().is_some() {
         if runtime.runner_alive.load(Ordering::Acquire) {
@@ -100,32 +44,33 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
         .await
         .map_err(|e| format!("failed to open SQLite store {db_url}: {e}"))?;
 
-    let backend = db.store(1);
-    let shared = backend.shared();
-
-    init_storage(&files_dir, &shared).await?;
-    *runtime.shared_db.write().unwrap_or_else(|e| e.into_inner()) = Some(shared);
-
     let android_companion = load_android_companion_config(&files_dir);
-    if android_companion.is_none() {
-        if let Some(shared_arc) = runtime.shared_db_arc() {
-            if let Ok(true) = reset_stale_web_version_cache(&shared_arc, false).await {
-                runtime.emit_log("[DIAG] WEB_VERSION_CACHE_HEALED reason=non_web_version_in_store");
-            }
-        }
-    }
     let use_android_http = android_companion.is_some() && runtime.has_http_bridge_class();
     let rt_events = Arc::clone(&runtime);
+    let mut prepare_outcome: Option<CompanionPrepareOutcome> = None;
+
     let bot = if let Some(ref cfg) = android_companion {
-        let tcp_factory = cfg
-            .build_tcp_transport_factory(Arc::new(TokioRuntime))
-            .map_err(|e| format!("failed to configure native TCP transport: {e}"))?;
+        let clock: Arc<dyn Clock> = Arc::new(GlobalClock);
+        let backend = Arc::new(db.store(1).with_clock(Arc::clone(&clock)));
+        let shared = backend.shared();
+        init_storage(&files_dir, &shared).await?;
+        *runtime.shared_db.write().unwrap_or_else(|e| e.into_inner()) = Some(shared);
+
+        let (session, outcome) = prepare_mobile_companion_session(Arc::clone(&backend), cfg).await?;
+        prepare_outcome = Some(outcome);
+
+        let clocked_runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new(
+            Arc::new(TokioRuntime),
+            Arc::clone(&clock),
+        ));
+        let tcp_factory = cfg.build_tcp_transport_factory(Arc::clone(&clocked_runtime))?;
+
         let base_builder = Bot::builder()
-            .with_backend(backend)
+            .with_backend_arc(backend)
+            .with_runtime_arc(clocked_runtime)
             .with_presence_policy(PresencePolicy::Manual)
-            .with_transport_factory_arc(tcp_factory)
-            .with_android_companion(cfg)
-            .map_err(|e| format!("failed to configure Android companion profile: {e}"))?;
+            .with_mobile_companion_session(session, tcp_factory);
+
         if use_android_http {
             base_builder
                 .with_http_client(AndroidNativeHttpClient::new(Arc::clone(&runtime)))
@@ -151,6 +96,17 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
                 .map_err(|e| format!("failed to build Android companion bot: {e}"))?
         }
     } else {
+        let backend = db.store(1);
+        let shared = backend.shared();
+        init_storage(&files_dir, &shared).await?;
+        *runtime.shared_db.write().unwrap_or_else(|e| e.into_inner()) = Some(shared);
+
+        if let Some(shared_arc) = runtime.shared_db_arc()
+            && let Ok(true) = reset_stale_web_version_cache(&shared_arc, false).await
+        {
+            runtime.emit_log("[DIAG] WEB_VERSION_CACHE_HEALED reason=non_web_version_in_store");
+        }
+
         let mut device_os_ver = AppVersion::default();
         device_os_ver.primary = Some(10);
         device_os_ver.secondary = Some(0);
@@ -181,7 +137,7 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
     let device_slot = snap.pn.as_ref().map(|j| j.device).unwrap_or(0);
     let is_android_mode = android_companion.is_some();
     if let Some(ref cfg) = android_companion {
-        let media_ua = cfg.media_user_agent();
+        let app_ver_str = cfg.app_version_string();
         *runtime
             .active_mode
             .write()
@@ -189,25 +145,38 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
         *runtime
             .android_media_ua
             .write()
-            .unwrap_or_else(|e| e.into_inner()) = Some(media_ua.clone());
-        let (p, s, t, q) = cfg.app_version;
+            .unwrap_or_else(|e| e.into_inner()) = Some(cfg.media_user_agent.clone());
+        *runtime
+            .android_app_version
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = Some(app_ver_str.clone());
         let phone_id_prefix: String = cfg.phone_id.chars().take(8).collect();
-        let mcc = cfg.mcc.as_deref().unwrap_or("000");
-        let mnc = cfg.mnc.as_deref().unwrap_or("000");
         let http_stack = if use_android_http {
             "ANDROID_BORINGSSL"
         } else {
             "RUSTLS_FALLBACK"
         };
+        let store_state = match prepare_outcome {
+            Some(CompanionPrepareOutcome::ProvisionedFresh) => "provisioned_fresh",
+            Some(CompanionPrepareOutcome::RestoredNative) => "restored_native",
+            Some(CompanionPrepareOutcome::MigratedLegacy { paired }) => {
+                if paired {
+                    "migrated_legacy_paired"
+                } else {
+                    "migrated_legacy_unpaired"
+                }
+            }
+            None => "unknown",
+        };
         runtime.emit_log(format!(
-            "[DIAG] INIT mode=ANDROID_COMPANION_TCP host={}:{}|{} version={p}.{s}.{t}.{q} os=Android/{} build={} device={}/{} mcc={mcc} mnc={mnc} http={http_stack} phoneId={phone_id_prefix}... loggedIn={is_logged_in} deviceSlot={device_slot}",
-            cfg.tcp_host,
-            cfg.tcp_port_primary,
-            cfg.tcp_port_fallback,
+            "[DIAG] INIT mode=NATIVE_MOBILE_COMPANION_XX host={WHATSAPP_MOBILE_TCP_HOST}:{WHATSAPP_MOBILE_TCP_PORT_PRIMARY}|{WHATSAPP_MOBILE_TCP_PORT_FALLBACK} version={app_ver_str} os=Android/{} build={} device={}/{} board={} mcc={} mnc={} http={http_stack} store={store_state} phoneId={phone_id_prefix}... loggedIn={is_logged_in} deviceSlot={device_slot}",
             cfg.os_version,
             cfg.os_build_number,
             cfg.manufacturer,
             cfg.device,
+            cfg.device_board.as_deref().unwrap_or("-"),
+            cfg.mcc,
+            cfg.mnc,
         ));
     } else {
         *runtime
@@ -216,6 +185,10 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
             .unwrap_or_else(|e| e.into_inner()) = ConnectionMode::Web;
         *runtime
             .android_media_ua
+            .write()
+            .unwrap_or_else(|e| e.into_inner()) = None;
+        *runtime
+            .android_app_version
             .write()
             .unwrap_or_else(|e| e.into_inner()) = None;
         let mut profile = ClientProfile::web();
@@ -252,7 +225,7 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
             rt_watch.runner_alive.store(false, Ordering::SeqCst);
             rt_watch.connected.store(false, Ordering::SeqCst);
         }
-        rt_watch.emit_log(&format!("Bot runner exited: {reason:?}"));
+        rt_watch.emit_log(format!("Bot runner exited: {reason:?}"));
     });
 
     *runtime.bot_abort.write().unwrap_or_else(|e| e.into_inner()) = Some(join_handle.abort_handle());
@@ -350,7 +323,6 @@ pub async fn logout_session_at_dir(runtime: &BridgeRuntime, session_dir: String)
             return false;
         }
     };
-    let backend = db.store(1);
     let android_companion = load_android_companion_config(trimmed);
 
     enum TempReady {
@@ -380,38 +352,60 @@ pub async fn logout_session_at_dir(runtime: &BridgeRuntime, session_dir: String)
                 }
                 _ => None,
             };
-            if let Some(sig) = signal {
-                if let Some(tx) = tx_arc.lock().unwrap_or_else(|e| e.into_inner()).take() {
-                    let _ = tx.send(sig);
-                }
+            if let Some(sig) = signal
+                && let Some(tx) = tx_arc.lock().unwrap_or_else(|e| e.into_inner()).take()
+            {
+                let _ = tx.send(sig);
             }
         }
     };
 
     let bot_res = if let Some(ref cfg) = android_companion {
-        match cfg.build_tcp_transport_factory(Arc::new(TokioRuntime)) {
-            Ok(tcp_factory) => match Bot::builder()
-                .with_backend(backend)
-                .with_presence_policy(PresencePolicy::Manual)
-                .with_transport_factory_arc(tcp_factory)
-                .with_android_companion(cfg)
-            {
-                Ok(builder) => builder.on_event(on_temp_event).build().await,
-                Err(e) => {
-                    runtime.emit_log(format!(
-                        "[DIAG] BACKEND_LOGOUT android_cfg_failed err={e}"
-                    ));
-                    return false;
-                }
-            },
+        use whatsapp_rust::wacore::store::traits::DeviceStore as _;
+        let clock: Arc<dyn Clock> = Arc::new(GlobalClock);
+        let backend = Arc::new(db.store(1).with_clock(Arc::clone(&clock)));
+        match backend.load().await {
+            Ok(Some(existing)) if existing.pn.is_some() || existing.lid.is_some() => {}
+            Ok(_) => return true,
+            Err(e) => {
+                runtime.emit_log(format!(
+                    "[DIAG] BACKEND_LOGOUT load_failed err={e}"
+                ));
+                return false;
+            }
+        }
+        let session = match prepare_mobile_companion_session(Arc::clone(&backend), cfg).await {
+            Ok((session, _)) => session,
+            Err(e) => {
+                runtime.emit_log(format!(
+                    "[DIAG] BACKEND_LOGOUT android_cfg_failed err={e}"
+                ));
+                return false;
+            }
+        };
+        let clocked_runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new(
+            Arc::new(TokioRuntime),
+            Arc::clone(&clock),
+        ));
+        let tcp_factory = match cfg.build_tcp_transport_factory(Arc::clone(&clocked_runtime)) {
+            Ok(factory) => factory,
             Err(e) => {
                 runtime.emit_log(format!(
                     "[DIAG] BACKEND_LOGOUT tcp_factory_failed err={e}"
                 ));
                 return false;
             }
-        }
+        };
+        Bot::builder()
+            .with_backend_arc(backend)
+            .with_runtime_arc(clocked_runtime)
+            .with_presence_policy(PresencePolicy::Manual)
+            .with_mobile_companion_session(session, tcp_factory)
+            .on_event(on_temp_event)
+            .build()
+            .await
     } else {
+        let backend = db.store(1);
         let mut device_os_ver = AppVersion::default();
         device_os_ver.primary = Some(10);
         device_os_ver.secondary = Some(0);
@@ -510,12 +504,12 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
     {
         abort.abort();
     }
-    if let Some(client) = runtime
+    let taken_client = runtime
         .client
         .write()
         .unwrap_or_else(|e| e.into_inner())
-        .take()
-    {
+        .take();
+    if let Some(client) = taken_client {
         let _ = tokio::time::timeout(Duration::from_secs(2), client.shutdown()).await;
     }
     let _ = runtime
@@ -530,6 +524,10 @@ pub async fn shutdown_client(runtime: &BridgeRuntime) {
         .unwrap_or_else(|e| e.into_inner()) = ConnectionMode::Web;
     *runtime
         .android_media_ua
+        .write()
+        .unwrap_or_else(|e| e.into_inner()) = None;
+    *runtime
+        .android_app_version
         .write()
         .unwrap_or_else(|e| e.into_inner()) = None;
     runtime.voip.clear_all();
@@ -660,50 +658,4 @@ pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Res
         .pair_with_code(opts)
         .await
         .map_err(|e| format!("pair_with_code failed: {e}"))
-}
-
-#[cfg(test)]
-mod tests {
-    use super::load_android_companion_config;
-
-    #[test]
-    fn android_companion_config_is_opt_in_and_validates_mcc_mnc() {
-        let dir = std::env::temp_dir().join(format!(
-            "wupp_android_cfg_test_{}",
-            std::process::id()
-        ));
-        let _ = std::fs::remove_dir_all(&dir);
-        std::fs::create_dir_all(&dir).unwrap();
-        let dir_str = dir.to_string_lossy().into_owned();
-
-        assert!(load_android_companion_config(&dir_str).is_none());
-
-        std::fs::write(
-            dir.join("android_companion_mode.json"),
-            r#"{"enabled":false,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123"}"#,
-        )
-        .unwrap();
-        assert!(load_android_companion_config(&dir_str).is_none());
-
-        std::fs::write(
-            dir.join("android_companion_mode.json"),
-            r#"{"enabled":true,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123","mcc":"410","mnc":"01"}"#,
-        )
-        .unwrap();
-        let cfg = load_android_companion_config(&dir_str).expect("expected Android config");
-        assert_eq!(cfg.app_version, (2, 26, 47, 72));
-        assert_eq!(cfg.mcc.as_deref(), Some("410"));
-        assert_eq!(cfg.mnc.as_deref(), Some("001"));
-
-        std::fs::write(
-            dir.join("android_companion_mode.json"),
-            r#"{"enabled":true,"appVersion":[2,26,47,72],"osVersion":"15","osBuildNumber":"AP4A","manufacturer":"Google","device":"Pixel 8","phoneId":"abc-123","mcc":"xx","mnc":"1"}"#,
-        )
-        .unwrap();
-        let cfg = load_android_companion_config(&dir_str).expect("expected Android config");
-        assert!(cfg.mcc.is_none());
-        assert!(cfg.mnc.is_none());
-
-        let _ = std::fs::remove_dir_all(&dir);
-    }
 }

@@ -75,7 +75,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         }
         Event::PairSuccess(ok) => {
             // Do NOT mark `connected` or emit `CONNECTED` yet — WhatsApp still needs to send
-            // `515` (restart required) and complete the Noise IK login (`gen=2`). Emitting
+            // `515` (restart required) and complete the authenticated login (`gen=2`). Emitting
             // `PAIRED` keeps the UI on "Finishing link..." and prevents premature HomeScreen
             // or background IQ traffic from hitting the unauthenticated pairing socket.
             runtime.logged_in.store(true, Ordering::SeqCst);
@@ -93,6 +93,22 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                 }),
             );
         }
+        Event::PairError(err) => {
+            runtime.connected.store(false, Ordering::SeqCst);
+            runtime.logged_in.store(false, Ordering::SeqCst);
+            runtime.emit_log(format!(
+                "[DIAG] PAIR_ERROR platform={} err={}",
+                err.platform, err.error
+            ));
+            runtime.emit_json(
+                "CONNECTION_STATE",
+                json!({
+                    "state": "CONNECT_FAILURE",
+                    "reason": err.error,
+                    "isLoggedIn": false,
+                }),
+            );
+        }
         Event::Connected(conn) => {
             runtime.connected.store(true, Ordering::SeqCst);
             runtime.terminal_stop.store(false, Ordering::SeqCst);
@@ -101,11 +117,21 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
             let logged = snap.pn.is_some() || snap.lid.is_some();
             runtime.logged_in.store(logged, Ordering::SeqCst);
             let device_slot = snap.pn.as_ref().map(|j| j.device).unwrap_or(0);
+            let version_str = runtime
+                .android_app_version
+                .read()
+                .unwrap_or_else(|e| e.into_inner())
+                .clone()
+                .unwrap_or_else(|| {
+                    format!(
+                        "{}.{}.{}",
+                        snap.app_version_primary,
+                        snap.app_version_secondary,
+                        snap.app_version_tertiary,
+                    )
+                });
             runtime.emit_log(format!(
-                "[DIAG] CONNECTED loggedIn={logged} deviceSlot={device_slot} version={}.{}.{} fallback={:?}",
-                snap.app_version_primary,
-                snap.app_version_secondary,
-                snap.app_version_tertiary,
+                "[DIAG] CONNECTED loggedIn={logged} deviceSlot={device_slot} version={version_str} fallback={:?}",
                 conn.app_version_fallback
                     .as_ref()
                     .map(|f| format!("{:?}", f.reason)),

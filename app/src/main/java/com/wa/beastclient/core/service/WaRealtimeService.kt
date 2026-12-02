@@ -1275,6 +1275,7 @@ class WaRealtimeService : Service() {
             val isOlder = saved.size != 4 || isRemoteVersionNewer(currentVersion, saved)
             val liveOs = Build.VERSION.RELEASE?.takeIf { it.isNotBlank() } ?: "14"
             val liveBuild = Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007"
+            val liveBoard = Build.BOARD?.takeIf { it.isNotBlank() }
             val (liveMcc, liveMnc) = readSimMccMnc(applicationContext)
             var dirty = false
             if (!isManual && isOlder) {
@@ -1289,6 +1290,10 @@ class WaRealtimeService : Service() {
             if (existing.optString("osVersion") != liveOs || existing.optString("osBuildNumber") != liveBuild) {
                 existing.put("osVersion", liveOs)
                 existing.put("osBuildNumber", liveBuild)
+                dirty = true
+            }
+            if (liveBoard != null && existing.optString("deviceBoard") != liveBoard) {
+                existing.put("deviceBoard", liveBoard)
                 dirty = true
             }
             if (existing.optString("mcc") != liveMcc || existing.optString("mnc") != liveMnc) {
@@ -3739,7 +3744,7 @@ class WaRealtimeService : Service() {
         const val OFFLINE_OUTBOUND_ERROR = "Wupp is in Offline mode — tap Offline to go Live"
         const val MAX_FORWARD_RECIPIENTS = 5
         const val META_AI_BOT_JID = "13135550002@bot"
-        internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 47, 72)
+        internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 47, 78)
         private const val EXP_VERSION_JSON_URL =
             "https://raw.githubusercontent.com/hanzalaramz/Wupp/main/exp_android_version.json"
         private const val EXP_VERSION_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L
@@ -3939,6 +3944,7 @@ class WaRealtimeService : Service() {
                 put("osBuildNumber", Build.ID?.takeIf { it.isNotBlank() } ?: "UP1A.231005.007")
                 put("manufacturer", Build.MANUFACTURER?.takeIf { it.isNotBlank() } ?: "Google")
                 put("device", Build.MODEL?.takeIf { it.isNotBlank() } ?: "Pixel 8")
+                Build.BOARD?.takeIf { it.isNotBlank() }?.let { put("deviceBoard", it) }
                 put("phoneId", phoneId)
                 put("localeLanguage", locale.language.takeIf { it.length == 2 } ?: "en")
                 put("localeCountry", locale.country.takeIf { it.length == 2 } ?: "US")

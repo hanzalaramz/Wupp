@@ -61,6 +61,7 @@ pub struct BridgeRuntime {
     pub last_verify_unix: AtomicI64,
     pub active_mode: RwLock<ConnectionMode>,
     pub android_media_ua: RwLock<Option<String>>,
+    pub android_app_version: RwLock<Option<String>>,
 
     pub voip: Arc<VoipRegistry>,
 }
@@ -121,6 +122,7 @@ impl BridgeRuntime {
             last_verify_unix: AtomicI64::new(0),
             active_mode: RwLock::new(ConnectionMode::Web),
             android_media_ua: RwLock::new(None),
+            android_app_version: RwLock::new(None),
             voip: Arc::new(VoipRegistry::new()),
         });
 

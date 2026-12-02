@@ -6,6 +6,7 @@ mod jid_helpers;
 mod jni_api;
 mod messaging;
 mod meta_db;
+mod mobile_companion;
 mod runtime;
 mod voip;
 

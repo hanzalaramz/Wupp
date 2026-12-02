@@ -1539,7 +1539,6 @@ pub async fn set_contact_blocked(
 /// Returns "[]" when this group's members are not saved on this device.
 pub async fn get_cached_group_participants_json(runtime: &BridgeRuntime, group_jid_str: &str) -> String {
     use whatsapp_rust::wacore::client::context::GroupRoutingInfo;
-    use whatsapp_rust::wacore::store::traits::ProtocolStore;
 
     let Some(client) = runtime.client_arc() else {
         return "[]".to_string();
