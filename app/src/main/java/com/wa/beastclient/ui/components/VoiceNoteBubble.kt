@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.data.media.sampleSizeCompat
 import com.wa.beastclient.core.i18n.appString
 
 import android.media.MediaExtractor
@@ -30,6 +31,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
@@ -135,12 +137,13 @@ private fun extractVbrPacketWaveform(path: String, targetBars: Int): List<Float>
             }
         }
         if (audioTrack < 0) return null
+        val scratch = com.wa.beastclient.data.media.audioSampleScratch()
         extractor.selectTrack(audioTrack)
         val packets = ArrayList<Pair<Long, Int>>(256)
         var maxTs = durationUs
         var count = 0
         while (count < 4000) {
-            val sz = extractor.sampleSize
+            val sz = extractor.sampleSizeCompat(scratch)
             if (sz <= 0L) break
             val ts = extractor.sampleTime.coerceAtLeast(0L)
             if (ts > maxTs) maxTs = ts
@@ -344,101 +347,39 @@ fun VoiceNoteBubble(
 
     val showSeconds = LocalWuppShowSeconds.current
     val bubbleSurfaceColor = if (msg.isFromMe) colors.outgoingBubble else colors.incomingBubble
-    val micTint = if (msg.deliveryStatus == "PLAYED") colors.blueTick else colors.brightGreen
     val showSpeedPill = isPlaying || isScrubbing || playbackFraction > 0.005f
 
-    val avatarOrSpeedSlot: @Composable () -> Unit = {
+    // Compact layout: no avatar or colored mic badge, just play, waveform and a small speed pill
+    // that appears while the note is playing.
+    val speedSlot: @Composable () -> Unit = {
+        val speedInteraction = remember { MutableInteractionSource() }
         Box(
-            modifier = Modifier.size(48.dp),
+            modifier = Modifier
+                .expressivePressScale(speedInteraction, pressedScale = 0.90f)
+                .clip(CircleShape)
+                .background(if (colors.isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.08f))
+                .height(22.dp)
+                .width(36.dp)
+                .clickable(
+                    interactionSource = speedInteraction,
+                    indication = null
+                ) {
+                    VoiceNotePlaybackManager.cycleSpeed()
+                }
+                .semantics { contentDescription = appString(R.string.voice_note_bubble_playback_speed_tap_to_change) },
             contentAlignment = Alignment.Center
         ) {
-            AnimatedContent(
-                targetState = showSpeedPill,
-                transitionSpec = {
-                    (fadeIn(tween(150)) + scaleIn(initialScale = 0.85f, animationSpec = tween(150))) togetherWith
-                        (fadeOut(tween(130)) + scaleOut(targetScale = 0.85f, animationSpec = tween(130)))
+            Text(
+                text = when (speedIndex) {
+                    1 -> "1.5×"
+                    2 -> "2×"
+                    else -> "1×"
                 },
-                label = "ptt_avatar_speed_morph"
-            ) { showingSpeed ->
-                if (showingSpeed) {
-                    val speedInteraction = remember { MutableInteractionSource() }
-                    Box(
-                        modifier = Modifier
-                            .expressivePressScale(speedInteraction, pressedScale = 0.90f)
-                            .clip(CircleShape)
-                            .background(if (colors.isDark) Color.Black.copy(alpha = 0.34f) else Color.Black.copy(alpha = 0.12f))
-                            .border(0.6.dp, Color.White.copy(alpha = if (colors.isDark) 0.14f else 0.08f), CircleShape)
-                            .height(27.dp)
-                            .width(44.dp)
-                            .clickable(
-                                interactionSource = speedInteraction,
-                                indication = null
-                            ) {
-                                VoiceNotePlaybackManager.cycleSpeed()
-                            }
-                            .semantics { contentDescription = appString(R.string.voice_note_bubble_playback_speed_tap_to_change) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            text = when (speedIndex) {
-                                1 -> "1.5×"
-                                2 -> "2×"
-                                else -> "1×"
-                            },
-                            fontSize = WuppTextSize.Label,
-                            fontWeight = FontWeight.Bold,
-                            fontFamily = mono,
-                            color = colors.textPrimary
-                        )
-                    }
-                } else {
-                    Box(
-                        modifier = Modifier
-                            .size(48.dp)
-                            .then(
-                                if (onClickAvatar != null) {
-                                    Modifier.clickable(onClick = onClickAvatar)
-                                } else {
-                                    Modifier
-                                }
-                            )
-                    ) {
-                        val cleanedInitialSource = senderLabel.removePrefix("~").trim()
-                        val initials = cleanedInitialSource
-                            .takeIf { it.isNotBlank() && !it.startsWith("+") && it.first().isLetter() }
-                            ?.take(1)
-                            ?.uppercase()
-                        ContactAvatar(
-                            jid = if (msg.isFromMe) "" else msg.senderJid,
-                            avatarPath = avatarPath,
-                            isGroup = false,
-                            size = 46.dp,
-                            initialChar = initials,
-                            modifier = Modifier.align(Alignment.Center)
-                        )
-                        Box(
-                            modifier = Modifier
-                                .align(if (msg.isFromMe) Alignment.BottomEnd else Alignment.BottomStart)
-                                .offset(x = if (msg.isFromMe) 2.dp else (-3).dp, y = 1.dp)
-                                .size(19.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.ic_msg_voice),
-                                contentDescription = null,
-                                colorFilter = ColorFilter.tint(bubbleSurfaceColor),
-                                modifier = Modifier.size(18.dp)
-                            )
-                            Image(
-                                painter = painterResource(R.drawable.ic_msg_voice),
-                                contentDescription = null,
-                                colorFilter = ColorFilter.tint(micTint),
-                                modifier = Modifier.size(15.dp)
-                            )
-                        }
-                    }
-                }
-            }
+                fontSize = WuppTextSize.Label,
+                fontWeight = FontWeight.SemiBold,
+                fontFamily = mono,
+                color = colors.textPrimary
+            )
         }
     }
 
@@ -446,7 +387,7 @@ fun VoiceNoteBubble(
         val playInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = Modifier
-                .size(36.dp)
+                .size(34.dp)
                 .expressivePressScale(playInteraction, pressedScale = 0.86f)
                 .clip(CircleShape)
                 .clickable(
@@ -503,55 +444,43 @@ fun VoiceNoteBubble(
                     } else {
                         colors.textSecondary.copy(alpha = 0.95f)
                     },
-                    modifier = Modifier.size(if (!mediaFileExists) 22.dp else 33.dp)
+                    modifier = Modifier.size(if (!mediaFileExists) 22.dp else 30.dp)
                 )
             }
         }
     }
 
-    Column(modifier = modifier.fillMaxWidth().padding(vertical = 2.dp)) {
+    Column(
+        modifier = modifier
+            .widthIn(min = 196.dp, max = 250.dp)
+            .fillMaxWidth()
+            .padding(vertical = 1.dp)
+    ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            if (msg.isFromMe) {
-                avatarOrSpeedSlot()
-                Spacer(modifier = Modifier.width(6.dp))
-                playButtonSlot()
-                Spacer(modifier = Modifier.width(5.dp))
-            } else {
-                playButtonSlot()
-                Spacer(modifier = Modifier.width(5.dp))
-            }
+            playButtonSlot()
+            Spacer(modifier = Modifier.width(4.dp))
 
             // Wide 42-Bar Organic Speech Waveform + Scrubber Thumb Dot + Duration/Meta Row
             Column(modifier = Modifier.weight(1f)) {
-                val activeBarColor = if (msg.deliveryStatus == "PLAYED" && !msg.isFromMe) {
-                    colors.blueTick
-                } else if (msg.isFromMe) {
+                val activeBarColor = if (msg.isFromMe && colors.isDark) {
                     Color.White.copy(alpha = 0.94f)
                 } else {
-                    colors.brightGreen
+                    colors.textPrimary.copy(alpha = 0.85f)
                 }
-                val inactiveBarColor = if (msg.isFromMe) {
-                    Color.White.copy(alpha = 0.36f)
-                } else if (colors.isDark) {
-                    Color(0xFF6B747C)
+                val inactiveBarColor = if (msg.isFromMe && colors.isDark) {
+                    Color.White.copy(alpha = 0.34f)
                 } else {
                     colors.textSecondary.copy(alpha = 0.38f)
                 }
-                val thumbColor = if (msg.deliveryStatus == "PLAYED" && !msg.isFromMe) {
-                    colors.blueTick
-                } else if (msg.isFromMe) {
-                    colors.blueTick
-                } else {
-                    colors.brightGreen
-                }
+                val thumbColor = activeBarColor
 
                 Canvas(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(31.dp)
+                        .height(26.dp)
                         .semantics {
                             contentDescription = appString(R.string.voice_note_bubble_voice_message_playback_position)
                             progressBarRangeInfo = ProgressBarRangeInfo(playbackFraction, 0f..1f)
@@ -597,7 +526,7 @@ fun VoiceNoteBubble(
                             )
                         }
                 ) {
-                    val thumbRadius = (if (isScrubbing) 6.dp else 5.2.dp).toPx()
+                    val thumbRadius = (if (isScrubbing) 5.5.dp else 4.5.dp).toPx()
                     val padH = thumbRadius
                     val trackW = (size.width - padH * 2f).coerceAtLeast(1f)
                     val barCount = peaks.size.coerceAtLeast(1)
@@ -637,9 +566,9 @@ fun VoiceNoteBubble(
 
             }
 
-            if (!msg.isFromMe) {
-                Spacer(modifier = Modifier.width(8.dp))
-                avatarOrSpeedSlot()
+            if (showSpeedPill) {
+                Spacer(modifier = Modifier.width(6.dp))
+                speedSlot()
             }
         }
 
@@ -648,11 +577,7 @@ fun VoiceNoteBubble(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(
-                    start = if (msg.isFromMe) 95.dp else 41.dp,
-                    end = if (msg.isFromMe) 0.dp else 56.dp,
-                    top = 1.dp
-                ),
+                .padding(start = 38.dp, top = 0.dp),
             horizontalArrangement = Arrangement.spacedBy(6.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -662,7 +587,7 @@ fun VoiceNoteBubble(
                 text = durationText,
                 fontSize = WuppTextSize.BodySmall,
                 color = if (isScrubbing) {
-                    colors.brightGreen
+                    colors.textPrimary
                 } else if (msg.isFromMe && colors.isDark) {
                     Color.White.copy(alpha = 0.78f)
                 } else {

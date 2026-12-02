@@ -113,7 +113,7 @@ internal object SettingsBackupFormat {
     }
 
     fun parse(raw: String): SettingsBackupParseResult {
-        val text = raw.trim().removePrefix("﻿").trim()
+        val text = raw.trim().removePrefix("\uFEFF").trim()
         if (text.isEmpty()) return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_the_json_is_empty))
         if (text.length > MAX_INPUT_CHARS) {
             return SettingsBackupParseResult.Failure(appString(R.string.settings_backup_this_file_is_too_big_to))

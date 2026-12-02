@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+### ⚡ Improvements
+- The main Settings page is lighter: plain line icons with no colored boxes, slimmer rows and clearer icons.
+- Voice notes are smaller and simpler, with no avatar or colored mic.
+- The attach menu takes about half the space, with one icon style and small one-line quick tools.
+
+### 🛠️ Fixes
+- Settings opens at the top again instead of where you last left it.
+- Your app language no longer resets after a restart or update when you use a second account.
+- Video calls recover faster after lost video frames (loss detection never worked before).
+- Mentions of you are caught more reliably in groups.
+- Voice note waveforms now show correctly on Android 8, and video thumbnails on Android 9 and 10.
+
 ## [0.4.4-pre.11] - 2026-12-02
 
 ### ✨ Features

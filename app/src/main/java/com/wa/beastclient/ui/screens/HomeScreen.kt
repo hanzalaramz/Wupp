@@ -5958,6 +5958,17 @@ private fun ToolsVaultTab(
     var ownProfile by remember { mutableStateOf(OwnProfileUi()) }
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.ALL) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
+    // Coming back to Settings from another tab starts at the top, not wherever the list was left
+    // (it used to reopen scrolled to the bottom). Returning from a screen opened here keeps the spot.
+    var settingsWasActive by rememberSaveable { mutableStateOf(false) }
+    LaunchedEffect(isTabActive) {
+        if (isTabActive && !settingsWasActive) {
+            selectedCategory = SettingsCategory.ALL
+            settingsSearchQuery = ""
+            runCatching { listState.scrollToItem(0) }
+        }
+        settingsWasActive = isTabActive
+    }
     val telegramFlashAlpha = remember { Animatable(0f) }
     var pendingTelegramFlash by remember { mutableStateOf(false) }
     LaunchedEffect(isTabActive, highlightTelegramInSettings) {
@@ -6301,21 +6312,21 @@ private fun ToolsVaultTab(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clickable(onClick = action)
-                                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                                        .padding(horizontal = 16.dp, vertical = 12.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
                                     Icon(
                                         imageVector = icon,
                                         contentDescription = null,
-                                        tint = colors.textPrimary,
-                                        modifier = Modifier.size(21.dp)
+                                        tint = colors.textPrimary.copy(alpha = 0.82f),
+                                        modifier = Modifier.size(22.dp)
                                     )
-                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Spacer(modifier = Modifier.width(16.dp))
                                     Text(
                                         text = label,
                                         color = colors.textPrimary,
-                                        fontSize = WuppTextSize.Title,
-                                        fontWeight = FontWeight.Medium,
+                                        fontSize = WuppTextSize.BodyLarge,
+                                        fontWeight = FontWeight.Normal,
                                         modifier = Modifier.weight(1f)
                                     )
                                     Icon(
@@ -6328,8 +6339,8 @@ private fun ToolsVaultTab(
                                 if (idx < quickRows.lastIndex) {
                                     HorizontalDivider(
                                         color = dividerColor,
-                                        thickness = 0.6.dp,
-                                        modifier = Modifier.padding(start = 51.dp)
+                                        thickness = 0.5.dp,
+                                        modifier = Modifier.padding(start = 54.dp)
                                     )
                                 }
                             }
@@ -6355,7 +6366,8 @@ private fun ToolsVaultTab(
                                     SettingsCategory.UPDATES -> updatesDotActive
                                     else -> false
                                 }
-                                val itemTint = category.tintColor ?: colors.accentGreen
+                                // Plain line icons, no colored tiles: lighter and closer to the system settings.
+                                val itemTint = colors.accentGreen
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
@@ -6363,30 +6375,22 @@ private fun ToolsVaultTab(
                                             selectedCategory = category
                                             tabScope.launch { listState.scrollToItem(0) }
                                         }
-                                        .padding(horizontal = 16.dp, vertical = 13.dp),
+                                        .padding(horizontal = 16.dp, vertical = 11.dp),
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(40.dp)
-                                            .clip(RoundedCornerShape(WuppRadius.Medium))
-                                            .background(itemTint.copy(alpha = 0.15f)),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = category.icon,
-                                            contentDescription = null,
-                                            tint = itemTint,
-                                            modifier = Modifier.size(21.dp)
-                                        )
-                                    }
-                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Icon(
+                                        imageVector = category.icon,
+                                        contentDescription = null,
+                                        tint = colors.textPrimary.copy(alpha = 0.82f),
+                                        modifier = Modifier.size(22.dp)
+                                    )
+                                    Spacer(modifier = Modifier.width(16.dp))
                                     Column(modifier = Modifier.weight(1f)) {
                                         Text(
                                             text = category.label,
                                             color = colors.textPrimary,
-                                            fontSize = WuppTextSize.Title,
-                                            fontWeight = FontWeight.SemiBold
+                                            fontSize = WuppTextSize.BodyLarge,
+                                            fontWeight = FontWeight.Normal
                                         )
                                         if (category.subtitle.isNotBlank()) {
                                             Text(
@@ -6417,8 +6421,8 @@ private fun ToolsVaultTab(
                                 if (idx < landingCategories.lastIndex) {
                                     HorizontalDivider(
                                         color = dividerColor,
-                                        thickness = 0.6.dp,
-                                        modifier = Modifier.padding(start = 70.dp)
+                                        thickness = 0.5.dp,
+                                        modifier = Modifier.padding(start = 54.dp)
                                     )
                                 }
                             }

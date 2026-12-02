@@ -230,6 +230,8 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
@@ -4299,18 +4301,18 @@ fun ChatScreen(
                         modifier = Modifier
                             .fillMaxWidth()
                             .background(sheetBg)
-                            .padding(start = 18.dp, end = 18.dp, top = 16.dp, bottom = 22.dp),
-                        verticalArrangement = Arrangement.spacedBy(22.dp)
+                            .padding(start = 12.dp, end = 12.dp, top = 12.dp, bottom = 14.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
                     ) {
-                        // Top Row: 3 sleek rounded capsule quick-tool pills
+                        // Top row: three small one-line chips
                         Row(
                             modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             // Pill 1: Schedule message
                             ComposerQuickPill(
                                 icon = Icons.Rounded.Schedule,
-                                iconTint = Color(0xFF38BDF8),
+                                iconTint = labelColor,
                                 label = appString(R.string.chat_schedule_nmessage),
                                 pillBg = tileBg,
                                 pillBorder = tileBorder,
@@ -4329,11 +4331,7 @@ fun ChatScreen(
                                 OutboundQualityMode.STANDARD -> "Standard\nFast"
                                 else -> qualityMode.label
                             }
-                            val qualityTint = when (qualityMode) {
-                                OutboundQualityMode.HD -> Color(0xFF22C55E)
-                                OutboundQualityMode.ORIGINAL -> Color(0xFFFACC15)
-                                else -> Color(0xFF94A3B8)
-                            }
+                            val qualityTint = if (qualityMode == OutboundQualityMode.STANDARD) labelColor else colors.accentGreen
                             ComposerQuickPill(
                                 icon = Icons.Rounded.HighQuality,
                                 iconTint = qualityTint,
@@ -4355,10 +4353,10 @@ fun ChatScreen(
                             if (chat?.isGroup == true) {
                                 ComposerQuickPill(
                                     icon = Icons.Rounded.AlternateEmail,
-                                    iconTint = if (ghostMentionEveryone) Color(0xFF22C55E) else Color(0xFFEC4899),
+                                    iconTint = if (ghostMentionEveryone) colors.accentGreen else labelColor,
                                     label = if (ghostMentionEveryone) "@everyone\nActive" else "@everyone\nGhost",
                                     pillBg = tileBg,
-                                    pillBorder = if (ghostMentionEveryone) Color(0xFF22C55E).copy(alpha = 0.50f) else tileBorder,
+                                    pillBorder = if (ghostMentionEveryone) colors.accentGreen.copy(alpha = 0.50f) else tileBorder,
                                     labelColor = labelColor,
                                     modifier = Modifier.weight(1f),
                                     onClick = { ghostMentionEveryone = !ghostMentionEveryone }
@@ -4366,7 +4364,7 @@ fun ChatScreen(
                             } else {
                                 ComposerQuickPill(
                                     icon = Icons.Rounded.EventNote,
-                                    iconTint = Color(0xFFEC4899),
+                                    iconTint = labelColor,
                                     label = appString(R.string.chat_scheduled_nqueue),
                                     pillBg = tileBg,
                                     pillBorder = tileBorder,
@@ -4380,136 +4378,73 @@ fun ChatScreen(
                             }
                         }
 
-                        // Main 3x3 Rounded-Square Attachment Grid (balanced symmetry + Location sharing)
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachGallery,
-                                iconTint = Color(0xFF22C55E),
-                                label = appString(R.string.chat_gallery),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    AppLockManager.suspendNextBackgroundLock()
-                                    pickVisualMediaLauncher.launch(
-                                        PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                        // Attachments: one neutral icon set, five per row, so the tray stays short.
+                        val attachItems = listOf(
+                            ComposerAttachItem(WuppGlyphs.AttachGallery, appString(R.string.chat_gallery)) {
+                                showAttachTray = false
+                                AppLockManager.suspendNextBackgroundLock()
+                                pickVisualMediaLauncher.launch(
+                                    PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
+                                )
+                            },
+                            ComposerAttachItem(
+                                WuppGlyphs.AttachCamera,
+                                appString(R.string.chat_camera),
+                                onLongClick = { openCameraOrRequestPermission(video = true) }
+                            ) { openCameraOrRequestPermission() },
+                            ComposerAttachItem(WuppGlyphs.AttachDocument, appString(R.string.contact_info_document)) {
+                                showAttachTray = false
+                                AppLockManager.suspendNextBackgroundLock()
+                                pickMediaLauncher.launch("*/*")
+                            },
+                            ComposerAttachItem(WuppGlyphs.AttachLocation, appString(R.string.chat_location)) {
+                                showAttachTray = false
+                                showShareLocationSheet = true
+                            },
+                            ComposerAttachItem(WuppGlyphs.AttachContact, appString(R.string.chat_attach_contact)) {
+                                showAttachTray = false
+                                showInAppContactPicker = true
+                            },
+                            ComposerAttachItem(WuppGlyphs.AttachAudio, appString(R.string.ui_contact_info_audio)) {
+                                showAttachTray = false
+                                AppLockManager.suspendNextBackgroundLock()
+                                pickAudioLauncher.launch("audio/*")
+                            },
+                            ComposerAttachItem(WuppGlyphs.AttachSticker, appString(R.string.chat_sticker_panel_title)) {
+                                showAttachTray = false
+                                holdDockForIme = false
+                                keyboardController?.hide()
+                                showEmojiPicker = true
+                            },
+                            ComposerAttachItem(WuppGlyphs.AttachWallpaper, appString(R.string.ui_per_chat_quick_controls_wallpaper)) {
+                                showAttachTray = false
+                                showWallpaperDialog = true
+                            },
+                            ComposerAttachItem(WuppGlyphs.AttachPrivacy, appString(R.string.chat_privacy)) {
+                                showAttachTray = false
+                                showGhostOverrideSheet = true
+                            }
+                        )
+                        val attachIconTint = if (colors.isDark) Color(0xFFE6E9EC) else colors.textPrimary.copy(alpha = 0.85f)
+                        attachItems.chunked(ATTACH_TILES_PER_ROW).forEach { rowItems ->
+                            Row(modifier = Modifier.fillMaxWidth()) {
+                                rowItems.forEach { item ->
+                                    ComposerAttachTile(
+                                        icon = item.icon,
+                                        iconTint = attachIconTint,
+                                        label = item.label,
+                                        tileBg = tileBg,
+                                        tileBorder = tileBorder,
+                                        labelColor = labelColor,
+                                        modifier = Modifier.weight(1f),
+                                        onLongClick = item.onLongClick,
+                                        onClick = item.onClick
                                     )
                                 }
-                            )
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachCamera,
-                                iconTint = Color(0xFFF43F5E),
-                                label = appString(R.string.chat_camera),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = { openCameraOrRequestPermission() },
-                                onLongClick = { openCameraOrRequestPermission(video = true) }
-                            )
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachDocument,
-                                iconTint = Color(0xFF7C5CFF),
-                                label = appString(R.string.contact_info_document),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    AppLockManager.suspendNextBackgroundLock()
-                                    pickMediaLauncher.launch("*/*")
+                                repeat(ATTACH_TILES_PER_ROW - rowItems.size) {
+                                    Spacer(modifier = Modifier.weight(1f))
                                 }
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachContact,
-                                iconTint = Color(0xFF14B8A6),
-                                label = appString(R.string.chat_attach_contact),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    showInAppContactPicker = true
-                                }
-                            )
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachAudio,
-                                iconTint = Color(0xFFF97316),
-                                label = appString(R.string.ui_contact_info_audio),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    AppLockManager.suspendNextBackgroundLock()
-                                    pickAudioLauncher.launch("audio/*")
-                                }
-                            )
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachLocation,
-                                iconTint = Color(0xFF10B981),
-                                label = appString(R.string.chat_location),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    showShareLocationSheet = true
-                                }
-                            )
-                        }
-
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.SpaceEvenly
-                        ) {
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachSticker,
-                                iconTint = Color(0xFFFACC15),
-                                label = appString(R.string.chat_sticker_panel_title),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    holdDockForIme = false
-                                    keyboardController?.hide()
-                                    showEmojiPicker = true
-                                }
-                            )
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachWallpaper,
-                                iconTint = Color(0xFF38BDF8),
-                                label = appString(R.string.ui_per_chat_quick_controls_wallpaper),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    showWallpaperDialog = true
-                                }
-                            )
-                            ComposerAttachTile(
-                                icon = WuppGlyphs.AttachPrivacy,
-                                iconTint = Color(0xFFEC4899),
-                                label = appString(R.string.chat_privacy),
-                                tileBg = tileBg,
-                                tileBorder = tileBorder,
-                                labelColor = labelColor,
-                                onClick = {
-                                    showAttachTray = false
-                                    showGhostOverrideSheet = true
-                                }
-                            )
+                            }
                         }
                     }
                 }
@@ -7808,6 +7743,16 @@ private fun HdMediaBadge(modifier: Modifier = Modifier) {
     }
 }
 
+private const val ATTACH_TILES_PER_ROW = 5
+
+private class ComposerAttachItem(
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+    val label: String,
+    val onLongClick: (() -> Unit)? = null,
+    val onClick: () -> Unit
+)
+
+/** Small one-line chip for the attach tray's quick tools (first line of the label only). */
 @Composable
 private fun ComposerQuickPill(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
@@ -7820,40 +7765,37 @@ private fun ComposerQuickPill(
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
-    Column(
+    val shortLabel = label.substringBefore('\n').trim()
+    Row(
         modifier = modifier
-            .expressivePressScale(interaction, pressedScale = 0.94f)
+            .height(34.dp)
+            .expressivePressScale(interaction, pressedScale = 0.95f)
+            .clip(CircleShape)
+            .background(pillBg)
+            .border(0.6.dp, pillBorder, CircleShape)
             .clickable(
                 interactionSource = interaction,
                 indication = null,
                 onClick = onClick
-            ),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .clip(CircleShape)
-                .background(pillBg)
-                .border(0.8.dp, pillBorder, CircleShape),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = iconTint,
-                modifier = Modifier.size(21.dp)
             )
-        }
+            .semantics { contentDescription = label.replace('\n', ' ') }
+            .padding(horizontal = 10.dp),
+        horizontalArrangement = Arrangement.Center,
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(16.dp)
+        )
+        Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = label,
+            text = shortLabel,
             color = labelColor,
             fontSize = WuppTextSize.Label,
-            lineHeight = 15.sp,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-            maxLines = 2
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
         )
     }
 }
@@ -7866,14 +7808,14 @@ private fun ComposerAttachTile(
     tileBg: Color,
     tileBorder: Color,
     labelColor: Color,
+    modifier: Modifier = Modifier,
     onLongClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val interaction = remember { MutableInteractionSource() }
     Column(
-        modifier = Modifier
-            .width(68.dp)
-            .expressivePressScale(interaction, pressedScale = 0.90f)
+        modifier = modifier
+            .expressivePressScale(interaction, pressedScale = 0.92f)
             .combinedClickable(
                 interactionSource = interaction,
                 indication = null,
@@ -7881,27 +7823,27 @@ private fun ComposerAttachTile(
                 onLongClick = onLongClick
             ),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+        verticalArrangement = Arrangement.spacedBy(5.dp)
     ) {
         Box(
             modifier = Modifier
-                .size(56.dp)
-                .clip(RoundedCornerShape(WuppRadius.Large))
+                .size(46.dp)
+                .clip(RoundedCornerShape(WuppRadius.Medium))
                 .background(tileBg)
-                .border(0.8.dp, tileBorder, RoundedCornerShape(WuppRadius.Large)),
+                .border(0.5.dp, tileBorder.copy(alpha = 0.6f), RoundedCornerShape(WuppRadius.Medium)),
             contentAlignment = Alignment.Center
         ) {
             Icon(
                 imageVector = icon,
                 contentDescription = label,
                 tint = iconTint,
-                modifier = Modifier.size(26.dp)
+                modifier = Modifier.size(22.dp)
             )
         }
         Text(
             text = label,
             color = labelColor,
-            fontSize = WuppTextSize.BodySmall,
+            fontSize = WuppTextSize.Label,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
@@ -7960,7 +7902,8 @@ private fun decodeVideoFrameSafe(
 ): Bitmap? {
     val raw = runCatching {
         when {
-            Build.VERSION.SDK_INT >= Build.VERSION_CODES.P -> {
+            // The BitmapParams overload is Android 11+; Android 9 and 10 use the plain one below.
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R -> {
                 val params = MediaMetadataRetriever.BitmapParams().apply {
                     preferredConfig = Bitmap.Config.ARGB_8888
                 }

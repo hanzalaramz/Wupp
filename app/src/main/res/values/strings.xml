@@ -1957,7 +1957,6 @@
     <string name="call_log_yesterday">Yesterday</string>
     <string name="call_log_no_missed">No missed calls</string>
     <string name="call_log_call_back">Call back</string>
->>>>>>> main
     <!-- WhatsApp links (#138) -->
     <string name="links_settings_title">Open WhatsApp links in Wupp</string>
     <string name="links_settings_subtitle">Tap, then turn on the WhatsApp links under Open by default</string>

@@ -498,7 +498,15 @@ object StealthMatrixManager {
         if (!prefs.contains(KEY_PRIMARY_HEARTBEAT_MS)) {
             prefs.edit().putLong(KEY_PRIMARY_HEARTBEAT_MS, now).apply()
         }
-        _config.value = readConfigFromPrefs(prefs, now)
+        val loaded = readConfigFromPrefs(prefs, now)
+        // Language is app-wide; carry it across accounts (and migrate older installs once).
+        val globalLang = LocaleHelper.storedGlobalLanguage(context)
+        _config.value = if (globalLang != null) {
+            loaded.copy(appLanguage = globalLang)
+        } else {
+            LocaleHelper.saveGlobalLanguage(context, loaded.appLanguage)
+            loaded
+        }
     }
 
     private fun readConfigFromPrefs(prefs: SharedPreferences, now: Long): GlobalStealthConfig =
@@ -596,8 +604,12 @@ object StealthMatrixManager {
         )
 
     fun updateConfig(transform: (GlobalStealthConfig) -> GlobalStealthConfig) {
+        val previousLanguage = _config.value.appLanguage
         val updated = transform(_config.value)
         _config.value = updated
+        if (updated.appLanguage != previousLanguage) {
+            appContextRef?.let { LocaleHelper.saveGlobalLanguage(it, updated.appLanguage) }
+        }
         if (::prefs.isInitialized) {
             writeConfig(prefs.edit(), updated).apply()
         }

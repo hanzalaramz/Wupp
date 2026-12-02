@@ -686,12 +686,13 @@ object EagerMediaVault {
                     }
                 }
                 if (audioTrack < 0) throw IllegalStateException("No audio track")
+                val scratch = com.wa.beastclient.data.media.audioSampleScratch()
                 extractor.selectTrack(audioTrack)
                 val samples = ArrayList<Pair<Long, Int>>(256)
                 var maxTimeUs = durationUs
                 var steps = 0
                 while (steps < 4000) {
-                    val sz = extractor.sampleSize
+                    val sz = extractor.sampleSizeCompat(scratch)
                     if (sz <= 0L) break
                     val ts = extractor.sampleTime.coerceAtLeast(0L)
                     if (ts > maxTimeUs) maxTimeUs = ts

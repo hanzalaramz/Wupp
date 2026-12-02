@@ -21,9 +21,27 @@ object LocaleHelper {
     /** Languages the in-app picker offers, besides following the system. */
     val SUPPORTED_LANGUAGES = setOf(LANG_EN, LANG_TR, LANG_ES, LANG_FR, LANG_IT, LANG_AR)
 
+    /**
+     * App language lives in one app-wide place. It used to be read from the first account's
+     * settings only, so anyone on a second account lost their language on every restart.
+     */
+    private const val GLOBAL_PREFS = "wupp_app_locale"
+
     fun getSavedLanguage(context: Context): String {
+        storedGlobalLanguage(context)?.let { return it }
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         return prefs.getString(KEY_APP_LANGUAGE, LANG_SYSTEM) ?: LANG_SYSTEM
+    }
+
+    fun storedGlobalLanguage(context: Context): String? =
+        context.getSharedPreferences(GLOBAL_PREFS, Context.MODE_PRIVATE)
+            .getString(KEY_APP_LANGUAGE, null)
+            ?.takeIf { it == LANG_SYSTEM || it in SUPPORTED_LANGUAGES }
+
+    fun saveGlobalLanguage(context: Context, language: String) {
+        val clean = if (language in SUPPORTED_LANGUAGES) language else LANG_SYSTEM
+        context.getSharedPreferences(GLOBAL_PREFS, Context.MODE_PRIVATE)
+            .edit().putString(KEY_APP_LANGUAGE, clean).apply()
     }
 
     fun wrapContext(base: Context): Context {

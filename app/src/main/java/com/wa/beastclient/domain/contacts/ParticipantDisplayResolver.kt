@@ -46,12 +46,14 @@ object ParticipantDisplayResolver {
         ) {
             return true
         }
+        // The id map may be keyed by full ids ("123@lid") or bare numbers ("123"); accept both.
+        fun mappedPn(id: String): String? = lidToPn[id] ?: lidToPn[id.substringBefore("@")]
         val ownCandidates = buildSet {
             val cOwn = stripDevice(ownJid)
             if (cOwn.isNotBlank()) {
                 add(cOwn)
                 add(cOwn.substringBefore("@"))
-                lidToPn[cOwn]?.let { mapped ->
+                mappedPn(cOwn)?.let { mapped ->
                     add(mapped)
                     add(mapped.substringBefore("@"))
                 }
@@ -60,14 +62,15 @@ object ParticipantDisplayResolver {
             if (cLid.isNotBlank()) {
                 add(cLid)
                 add(cLid.substringBefore("@"))
-                lidToPn[cLid]?.let { mapped ->
+                mappedPn(cLid)?.let { mapped ->
                     add(mapped)
                     add(mapped.substringBefore("@"))
                 }
             }
             if (cOwn.endsWith("@s.whatsapp.net")) {
+                val ownNumber = cOwn.substringBefore("@")
                 for ((lid, pn) in lidToPn) {
-                    if (pn == cOwn) {
+                    if (pn == cOwn || pn.substringBefore("@") == ownNumber) {
                         add(lid)
                         add(lid.substringBefore("@"))
                     }
@@ -79,7 +82,7 @@ object ParticipantDisplayResolver {
             if (cleanJid.isNotBlank()) {
                 add(cleanJid)
                 add(cleanJid.substringBefore("@"))
-                lidToPn[cleanJid]?.let { mapped ->
+                mappedPn(cleanJid)?.let { mapped ->
                     add(mapped)
                     add(mapped.substringBefore("@"))
                 }

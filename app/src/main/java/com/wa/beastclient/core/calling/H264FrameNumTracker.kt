@@ -34,7 +34,11 @@ internal class H264BitReader(private val data: ByteArray) {
 
 /** Removes emulation-prevention bytes (00 00 03 -> 00 00). Copies at most [maxLen] input bytes. */
 internal fun h264Unescape(data: ByteArray, from: Int, to: Int, maxLen: Int = Int.MAX_VALUE): ByteArray {
-    val end = minOf(to, from + maxLen, data.size)
+    // `from + maxLen` overflowed with the default Int.MAX_VALUE, which made every SPS parse fail
+    // (huge allocation -> OutOfMemoryError, swallowed) and silently disabled loss detection.
+    val limit = if (maxLen >= to - from) to else from + maxLen
+    val end = minOf(limit, data.size)
+    if (end <= from) return ByteArray(0)
     val out = java.io.ByteArrayOutputStream(end - from)
     var zeros = 0
     var i = from
