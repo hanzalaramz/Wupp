@@ -200,7 +200,8 @@ internal fun resolveEventChannelRoute(eventType: String): RealtimeEventRoute = w
     "CALL_ACCEPTED_ELSEWHERE" -> RealtimeEventRoute.CALL
     "HISTORY_SYNC_BATCH",
     "CONTACTS_SYNC_BATCH",
-    "LID_PN_MAPPINGS" -> RealtimeEventRoute.SYNC
+    "LID_PN_MAPPINGS",
+    "MEMBER_LABELS_SYNC" -> RealtimeEventRoute.SYNC
     "MEDIA_DOWNLOADED",
     "MEDIA_DOWNLOAD_STATUS" -> RealtimeEventRoute.MEDIA
     else -> RealtimeEventRoute.REALTIME
@@ -450,6 +451,23 @@ class WaRealtimeService : Service() {
             markDuplicateLidCleaned(lid)
             if (activeChatJid.value == lid) activeChatJid.value = pn
         }
+    }
+
+    /** One member label update from a label-change message or a history member list (#403). */
+    private fun handleMemberLabelUpdate(groupJid: String, entry: JSONObject) {
+        if (!groupJid.endsWith("@g.us")) return
+        val ids = entry.optJSONArray("memberJids") ?: return
+        val memberJids = (0 until ids.length())
+            .map { stripJidDevice(ids.optString(it)) }
+            .filter { it.isNotBlank() }
+        if (memberJids.isEmpty()) return
+        MemberLabelStore.record(
+            applicationContext,
+            groupJid,
+            memberJids,
+            entry.optString("label"),
+            labelTsMs = entry.optLong("labelTsMs", 0L)
+        )
     }
 
     private fun stripJidDevice(rawJid: String): String {
@@ -1559,6 +1577,16 @@ class WaRealtimeService : Service() {
                 }
             }
             "LID_PN_MAPPINGS" -> handleLidPnMappings(json)
+            "MEMBER_LABEL_UPDATE" -> handleMemberLabelUpdate(json.optString("groupJid"), json)
+            "MEMBER_LABELS_SYNC" -> {
+                val groupJid = json.optString("groupJid")
+                val entries = json.optJSONArray("labels")
+                if (entries != null) {
+                    for (i in 0 until entries.length()) {
+                        entries.optJSONObject(i)?.let { handleMemberLabelUpdate(groupJid, it) }
+                    }
+                }
+            }
             "HISTORY_SYNC_BATCH" -> {
                 handleHistorySyncBatch(json)
                 applyPendingPinsIfAny()
@@ -3683,13 +3711,18 @@ class WaRealtimeService : Service() {
 
     private fun parseNormalizedMessage(json: JSONObject): MessageEntity {
         val chatJidForLabel = json.optString("chatJid")
-        if (chatJidForLabel.endsWith("@g.us") && !json.optBoolean("isFromMe", false) && json.has("memberLabel")) {
+        // Only messages that actually carry a label update it (#403). Plain text and most other
+        // messages carry none, and must not wipe the label the member set.
+        if (chatJidForLabel.endsWith("@g.us") &&
+            !json.optBoolean("isFromMe", false) &&
+            json.optBoolean("hasMemberLabel", false)
+        ) {
             MemberLabelStore.record(
                 applicationContext,
                 chatJidForLabel,
                 listOf(stripJidDevice(json.optString("senderJid")), stripJidDevice(json.optString("altSenderJid"))),
                 json.optString("memberLabel"),
-                fromHistory = json.optBoolean("isSync", false)
+                labelTsMs = json.optLong("memberLabelTsMs", 0L)
             )
         }
         val body = json.optString("body")

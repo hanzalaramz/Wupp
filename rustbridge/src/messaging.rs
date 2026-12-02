@@ -186,6 +186,28 @@ pub async fn normalize_message(
             return NormalizedItem::Revoke(rev);
         }
 
+        // A member set, changed or removed their group label (#403). This is the message the
+        // official app sends, so it is the authoritative update; an empty label means removed.
+        if proto_msg.r#type
+            == Some(wa::message::protocol_message::Type::GROUP_MEMBER_LABEL_CHANGE.into())
+        {
+            if chat_jid.ends_with("@g.us") {
+                if let Some(ml) = proto_msg.member_label.as_option() {
+                    runtime.emit_json(
+                        "MEMBER_LABEL_UPDATE",
+                        json!({
+                            "groupJid": chat_jid,
+                            "memberJids": [sender_jid, alt_sender_jid],
+                            "label": clean_member_label(ml.label.as_deref().unwrap_or("")),
+                            "labelTsMs": member_label_ts_ms(ml.label_timestamp, ts_ms),
+                            "explicit": true,
+                        }),
+                    );
+                }
+            }
+            return NormalizedItem::None;
+        }
+
         if proto_msg.r#type == Some(wa::message::protocol_message::Type::EPHEMERAL_SETTING.into()) {
             let exp_sec = proto_msg.ephemeral_expiration.unwrap_or(0);
             runtime.set_chat_ephemeral(&chat_jid, exp_sec);
@@ -380,6 +402,10 @@ pub async fn normalize_message(
         }
     }
 
+    // Only messages that actually carry a label say anything about it. Most messages (plain
+    // text in particular) carry no context info at all, which must not wipe a stored label.
+    let member_label = extract_member_label(raw_msg, ts_ms);
+
     let payload = json!({
         "id": msg_id,
         "chatJid": chat_jid,
@@ -416,7 +442,9 @@ pub async fn normalize_message(
         "quotedSender": quoted_sender,
         "quotedBody": quoted_body,
         "mentionsCsv": mentions_csv,
-        "memberLabel": extract_member_label(raw_msg),
+        "memberLabel": member_label.as_ref().map(|(l, _)| l.as_str()).unwrap_or(""),
+        "memberLabelTsMs": member_label.as_ref().map(|(_, t)| *t).unwrap_or(0),
+        "hasMemberLabel": member_label.is_some(),
         "hdParentId": extract_dual_upload_parent_id(raw_msg),
         "reactionSummary": "",
         "isSync": from_history,
@@ -443,13 +471,32 @@ fn extract_text_or_caption(msg: &wa::Message) -> String {
     String::new()
 }
 
-/// The sender's group member label (the short tag under their name in groups), if any.
-fn extract_member_label(msg: &wa::Message) -> String {
-    msg.context_info()
-        .and_then(|ctx| ctx.member_label.as_option())
-        .and_then(|m| m.label.clone())
-        .map(|l| l.trim().chars().take(60).collect::<String>())
-        .unwrap_or_default()
+/// The sender's group member label (the short tag under their name in groups), when this
+/// message carries one: `(label, label time in ms)`. `None` means the message says nothing
+/// about the label, which is different from an explicitly empty (removed) label.
+fn extract_member_label(msg: &wa::Message, msg_ts_ms: i64) -> Option<(String, i64)> {
+    let ml = msg.context_info()?.member_label.as_option()?;
+    Some((
+        clean_member_label(ml.label.as_deref().unwrap_or("")),
+        member_label_ts_ms(ml.label_timestamp, msg_ts_ms),
+    ))
+}
+
+pub(crate) fn clean_member_label(raw: &str) -> String {
+    raw.trim()
+        .chars()
+        .filter(|c| !c.is_control())
+        .take(60)
+        .collect()
+}
+
+/// WhatsApp stamps labels in seconds. Falls back to the carrying message's time so a label
+/// seen later in a message never loses to an older one.
+pub(crate) fn member_label_ts_ms(label_ts_secs: Option<i64>, fallback_ms: i64) -> i64 {
+    match label_ts_secs {
+        Some(secs) if secs > 0 => secs.saturating_mul(1000),
+        _ => fallback_ms.max(0),
+    }
 }
 
 /// WhatsApp sends HD photos and videos twice: a normal copy, then an HD copy linked to it.
@@ -2625,6 +2672,51 @@ fn resolve_outbound_media_type(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn labelled_text(label: Option<&str>, ts: Option<i64>) -> wa::Message {
+        let mut ml = wa::MemberLabel::default();
+        ml.label = label.map(str::to_string);
+        ml.label_timestamp = ts;
+        let mut ctx = wa::ContextInfo::default();
+        ctx.member_label = MessageField::some(ml);
+        let mut ext = wa::message::ExtendedTextMessage::default();
+        ext.text = Some("hi".into());
+        ext.context_info = MessageField::some(ctx);
+        let mut msg = wa::Message::default();
+        msg.extended_text_message = MessageField::some(ext);
+        msg
+    }
+
+    #[test]
+    fn plain_text_says_nothing_about_member_label() {
+        // Regression (#403): plain text has no context info. It must not read as "label removed".
+        let mut msg = wa::Message::default();
+        msg.conversation = Some("Okay".into());
+        assert_eq!(extract_member_label(&msg, 5_000), None);
+    }
+
+    #[test]
+    fn member_label_uses_its_own_time_and_falls_back_to_message_time() {
+        assert_eq!(
+            extract_member_label(&labelled_text(Some("  Moderator "), Some(1_700_000_000)), 5_000),
+            Some(("Moderator".to_string(), 1_700_000_000_000))
+        );
+        assert_eq!(
+            extract_member_label(&labelled_text(Some("VIP"), None), 5_000),
+            Some(("VIP".to_string(), 5_000))
+        );
+        // An explicit empty label is a removal, not "nothing said".
+        assert_eq!(
+            extract_member_label(&labelled_text(Some(""), Some(10)), 5_000),
+            Some((String::new(), 10_000))
+        );
+    }
+
+    #[test]
+    fn member_label_is_cleaned_and_capped() {
+        assert_eq!(clean_member_label(" a\u{0007}b\n "), "ab");
+        assert_eq!(clean_member_label(&"x".repeat(100)).chars().count(), 60);
+    }
 
     #[test]
     fn original_quality_photo_with_caption_stays_image() {
