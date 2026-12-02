@@ -353,6 +353,14 @@ object Whatsbridge {
     @JvmStatic
     fun getGroupInfoJson(groupJid: String): String = nativeGetGroupInfoJson(groupJid) ?: "{}"
 
+    /** Looks up a channel or group invite without joining. [kind] is "channel" or "group". */
+    @JvmStatic
+    fun resolveInviteLink(kind: String, code: String): String = nativeResolveInviteLink(kind, code) ?: "{}"
+
+    /** Follows a channel (target = its jid) or joins a group (target = invite code). */
+    @JvmStatic
+    fun joinInvite(kind: String, target: String): String = nativeJoinInvite(kind, target) ?: "{}"
+
     @JvmStatic
     fun fetchFullProfilePicture(jidStr: String): String =
         nativeFetchFullProfilePicture(jidStr).orEmpty()
@@ -585,6 +593,8 @@ object Whatsbridge {
     private external fun nativeFetchNewsletterMessages(nlJid: String)
     private external fun nativeFetchGroupLockState(groupJid: String): Boolean
     private external fun nativeGetGroupInfoJson(groupJid: String): String?
+    private external fun nativeResolveInviteLink(kind: String, code: String): String?
+    private external fun nativeJoinInvite(kind: String, target: String): String?
     private external fun nativeFetchFullProfilePicture(jidStr: String): String?
     private external fun nativeToggleNewsletterMute(nlJid: String, muted: Boolean)
     private external fun nativeSendReaction(

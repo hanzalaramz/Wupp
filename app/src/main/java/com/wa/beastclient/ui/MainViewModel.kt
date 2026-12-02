@@ -110,6 +110,21 @@ enum class HomeFilterChip(@androidx.annotation.StringRes val labelRes: Int) {
 
 internal const val MAX_PINNED_CHATS = 3
 
+internal const val INVITE_KIND_CHANNEL = "channel"
+internal const val INVITE_KIND_GROUP = "group"
+
+/** What a channel or group invite link points at, before following / joining. */
+data class InviteLinkPreview(
+    val kind: String,
+    val code: String,
+    val jid: String,
+    val name: String,
+    val description: String,
+    val size: Long,
+    val needsApproval: Boolean,
+    val alreadyMember: Boolean
+)
+
 /**
  * Wupp-only pins sort below WhatsApp's synced pins (#352). Synced pins use a timestamp (>= 0), so
  * local ones get a negative order; newer local pins still come first.
@@ -120,10 +135,15 @@ internal const val LOCAL_PIN_ORDER_BASE = -4_000_000_000_000L
 internal fun ChatEntity.isLocalPin(): Boolean = isPinned && pinOrder < 0L
 
 /** Marks chats pinned in Wupp only so lists sort and badge them like pinned chats (#352). */
-internal fun applyLocalPins(chats: List<ChatEntity>, localPins: Map<String, Long>): List<ChatEntity> {
+internal fun applyLocalPins(
+    chats: List<ChatEntity>,
+    localPins: Map<String, Long>,
+    aliasToCanonical: Map<String, String> = emptyMap()
+): List<ChatEntity> {
     if (localPins.isEmpty()) return chats
+    val resolved = resolveLocalPinKeys(localPins, aliasToCanonical)
     return chats.map { chat ->
-        val pinnedAt = localPins[chat.jid]
+        val pinnedAt = resolved[chat.jid]
         if (pinnedAt != null && !chat.isPinned) {
             chat.copy(isPinned = true, pinOrder = LOCAL_PIN_ORDER_BASE + pinnedAt.coerceIn(0L, 3_000_000_000_000L))
         } else {
@@ -131,6 +151,36 @@ internal fun applyLocalPins(chats: List<ChatEntity>, localPins: Map<String, Long
         }
     }
 }
+
+/**
+ * A chat can move from its @lid id to its phone number id after it was pinned in Wupp. Map the
+ * stored keys to the chat's current id so the pin doesn't vanish on its own.
+ */
+internal fun resolveLocalPinKeys(
+    localPins: Map<String, Long>,
+    aliasToCanonical: Map<String, String>
+): Map<String, Long> {
+    if (aliasToCanonical.isEmpty()) return localPins
+    val out = HashMap<String, Long>(localPins.size)
+    localPins.forEach { (jid, at) ->
+        val key = aliasToCanonical[jid]?.takeIf { it.isNotBlank() } ?: jid
+        out[key] = maxOf(out[key] ?: 0L, at)
+    }
+    return out
+}
+
+/** Stored local pin keys that point at [jid], directly or through an old alias. */
+internal fun localPinKeysFor(
+    jid: String,
+    localPins: Map<String, Long>,
+    aliasToCanonical: Map<String, String>
+): List<String> = localPins.keys.filter { it == jid || aliasToCanonical[it] == jid }
+
+/** The chat as the lists show it: pinned when it has a Wupp-only pin too. */
+internal fun ChatEntity.withLocalPins(
+    localPins: Map<String, Long>,
+    aliasToCanonical: Map<String, String> = emptyMap()
+): ChatEntity = if (isPinned || localPins.isEmpty()) this else applyLocalPins(listOf(this), localPins, aliasToCanonical).first()
 
 internal fun canPinMoreChats(
     chats: List<ChatEntity>,
@@ -582,7 +632,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         lockedChatsRevealed,
         localPinnedChats
     ) { chats, query, lockCfg, revealed, localPins ->
-        QuadFilterState(applyLocalPins(chats, localPins), query, AppLockManager.shouldHideLockedChats(lockCfg, revealed))
+        QuadFilterState(applyLocalPins(chats, localPins, WaRealtimeService.persistedLidToPn), query, AppLockManager.shouldHideLockedChats(lockCfg, revealed))
     }
 
     private data class QuadFilterState(
@@ -784,8 +834,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** One chat, with its Wupp-only pin applied so pin/unpin labels match the chat list. */
     fun observeChat(chatJid: String): Flow<ChatEntity?> =
-        activeDaoFlow.flatMapLatest { it.observeChat(chatJid) }
+        combine(activeDaoFlow.flatMapLatest { it.observeChat(chatJid) }, localPinnedChats) { chat, localPins ->
+            chat?.withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
+        }
 
     fun observeRecentMessages(chatJid: String, limit: Int = 20): Flow<List<MessageEntity>> =
         activeDaoFlow.flatMapLatest { it.observeRecentMessages(chatJid, limit) }
@@ -1380,13 +1433,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** Adds or removes a Wupp-only pin. Never talks to WhatsApp (#352). */
     private fun setLocalPin(jid: String, pinned: Boolean) {
         StealthMatrixManager.updateConfig { c ->
-            val next = if (pinned) c.localPinnedChats + (jid to System.currentTimeMillis()) else c.localPinnedChats - jid
+            val next = if (pinned) {
+                c.localPinnedChats + (jid to System.currentTimeMillis())
+            } else {
+                // Also drop keys saved under the chat's old @lid id.
+                c.localPinnedChats - localPinKeysFor(jid, c.localPinnedChats, WaRealtimeService.persistedLidToPn).toSet()
+            }
             c.copy(localPinnedChats = next)
         }
     }
 
+    private fun hasLocalPin(jid: String, localPins: Map<String, Long> = stealthConfig.value.localPinnedChats): Boolean =
+        localPinKeysFor(jid, localPins, WaRealtimeService.persistedLidToPn).isNotEmpty()
+
     fun togglePinChat(chat: ChatEntity) {
-        val isLocalPin = chat.jid in stealthConfig.value.localPinnedChats
+        val isLocalPin = hasLocalPin(chat.jid)
         viewModelScope.launch(Dispatchers.IO) {
             val syncedPinned = dao.getChat(chat.jid)?.isPinned == true
             if (isLocalPin) {
@@ -1416,7 +1477,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         viewModelScope.launch(Dispatchers.IO) {
             if (!pinned) {
                 distinctJids.forEach { jid ->
-                    val wasLocal = jid in localPins
+                    val wasLocal = hasLocalPin(jid, localPins)
                     if (wasLocal) setLocalPin(jid, pinned = false)
                     // A Wupp-only pin was never on WhatsApp, so there is nothing to unpin there.
                     if (wasLocal && dao.getChat(jid)?.isPinned != true) return@forEach
@@ -1429,7 +1490,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             var addedLocally = 0
             val order = System.currentTimeMillis()
             distinctJids.forEach { jid ->
-                if (jid in localPins || dao.getChat(jid)?.isPinned == true) return@forEach
+                if (hasLocalPin(jid, localPins) || dao.getChat(jid)?.isPinned == true) return@forEach
                 val countsTowardLimit = !jid.endsWith("@newsletter") &&
                     jid != "status@broadcast" &&
                     !jid.endsWith("@broadcast")
@@ -1446,6 +1507,76 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 showToast(appString(R.string.local_pin_added, MAX_PINNED_CHATS))
             }
         }
+    }
+
+    /**
+     * Looks up a channel or group invite link (one request, only when the user opens the link).
+     * Returns null when Wupp can't look it up (offline mode, not connected, old bridge, bad link).
+     */
+    suspend fun resolveInviteLink(kind: String, code: String): InviteLinkPreview? = withContext(Dispatchers.IO) {
+        if (stealthConfig.value.offlineMode) return@withContext null
+        val raw = try {
+            com.wa.bridge.whatsbridge.Whatsbridge.resolveInviteLink(kind, code)
+        } catch (t: Throwable) {
+            android.util.Log.w("MainViewModel", "invite lookup failed: ${t.message}")
+            return@withContext null
+        }
+        val json = runCatching { JSONObject(raw) }.getOrNull() ?: return@withContext null
+        val jid = json.optString("jid")
+        if (jid.isBlank()) return@withContext null
+        InviteLinkPreview(
+            kind = kind,
+            code = code,
+            jid = jid,
+            name = json.optString("name"),
+            description = json.optString("description"),
+            size = json.optLong("size", 0L),
+            needsApproval = json.optBoolean("approval", false),
+            alreadyMember = json.optBoolean("member", false) || dao.getChat(jid) != null
+        )
+    }
+
+    /**
+     * Follows the channel or joins the group, then makes sure the chat row exists so it can open.
+     * Returns the chat jid to open, or null when it failed (a toast says why). Group joins that
+     * need admin approval return null too, with a toast.
+     */
+    suspend fun joinInviteLink(preview: InviteLinkPreview): String? = withContext(Dispatchers.IO) {
+        if (preview.alreadyMember && dao.getChat(preview.jid) != null) return@withContext preview.jid
+        if (stealthConfig.value.offlineMode) {
+            showToast(appString(R.string.invite_link_offline))
+            return@withContext null
+        }
+        val isChannel = preview.kind == INVITE_KIND_CHANNEL
+        val raw = try {
+            com.wa.bridge.whatsbridge.Whatsbridge.joinInvite(
+                preview.kind,
+                if (isChannel) preview.jid else preview.code
+            )
+        } catch (t: Throwable) {
+            android.util.Log.w("MainViewModel", "invite join failed: ${t.message}")
+            showToast(appString(R.string.invite_link_join_failed))
+            return@withContext null
+        }
+        val json = runCatching { JSONObject(raw) }.getOrNull()
+        val jid = json?.optString("jid").orEmpty().ifBlank { preview.jid }
+        if (json?.optBoolean("pending", false) == true) {
+            showToast(appString(R.string.invite_link_request_sent))
+            return@withContext null
+        }
+        val row = ChatEntity(
+            jid = jid,
+            name = preview.name.ifBlank { jid.substringBefore("@") },
+            aboutText = preview.description,
+            isGroup = !isChannel
+        )
+        if (isChannel) {
+            dao.upsertSyncedNewsletters(listOf(row))
+            runCatching { com.wa.bridge.whatsbridge.Whatsbridge.fetchNewsletterMessages(jid) }
+        } else {
+            dao.upsertSyncedGroups(listOf(row))
+        }
+        jid
     }
 
     fun muteChats(jids: Collection<String>, muted: Boolean) {

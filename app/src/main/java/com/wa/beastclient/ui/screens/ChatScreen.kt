@@ -2769,6 +2769,7 @@ fun ChatScreen(
                 ) {
                     val target = actionMenuTarget ?: lastReactionTarget
                     var pillSizePx by remember(target?.id) { mutableStateOf(IntSize.Zero) }
+                    var reactionRowWidthPx by remember(target?.id) { mutableIntStateOf(0) }
                     var menuSizePx by remember(target?.id) { mutableStateOf(IntSize.Zero) }
 
                     Box(modifier = Modifier.fillMaxSize()) {
@@ -2883,7 +2884,8 @@ fun ChatScreen(
                                     surfaceTintOverride = popupGlassTint,
                                     surfaceAlphaOverride = popupGlassAlpha,
                                     showHighlight = false,
-                                    classicMode = stealthConfig.classicFlatLook
+                                    classicMode = stealthConfig.classicFlatLook,
+                                    modifier = Modifier.onSizeChanged { reactionRowWidthPx = it.width }
                                 ) {
                                     Row(
                                         modifier = Modifier
@@ -2965,8 +2967,14 @@ fun ChatScreen(
                                         targetScale = 0.92f
                                     )
                                 ) {
+                                    // Compact grid, as wide as the reaction bar above it. The last cell opens
+                                    // "react with any emoji", so every row is full and nothing sits empty.
+                                    val panelWidth = with(overlayDensity) {
+                                        maxOf(reactionRowWidthPx.toDp(), REACTION_PANEL_MIN_WIDTH)
+                                    }
+                                    val panelShape = RoundedCornerShape(WuppRadius.XLarge)
                                     WuppGlassContainer(
-                                        shape = RoundedCornerShape(WuppRadius.XXLarge),
+                                        shape = panelShape,
                                         colors = colors,
                                         elevation = 14.dp,
                                         backdropState = wallpaperBackdropState,
@@ -2981,47 +2989,41 @@ fun ChatScreen(
                                         },
                                         showHighlight = false,
                                         classicMode = stealthConfig.classicFlatLook,
-                                        modifier = Modifier.padding(top = 8.dp)
+                                        modifier = Modifier
+                                            .padding(top = 6.dp)
+                                            .width(panelWidth)
                                     ) {
+                                        val gridRows = remember { (EXTRA_REACTION_EMOJIS + "").chunked(REACTION_PANEL_COLUMNS) }
                                         Column(
                                             modifier = Modifier
                                                 .border(
                                                     width = 0.55.dp,
                                                     color = if (colors.isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.45f),
-                                                    shape = RoundedCornerShape(WuppRadius.XXLarge)
+                                                    shape = panelShape
                                                 )
-                                                .padding(horizontal = 12.dp, vertical = 10.dp),
-                                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                                                .heightIn(max = 172.dp)
+                                                .verticalScroll(rememberScrollState())
+                                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                                            verticalArrangement = Arrangement.spacedBy(2.dp)
                                         ) {
-                                            val extraRows = listOf(
-                                                listOf("😍", "🔥", "👏", "🎉", "💯", "🤣"),
-                                                listOf("🥳", "🤝", "🙌", "✨", "👀", "🫡"),
-                                                listOf("😭", "😡", "👌", "✅", "💔", "🤔"),
-                                                listOf("😅", "😎", "🥰", "😘", "🤗", "🫶"),
-                                                listOf("😏", "😴", "🤤", "🤯", "🥶", "😤"),
-                                                listOf("🙈", "💀", "🤡", "👻", "🎯", "⚡"),
-                                                listOf("🫢", "🫣", "😬", "🙃", "😇", "🤩")
-                                            )
-                                            Column(
-                                                modifier = Modifier
-                                                    .heightIn(max = 210.dp)
-                                                    .verticalScroll(rememberScrollState()),
-                                                verticalArrangement = Arrangement.spacedBy(8.dp)
-                                            ) {
-                                                extraRows.forEach { rowEmojis ->
-                                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                                        rowEmojis.forEach { emoji ->
-                                                            val extraInteraction = remember(emoji) { MutableInteractionSource() }
-                                                            Text(
-                                                                text = emoji,
-                                                                fontSize = WuppTextSize.HeadlineLarge,
-                                                                modifier = Modifier
-                                                                    .expressivePressScale(extraInteraction, pressedScale = 0.80f)
-                                                                    .clip(CircleShape)
-                                                                    .clickable(
-                                                                        interactionSource = extraInteraction,
-                                                                        indication = null
-                                                                    ) {
+                                            gridRows.forEach { rowEmojis ->
+                                                Row(modifier = Modifier.fillMaxWidth()) {
+                                                    rowEmojis.forEach { emoji ->
+                                                        val cellInteraction = remember(emoji) { MutableInteractionSource() }
+                                                        val isAnyEmojiCell = emoji.isEmpty()
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .height(38.dp)
+                                                                .expressivePressScale(cellInteraction, pressedScale = 0.80f)
+                                                                .clip(CircleShape)
+                                                                .clickable(
+                                                                    interactionSource = cellInteraction,
+                                                                    indication = null
+                                                                ) {
+                                                                    if (isAnyEmojiCell) {
+                                                                        showReactionEmojiInput = true
+                                                                    } else {
                                                                         runWithOutboundGuard {
                                                                             viewModel.sendReaction(chatJid, target, emoji)
                                                                         }
@@ -3029,40 +3031,32 @@ fun ChatScreen(
                                                                         showMoreReactionEmojis = false
                                                                         showSelectionOverflow = false
                                                                     }
-                                                                    .padding(4.dp)
-                                                            )
+                                                                },
+                                                            contentAlignment = Alignment.Center
+                                                        ) {
+                                                            if (isAnyEmojiCell) {
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .size(30.dp)
+                                                                        .clip(CircleShape)
+                                                                        .background(
+                                                                            if (colors.isDark) Color.White.copy(alpha = 0.14f)
+                                                                            else Color.Black.copy(alpha = 0.08f)
+                                                                        ),
+                                                                    contentAlignment = Alignment.Center
+                                                                ) {
+                                                                    Icon(
+                                                                        imageVector = Icons.Rounded.Add,
+                                                                        contentDescription = appString(R.string.reaction_quick_add_react_with_any_emoji),
+                                                                        tint = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary,
+                                                                        modifier = Modifier.size(18.dp)
+                                                                    )
+                                                                }
+                                                            } else {
+                                                                Text(text = emoji, fontSize = WuppTextSize.Headline)
+                                                            }
                                                         }
                                                     }
-                                                }
-                                            }
-                                            // Permanent "React with any emoji" button, bottom-right.
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.End,
-                                                verticalAlignment = Alignment.CenterVertically
-                                            ) {
-                                                val anyEmojiInteraction = remember { MutableInteractionSource() }
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(40.dp)
-                                                        .expressivePressScale(anyEmojiInteraction, pressedScale = 0.84f)
-                                                        .clip(CircleShape)
-                                                        .background(
-                                                            if (colors.isDark) Color.White.copy(alpha = 0.14f)
-                                                            else Color.Black.copy(alpha = 0.08f)
-                                                        )
-                                                        .clickable(
-                                                            interactionSource = anyEmojiInteraction,
-                                                            indication = null
-                                                        ) { showReactionEmojiInput = true },
-                                                    contentAlignment = Alignment.Center
-                                                ) {
-                                                    Icon(
-                                                        imageVector = Icons.Rounded.Add,
-                                                        contentDescription = appString(R.string.reaction_quick_add_react_with_any_emoji),
-                                                        tint = if (colors.isDark) Color(0xFFF3F5F7) else colors.textPrimary,
-                                                        modifier = Modifier.size(22.dp)
-                                                    )
                                                 }
                                             }
                                         }
@@ -7770,6 +7764,18 @@ private fun HdMediaBadge(modifier: Modifier = Modifier) {
 }
 
 private const val ATTACH_TILES_PER_ROW = 5
+
+/** Reaction panel: 7 columns, 41 emojis plus the "any emoji" cell = 6 full rows. */
+private const val REACTION_PANEL_COLUMNS = 7
+private val REACTION_PANEL_MIN_WIDTH = 270.dp
+private val EXTRA_REACTION_EMOJIS = listOf(
+    "😍", "🔥", "👏", "🎉", "💯", "🤣", "🥳",
+    "🤝", "🙌", "✨", "👀", "🫡", "😭", "😡",
+    "👌", "✅", "💔", "🤔", "😅", "😎", "🥰",
+    "😘", "🤗", "🫶", "😏", "😴", "🤯", "🥶",
+    "😤", "🙈", "💀", "🤡", "👻", "🎯", "⚡",
+    "🫢", "🫣", "😬", "🙃", "😇", "🤩"
+)
 
 private class ComposerAttachItem(
     val icon: androidx.compose.ui.graphics.vector.ImageVector,

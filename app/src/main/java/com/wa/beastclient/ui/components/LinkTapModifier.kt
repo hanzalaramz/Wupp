@@ -85,7 +85,7 @@ internal fun Modifier.messageLinks(
         if (url.startsWith(MESSAGE_PHONE_PREFIX)) {
             showPhoneNumberActions(context, url.removePrefix(MESSAGE_PHONE_PREFIX))
         } else {
-            runCatching { uriHandler.openUri(url) }
+            openLinkInWuppFirst(context, uriHandler, url)
         }
     }
     val withTaps = this.messageLinkTaps(text = text, layout = layout, onOpenUrl = open)
@@ -98,6 +98,27 @@ internal fun Modifier.messageLinks(
             }
         }
     }
+}
+
+/**
+ * Opens a link from a message. Chat, channel and group links stay in Wupp; Android would
+ * otherwise send them to WhatsApp, since WhatsApp owns those web addresses. Others open normally.
+ */
+internal fun openLinkInWuppFirst(
+    context: android.content.Context,
+    uriHandler: androidx.compose.ui.platform.UriHandler,
+    url: String
+) {
+    if (com.wa.beastclient.core.links.WhatsAppLinks.opensInWupp(url)) {
+        val opened = runCatching {
+            context.startActivity(
+                android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse(url))
+                    .setPackage(context.packageName)
+            )
+        }.isSuccess
+        if (opened) return
+    }
+    runCatching { uriHandler.openUri(url) }
 }
 
 /**

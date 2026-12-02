@@ -65,6 +65,7 @@ fun LinkPreviewCard(
 ) {
     val colors = LocalWaColors.current
     val uriHandler = LocalUriHandler.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val host = runCatching { URL(url).host.removePrefix("www.") }.getOrDefault(url)
     val autoDir = LocalTextStyle.current.copy(textDirection = TextDirection.Content)
     Box(modifier = modifier.fillMaxWidth()) {
@@ -74,7 +75,7 @@ fun LinkPreviewCard(
                 .height(IntrinsicSize.Min)
                 .clip(RoundedCornerShape(WuppRadius.Medium))
                 .background(colors.quotedBg)
-                .clickable(enabled = onDismiss == null) { runCatching { uriHandler.openUri(url) } },
+                .clickable(enabled = onDismiss == null) { openLinkInWuppFirst(context, uriHandler, url) },
             verticalAlignment = Alignment.CenterVertically
         ) {
             if (thumbnail != null) {

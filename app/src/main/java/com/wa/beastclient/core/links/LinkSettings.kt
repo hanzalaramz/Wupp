@@ -23,3 +23,20 @@ fun openLinkDefaultsSettings(context: Context) {
         if (ok) return
     }
 }
+
+/**
+ * How many of Wupp's WhatsApp link hosts Android will open in Wupp, or -1 when the phone can't
+ * tell (Android 11 and older). Local check only, nothing is sent anywhere.
+ */
+fun enabledLinkHostCount(context: Context): Int {
+    if (Build.VERSION.SDK_INT < Build.VERSION_CODES.S) return -1
+    return runCatching {
+        val manager = context.getSystemService(android.content.pm.verify.domain.DomainVerificationManager::class.java)
+            ?: return -1
+        val state = manager.getDomainVerificationUserState(context.packageName) ?: return -1
+        state.hostToStateMap.count { (host, value) ->
+            host in WhatsAppLinks.HOSTS &&
+                value != android.content.pm.verify.domain.DomainVerificationUserState.DOMAIN_STATE_NONE
+        }
+    }.getOrDefault(-1)
+}

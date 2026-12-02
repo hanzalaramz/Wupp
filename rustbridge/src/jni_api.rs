@@ -1354,3 +1354,45 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePullVoip
         .map(|arr| arr.into_raw())
         .unwrap_or(std::ptr::null_mut())
 }
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeResolveInviteLink<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    kind: JString<'a>,
+    code: JString<'a>,
+) -> jstring {
+    let k = jstr(&mut env, &kind);
+    let c = jstr(&mut env, &code);
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    match rt.rt.block_on(contacts_groups::resolve_invite_link_json(&rt, &k, &c)) {
+        Ok(s) => new_jstr(&mut env, &s),
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            std::ptr::null_mut()
+        }
+    }
+}
+
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeJoinInvite<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    kind: JString<'a>,
+    target: JString<'a>,
+) -> jstring {
+    let k = jstr(&mut env, &kind);
+    let t = jstr(&mut env, &target);
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    match rt.rt.block_on(contacts_groups::join_invite_json(&rt, &k, &t)) {
+        Ok(s) => new_jstr(&mut env, &s),
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            std::ptr::null_mut()
+        }
+    }
+}

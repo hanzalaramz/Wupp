@@ -724,7 +724,9 @@ object StealthMatrixManager {
         KEY_PRIMARY_HEARTBEAT_MS,
         KEY_OFFICIAL_CALL_MUTE_CONFIRMED,
         KEY_CUSTOM_FONT_PATH,
-        KEY_VAULT_LOCK_ENABLED
+        KEY_VAULT_LOCK_ENABLED,
+        // Pins are per chat on this phone; importing an older file used to silently unpin chats.
+        KEY_LOCAL_PINNED_CHATS
     )
 
     /** Current settings as typed key/value pairs that are safe to export. */

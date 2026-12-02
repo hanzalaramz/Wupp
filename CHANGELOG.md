@@ -2,14 +2,22 @@
 
 ## [Unreleased]
 
+### ✨ Features
+- Channel and group links now open in Wupp, with a Follow or Join button, instead of going to WhatsApp.
+
 ### ⚡ Improvements
 - "Last seen" under the contact's name in the chat header scrolls sideways when it doesn't fit next to the call buttons, instead of being cut off.
+- The message reaction picker is a compact grid with no empty space.
+- The "Open WhatsApp links in Wupp" setting now shows whether it's on.
 - The main Settings page is lighter: plain line icons with no colored boxes, slimmer rows and clearer icons.
 - Voice notes are smaller and simpler, with no avatar or colored mic.
 - The attach menu takes about half the space, with one icon style and small one-line quick tools.
 
 ### 🛠️ Fixes
 - Stickers (and stickers or GIFs from the keyboard) sent while replying now go out as a reply instead of on their own.
+- Chats pinned past the first 3 now show "Unpin" everywhere, so pin and unpin are separate again.
+- Pinned chats no longer unpin themselves after a contact's ID changes, after importing settings, or when the phone is full.
+- Chat links tapped inside messages open in Wupp instead of WhatsApp.
 - Settings opens at the top again instead of where you last left it.
 - Your app language no longer resets after a restart or update when you use a second account.
 - Video calls recover faster after lost video frames (loss detection never worked before).

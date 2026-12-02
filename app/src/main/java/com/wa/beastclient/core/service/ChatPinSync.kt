@@ -16,23 +16,29 @@ data class PinRecord(
     val at: Long,
     val needsApply: Boolean = false,
     val needsUpload: Boolean = false,
-    val uploadTries: Int = 0
+    val uploadTries: Int = 0,
+    /** True when the user made this pin change in Wupp (not on the phone). */
+    val fromWupp: Boolean = false
 ) {
     fun encode(): String =
-        listOf(if (pinned) 1 else 0, at, if (needsApply) 1 else 0, if (needsUpload) 1 else 0, uploadTries)
-            .joinToString("|")
+        listOf(
+            if (pinned) 1 else 0, at, if (needsApply) 1 else 0, if (needsUpload) 1 else 0, uploadTries,
+            if (fromWupp) 1 else 0
+        ).joinToString("|")
 
     companion object {
         fun decode(raw: String?): PinRecord? {
             val parts = raw?.split("|") ?: return null
-            if (parts.size != 5) return null
+            // 5 parts: records saved before fromWupp existed.
+            if (parts.size != 5 && parts.size != 6) return null
             return runCatching {
                 PinRecord(
                     pinned = parts[0] == "1",
                     at = parts[1].toLong(),
                     needsApply = parts[2] == "1",
                     needsUpload = parts[3] == "1",
-                    uploadTries = parts[4].toInt()
+                    uploadTries = parts[4].toInt(),
+                    fromWupp = parts.getOrNull(5) == "1"
                 )
             }.getOrNull()
         }
@@ -69,6 +75,17 @@ object ChatPinRules {
     const val APPLY_WAIT_MS = 30L * 24 * 60 * 60 * 1000
 
     fun applyExpired(record: PinRecord, now: Long): Boolean = now - record.at > APPLY_WAIT_MS
+
+    /** How soon after a Wupp pin an unpin from the phone counts as the phone refusing it. */
+    const val PHONE_REJECT_WINDOW_MS = 2L * 60 * 1000
+
+    /**
+     * The phone keeps only 3 pins. When Wupp pins a chat and the phone answers with an unpin
+     * right away, the phone was full: keep the chat pinned in Wupp only instead of losing it.
+     */
+    fun phoneRejectedWuppPin(existing: PinRecord?, remotePinned: Boolean, remoteAt: Long): Boolean =
+        existing != null && existing.fromWupp && existing.pinned && !remotePinned &&
+            remoteAt - existing.at in -30_000L..PHONE_REJECT_WINDOW_MS
 
     fun pinOrderFor(record: PinRecord): Long = if (record.pinned) record.at.coerceAtLeast(1L) else 0L
 
@@ -121,7 +138,7 @@ object ChatPinSync {
     /** The user pinned/unpinned in Wupp; remember it until WhatsApp accepts it. */
     fun recordLocal(context: Context, jid: String, pinned: Boolean, at: Long = System.currentTimeMillis()) {
         synchronized(lock) {
-            write(context, mapOf(jid to PinRecord(pinned = pinned, at = at, needsUpload = true)))
+            write(context, mapOf(jid to PinRecord(pinned = pinned, at = at, needsUpload = true, fromWupp = true)))
         }
     }
 

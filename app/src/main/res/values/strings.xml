@@ -1962,6 +1962,22 @@
     <string name="links_settings_subtitle">Tap, then turn on the WhatsApp links under Open by default</string>
     <string name="links_opened_in_whatsapp">Wupp can\'t open this kind of link yet, so it opened in WhatsApp</string>
     <string name="links_cannot_open">No app found to open this link</string>
+    <string name="links_settings_off">Off. WhatsApp still gets these links. Tap, open Add link and tick them all</string>
+    <string name="links_settings_partial">On for %1$d of %2$d link types. Tap to add the rest</string>
+    <string name="links_settings_on">On. WhatsApp links open in Wupp</string>
+    <string name="invite_link_channel">Channel</string>
+    <string name="invite_link_group">Group</string>
+    <string name="invite_link_followers">%1$s followers</string>
+    <string name="invite_link_members">%1$s members</string>
+    <string name="invite_link_needs_approval">An admin has to approve new members</string>
+    <string name="invite_link_follow">Follow</string>
+    <string name="invite_link_join">Join group</string>
+    <string name="invite_link_open">Open</string>
+    <string name="invite_link_open_in_whatsapp">Open in WhatsApp</string>
+    <string name="invite_link_lookup_failed">Wupp couldn\'t load this link. You can open it in WhatsApp instead.</string>
+    <string name="invite_link_offline">Turn off offline mode to follow or join</string>
+    <string name="invite_link_join_failed">Couldn\'t join. Try again in a bit.</string>
+    <string name="invite_link_request_sent">Join request sent. An admin has to approve it.</string>
     <string name="chat_attach_contact">Contact</string>
     <!-- Camera video (#294) -->
     <string name="chat_camera_photo_or_video">Take a photo. Hold to record a video</string>

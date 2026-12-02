@@ -1271,7 +1271,12 @@ fun ContactInfoScreen(
                                             .clickable {
                                                 runCatching {
                                                     context.startActivity(
-                                                        Intent(Intent.ACTION_VIEW, Uri.parse(link.openUrl))
+                                                        Intent(Intent.ACTION_VIEW, Uri.parse(link.openUrl)).apply {
+                                                            // WhatsApp chat/channel/group links open in Wupp.
+                                                            if (com.wa.beastclient.core.links.WhatsAppLinks.opensInWupp(link.openUrl)) {
+                                                                setPackage(context.packageName)
+                                                            }
+                                                        }
                                                     )
                                                 }.onFailure {
                                                     Toast.makeText(context, appString(R.string.contact_info_no_app_available_to_open_link), Toast.LENGTH_SHORT).show()

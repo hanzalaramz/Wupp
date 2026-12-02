@@ -106,6 +106,7 @@ open class MainActivity : FragmentActivity() {
     private val pendingOpenChatAccountId = MutableStateFlow<String?>(null)
     private val pendingShortcutAction = MutableStateFlow<AppShortcutManager.StaticShortcutAction?>(null)
     private val pendingShareData = MutableStateFlow<IncomingShareData?>(null)
+    private val pendingInviteLink = MutableStateFlow<com.wa.beastclient.core.links.WhatsAppLink?>(null)
 
     /**
      * Opens WhatsApp web links in Wupp (#138): chat links open the chat with the text as a draft,
@@ -129,6 +130,9 @@ open class MainActivity : FragmentActivity() {
             }
             is com.wa.beastclient.core.links.WhatsAppLink.ShareText ->
                 pendingShareData.value = IncomingShareData(text = link.text, mimeType = "text/plain")
+            // Channel and group links open in Wupp: a dialog shows what it is, then Follow / Join.
+            is com.wa.beastclient.core.links.WhatsAppLink.Channel,
+            is com.wa.beastclient.core.links.WhatsAppLink.GroupInvite -> pendingInviteLink.value = link
             is com.wa.beastclient.core.links.WhatsAppLink.HandOff -> handOffLink(url)
         }
         return true
@@ -658,6 +662,34 @@ open class MainActivity : FragmentActivity() {
 
                 if (setupDone && isAppLocked) {
                     AppLockOverlay(config = appLockConfig)
+                }
+
+                val inviteLink by pendingInviteLink.collectAsState()
+                val inviteTarget = when (val l = inviteLink) {
+                    is com.wa.beastclient.core.links.WhatsAppLink.Channel ->
+                        Triple(com.wa.beastclient.ui.INVITE_KIND_CHANNEL, l.code, l.url)
+                    is com.wa.beastclient.core.links.WhatsAppLink.GroupInvite ->
+                        Triple(com.wa.beastclient.ui.INVITE_KIND_GROUP, l.code, l.url)
+                    else -> null
+                }
+                if (inviteTarget != null && setupDone && bridgeStatus.isLoggedIn && !isAppLocked) {
+                    val (inviteKind, inviteCode, inviteUrl) = inviteTarget
+                    com.wa.beastclient.ui.components.InviteLinkDialog(
+                        kind = inviteKind,
+                        code = inviteCode,
+                        resolve = vm::resolveInviteLink,
+                        join = vm::joinInviteLink,
+                        onOpenChat = { jid ->
+                            pendingInviteLink.value = null
+                            pendingOpenChatJid.value = jid
+                            pendingOpenChatAccountId.value = null
+                        },
+                        onOpenInWhatsApp = {
+                            pendingInviteLink.value = null
+                            handOffLink(inviteUrl)
+                        },
+                        onDismiss = { pendingInviteLink.value = null }
+                    )
                 }
 
                 val shareData by pendingShareData.collectAsState()

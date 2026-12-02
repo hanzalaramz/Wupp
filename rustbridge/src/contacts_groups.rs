@@ -5,7 +5,8 @@ use std::time::Duration;
 
 use serde_json::{json, Value};
 use whatsapp_rust::features::{
-    ProfilePictureLookup, ProfilePictureRequest, ProfilePictureTarget, ProfilePictureType,
+    JoinGroupResult, NewsletterRole, ProfilePictureLookup, ProfilePictureRequest, ProfilePictureTarget,
+    ProfilePictureType,
 };
 use whatsapp_rust::http::{HttpClient, HttpRequest, UreqHttpClient};
 use whatsapp_rust::proto_helpers::MessageExt;
@@ -1559,4 +1560,89 @@ pub async fn get_cached_group_participants_json(runtime: &BridgeRuntime, group_j
         .map(|j| Value::String(canonical_jid_str(&j.to_string())))
         .collect();
     Value::Array(arr).to_string()
+}
+
+/// Looks up a channel or group invite link without joining (one server request, only when the
+/// user opens such a link). `kind` is "channel" or "group"; `code` is the code from the link.
+pub async fn resolve_invite_link_json(runtime: &BridgeRuntime, kind: &str, code: &str) -> Result<String, String> {
+    let client = runtime
+        .client_arc()
+        .ok_or_else(|| "client not connected".to_string())?;
+    let code = code.trim();
+    if code.is_empty() || code.len() > 64 || !code.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("invalid invite code".to_string());
+    }
+    match kind {
+        "channel" => {
+            let nl = client
+                .newsletter()
+                .get_metadata_by_invite(code)
+                .await
+                .map_err(|e| format!("channel lookup failed: {e}"))?;
+            let following = matches!(
+                nl.role,
+                Some(NewsletterRole::Subscriber) | Some(NewsletterRole::Admin) | Some(NewsletterRole::Owner)
+            );
+            Ok(json!({
+                "kind": "channel",
+                "jid": canonical_jid_str(&nl.jid.to_string()),
+                "name": nl.name,
+                "description": nl.description.unwrap_or_default(),
+                "size": nl.subscriber_count,
+                "member": following,
+            })
+            .to_string())
+        }
+        "group" => {
+            let meta = client
+                .groups()
+                .get_invite_info(code)
+                .await
+                .map_err(|e| format!("group invite lookup failed: {e}"))?;
+            let size = meta.participant_count.unwrap_or(meta.participants.len() as u32);
+            Ok(json!({
+                "kind": "group",
+                "jid": canonical_jid_str(&meta.id.to_string()),
+                "name": meta.subject.unwrap_or_default(),
+                "description": meta.description.unwrap_or_default(),
+                "size": size,
+                "approval": meta.membership_approval,
+                "isParent": meta.is_parent_group,
+            })
+            .to_string())
+        }
+        _ => Err(format!("unknown invite kind: {kind}")),
+    }
+}
+
+/// Follows a channel (by its jid) or joins a group (by invite code). Only runs when the user taps
+/// Follow / Join. Returns `{ "jid": ..., "pending": bool }`.
+pub async fn join_invite_json(runtime: &BridgeRuntime, kind: &str, target: &str) -> Result<String, String> {
+    let client = runtime
+        .client_arc()
+        .ok_or_else(|| "client not connected".to_string())?;
+    match kind {
+        "channel" => {
+            let njid = parse_jid_flexible(target)?;
+            if !njid.is_newsletter() {
+                return Err("not a channel".to_string());
+            }
+            let nl = client
+                .newsletter()
+                .join(&njid)
+                .await
+                .map_err(|e| format!("follow channel failed: {e}"))?;
+            Ok(json!({ "jid": canonical_jid_str(&nl.jid.to_string()), "pending": false }).to_string())
+        }
+        "group" => {
+            let res = client
+                .groups()
+                .join_with_invite_code(target.trim())
+                .await
+                .map_err(|e| format!("join group failed: {e}"))?;
+            let pending = matches!(res, JoinGroupResult::PendingApproval(_));
+            Ok(json!({ "jid": canonical_jid_str(&res.group_jid().to_string()), "pending": pending }).to_string())
+        }
+        _ => Err(format!("unknown invite kind: {kind}")),
+    }
 }

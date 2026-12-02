@@ -260,6 +260,8 @@ import com.wa.beastclient.core.calling.extractDialablePhoneDigits
 import com.wa.beastclient.core.logging.AppLogManager
 import com.wa.beastclient.core.service.OwnProfileUi
 import com.wa.beastclient.core.service.WaRealtimeService
+import com.wa.beastclient.ui.applyLocalPins
+import com.wa.beastclient.ui.withLocalPins
 import com.wa.beastclient.core.update.UpdateUiState
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.ContactEntity
@@ -539,21 +541,24 @@ fun HomeScreen(
     var quickControlsWallpaperChat by remember { mutableStateOf<ChatEntity?>(null) }
     var showLockedChatsPinPrompt by remember { mutableStateOf(false) }
     var chatSelectionState by remember { mutableStateOf(ChatSelectionState()) }
-    val liveSingleSelectedChat = remember(chatSelectionState.singleTarget, allChats, allArchivedThreads) {
+    // Menus read the chat with its Wupp-only pin applied, so a chat pinned past WhatsApp's
+    // 3-pin limit shows "Unpin" instead of "Pin".
+    val localPins = stealth.localPinnedChats
+    val liveSingleSelectedChat = remember(chatSelectionState.singleTarget, allChats, allArchivedThreads, localPins) {
         chatSelectionState.singleTarget?.let { target ->
-            allChats.firstOrNull { it.jid == target.jid }
+            (allChats.firstOrNull { it.jid == target.jid }
                 ?: allArchivedThreads.firstOrNull { it.jid == target.jid }
-                ?: target
+                ?: target).withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
         }
     }
     var selectionOverflowExpanded by remember { mutableStateOf(false) }
     var pendingDeleteJids by remember { mutableStateOf<List<String>>(emptyList()) }
     var peekChatTarget by remember { mutableStateOf<ChatEntity?>(null) }
-    val peekChat = remember(peekChatTarget, allChats, allArchivedThreads) {
+    val peekChat = remember(peekChatTarget, allChats, allArchivedThreads, localPins) {
         peekChatTarget?.let { target ->
-            allChats.firstOrNull { it.jid == target.jid }
+            (allChats.firstOrNull { it.jid == target.jid }
                 ?: allArchivedThreads.firstOrNull { it.jid == target.jid }
-                ?: target
+                ?: target).withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
         }
     }
     var lastPeekChat by remember { mutableStateOf<ChatEntity?>(null) }
@@ -703,8 +708,12 @@ fun HomeScreen(
         }
     }
 
-    val selectedChats = remember(chatSelectionState, allChats, chats, groupsChats, allArchivedThreads) {
-        val merged = (allChats + chats + groupsChats + allArchivedThreads).associateBy { it.jid }
+    val selectedChats = remember(chatSelectionState, allChats, chats, groupsChats, allArchivedThreads, localPins) {
+        val merged = applyLocalPins(
+            allChats + chats + groupsChats + allArchivedThreads,
+            localPins,
+            WaRealtimeService.persistedLidToPn
+        ).associateBy { it.jid }
         val jids = if (chatSelectionState.multiSelectedJids.isNotEmpty()) {
             chatSelectionState.multiSelectedJids
         } else {
@@ -2367,7 +2376,10 @@ fun HomeScreen(
     }
 
     quickControlsChatTarget?.let { target ->
-        val liveTarget = remember(target.jid, allChats) { allChats.firstOrNull { it.jid == target.jid } ?: target }
+        val liveTarget = remember(target.jid, allChats, localPins) {
+            (allChats.firstOrNull { it.jid == target.jid } ?: target)
+                .withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
+        }
         val effectivePrivacy by remember(liveTarget.jid) {
             viewModel.observeEffectivePrivacy(liveTarget.jid)
         }.collectAsState(initial = null)
@@ -6513,10 +6525,21 @@ private fun ToolsVaultTab(
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onClick = { showCompanionScopeDialog = true }
                         )
+                        // Re-checked each time the app comes back, e.g. from the Open by default page.
+                        var linkHostCount by remember { mutableIntStateOf(com.wa.beastclient.core.links.enabledLinkHostCount(context)) }
+                        androidx.lifecycle.compose.LifecycleEventEffect(androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                            linkHostCount = com.wa.beastclient.core.links.enabledLinkHostCount(context)
+                        }
                         ExpressiveSegmentedActionRow(
                             icon = WuppGlyphs.LinkOpen,
                             title = stringResource(R.string.links_settings_title),
-                            subtitle = stringResource(R.string.links_settings_subtitle),
+                            subtitle = when {
+                                linkHostCount < 0 -> stringResource(R.string.links_settings_subtitle)
+                                linkHostCount == 0 -> stringResource(R.string.links_settings_off)
+                                linkHostCount < com.wa.beastclient.core.links.WhatsAppLinks.HOSTS.size ->
+                                    stringResource(R.string.links_settings_partial, linkHostCount, com.wa.beastclient.core.links.WhatsAppLinks.HOSTS.size)
+                                else -> stringResource(R.string.links_settings_on)
+                            },
                             position = ExpressiveSegmentPosition.BOTTOM,
                             onClick = { com.wa.beastclient.core.links.openLinkDefaultsSettings(context) }
                         )

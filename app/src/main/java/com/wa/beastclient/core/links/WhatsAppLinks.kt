@@ -11,7 +11,13 @@ sealed interface WhatsAppLink {
     /** Text-only share link (`wa.me/?text=…`): let the user pick a chat to send it to. */
     data class ShareText(val text: String) : WhatsAppLink
 
-    /** Group invites, channels, call links and business short links: Wupp can't do these yet. */
+    /** Channel link (`whatsapp.com/channel/CODE`): show the channel and let the user follow it in Wupp. */
+    data class Channel(val code: String, val url: String) : WhatsAppLink
+
+    /** Group invite link (`chat.whatsapp.com/CODE`): show the group and let the user join it in Wupp. */
+    data class GroupInvite(val code: String, val url: String) : WhatsAppLink
+
+    /** Call links, catalog/business short links and the like: Wupp can't do these yet. */
     data class HandOff(val url: String) : WhatsAppLink
 }
 
@@ -51,8 +57,26 @@ object WhatsAppLinks {
 
             path == "send" || path == "send/" -> chatOrShare(query["phone"], query["text"].orEmpty()) ?: WhatsAppLink.HandOff(text)
 
+            host == "chat.whatsapp.com" ->
+                inviteCode(path.removePrefix("invite/"))?.let { WhatsAppLink.GroupInvite(it, text) } ?: WhatsAppLink.HandOff(text)
+
+            (host == "whatsapp.com" || host == "www.whatsapp.com") && path.startsWith("channel/") ->
+                inviteCode(path.removePrefix("channel/"))?.let { WhatsAppLink.Channel(it, text) } ?: WhatsAppLink.HandOff(text)
+
             else -> WhatsAppLink.HandOff(text)
         }
+    }
+
+    /** First path segment when it looks like an invite code (letters, digits, `_`, `-`). */
+    private fun inviteCode(path: String): String? {
+        val code = path.substringBefore('/').trim()
+        return code.takeIf { it.length in 8..64 && it.all { c -> c.isLetterOrDigit() && c.code < 128 || c == '_' || c == '-' } }
+    }
+
+    /** True for links Wupp opens itself, so in-app taps should not go to another app. */
+    fun opensInWupp(url: String): Boolean = when (parse(url)) {
+        null, is WhatsAppLink.HandOff -> false
+        else -> true
     }
 
     private fun chatOrShare(phone: String?, message: String): WhatsAppLink? {

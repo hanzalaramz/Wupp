@@ -41,10 +41,29 @@ class IssueFixesTest {
     }
 
     @Test
-    fun invitesChannelsAndCallLinksAreHandedOff() {
+    fun channelAndGroupLinksOpenInWupp() {
+        assertEquals(
+            WhatsAppLink.GroupInvite("AbCdEf123", "https://chat.whatsapp.com/AbCdEf123"),
+            WhatsAppLinks.parse("https://chat.whatsapp.com/AbCdEf123")
+        )
+        assertEquals(
+            WhatsAppLink.GroupInvite("AbCdEf123", "https://chat.whatsapp.com/invite/AbCdEf123?x=1"),
+            WhatsAppLinks.parse("https://chat.whatsapp.com/invite/AbCdEf123?x=1")
+        )
+        assertEquals(
+            WhatsAppLink.Channel("0029VaXyz12", "https://www.whatsapp.com/channel/0029VaXyz12/"),
+            WhatsAppLinks.parse("https://www.whatsapp.com/channel/0029VaXyz12/")
+        )
+        assertTrue(WhatsAppLinks.opensInWupp("https://whatsapp.com/channel/0029VaXyz12"))
+        assertFalse(WhatsAppLinks.opensInWupp("https://call.whatsapp.com/voice/xyz"))
+        assertFalse(WhatsAppLinks.opensInWupp("https://example.com/channel/0029VaXyz12"))
+    }
+
+    @Test
+    fun callAndShortLinksAreHandedOff() {
         val urls = listOf(
-            "https://chat.whatsapp.com/AbCdEf123",
-            "https://whatsapp.com/channel/0029VaXyz",
+            "https://chat.whatsapp.com/",
+            "https://whatsapp.com/channel/",
             "https://call.whatsapp.com/voice/xyz",
             "https://wa.me/message/ABCDEF"
         )
