@@ -3303,37 +3303,132 @@ private fun navItemColors() = NavigationBarItemDefaults.colors(
     unselectedTextColor = LocalWaColors.current.textSecondary
 )
 
-@Composable
-private fun rememberAvatarBitmap(jid: String, avatarPath: String?): ImageBitmap? {
-    val context = LocalContext.current
-    return remember(jid, avatarPath) {
-        val explicitFile = avatarPath?.takeIf { it.isNotBlank() }?.let { path ->
-            File(path).takeIf { it.exists() && it.length() > 0 }
+/** A profile picture being loaded: [done] is false until the phone has finished looking for it. */
+internal class AvatarLoad(val key: String, val jid: String, val bitmap: ImageBitmap?, val done: Boolean)
+
+internal fun avatarCacheKey(jid: String, avatarPath: String?): String = "$jid|${avatarPath.orEmpty()}"
+
+/** Avatars are drawn at most this many pixels across, so bigger files are shrunk while decoding. */
+internal const val AVATAR_MAX_DECODE_PX = 320
+
+/** Power-of-two shrink factor that keeps both sides at least [maxPx] (the same rule BitmapFactory uses). */
+internal fun avatarSampleSize(width: Int, height: Int, maxPx: Int = AVATAR_MAX_DECODE_PX): Int {
+    if (width <= 0 || height <= 0 || maxPx <= 0) return 1
+    var sample = 1
+    while (width / (sample * 2) >= maxPx && height / (sample * 2) >= maxPx) sample *= 2
+    return sample
+}
+
+/**
+ * Decoded profile pictures, kept by size (a sixteenth of the heap, at most 24 MB). Before this,
+ * every avatar was decoded at full size on the main thread each time a row appeared, which
+ * stalled the slide into a chat and fast scrolling.
+ */
+private object AvatarBitmapCache {
+    private val maxKb: Int = (Runtime.getRuntime().maxMemory() / 1024L / 16L)
+        .coerceIn(4L * 1024L, 24L * 1024L).toInt()
+    private val cache = object : android.util.LruCache<String, ImageBitmap>(maxKb) {
+        override fun sizeOf(key: String, value: ImageBitmap): Int =
+            (value.width.toLong() * value.height.toLong() * 4L / 1024L).toInt().coerceAtLeast(1)
+    }
+    fun get(key: String): ImageBitmap? = cache.get(key)
+    fun put(key: String, bmp: ImageBitmap) {
+        cache.put(key, bmp)
+    }
+}
+
+/**
+ * The avatar folders, listed once and reused for a few seconds instead of listing them again
+ * for every row on screen.
+ */
+private object AvatarDirIndex {
+    private const val TTL_MS = 15_000L
+    private const val MISS_REFRESH_MS = 2_000L
+    private var files: List<File> = emptyList()
+    private var listedAt = 0L
+
+    @Synchronized
+    fun find(context: android.content.Context, rawUser: String): File? {
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (listedAt == 0L || now - listedAt > TTL_MS) relist(context, now)
+        match(rawUser)?.let { return it }
+        // A picture may have just been saved: look again, but not more than every 2 seconds.
+        if (now - listedAt > MISS_REFRESH_MS) {
+            relist(context, now)
+            return match(rawUser)
         }
-        val resolvedFile = explicitFile ?: run {
-            val rawUser = jid.substringBefore("@").substringBefore(":")
-            val dirs = listOf(
-                File(context.filesDir, "media/avatars"),
-                File(context.filesDir, "vault/avatars")
+        return null
+    }
+
+    private fun relist(context: android.content.Context, now: Long) {
+        files = listOf(File(context.filesDir, "media/avatars"), File(context.filesDir, "vault/avatars"))
+            .filter { it.isDirectory }
+            .flatMap { dir -> dir.listFiles()?.filter { it.isFile }.orEmpty() }
+        listedAt = now
+    }
+
+    private fun match(rawUser: String): File? = files.firstOrNull {
+        it.length() > 0L && (
+            it.name.startsWith("${rawUser}_") ||
+                it.name.contains("_${rawUser}_") ||
+                it.name.contains("_${rawUser}.")
             )
-            var found: File? = null
-            if (rawUser.isNotBlank()) {
-                for (dir in dirs) {
-                    if (!dir.isDirectory) continue
-                    found = dir.listFiles()?.firstOrNull {
-                        it.isFile && it.length() > 0L && (
-                            it.name.startsWith("${rawUser}_") ||
-                                it.name.contains("_${rawUser}_") ||
-                                it.name.contains("_${rawUser}.")
-                            )
-                    }
-                    if (found != null) break
-                }
-            }
-            found
+    }
+}
+
+/** Two background threads for avatars, so a screen full of them can't crowd out other work. */
+private val avatarDecodeDispatcher = Dispatchers.IO.limitedParallelism(2)
+
+/** Finds and decodes one avatar, shrunk to [AVATAR_MAX_DECODE_PX]. Call off the main thread. */
+private fun loadAvatarBitmap(context: android.content.Context, jid: String, avatarPath: String?): ImageBitmap? {
+    val explicitFile = avatarPath?.takeIf { it.isNotBlank() }?.let { path ->
+        File(path).takeIf { it.exists() && it.length() > 0 }
+    }
+    val file = explicitFile ?: run {
+        val rawUser = jid.substringBefore("@").substringBefore(":")
+        if (rawUser.isBlank()) null else AvatarDirIndex.find(context, rawUser)
+    } ?: return null
+    return runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        val opts = BitmapFactory.Options().apply {
+            inSampleSize = avatarSampleSize(bounds.outWidth, bounds.outHeight)
         }
-        resolvedFile?.let { file ->
-            runCatching { BitmapFactory.decodeFile(file.absolutePath)?.asImageBitmap() }.getOrNull()
+        BitmapFactory.decodeFile(file.absolutePath, opts)?.also { it.prepareToDraw() }?.asImageBitmap()
+    }.getOrNull()
+}
+
+/**
+ * Loads an avatar off the main thread. A picture already in memory shows on the first frame;
+ * while a new picture of the same person loads, the old one stays up (no flash to initials).
+ */
+@Composable
+private fun rememberAvatarLoad(jid: String, avatarPath: String?): AvatarLoad {
+    val context = LocalContext.current.applicationContext
+    val key = avatarCacheKey(jid, avatarPath)
+    val state = androidx.compose.runtime.produceState(
+        initialValue = AvatarBitmapCache.get(key).let { AvatarLoad(key, jid, it, it != null) },
+        key
+    ) {
+        val cached = AvatarBitmapCache.get(key)
+        if (cached != null) {
+            value = AvatarLoad(key, jid, cached, true)
+            return@produceState
+        }
+        val bmp = withContext(avatarDecodeDispatcher) { loadAvatarBitmap(context, jid, avatarPath) }
+        if (bmp != null) AvatarBitmapCache.put(key, bmp)
+        value = AvatarLoad(key, jid, bmp, true)
+    }
+    val loaded = state.value
+    return when {
+        loaded.key == key -> loaded
+        else -> {
+            val cached = AvatarBitmapCache.get(key)
+            when {
+                cached != null -> AvatarLoad(key, jid, cached, true)
+                loaded.jid == jid && loaded.bitmap != null -> AvatarLoad(key, jid, loaded.bitmap, false)
+                else -> AvatarLoad(key, jid, null, false)
+            }
         }
     }
 }
@@ -3348,9 +3443,13 @@ internal fun ContactAvatar(
     initialChar: String? = null,
     hideAvatar: Boolean = false
 ) {
-    val avatarBmp = if (hideAvatar) null else rememberAvatarBitmap(jid = jid, avatarPath = avatarPath)
-    LaunchedEffect(jid, avatarBmp == null, hideAvatar) {
-        if (!hideAvatar && avatarBmp == null && jid.isNotBlank() && jid != "status@broadcast" && !jid.endsWith("@broadcast")) {
+    val avatarLoad = if (hideAvatar) null else rememberAvatarLoad(jid = jid, avatarPath = avatarPath)
+    val avatarBmp = avatarLoad?.bitmap
+    val avatarLookupDone = avatarLoad?.done == true
+    // Ask WhatsApp for a picture only after the phone has looked and found none, never just
+    // because the local file hasn't finished decoding yet.
+    LaunchedEffect(jid, avatarBmp == null, avatarLookupDone, hideAvatar) {
+        if (!hideAvatar && avatarLookupDone && avatarBmp == null && jid.isNotBlank() && jid != "status@broadcast" && !jid.endsWith("@broadcast")) {
             WaRealtimeService.requestAvatarIfNeeded(jid)
         }
     }

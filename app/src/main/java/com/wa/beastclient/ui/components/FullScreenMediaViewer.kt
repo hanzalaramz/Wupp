@@ -109,6 +109,13 @@ internal const val MEDIA_ZOOM_OPEN_MS = 280
 /** And shrinks back a little faster on close. */
 internal const val MEDIA_ZOOM_CLOSE_MS = 220
 
+/**
+ * Key (message id) of the page nearest the middle of the screen, from the pager's latest layout.
+ * Null before the first layout.
+ */
+internal fun centeredLightboxPageKey(pages: List<androidx.compose.foundation.pager.PageInfo>): String? =
+    pages.minByOrNull { kotlin.math.abs(it.offset) }?.key as? String
+
 internal fun resolveLightboxStartIndex(pages: List<MessageEntity>, targetId: String): Int =
     pages.indexOfFirst { it.id == targetId }.coerceAtLeast(0)
 
@@ -147,13 +154,20 @@ fun FullScreenMediaViewer(
         }
     }
     val zoomScope = androidx.compose.runtime.rememberCoroutineScope()
-    val startPage = remember(msg.id) { resolveLightboxStartIndex(pages, msg.id) }
+    // Which message is on screen, by id. Reading it from the page index was wrong for a frame
+    // whenever the chat's photo list loaded or changed: the index still pointed at the old
+    // list, so the first photo's caption (always the same one) flashed on every photo.
+    var currentId by remember(msg.id) { mutableStateOf(msg.id) }
+    LaunchedEffect(pagerState, msg.id) {
+        androidx.compose.runtime.snapshotFlow { centeredLightboxPageKey(pagerState.layoutInfo.visiblePagesInfo) }
+            .collect { key -> if (key != null) currentId = key }
+    }
     var closing by remember(msg.id) { mutableStateOf(false) }
     val requestClose: () -> Unit = {
         if (!closing) {
             closing = true
             zoomScope.launch {
-                if (zoomFromBubble && pagerState.currentPage == startPage && originBounds != null) {
+                if (zoomFromBubble && currentId == msg.id && originBounds != null) {
                     openProgress.animateTo(0f, androidx.compose.animation.core.tween(MEDIA_ZOOM_CLOSE_MS, easing = WuppMotion.ScreenEasing))
                 }
                 onDismiss()
@@ -171,7 +185,7 @@ fun FullScreenMediaViewer(
             syncedInitialForGallery = true
         }
     }
-    val current = pages.getOrElse(pagerState.currentPage) { msg }
+    val current = pages.firstOrNull { it.id == currentId } ?: msg
     val mediaFile = remember(current.id, current.localMediaPath) {
         current.localMediaPath?.takeIf { it.isNotBlank() }?.let { path ->
             File(path).takeIf { it.exists() && it.length() > 0L }
@@ -195,7 +209,8 @@ fun FullScreenMediaViewer(
     } else {
         senderDisplayNameFor(current).ifBlank { current.senderName.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact) } }
     }
-    val positionLabel = if (pages.size > 1) "${pagerState.currentPage + 1} / ${pages.size}" else ""
+    val currentIndex = pages.indexOfFirst { it.id == current.id }
+    val positionLabel = if (pages.size > 1 && currentIndex >= 0) "${currentIndex + 1} / ${pages.size}" else ""
 
     Dialog(
         onDismissRequest = requestClose,
@@ -204,6 +219,17 @@ fun FullScreenMediaViewer(
             decorFitsSystemWindows = false
         )
     ) {
+        // No window fade/scale and no dimming from the system: the photo's own zoom is the only
+        // motion. Both used to play on top of it, which looked like a blink.
+        val dialogWindow = (androidx.compose.ui.platform.LocalView.current.parent as? androidx.compose.ui.window.DialogWindowProvider)?.window
+        remember(dialogWindow) {
+            dialogWindow?.let { window ->
+                window.setWindowAnimations(0)
+                window.setDimAmount(0f)
+                window.clearFlags(android.view.WindowManager.LayoutParams.FLAG_DIM_BEHIND)
+            }
+            Unit
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()
@@ -411,9 +437,10 @@ fun FullScreenMediaViewer(
                 }
             }
 
-            // Bottom caption + AMOLED Reply pill + Quick emoji reaction orbs
+            // Bottom caption + AMOLED Reply pill + Quick emoji reaction orbs.
+            // Shown once the photo has finished growing, and hidden while it shrinks back.
             AnimatedVisibility(
-                visible = showChrome,
+                visible = showChrome && chromeReady && !closing,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.BottomCenter)
@@ -568,13 +595,25 @@ private fun MediaLightboxPage(
                     onToggleChrome = onToggleChrome
                 )
             } else {
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+                // Neighbouring video: show its still frame from the chat instead of a black page.
+                LightboxPreviewStill(
+                    bitmap = remember(mediaFile.absolutePath) {
+                        com.wa.beastclient.ui.screens.cachedMediaPreviewBitmap(mediaFile.absolutePath, isVideo = true)
+                    }
+                )
             }
         }
 
         mediaFile != null -> {
+            // The chat already decoded a preview of this photo. Show it on the very first frame,
+            // so opening (and swiping) never flashes black while the full photo loads.
+            val preview = remember(mediaFile.absolutePath) {
+                com.wa.beastclient.ui.screens.cachedMediaPreviewBitmap(mediaFile.absolutePath, isVideo = false)
+            }
             // Cheap bounds-only decode so unreadable files still show the placeholder.
-            val readable by produceState<Boolean?>(initialValue = null, mediaFile) {
+            // Skipped when there's a preview: the file has already been read fine.
+            val readable by produceState<Boolean?>(initialValue = if (preview != null) true else null, mediaFile) {
+                if (value == true) return@produceState
                 value = withContext(Dispatchers.IO) {
                     val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
                     runCatching { BitmapFactory.decodeFile(mediaFile.absolutePath, bounds) }
@@ -587,7 +626,8 @@ private fun MediaLightboxPage(
                     file = mediaFile,
                     contentDescription = msg.body,
                     isActivePage = isActivePage,
-                    onToggleChrome = onToggleChrome
+                    onToggleChrome = onToggleChrome,
+                    placeholder = preview
                 )
                 else -> LightboxMessagePlaceholder(msg = msg, onToggleChrome = onToggleChrome)
             }
@@ -602,21 +642,43 @@ private fun ZoomableLightboxPhoto(
     file: File,
     contentDescription: String,
     isActivePage: Boolean,
-    onToggleChrome: () -> Unit
+    onToggleChrome: () -> Unit,
+    placeholder: androidx.compose.ui.graphics.ImageBitmap? = null
 ) {
     val zoomState = rememberZoomableState(zoomSpec = ZoomSpec(maxZoomFactor = 2f))
     val imageState = rememberZoomableImageState(zoomState)
     LaunchedEffect(isActivePage) {
         if (!isActivePage) zoomState.resetZoom(snap())
     }
-    ZoomableAsyncImage(
-        model = file,
-        contentDescription = contentDescription,
-        state = imageState,
-        contentScale = ContentScale.Fit,
-        onClick = { onToggleChrome() },
-        modifier = Modifier.fillMaxSize()
-    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        // Same size and spot as the full photo (both fit the screen), so the swap is invisible.
+        if (placeholder != null && !imageState.isImageDisplayed) {
+            LightboxPreviewStill(bitmap = placeholder)
+        }
+        ZoomableAsyncImage(
+            model = file,
+            contentDescription = contentDescription,
+            state = imageState,
+            contentScale = ContentScale.Fit,
+            onClick = { onToggleChrome() },
+            modifier = Modifier.fillMaxSize()
+        )
+    }
+}
+
+/** A still preview filling the page the same way the full photo will; black when there is none. */
+@Composable
+private fun LightboxPreviewStill(bitmap: androidx.compose.ui.graphics.ImageBitmap?) {
+    if (bitmap == null) {
+        Box(modifier = Modifier.fillMaxSize().background(Color.Black))
+    } else {
+        androidx.compose.foundation.Image(
+            bitmap = bitmap,
+            contentDescription = null,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier.fillMaxSize()
+        )
+    }
 }
 
 @Composable

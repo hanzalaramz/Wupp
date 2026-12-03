@@ -95,6 +95,32 @@ internal fun extractLottieJsonFromZipStream(zipBytes: ByteArray): String? {
     }.getOrNull()
 }
 
+/** Size is part of the key so a sticker that finishes downloading is decoded again. */
+internal fun stickerCacheKey(path: String, fileLength: Long, maxDecodeDimPx: Int): String =
+    "$maxDecodeDimPx|$fileLength|$path"
+
+/**
+ * Decoded stickers kept by size (at most 16 MB). Only still pictures and Lottie text: animated
+ * pictures keep their own playback state, so each sticker on screen gets a fresh one.
+ */
+private object StickerAssetCache {
+    private val cache = object : android.util.LruCache<String, DecodedStickerAsset>(16 * 1024) {
+        override fun sizeOf(key: String, value: DecodedStickerAsset): Int = when (value) {
+            is DecodedStickerAsset.StaticBitmap ->
+                (value.bitmap.width.toLong() * value.bitmap.height.toLong() * 4L / 1024L).toInt().coerceAtLeast(1)
+            is DecodedStickerAsset.LottieJson -> (value.json.length * 2 / 1024).coerceAtLeast(1)
+            is DecodedStickerAsset.AnimatedDrawable -> 1
+        }
+    }
+
+    fun get(key: String): DecodedStickerAsset? = cache.get(key)
+
+    fun put(key: String, asset: DecodedStickerAsset) {
+        if (asset is DecodedStickerAsset.AnimatedDrawable) return
+        cache.put(key, asset)
+    }
+}
+
 private fun decodeStickerAssetFromFile(file: File, maxDecodeDimPx: Int): DecodedStickerAsset? {
     if (!file.exists() || file.length() <= 0L) return null
     val header = ByteArray(32)
@@ -184,19 +210,27 @@ fun AnimatedStickerImage(
     replayNonce: Int = 0,
     placeholder: @Composable () -> Unit = { Box(modifier = Modifier.fillMaxSize()) }
 ) {
-    val decoded by produceState<DecodedStickerAsset?>(
-        initialValue = null,
-        key1 = file?.absolutePath,
-        key2 = file?.length() ?: 0L,
+    val path = file?.absolutePath
+    val fileLength = file?.length() ?: 0L
+    // Stickers already decoded in this run show on the first frame (no empty box, then pop).
+    val decoded by produceState(
+        initialValue = path?.let { StickerAssetCache.get(stickerCacheKey(it, fileLength, maxDecodeDimPx)) },
+        key1 = path,
+        key2 = fileLength,
         key3 = maxDecodeDimPx
     ) {
-        value = if (file != null) {
-            withContext(Dispatchers.IO) {
-                decodeStickerAssetFromFile(file, maxDecodeDimPx)
-            }
-        } else {
-            null
+        if (file == null || path == null) {
+            value = null
+            return@produceState
         }
+        val key = stickerCacheKey(path, fileLength, maxDecodeDimPx)
+        StickerAssetCache.get(key)?.let {
+            value = it
+            return@produceState
+        }
+        val asset = withContext(Dispatchers.IO) { decodeStickerAssetFromFile(file, maxDecodeDimPx) }
+        if (asset != null) StickerAssetCache.put(key, asset)
+        value = asset
     }
 
     when (val asset = decoded) {

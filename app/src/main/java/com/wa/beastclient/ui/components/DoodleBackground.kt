@@ -182,19 +182,30 @@ fun DoodleBackground(
     val customFilePath = remember(wallpaperUri) {
         if (wallpaperUri.startsWith("file:")) wallpaperUri.removePrefix("file:") else ""
     }
-    val customBitmap by produceState<ImageBitmap?>(initialValue = null, key1 = customFilePath) {
-        value = if (customFilePath.isBlank()) {
-            null
-        } else {
-            withContext(Dispatchers.IO) {
-                runCatching {
-                    val f = File(customFilePath)
-                    if (f.exists() && f.length() > 0L) {
-                        BitmapFactory.decodeFile(f.absolutePath)?.asImageBitmap()
-                    } else null
-                }.getOrNull()
-            }
+    // The decoded photo is kept in memory, so opening the next chat shows it on the first
+    // frame instead of a plain background that the photo pops into a moment later.
+    val customBitmap by produceState(
+        initialValue = WallpaperBitmapCache.get(customFilePath),
+        key1 = customFilePath
+    ) {
+        if (customFilePath.isBlank()) {
+            value = null
+            return@produceState
         }
+        WallpaperBitmapCache.get(customFilePath)?.let {
+            value = it
+            return@produceState
+        }
+        val decoded = withContext(Dispatchers.IO) {
+            runCatching {
+                val f = File(customFilePath)
+                if (f.exists() && f.length() > 0L) {
+                    BitmapFactory.decodeFile(f.absolutePath)?.also { it.prepareToDraw() }?.asImageBitmap()
+                } else null
+            }.getOrNull()
+        }
+        if (decoded != null) WallpaperBitmapCache.put(customFilePath, decoded)
+        value = decoded
     }
 
     val preset = remember(wallpaperUri) {
@@ -204,20 +215,8 @@ fun DoodleBackground(
         } else null
     }
 
-    val shaderBrush = remember(colors.doodleColor) {
-        val tilePx = 360
-        val bmp = Bitmap.createBitmap(tilePx, tilePx, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            style = Paint.Style.STROKE
-            strokeWidth = 2.0f
-            strokeCap = Paint.Cap.ROUND
-            strokeJoin = Paint.Join.ROUND
-            color = colors.doodleColor.toArgb()
-        }
-        drawDoodleTile(c, paint)
-        ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
-    }
+    // Drawn once per colour and reused, instead of redrawing the pattern on every chat open.
+    val shaderBrush = remember(colors.doodleColor) { DoodleTileCache.brushFor(colors.doodleColor.toArgb()) }
 
     val tileAlpha = colors.doodleTintAlpha
     Box(modifier = modifier.background(colors.chatCanvas)) {
@@ -272,6 +271,44 @@ fun DoodleBackground(
             }
         }
         content()
+    }
+}
+
+/** The last custom wallpaper photo, decoded. One entry: there's only one wallpaper at a time. */
+private object WallpaperBitmapCache {
+    private var path: String = ""
+    private var bitmap: ImageBitmap? = null
+
+    @Synchronized
+    fun get(filePath: String): ImageBitmap? = if (filePath.isNotBlank() && filePath == path) bitmap else null
+
+    @Synchronized
+    fun put(filePath: String, bmp: ImageBitmap) {
+        path = filePath
+        bitmap = bmp
+    }
+}
+
+/** Doodle pattern tiles by colour (light and dark theme each have one). */
+private object DoodleTileCache {
+    private val cache = android.util.LruCache<Int, ShaderBrush>(4)
+
+    @Synchronized
+    fun brushFor(argb: Int): ShaderBrush = cache.get(argb) ?: buildDoodleBrush(argb).also { cache.put(argb, it) }
+
+    private fun buildDoodleBrush(argb: Int): ShaderBrush {
+        val tilePx = 360
+        val bmp = Bitmap.createBitmap(tilePx, tilePx, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            style = Paint.Style.STROKE
+            strokeWidth = 2.0f
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+            color = argb
+        }
+        drawDoodleTile(c, paint)
+        return ShaderBrush(ImageShader(bmp.asImageBitmap(), TileMode.Repeated, TileMode.Repeated))
     }
 }
 

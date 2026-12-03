@@ -433,7 +433,10 @@ fun ChatScreen(
         }
     }
 
-    val chat by remember(chatJid) { viewModel.observeChat(chatJid) }.collectAsStateWithLifecycle(initialValue = null)
+    // Start from the copy the chat list already has, so the header shows the real name and
+    // status on the first frame (no blank-then-jump while the database answers).
+    val chat by remember(chatJid) { viewModel.observeChat(chatJid) }
+        .collectAsStateWithLifecycle(initialValue = remember(chatJid) { viewModel.cachedChat(chatJid) })
     val contact by remember(chatJid) { viewModel.observeContact(chatJid) }.collectAsStateWithLifecycle(initialValue = null)
     val pinnedMessages by remember(chatJid) { viewModel.observePinnedMessages(chatJid) }.collectAsStateWithLifecycle(initialValue = emptyList())
     var pinDurationDialogTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
@@ -920,6 +923,25 @@ fun ChatScreen(
         if (candidate != null && !isHiddenPlaceholderMessage(candidate)) {
             latestVisibleMsg = candidate
             break
+        }
+    }
+    // Put the list at the unread spot while the first frame with messages is being built, so
+    // the chat never draws at the newest message and then jumps up a frame later (the blink
+    // when opening a chat with unread messages). The effect below still runs and lands on the
+    // same item, so nothing moves twice.
+    val initialPositionApplied = remember(chatJid) { booleanArrayOf(false) }
+    if (!initialPositionApplied[0] && lastLatestMsgId == null && latestVisibleMsg != null && pagedItems.itemCount > 0) {
+        initialPositionApplied[0] = true
+        if (unreadMentionsForChat.isEmpty()) {
+            val target = initialOpenScrollTarget(
+                hasUnreadDivider = chatUnreadDivider != null,
+                dividerIndex = chatUnreadDivider?.let {
+                    findLoadedQuotedItemIndex(pagedItems.itemSnapshotList, it.firstUnreadMessageId)
+                } ?: -1,
+                unreadCount = chatUnreadDivider?.unreadCount ?: chat?.unreadCount ?: 0,
+                itemCount = pagedItems.itemCount
+            )
+            if (target != null && target > 0) listState.requestScrollToItem(target)
         }
     }
     LaunchedEffect(chatJid, latestVisibleMsg?.id, pagedItems.itemCount) {
@@ -1980,8 +2002,9 @@ fun ChatScreen(
                                             allNames.joinToString(", ")
                                         }
                                     }
+                                    // Last built line for this group, so reopening it shows the names at once.
                                     val groupMembersSubtitle by produceState(
-                                        initialValue = "",
+                                        initialValue = remember(chatJid) { GroupSubtitleCache.get(chatJid).orEmpty() },
                                         headerIsGroup,
                                         headerHidesNames,
                                         isChannel,
@@ -1992,8 +2015,14 @@ fun ChatScreen(
                                         bridgeStatus.ownJid,
                                         bridgeStatus.ownLid
                                     ) {
-                                        value = withContext(Dispatchers.Default) { buildGroupMembersSubtitle() }
+                                        val built = withContext(Dispatchers.Default) { buildGroupMembersSubtitle() }
+                                        // Don't swap a known line for a blank one while members are still loading.
+                                        if (built.isNotBlank() || value.isBlank()) value = built
+                                        if (built.isNotBlank()) GroupSubtitleCache.put(chatJid, built)
                                     }
+                                    // Groups and channels always have a second line. Keep its space from the
+                                    // first frame so the name doesn't sit centred and then jump up.
+                                    val reserveSubtitleLine = isChannel || chatJid.endsWith("@g.us")
                                     Row(verticalAlignment = Alignment.CenterVertically) {
                                         val presence = chat?.chatPresence.orEmpty()
                                         if (presence.isNotBlank()) {
@@ -2021,7 +2050,13 @@ fun ChatScreen(
                                                 effectiveAbout.isNotBlank() -> effectiveAbout
                                                 else -> ""
                                             }
-                                            if (sub.isNotBlank()) {
+                                            if (sub.isBlank() && reserveSubtitleLine) {
+                                                Text(
+                                                    text = " ",
+                                                    fontSize = WuppTextSize.BodySmall,
+                                                    maxLines = 1
+                                                )
+                                            } else if (sub.isNotBlank()) {
                                                 // Too long for the space next to the call buttons (e.g. "last seen
                                                 // today at 9:12 AM"): scroll sideways like WhatsApp instead of
                                                 // cutting it off, and keep going (the default stops after 3 passes)
@@ -8304,6 +8339,40 @@ private object MediaPreviewCache {
         if (meta.bitmap != null) cache.put(key, meta)
     }
 }
+
+/**
+ * Where a chat should open: the unread divider when it's loaded, else enough rows up to show
+ * the unread messages, else the newest message (0). Null means "leave it", for a divider
+ * that isn't loaded yet (the slower search after the first frame handles that one).
+ */
+internal fun initialOpenScrollTarget(
+    hasUnreadDivider: Boolean,
+    dividerIndex: Int,
+    unreadCount: Int,
+    itemCount: Int
+): Int? = when {
+    itemCount <= 0 -> null
+    hasUnreadDivider -> dividerIndex.takeIf { it in 0 until itemCount }
+    unreadCount > 1 -> (unreadCount - 1).coerceIn(0, itemCount - 1)
+    else -> 0
+}
+
+/** A group's member line ("Ali, Sara, You"), kept while the app runs so reopening the group shows it at once. */
+internal object GroupSubtitleCache {
+    private val cache = android.util.LruCache<String, String>(64)
+    fun get(chatJid: String): String? = cache.get(chatJid)
+    fun put(chatJid: String, line: String) {
+        cache.put(chatJid, line)
+    }
+}
+
+/**
+ * The chat's already-decoded preview of a photo or video, or null if it isn't in memory.
+ * Never decodes, so it's safe on the main thread. The media viewer uses it to show the
+ * picture on its first frame instead of a black page.
+ */
+internal fun cachedMediaPreviewBitmap(path: String, isVideo: Boolean): ImageBitmap? =
+    MediaPreviewCache.get(mediaPreviewCacheKey(path, isVideo))?.bitmap
 
 /** Decodes a preview (on the caller's thread, so call it off main) and caches it. */
 private fun loadMediaPreviewMeta(path: String, isVideo: Boolean): MediaPreviewMeta {

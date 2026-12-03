@@ -938,6 +938,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * The chat as the chat list already holds it in memory, or null. No database read, so the
+     * chat screen can draw its real name and status on the very first frame instead of a
+     * placeholder that jumps a moment later.
+     */
+    fun cachedChat(chatJid: String): ChatEntity? =
+        allChatsIncludingArchived.value.firstOrNull { it.jid == chatJid }
+            ?.withLocalPins(stealthConfig.value.localPinnedChats, WaRealtimeService.persistedLidToPn)
+
     /** One chat, with its Wupp-only pin applied so pin/unpin labels match the chat list. */
     fun observeChat(chatJid: String): Flow<ChatEntity?> =
         combine(activeDaoFlow.flatMapLatest { it.observeChat(chatJid) }, localPinnedChats) { chat, localPins ->

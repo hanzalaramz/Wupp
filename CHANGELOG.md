@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.1.1-pre.3] - 2026-12-03
+
+### ⚡ Improvements
+- Photos open without a black flash: the picture shows right away and sharpens when the full one loads.
+- Chats with unread messages open at the right spot, with no jump after the slide.
+- Profile pictures, chat wallpaper and stickers load in the background and stay ready, so opening chats and scrolling stutter less.
+
+### 🐛 Fixes
+- The photo viewer no longer flashes another photo's caption when it opens.
+- The group name no longer bounces when you open a group.
+- No more extra fade and dimming behind photos as they open.
+
 ## [1.1.1-pre.2] - 2026-12-03
 
 ### ✨ Features
