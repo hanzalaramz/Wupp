@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.StartOffset
 import androidx.compose.animation.core.animateFloat
@@ -8,7 +9,6 @@ import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
@@ -29,7 +29,7 @@ fun TypingDots(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val appearance by HomeAppearanceManager.config.collectAsState()
+    val appearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
     val reducedMotion = remember(appearance.reducedMotion, context) {
         HomeAppearanceManager.isReducedMotionEffective(context, appearance)
     }

@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import androidx.compose.foundation.background
@@ -40,7 +41,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -80,7 +80,7 @@ fun ScheduledMessagesSheet(
     onDeleteMessage: (String) -> Unit,
     onRetryMessage: (String) -> Unit
 ) {
-    val allMessages by ScheduledMessageManager.messages.collectAsState()
+    val allMessages by ScheduledMessageManager.messages.collectAsStateWithLifecycle()
     var onlyThisChat by remember { mutableStateOf(!filterChatJid.isNullOrBlank()) }
 
     val displayedMessages = remember(allMessages, onlyThisChat, filterChatJid) {

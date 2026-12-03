@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.R
 
 import com.wa.beastclient.core.i18n.appString
@@ -20,7 +21,6 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
@@ -170,7 +170,7 @@ fun DoodleBackground(
     content: @Composable () -> Unit
 ) {
     val colors = LocalWaColors.current
-    val stealth by StealthMatrixManager.config.collectAsState()
+    val stealth by StealthMatrixManager.config.collectAsStateWithLifecycle()
     val wallpaperUri = wallpaperUriOverride ?: stealth.chatWallpaperUri
     val wallpaperDim = (wallpaperDimOverride ?: stealth.chatWallpaperDim).coerceIn(0f, 0.75f)
     val showDoodle = showDoodleOverride ?: stealth.chatWallpaperShowDoodle

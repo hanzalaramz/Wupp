@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -31,7 +32,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
@@ -110,7 +110,7 @@ fun NavBarEditorDialog(
 ) {
     val colors = LocalWaColors.current
     val haptics = LocalHapticFeedback.current
-    val appearance by HomeAppearanceManager.config.collectAsState()
+    val appearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
 
     val savedRows = sanitizeNavTabOrder(appearance.navTabOrder).filter { it != 6 || channelsAvailable }
     var rows by remember { mutableStateOf(savedRows) }

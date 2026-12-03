@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import androidx.compose.animation.animateColorAsState
@@ -55,7 +56,6 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -151,7 +151,7 @@ fun HomeAppearanceSheet(
     onDismiss: () -> Unit
 ) {
     val colors = LocalWaColors.current
-    val cfg by HomeAppearanceManager.config.collectAsState()
+    val cfg by HomeAppearanceManager.config.collectAsStateWithLifecycle()
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     var selectedCategory by remember { mutableIntStateOf(0) }
     val categories = listOf(appString(R.string.home_appearance_layout), appString(R.string.home_appearance_colors), appString(R.string.home_appearance_type), appString(R.string.home_appearance_rows), appString(R.string.home_appearance_order), appString(R.string.home_appearance_nav_amp), appString(R.string.home_appearance_motion))

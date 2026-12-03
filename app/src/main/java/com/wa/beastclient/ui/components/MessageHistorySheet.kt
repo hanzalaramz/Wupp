@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.graphics.BitmapFactory
@@ -49,7 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -145,7 +145,7 @@ private fun formatHistoryTimestamp(epochMs: Long, includeSeconds: Boolean, use24
         includeSeconds -> "MMM d, h:mm:ss a"
         else -> "MMM d, h:mm a"
     }
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs))
+    return com.wa.beastclient.core.i18n.DateFormatCache.format(pattern, epochMs)
 }
 
 /**
@@ -181,8 +181,8 @@ fun MessageHistorySheet(
     var scopedChatJid by remember(initialChatJid) { mutableStateOf(initialChatJid) }
     var showClearConfirm by remember { mutableStateOf(false) }
     val expandedEditCardIds = remember { mutableStateMapOf<String, Boolean>() }
-    val stealthConfig by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsState()
-    val appLockConfig by com.wa.beastclient.domain.security.AppLockManager.config.collectAsState()
+    val stealthConfig by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsStateWithLifecycle()
+    val appLockConfig by com.wa.beastclient.domain.security.AppLockManager.config.collectAsStateWithLifecycle()
     // Checked once when the sheet opens, so turning the lock on here doesn't lock you out mid-read (#422).
     var unlocked by remember { mutableStateOf(!stealthConfig.historyLockEnabled) }
 

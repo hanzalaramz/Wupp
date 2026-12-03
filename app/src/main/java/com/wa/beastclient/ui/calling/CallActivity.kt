@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.calling
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.Manifest
@@ -96,7 +97,6 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -182,8 +182,8 @@ class CallActivity : ComponentActivity() {
         CallStateManager.init(this)
 
         setContent {
-            val stealth by StealthMatrixManager.config.collectAsState()
-            val callState by CallStateManager.uiState.collectAsState()
+            val stealth by StealthMatrixManager.config.collectAsStateWithLifecycle()
+            val callState by CallStateManager.uiState.collectAsStateWithLifecycle()
             var pendingAnswerAudioOnly by rememberSaveable(callState.callId) { mutableStateOf<Boolean?>(null) }
             var pendingUpgradeToVideo by rememberSaveable(callState.callId) { mutableStateOf(false) }
             var pendingEnableCamera by rememberSaveable(callState.callId) { mutableStateOf(false) }

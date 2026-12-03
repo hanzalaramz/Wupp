@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.Manifest
@@ -49,7 +50,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
@@ -168,7 +168,7 @@ fun FirstInstallSetupScreen(
     val colors = LocalWaColors.current
     val context = LocalContext.current
     remember(context) { StealthMatrixManager.init(context); true }
-    val stealth by StealthMatrixManager.config.collectAsState()
+    val stealth by StealthMatrixManager.config.collectAsStateWithLifecycle()
     var refreshTick by remember { mutableIntStateOf(0) }
 
     val lifecycleOwner = context as? LifecycleOwner

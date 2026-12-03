@@ -78,6 +78,7 @@ import com.wa.beastclient.ui.theme.WuppThemeMode
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.flowOn
+import com.wa.beastclient.core.flow.throttleLatest
 import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.Flow
@@ -349,6 +350,12 @@ internal fun resolveEffectiveMediaMimeType(
     return "application/octet-stream"
 }
 
+/**
+ * How often the chat, contact and call lists may refresh. Room re-runs a list query on every
+ * write to its table, which during history sync is hundreds of times a second.
+ */
+private const val DB_LIST_THROTTLE_MS = 250L
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
@@ -498,6 +505,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val allChatsIncludingArchived: StateFlow<List<ChatEntity>> = activeDaoFlow
         .flatMapLatest { it.observeChats(true) }
+        .throttleLatest(DB_LIST_THROTTLE_MS)
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     init {
@@ -526,6 +535,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val allChats: StateFlow<List<ChatEntity>> = activeDaoFlow
         .flatMapLatest { it.observeChats(false) }
+        .throttleLatest(DB_LIST_THROTTLE_MS)
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val hiddenLockedJids: StateFlow<Set<String>> = combine(
@@ -541,7 +552,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 if (bare.isNotBlank()) sequenceOf(chat.jid, bare) else sequenceOf(chat.jid)
             }
             .toSet()
-    }.stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
+    }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
 
     val ftsSearchResults: StateFlow<List<MessageEntity>> = combine(
         _rawFtsSearchResults,
@@ -553,10 +564,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     val allContacts: StateFlow<List<ContactEntity>> = activeDaoFlow
         .flatMapLatest { it.observeContacts() }
+        .throttleLatest(DB_LIST_THROTTLE_MS)
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val callLogs: StateFlow<List<MessageEntity>> = activeDaoFlow
         .flatMapLatest { it.observeCallLogs() }
+        .throttleLatest(DB_LIST_THROTTLE_MS)
+        .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     /** File path → SHA-256 of its bytes, so each sticker file is hashed only once. */
