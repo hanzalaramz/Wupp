@@ -82,6 +82,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -793,6 +794,7 @@ class WaRealtimeService : Service() {
         }
         typingExpiryJobs.values.forEach { it.cancel() }
         typingExpiryJobs.clear()
+        _typingSenderNames.value = emptyMap()
         if (drainEventChannels) {
             while (callChannel.tryReceive().isSuccess) {}
             while (realtimeChannel.tryReceive().isSuccess) {}
@@ -2474,6 +2476,9 @@ class WaRealtimeService : Service() {
         drainPendingReactions(msg.id)
         drainPendingPins(msg.id)
         drainPendingRevokes(msg.id)
+        if (!isSync && !msg.isFromMe) {
+            clearTypingOnIncomingMessage(msg.chatJid)
+        }
         if (dao.getChat(msg.chatJid)?.avatarPath.isNullOrBlank()) {
             requestSingleAvatarIfNeeded(msg.chatJid)
         }
@@ -3370,19 +3375,40 @@ class WaRealtimeService : Service() {
         val state = json.optString("state")
         val media = json.optString("media")
         val text = when {
-            state == "composing" && media == "audio" -> "recording audio..."
-            state == "composing" -> "typing..."
+            state == "composing" && media == "audio" -> TYPING_STATE_RECORDING
+            state == "composing" -> TYPING_STATE_TYPING
             else -> ""
         }
         typingExpiryJobs.remove(chatJid)?.cancel()
         dao.updateChatTypingState(chatJid, text)
+        // Groups: remember who is typing, so the typing bubble can show their name.
+        val isGroupChat = chatJid.endsWith("@g.us")
+        if (isGroupChat && text.isNotBlank() && rawSender.isNotBlank()) {
+            val sender = canonicalizeAndMergeAlias(rawSender, altSender).ifBlank { rawSender }
+            val name = resolveSenderNameLocally(sender, altSender, "", chatJid).trim()
+            setTypingSenderName(chatJid, name.takeIf {
+                DeviceContactFallbackResolver.isUsableDisplayName(it, sender, altSender)
+            }.orEmpty())
+        } else {
+            setTypingSenderName(chatJid, "")
+        }
         if (text.isNotBlank()) {
+            // Shown until they stop ("paused"), their message arrives, or this safety timeout
+            // passes without a fresh "typing" (they closed the app mid-sentence).
             typingExpiryJobs[chatJid] = serviceScope.launch {
-                delay(6_000L)
+                delay(TYPING_SAFETY_TIMEOUT_MS)
                 dao.updateChatTypingState(chatJid, "")
+                setTypingSenderName(chatJid, "")
                 typingExpiryJobs.remove(chatJid)
             }
         }
+    }
+
+    /** Their message arrived, so they're done typing it: drop the typing state right away. */
+    private suspend fun clearTypingOnIncomingMessage(chatJid: String) {
+        if (typingExpiryJobs.remove(chatJid)?.also { it.cancel() } == null) return
+        dao.updateChatTypingState(chatJid, "")
+        setTypingSenderName(chatJid, "")
     }
 
     private suspend fun handleContactsSyncBatch(json: JSONObject) {
@@ -5513,6 +5539,32 @@ class WaRealtimeService : Service() {
         private val companionScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
         private val _bridgeStatus = MutableStateFlow(BridgeStatus())
         val bridgeStatus: StateFlow<BridgeStatus> = _bridgeStatus.asStateFlow()
+
+        /** What the chat list stores while someone types (shown translated, see typingStatusLabel). */
+        const val TYPING_STATE_TYPING = "typing..."
+        const val TYPING_STATE_RECORDING = "recording audio..."
+
+        /**
+         * How long "typing" stays up with no update. Ends sooner on "paused" or their message.
+         * Long enough to ride out gaps between their app's typing updates, short enough that a
+         * closed app doesn't leave dots forever.
+         */
+        const val TYPING_SAFETY_TIMEOUT_MS = 25_000L
+
+        private val _typingSenderNames = MutableStateFlow<Map<String, String>>(emptyMap())
+
+        /** Group chat JID -> name of the member typing right now (only while they type). */
+        val typingSenderNames: StateFlow<Map<String, String>> = _typingSenderNames.asStateFlow()
+
+        internal fun setTypingSenderName(chatJid: String, name: String) {
+            _typingSenderNames.update { current ->
+                when {
+                    name.isNotBlank() -> if (current[chatJid] == name) current else current + (chatJid to name)
+                    chatJid in current -> current - chatJid
+                    else -> current
+                }
+            }
+        }
 
         val activeChatJid = MutableStateFlow<String?>(null)
         private val _announceLockedGroups = MutableStateFlow<Set<String>>(emptySet())

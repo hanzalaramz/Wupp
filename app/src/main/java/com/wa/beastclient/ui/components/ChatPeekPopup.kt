@@ -284,8 +284,8 @@ private fun ChatPeekPreviewCard(
     }
 
     val subtitle = when {
-        chat.chatPresence.equals("composing", ignoreCase = true) -> stringResource(R.string.chat_status_typing)
-        chat.chatPresence.equals("recording", ignoreCase = true) -> stringResource(R.string.chat_status_recording)
+        // Typing state is stored as "typing..." / "recording audio..."; show it in the app's language.
+        chat.chatPresence.isNotBlank() -> typingStatusLabel(chat.chatPresence)
         chat.isOnline -> stringResource(R.string.chat_status_online)
         chat.isGroup -> stringResource(R.string.chat_peek_group_badge)
         else -> ""

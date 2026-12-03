@@ -18,6 +18,14 @@ sealed interface WuppRoute : NavKey {
     data class ContactInfo(val chatJid: String) : WuppRoute
 }
 
+/** Short screen name for the slow-frame log ("home", "chat", "contact_info"). Never a JID. */
+fun perfScreenLabel(key: NavKey?): String = when (key) {
+    null, WuppRoute.Home -> "home"
+    is WuppRoute.Chat -> "chat"
+    is WuppRoute.ContactInfo -> "contact_info"
+    else -> "other"
+}
+
 /**
  * Pure back-stack transition helpers operating on any [MutableList] of [NavKey]
  * (both Navigation 3's `NavBackStack` at runtime and plain lists in JVM unit tests).

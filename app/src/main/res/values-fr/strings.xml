@@ -84,6 +84,8 @@
     <string name="chat_status_online">en ligne</string>
     <string name="chat_status_typing">écrit…</string>
     <string name="chat_status_recording">enregistre un audio…</string>
+    <string name="chat_status_member_typing">%1$s écrit…</string>
+    <string name="chat_status_member_recording">%1$s enregistre un audio…</string>
     <string name="chat_switch_to_emoji">Émoji</string>
     <string name="chat_switch_to_keyboard">Clavier</string>
     <string name="chat_emoji_panel_title">Émoji</string>

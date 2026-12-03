@@ -689,7 +689,8 @@ fun WuppTheme(
     ) {
         MaterialExpressiveTheme(
             colorScheme = m3Scheme,
-            motionScheme = MotionScheme.expressive(),
+            // Calm motion: no overshoot or bounce, settles fast (closer to a stock Android chat app).
+            motionScheme = MotionScheme.standard(),
             shapes = expressiveShapes,
             typography = typography,
             content = content

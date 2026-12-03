@@ -25,12 +25,21 @@ object FrameJankMonitor {
 
     private var thread: HandlerThread? = null
 
+    /** Which screen is showing ("home", "chat", ...), so slow frames can be split by screen. */
+    @Volatile
+    var screen: String = "home"
+
+    /** True while a screen is sliding in. Those frames are counted on their own ("chat-open"). */
+    @Volatile
+    var opening: Boolean = false
+
     fun attach(activity: Activity) {
         val handlerThread = thread ?: HandlerThread("wupp-frame-metrics").also {
             it.start()
             thread = it
         }
         val tally = JankTally()
+        val byScreen = JankBook()
         var lastReport = SystemClock.elapsedRealtime()
         val listener = Window.OnFrameMetricsAvailableListener { window, metrics, _ ->
             val total = metrics.getMetric(FrameMetrics.TOTAL_DURATION)
@@ -42,18 +51,47 @@ object FrameJankMonitor {
                 (1_000_000_000L / hz).toLong()
             }
             tally.record(total, deadline)
+            byScreen.record(screenLabel(screen, opening), total, deadline)
             val now = SystemClock.elapsedRealtime()
             if (now - lastReport >= REPORT_EVERY_MS) {
                 lastReport = now
                 val summary = tally.drain()
+                val perScreen = byScreen.drainLines(MIN_FRAMES_PER_SCREEN)
                 if (summary.frames >= MIN_FRAMES_TO_REPORT) {
                     AppLogManager.log("INFO", TAG, summary.toLogLine())
+                    perScreen.forEach { AppLogManager.log("INFO", TAG, it) }
                 }
             }
         }
         runCatching {
             activity.window.addOnFrameMetricsAvailableListener(listener, Handler(handlerThread.looper))
         }
+    }
+}
+
+private const val MIN_FRAMES_PER_SCREEN = 30
+
+/** "chat" while reading a chat, "chat-open" while it slides in. */
+internal fun screenLabel(screen: String, opening: Boolean): String =
+    if (opening) "$screen-open" else screen
+
+/** One [JankTally] per screen label. Not thread-safe: fed from the frame-metrics thread. */
+internal class JankBook(private val capacityPerScreen: Int = 1024) {
+    private val tallies = LinkedHashMap<String, JankTally>()
+
+    fun record(label: String, totalNs: Long, deadlineNs: Long) {
+        tallies.getOrPut(label) { JankTally(capacityPerScreen) }.record(totalNs, deadlineNs)
+    }
+
+    /** "chat: 900 frames, ..." for each screen with at least [minFrames] frames, then starts over. */
+    fun drainLines(minFrames: Int): List<String> {
+        val lines = tallies.entries
+            .map { (label, tally) -> label to tally.drain() }
+            .filter { (_, summary) -> summary.frames >= minFrames }
+            .sortedByDescending { (_, summary) -> summary.frames }
+            .map { (label, summary) -> "$label: ${summary.toLogLine()}" }
+        tallies.clear()
+        return lines
     }
 }
 

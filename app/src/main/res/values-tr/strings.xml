@@ -85,6 +85,8 @@
     <string name="chat_status_online">çevrimiçi</string>
     <string name="chat_status_typing">yazıyor…</string>
     <string name="chat_status_recording">ses kaydediyor…</string>
+    <string name="chat_status_member_typing">%1$s yazıyor…</string>
+    <string name="chat_status_member_recording">%1$s ses kaydediyor…</string>
     <string name="chat_switch_to_emoji">Emoji</string>
     <string name="chat_switch_to_keyboard">Klavye</string>
     <string name="chat_emoji_panel_title">Emoji</string>

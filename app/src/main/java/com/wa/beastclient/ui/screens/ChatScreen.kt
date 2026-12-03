@@ -164,6 +164,14 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
 import com.wa.beastclient.ui.icons.Icon
 import com.wa.beastclient.ui.icons.WuppGlyphs
+import com.wa.beastclient.ui.components.TypingBubble
+import com.wa.beastclient.ui.components.MediaOrigins
+import com.wa.beastclient.ui.components.trackMediaOrigin
+import com.wa.beastclient.ui.components.typingKindOf
+import com.wa.beastclient.ui.components.typingStatusLabel
+import com.wa.beastclient.ui.motion.LocalScreenSettled
+import com.wa.beastclient.ui.motion.awaitScreenSettled
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -430,6 +438,12 @@ fun ChatScreen(
     val pinnedMessages by remember(chatJid) { viewModel.observePinnedMessages(chatJid) }.collectAsStateWithLifecycle(initialValue = emptyList())
     var pinDurationDialogTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
     val isChannel = chatJid.endsWith("@newsletter")
+    // Who's typing here: the bubble under the newest message and the header line both use it.
+    val typingSenderNames by WaRealtimeService.typingSenderNames.collectAsStateWithLifecycle()
+    val typingKindState = remember(chatJid) { derivedStateOf { typingKindOf(chat?.chatPresence) } }
+    val typingSenderNameState = remember(chatJid) {
+        derivedStateOf { if (chat?.isGroup == true) typingSenderNames[chatJid].orEmpty() else "" }
+    }
     val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
     val isGroupAnnounceLocked by remember(chatJid) { viewModel.isGroupAnnounceLocked(chatJid) }.collectAsStateWithLifecycle(initialValue = false)
     var groupAdminJids by remember(chatJid) { mutableStateOf<Set<String>>(emptySet()) }
@@ -685,7 +699,10 @@ fun ChatScreen(
     val listState = remember(chatJid) { LazyListState() }
     // Decode photo/video previews a few rows ahead of the scroll, so they appear instantly
     // and already at their real size instead of popping in.
+    val screenSettled = LocalScreenSettled.current
     LaunchedEffect(listState, pagedItems) {
+        // Not during the slide-in: the slide comes first, read-ahead after.
+        awaitScreenSettled(screenSettled)
         snapshotFlow {
             val visible = listState.layoutInfo.visibleItemsInfo
             if (visible.isEmpty()) -1L else (visible.first().index.toLong() shl 32) or visible.last().index.toLong()
@@ -1986,7 +2003,9 @@ fun ChatScreen(
                                             )
                                             Spacer(modifier = Modifier.width(4.dp))
                                             Text(
-                                                text = presence,
+                                                text = typingStatusLabel(presence, typingSenderNameState.value),
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
                                                 fontSize = WuppTextSize.BodySmall,
                                                 color = colors.brightGreen
                                             )
@@ -2454,8 +2473,15 @@ fun ChatScreen(
 
                         Column(
                             modifier = Modifier
+                                // New messages fade in instead of popping in.
+                                .animateItem(
+                                    fadeInSpec = tween(durationMillis = MESSAGE_FADE_IN_MS),
+                                    placementSpec = null,
+                                    fadeOutSpec = null
+                                )
                                 .fillMaxWidth()
-                                .background(rowBgColor)
+                                // Read while drawing, so the highlight fade only redraws the row.
+                                .drawBehind { drawRect(rowBgColor) }
                         ) {
                             if (showDateHeader && msg.timestamp > 0L) {
                                 DateHeaderPill(timestamp = msg.timestamp)
@@ -2778,6 +2804,13 @@ fun ChatScreen(
                                         onClick = { announcementThreadTarget = msg }
                                     )
                                 }
+                            }
+                            // Three dots under the newest message while they type.
+                            if (index == 0 && !isChannel) {
+                                TypingBubble(
+                                    kind = typingKindState.value,
+                                    senderName = typingSenderNameState.value
+                                )
                             }
                         }
                     }
@@ -5823,6 +5856,7 @@ fun ChatScreen(
         FullScreenMediaViewer(
             msg = target,
             senderDisplayName = resolveSenderLabel(target),
+            originBounds = remember(target.id) { MediaOrigins.boundsOf(target.id) },
             onDismiss = { mediaLightboxTarget = null },
             onSaveToGallery = { item ->
                 val (ext, fallbackMime) = when {
@@ -7205,6 +7239,7 @@ private fun MessageBubbleRow(
                         } else {
                             null
                         }
+                        val mediaScreenSettled = LocalScreenSettled.current
                         val previewMeta by produceState(
                             initialValue = previewKey?.let { MediaPreviewCache.get(it) },
                             key1 = localFile?.absolutePath,
@@ -7214,8 +7249,13 @@ private fun MessageBubbleRow(
                             value = if (localFile == null || isImageGif || previewKey == null) {
                                 null
                             } else {
-                                MediaPreviewCache.get(previewKey) ?: withContext(Dispatchers.IO) {
-                                    loadMediaPreviewMeta(localFile.absolutePath, isVideo)
+                                MediaPreviewCache.get(previewKey) ?: run {
+                                    // A photo that isn't cached yet decodes after the chat has slid in,
+                                    // so the slide doesn't stutter. Its box already has the right size.
+                                    awaitScreenSettled(mediaScreenSettled)
+                                    withContext(Dispatchers.IO) {
+                                        loadMediaPreviewMeta(localFile.absolutePath, isVideo)
+                                    }
                                 }
                             }
                         }
@@ -7277,6 +7317,8 @@ private fun MessageBubbleRow(
                         }
                         Box(
                             modifier = mediaBoxSizeMod
+                                // So the full-screen viewer can grow out of this bubble.
+                                .trackMediaOrigin(msg.id)
                                 .clip(RoundedCornerShape(mediaCornerRadius))
                                 .combinedClickable(
                                     onClick = {
@@ -8066,6 +8108,9 @@ private fun SystemNoticePill(text: String) {
         }
     }
 }
+
+/** How long a new message takes to fade in. */
+private const val MESSAGE_FADE_IN_MS = 200
 
 /**
  * When new messages land while older pages load, page offsets shift and the same message can

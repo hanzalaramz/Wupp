@@ -199,7 +199,8 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.SideEffect
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -578,7 +579,18 @@ fun HomeScreen(
     LaunchedEffect(peekChat) {
         if (peekChat != null) lastPeekChat = peekChat
     }
-    val rowBoundsInRoot = remember { mutableStateMapOf<String, Rect>() }
+    // Where each chat row sits, for the long-press menu. A plain map: rows report their spot on
+    // every scroll frame, and writing that into Compose state made the whole Home screen do extra
+    // work while scrolling. Only the long-pressed row's spot is kept in state, so the menu follows it.
+    val rowBoundsInRoot = remember { HashMap<String, Rect>() }
+    val activeRowJid = remember { mutableStateOf<String?>(null) }
+    val activeRowBounds = remember { mutableStateOf<Rect?>(null) }
+    val recordRowBounds: (String, Rect) -> Unit = remember {
+        { jid, rect ->
+            rowBoundsInRoot[jid] = rect
+            if (jid == activeRowJid.value && activeRowBounds.value != rect) activeRowBounds.value = rect
+        }
+    }
     var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
     var overlaySizePx by remember { mutableStateOf(IntSize.Zero) }
     val haptics = LocalHapticFeedback.current
@@ -1834,7 +1846,7 @@ fun HomeScreen(
                                     },
                                     selectedChatJids = chatSelectionState.multiSelectedJids,
                                     singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                    onRowBoundsChanged = { jid, rect -> rowBoundsInRoot[jid] = rect },
+                                    onRowBoundsChanged = recordRowBounds,
                                     onDismissSelection = { chatSelectionState = ChatSelectionState() },
                                     bottomPadding = contentBottomPad,
                                     archivedCount = archivedThreadsFor(allArchivedThreads, tabGroupFilterMode).size,
@@ -1887,7 +1899,7 @@ fun HomeScreen(
                                 showSeconds = showSeconds,
                                 selectedChatJids = chatSelectionState.multiSelectedJids,
                                 singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                onRowBoundsChanged = { jid, rect -> rowBoundsInRoot[jid] = rect },
+                                onRowBoundsChanged = recordRowBounds,
                                 onChannelLongClick = handleLongClick,
                                 onDismissSelection = { chatSelectionState = ChatSelectionState() },
                                 onSearchChange = { viewModel.updateHomeSearch(it) },
@@ -1903,7 +1915,7 @@ fun HomeScreen(
                                 bottomPadding = contentBottomPad,
                                 selectedChatJids = chatSelectionState.multiSelectedJids,
                                 singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                onRowBoundsChanged = { jid, rect -> rowBoundsInRoot[jid] = rect },
+                                onRowBoundsChanged = recordRowBounds,
                                 onChannelLongClick = handleLongClick,
                                 onDismissSelection = { chatSelectionState = ChatSelectionState() },
                                 onOpenChannel = handleChatClick
@@ -1915,7 +1927,7 @@ fun HomeScreen(
                                 bottomPadding = contentBottomPad,
                                 selectedChatJids = chatSelectionState.multiSelectedJids,
                                 singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                onRowBoundsChanged = { jid, rect -> rowBoundsInRoot[jid] = rect },
+                                onRowBoundsChanged = recordRowBounds,
                                 onGroupLongClick = handleLongClick,
                                 onDismissSelection = { chatSelectionState = ChatSelectionState() },
                                 onOpenGroup = handleChatClick
@@ -1980,7 +1992,7 @@ fun HomeScreen(
                     hideStealthBadges = stealth.hideStealthStatusBadges,
                     background = effectiveAppSurface,
                     bottomPadding = contentBottomPad,
-                    onRowBoundsChanged = { jid, rect -> rowBoundsInRoot[jid] = rect },
+                    onRowBoundsChanged = recordRowBounds,
                     onAvatarClick = handleAvatarClick,
                     onChatClick = handleChatClick,
                     onChatLongClick = handleLongClick
@@ -2000,9 +2012,18 @@ fun HomeScreen(
                 } else {
                     null
                 }
+                SideEffect {
+                    val jid = activeSingle?.jid
+                    if (activeRowJid.value != jid) {
+                        activeRowJid.value = jid
+                        activeRowBounds.value = jid?.let { rowBoundsInRoot[it] }
+                    }
+                }
                 FloatingChatSelectionMenuOverlay(
                     targetChat = activeSingle,
-                    rowBoundsInRoot = activeSingle?.let { rowBoundsInRoot[it.jid] },
+                    rowBoundsInRoot = activeSingle?.let { active ->
+                        activeRowBounds.value.takeIf { activeRowJid.value == active.jid } ?: rowBoundsInRoot[active.jid]
+                    },
                     overlayOriginInRoot = overlayOriginInRoot,
                     overlaySizePx = overlaySizePx,
                     backdropState = backdropState,
@@ -3883,25 +3904,28 @@ private fun ChatsTabContent(
             }
         } else {
             items(chats, key = { it.jid }) { chat ->
-                ChatListRow(
-                    chat = chat,
-                    selected = chat.jid == singleSelectedChatJid || chat.jid in selectedChatJids,
-                    compactRows = compactRows,
-                    homeAppearance = homeAppearance,
-                    reducedMotion = reducedMotion,
-                    showSeconds = showSeconds,
-                    hideStealthBadges = hideStealthBadges,
-                    onAvatarClick = { onAvatarClick(chat) },
-                    onRowClick = { onChatClick(chat) },
-                    onRowLongClick = { onChatLongClick(chat) },
-                    onBoundsChanged = { rect -> onRowBoundsChanged(chat.jid, rect) }
-                )
-                if (homeAppearance.showRowDividers) {
-                    HorizontalDivider(
-                        color = colors.divider.copy(alpha = 0.65f),
-                        thickness = 0.5.dp,
-                        modifier = Modifier.padding(start = (homeAppearance.avatarSizeDp + 26).dp, end = 16.dp)
+                // A chat that gets a new message glides to the top instead of jumping there.
+                Column(modifier = Modifier.then(if (reducedMotion) Modifier else Modifier.animateItem(placementSpec = homeRowPlacementSpec()))) {
+                    ChatListRow(
+                        chat = chat,
+                        selected = chat.jid == singleSelectedChatJid || chat.jid in selectedChatJids,
+                        compactRows = compactRows,
+                        homeAppearance = homeAppearance,
+                        reducedMotion = reducedMotion,
+                        showSeconds = showSeconds,
+                        hideStealthBadges = hideStealthBadges,
+                        onAvatarClick = { onAvatarClick(chat) },
+                        onRowClick = { onChatClick(chat) },
+                        onRowLongClick = { onChatLongClick(chat) },
+                        onBoundsChanged = { rect -> onRowBoundsChanged(chat.jid, rect) }
                     )
+                    if (homeAppearance.showRowDividers) {
+                        HorizontalDivider(
+                            color = colors.divider.copy(alpha = 0.65f),
+                            thickness = 0.5.dp,
+                            modifier = Modifier.padding(start = (homeAppearance.avatarSizeDp + 26).dp, end = 16.dp)
+                        )
+                    }
                 }
             }
         }
@@ -4051,7 +4075,10 @@ internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
         else -> ""
     }
     val baseSubtitle = when {
-        chat.chatPresence.isNotBlank() -> chat.chatPresence
+        chat.chatPresence.isNotBlank() -> com.wa.beastclient.ui.components.typingStatusLabel(
+            chat.chatPresence,
+            if (chat.isGroup) WaRealtimeService.typingSenderNames.value[chat.jid].orEmpty() else ""
+        )
         isViewOncePreview && !chat.lastMessageIsDeleted -> when {
             chat.lastMessagePreview.startsWith("Opened") -> localizeStoredPreview(chat.lastMessagePreview)
             chat.lastMessageType.endsWith("VIDEO") -> appString(R.string.chat_video_2, "")
@@ -4140,25 +4167,27 @@ private fun ArchivedChatsContent(
                 contentPadding = PaddingValues(bottom = bottomPadding)
             ) {
                 items(chats, key = { "archived_${it.jid}" }) { chat ->
-                    ChatListRow(
-                        chat = chat,
-                        selected = chat.jid == singleSelectedChatJid || chat.jid in selectedChatJids,
-                        compactRows = compactRows,
-                        homeAppearance = homeAppearance,
-                        reducedMotion = reducedMotion,
-                        showSeconds = showSeconds,
-                        hideStealthBadges = hideStealthBadges,
-                        onAvatarClick = { onAvatarClick(chat) },
-                        onRowClick = { onChatClick(chat) },
-                        onRowLongClick = { onChatLongClick(chat) },
-                        onBoundsChanged = { rect -> onRowBoundsChanged(chat.jid, rect) }
-                    )
-                    if (homeAppearance.showRowDividers) {
-                        HorizontalDivider(
-                            color = colors.divider.copy(alpha = 0.65f),
-                            thickness = 0.5.dp,
-                            modifier = Modifier.padding(start = (homeAppearance.avatarSizeDp + 26).dp, end = 16.dp)
+                    Column(modifier = Modifier.then(if (reducedMotion) Modifier else Modifier.animateItem(placementSpec = homeRowPlacementSpec()))) {
+                        ChatListRow(
+                            chat = chat,
+                            selected = chat.jid == singleSelectedChatJid || chat.jid in selectedChatJids,
+                            compactRows = compactRows,
+                            homeAppearance = homeAppearance,
+                            reducedMotion = reducedMotion,
+                            showSeconds = showSeconds,
+                            hideStealthBadges = hideStealthBadges,
+                            onAvatarClick = { onAvatarClick(chat) },
+                            onRowClick = { onChatClick(chat) },
+                            onRowLongClick = { onChatLongClick(chat) },
+                            onBoundsChanged = { rect -> onRowBoundsChanged(chat.jid, rect) }
                         )
+                        if (homeAppearance.showRowDividers) {
+                            HorizontalDivider(
+                                color = colors.divider.copy(alpha = 0.65f),
+                                thickness = 0.5.dp,
+                                modifier = Modifier.padding(start = (homeAppearance.avatarSizeDp + 26).dp, end = 16.dp)
+                            )
+                        }
                     }
                 }
             }
@@ -4167,6 +4196,13 @@ private fun ArchivedChatsContent(
 }
 
 private const val LAST_SEEN_PILL_MAX_AGE_MS = 24L * 60 * 60 * 1000
+
+/** Rows move to their new spot with a soft, no-bounce glide. */
+private fun homeRowPlacementSpec() = androidx.compose.animation.core.spring(
+    dampingRatio = androidx.compose.animation.core.Spring.DampingRatioNoBouncy,
+    stiffness = androidx.compose.animation.core.Spring.StiffnessMediumLow,
+    visibilityThreshold = androidx.compose.ui.unit.IntOffset.VisibilityThreshold
+)
 
 @Composable
 private fun ChatListRow(
@@ -4190,6 +4226,15 @@ private fun ChatListRow(
     val mono = LocalWaMonoFamily.current
     val homeAccent = homeAppearance.accentStyle.resolve(colors.isDark)
     val rowInteraction = remember { MutableInteractionSource() }
+    // Finger down on the row: start loading this chat so it opens with messages ready.
+    val prewarmChat = com.wa.beastclient.ui.navigation.LocalChatPrewarm.current
+    LaunchedEffect(rowInteraction, chat.jid) {
+        rowInteraction.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.PressInteraction.Press) {
+                prewarmChat(chat.jid)
+            }
+        }
+    }
     val cardBaseBg = if (homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) {
         if (colors.isDark) Color(0xFF191E26) else Color.White
     } else {

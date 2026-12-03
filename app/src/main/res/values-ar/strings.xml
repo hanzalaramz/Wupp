@@ -79,6 +79,8 @@
     <string name="chat_status_online">متصل الآن</string>
     <string name="chat_status_typing">يكتب…</string>
     <string name="chat_status_recording">يسجل مقطعًا صوتيًا…</string>
+    <string name="chat_status_member_typing">%1$s يكتب…</string>
+    <string name="chat_status_member_recording">%1$s يسجل مقطعًا صوتيًا…</string>
     <string name="chat_switch_to_emoji">الرموز التعبيرية</string>
     <string name="chat_switch_to_keyboard">لوحة المفاتيح</string>
     <string name="chat_emoji_panel_title">الرموز التعبيرية</string>

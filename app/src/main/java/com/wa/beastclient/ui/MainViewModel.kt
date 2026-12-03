@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -355,6 +356,9 @@ internal fun resolveEffectiveMediaMimeType(
  * write to its table, which during history sync is hundreds of times a second.
  */
 private const val DB_LIST_THROTTLE_MS = 250L
+
+/** Give up pre-loading a pressed chat after this long (the chat screen loads it anyway). */
+private const val PREWARM_TIMEOUT_MS = 2_000L
 
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
@@ -1028,6 +1032,26 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 ),
                 pagingSourceFactory = { WaUiDatabase.getInstance(appContext).waDao().pagingMessages(chatJid) }
             ).flow.cachedIn(viewModelScope)
+        }
+    }
+
+    private var lastPrewarmJid: String? = null
+
+    /**
+     * Starts loading a chat's newest messages from the local database while the finger is still on
+     * its row, so the chat opens with them ready. Reuses the same cached pages the chat screen
+     * reads. Local only: nothing goes to WhatsApp.
+     */
+    fun prewarmChat(chatJid: String) {
+        val jid = chatJid.trim()
+        if (jid.isEmpty() || jid == lastPrewarmJid) return
+        lastPrewarmJid = jid
+        viewModelScope.launch {
+            runCatching {
+                kotlinx.coroutines.withTimeoutOrNull(PREWARM_TIMEOUT_MS) {
+                    pagedMessages(jid).first()
+                }
+            }
         }
     }
 

@@ -1,5 +1,24 @@
 # Changelog
 
+## [1.1.1-pre.2] - 2026-12-03
+
+### ✨ Features
+- When someone is typing, a bubble with three dots shows under the last message until they stop or their message arrives. In groups it shows who is typing.
+- Photos and videos grow out of their bubble when you open them, and shrink back when you close them.
+
+### ⚡ Improvements
+- Calmer, quicker motion: screens slide in from the side with no bounce.
+- Opening a chat stays smooth. Photos load after the slide, and the chat starts loading as soon as you touch it.
+- New messages fade in, and chats glide to the top of the list when a message arrives.
+- Read ticks fade from grey to blue.
+- Smoother scrolling on Home.
+- Swipe to reply gives a light tap when it's ready.
+- The log now shows how smooth each screen ran, and opening a chat on its own.
+
+### 🐛 Fixes
+- "typing…" and "recording audio…" now show in your app language.
+- Swipe to reply moves the right way in Arabic.
+
 ## [1.1.1-pre.1] - 2026-12-03
 
 ### ✨ Features

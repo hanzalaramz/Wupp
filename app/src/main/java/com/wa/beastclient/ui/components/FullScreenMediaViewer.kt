@@ -85,6 +85,11 @@ import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.wa.beastclient.ui.motion.WuppMotion
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.text.SimpleDateFormat
@@ -97,6 +102,12 @@ import com.wa.beastclient.R
 /** Pages shown by the lightbox: the surrounding chat media when [target] is part of it. */
 internal fun resolveLightboxPages(target: MessageEntity, gallery: List<MessageEntity>): List<MessageEntity> =
     if (gallery.any { it.id == target.id }) gallery else listOf(target)
+
+/** Photo grows from its bubble to full screen. */
+internal const val MEDIA_ZOOM_OPEN_MS = 280
+
+/** And shrinks back a little faster on close. */
+internal const val MEDIA_ZOOM_CLOSE_MS = 220
 
 internal fun resolveLightboxStartIndex(pages: List<MessageEntity>, targetId: String): Int =
     pages.indexOfFirst { it.id == targetId }.coerceAtLeast(0)
@@ -113,13 +124,43 @@ fun FullScreenMediaViewer(
     onReply: ((MessageEntity) -> Unit)? = null,
     onQuickReaction: ((MessageEntity, String) -> Unit)? = null,
     gallery: List<MessageEntity> = emptyList(),
-    senderDisplayNameFor: (MessageEntity) -> String = { senderDisplayName }
+    senderDisplayNameFor: (MessageEntity) -> String = { senderDisplayName },
+    /** Where the tapped bubble is on screen. The photo grows out of it and shrinks back on close. */
+    originBounds: androidx.compose.ui.geometry.Rect? = null
 ) {
     val pages = remember(msg.id, gallery) { resolveLightboxPages(msg, gallery) }
     val pagerState = rememberPagerState(
         initialPage = resolveLightboxStartIndex(pages, msg.id),
         pageCount = { pages.size }
     )
+    // Grow from the bubble on open; shrink back into it on close (only while still on that photo).
+    val zoomContext = androidx.compose.ui.platform.LocalContext.current
+    val zoomAppearance by com.wa.beastclient.domain.appearance.HomeAppearanceManager.config.collectAsStateWithLifecycle()
+    val zoomReducedMotion = remember(zoomAppearance.reducedMotion, zoomContext) {
+        com.wa.beastclient.domain.appearance.HomeAppearanceManager.isReducedMotionEffective(zoomContext, zoomAppearance)
+    }
+    val zoomFromBubble = originBounds != null && !zoomReducedMotion
+    val openProgress = remember(msg.id) { androidx.compose.animation.core.Animatable(if (zoomFromBubble) 0f else 1f) }
+    LaunchedEffect(msg.id) {
+        if (openProgress.value < 1f) {
+            openProgress.animateTo(1f, androidx.compose.animation.core.tween(MEDIA_ZOOM_OPEN_MS, easing = WuppMotion.ScreenEasing))
+        }
+    }
+    val zoomScope = androidx.compose.runtime.rememberCoroutineScope()
+    val startPage = remember(msg.id) { resolveLightboxStartIndex(pages, msg.id) }
+    var closing by remember(msg.id) { mutableStateOf(false) }
+    val requestClose: () -> Unit = {
+        if (!closing) {
+            closing = true
+            zoomScope.launch {
+                if (zoomFromBubble && pagerState.currentPage == startPage && originBounds != null) {
+                    openProgress.animateTo(0f, androidx.compose.animation.core.tween(MEDIA_ZOOM_CLOSE_MS, easing = WuppMotion.ScreenEasing))
+                }
+                onDismiss()
+            }
+        }
+    }
+    val chromeReady by remember(msg.id) { androidx.compose.runtime.derivedStateOf { openProgress.value > 0.95f } }
     var syncedInitialForGallery by remember(msg.id) { mutableStateOf(false) }
     LaunchedEffect(msg.id, pages) {
         if (!syncedInitialForGallery && gallery.any { it.id == msg.id }) {
@@ -157,7 +198,7 @@ fun FullScreenMediaViewer(
     val positionLabel = if (pages.size > 1) "${pagerState.currentPage + 1} / ${pages.size}" else ""
 
     Dialog(
-        onDismissRequest = onDismiss,
+        onDismissRequest = requestClose,
         properties = DialogProperties(
             usePlatformDefaultWidth = false,
             decorFitsSystemWindows = false
@@ -166,11 +207,24 @@ fun FullScreenMediaViewer(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black)
+                // Black fades in as the photo grows, so the chat shows around it at first.
+                .drawBehind { drawRect(Color.Black.copy(alpha = openProgress.value)) }
         ) {
             HorizontalPager(
                 state = pagerState,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val origin = originBounds
+                        val p = openProgress.value
+                        if (origin != null && p < 1f) {
+                            val t = mediaZoomTransform(origin, size.width, size.height, p)
+                            scaleX = t.scale
+                            scaleY = t.scale
+                            translationX = t.translationX
+                            translationY = t.translationY
+                        }
+                    },
                 key = { index -> resolveLightboxPageKey(pages, index) }
             ) { pageIndex ->
                 val pageMsg = pages.getOrElse(pageIndex) { msg }
@@ -186,7 +240,7 @@ fun FullScreenMediaViewer(
             val darkOrbBg = Color(0xD914181D)
             val darkOrbBorder = Color.White.copy(alpha = 0.14f)
             AnimatedVisibility(
-                visible = showChrome,
+                visible = showChrome && chromeReady && !closing,
                 enter = fadeIn(),
                 exit = fadeOut(),
                 modifier = Modifier.align(Alignment.TopCenter)
@@ -205,7 +259,7 @@ fun FullScreenMediaViewer(
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     LightboxDarkOrb(
-                        onClick = onDismiss,
+                        onClick = requestClose,
                         bgColor = darkOrbBg,
                         borderColor = darkOrbBorder
                     ) {

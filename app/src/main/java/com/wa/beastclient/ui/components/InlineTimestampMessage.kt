@@ -20,6 +20,9 @@ import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -374,10 +377,16 @@ fun DeliveryTickIcon(
         tickStyle != com.wa.beastclient.ui.theme.WuppTickStyle.AUTO
     ) {
         val level = receiptLevelOf(status)
+        // Grey to blue fades in when a message is read, instead of switching at once.
+        val glyphTint by animateColorAsState(
+            targetValue = if (level == ReceiptLevel.READ) colors.blueTick else mutedColor,
+            animationSpec = tween(TICK_COLOR_FADE_MS),
+            label = "tick_tint"
+        )
         ReceiptGlyph(
             level = level,
             style = tickStyle,
-            tint = if (level == ReceiptLevel.READ) colors.blueTick else mutedColor,
+            tint = glyphTint,
             description = status,
             modifier = modifier
         )
@@ -389,13 +398,21 @@ fun DeliveryTickIcon(
         "SENT", "LOCAL_SENT" -> R.drawable.ic_msg_sent to mutedColor
         else -> R.drawable.ic_msg_pending to mutedColor
     }
+    val animatedTint by animateColorAsState(
+        targetValue = tint,
+        animationSpec = tween(TICK_COLOR_FADE_MS),
+        label = "tick_tint"
+    )
     Image(
         painter = painterResource(resId),
         contentDescription = status,
-        colorFilter = ColorFilter.tint(tint),
+        colorFilter = ColorFilter.tint(animatedTint),
         modifier = modifier.size(width = 17.dp, height = 11.5.dp)
     )
 }
+
+/** How long ticks take to turn blue when a message is read. */
+internal const val TICK_COLOR_FADE_MS = 250
 
 fun formatMessageClock(
     epochMs: Long,
