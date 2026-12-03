@@ -251,6 +251,8 @@ import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallStateManager
@@ -681,6 +683,18 @@ fun ChatScreen(
     // Tapping a call in the chat asks first (voice or video) instead of calling straight away.
     var callBackConfirmIsVideo by remember(chatJid) { mutableStateOf<Boolean?>(null) }
     val listState = remember(chatJid) { LazyListState() }
+    // Decode photo/video previews a few rows ahead of the scroll, so they appear instantly
+    // and already at their real size instead of popping in.
+    LaunchedEffect(listState, pagedItems) {
+        snapshotFlow {
+            val visible = listState.layoutInfo.visibleItemsInfo
+            if (visible.isEmpty()) -1L else (visible.first().index.toLong() shl 32) or visible.last().index.toLong()
+        }
+            .collectLatest { packed ->
+                if (packed < 0L) return@collectLatest
+                prefetchMediaPreviews(pagedItems, (packed ushr 32).toInt(), (packed and 0xFFFFFFFFL).toInt())
+            }
+    }
     var scrollToBottomPending by remember(chatJid) { mutableStateOf(false) }
     var highlightedMessageId by remember(chatJid) { mutableStateOf<String?>(null) }
     var activeJumpJob by remember(chatJid) { mutableStateOf<Job?>(null) }
@@ -7182,21 +7196,25 @@ private fun MessageBubbleRow(
                             )
                         val isPureVideo = msg.msgType == "VIDEO" ||
                             (msg.mimeType.startsWith("video/", ignoreCase = true) && msg.msgType != "GIF")
-                        val previewMeta by produceState<MediaPreviewMeta?>(
-                            initialValue = null,
+                        // Cached previews show at once and at their real size when a bubble scrolls
+                        // back in; before, every bubble re-decoded its photo (or re-extracted a video
+                        // frame) each time it appeared, and jumped in size when that finished.
+                        val previewKey = if (localFile != null && !isImageGif) {
+                            mediaPreviewCacheKey(localFile.absolutePath, isVideo)
+                        } else {
+                            null
+                        }
+                        val previewMeta by produceState(
+                            initialValue = previewKey?.let { MediaPreviewCache.get(it) },
                             key1 = localFile?.absolutePath,
                             key2 = isVideo,
                             key3 = isImageGif
                         ) {
-                            value = if (localFile == null || isImageGif) {
+                            value = if (localFile == null || isImageGif || previewKey == null) {
                                 null
-                            } else if (!isVideo) {
-                                withContext(Dispatchers.IO) {
-                                    decodeImagePreviewMeta(localFile.absolutePath)
-                                }
                             } else {
-                                withContext(Dispatchers.IO) {
-                                    extractVideoPreviewMeta(localFile.absolutePath)
+                                MediaPreviewCache.get(previewKey) ?: withContext(Dispatchers.IO) {
+                                    loadMediaPreviewMeta(localFile.absolutePath, isVideo)
                                 }
                             }
                         }
@@ -8210,6 +8228,89 @@ private data class MediaPreviewMeta(
     val origWidth: Int,
     val origHeight: Int
 )
+
+private fun mediaPreviewCacheKey(path: String, isVideo: Boolean): String =
+    if (isVideo) "v|$path" else "i|$path"
+
+/**
+ * Decoded photo and video previews for chat bubbles, kept in memory by size.
+ *
+ * Budget: an eighth of the app's heap, capped at 64 MB. That's roughly 10–20 full-width
+ * previews, enough to scroll back and forth through a screenful of media without decoding
+ * anything twice.
+ */
+private object MediaPreviewCache {
+    private val maxKb: Int = (Runtime.getRuntime().maxMemory() / 1024L / 8L)
+        .coerceIn(8L * 1024L, 64L * 1024L).toInt()
+
+    private val cache = object : android.util.LruCache<String, MediaPreviewMeta>(maxKb) {
+        override fun sizeOf(key: String, value: MediaPreviewMeta): Int {
+            val bmp = value.bitmap ?: return 1
+            return (bmp.width.toLong() * bmp.height.toLong() * 4L / 1024L).toInt().coerceAtLeast(1)
+        }
+    }
+
+    fun get(key: String): MediaPreviewMeta? = cache.get(key)
+
+    fun put(key: String, meta: MediaPreviewMeta) {
+        // Only cache real previews; a failed decode should be retried next time.
+        if (meta.bitmap != null) cache.put(key, meta)
+    }
+}
+
+/** Decodes a preview (on the caller's thread, so call it off main) and caches it. */
+private fun loadMediaPreviewMeta(path: String, isVideo: Boolean): MediaPreviewMeta {
+    val key = mediaPreviewCacheKey(path, isVideo)
+    MediaPreviewCache.get(key)?.let { return it }
+    val meta = if (isVideo) extractVideoPreviewMeta(path) else decodeImagePreviewMeta(path)
+    MediaPreviewCache.put(key, meta)
+    return meta
+}
+
+/** One background thread for prefetching, so it never competes with on-screen decodes. */
+private val mediaPrefetchDispatcher = Dispatchers.IO.limitedParallelism(1)
+
+/**
+ * Decodes photo and video previews for the few rows just off screen, so they're ready (and the
+ * right size) by the time they scroll in. Only files already on the phone; nothing is downloaded.
+ */
+private suspend fun prefetchMediaPreviews(
+    items: androidx.paging.compose.LazyPagingItems<MessageEntity>,
+    firstVisible: Int,
+    lastVisible: Int
+) {
+    val count = items.itemCount
+    if (count == 0) return
+    // reverseLayout: higher indices are older messages, above the screen. Look further that way
+    // (scrolling up through history) and a little the other way.
+    val indices = ((lastVisible + 1)..(lastVisible + 6)) + ((firstVisible - 1) downTo (firstVisible - 2))
+    val wanted = ArrayList<Pair<String, Boolean>>(8)
+    for (i in indices) {
+        if (i < 0 || i >= count) continue
+        val msg = items.peek(i) ?: continue
+        if (msg.isViewOnce) continue
+        if (msg.msgType != "IMAGE" && msg.msgType != "VIDEO" && msg.msgType != "GIF") continue
+        val path = msg.localMediaPath?.takeIf { it.isNotBlank() } ?: continue
+        val isImageGif = msg.mimeType.equals("image/gif", ignoreCase = true) ||
+            path.endsWith(".gif", ignoreCase = true)
+        if (isImageGif) continue
+        val isVideo = msg.msgType == "VIDEO" || msg.msgType == "GIF" ||
+            msg.mimeType.startsWith("video/", ignoreCase = true)
+        val absolute = File(path).absolutePath
+        if (MediaPreviewCache.get(mediaPreviewCacheKey(absolute, isVideo)) == null) {
+            wanted += absolute to isVideo
+        }
+    }
+    if (wanted.isEmpty()) return
+    withContext(mediaPrefetchDispatcher) {
+        for ((path, isVideo) in wanted) {
+            if (!kotlinx.coroutines.currentCoroutineContext().isActive) return@withContext
+            val file = File(path)
+            if (!file.exists() || file.length() <= 0L) continue
+            runCatching { loadMediaPreviewMeta(path, isVideo) }
+        }
+    }
+}
 
 private fun ensureSoftwareBitmap(bmp: Bitmap): Bitmap {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bmp.config == Bitmap.Config.HARDWARE) {
