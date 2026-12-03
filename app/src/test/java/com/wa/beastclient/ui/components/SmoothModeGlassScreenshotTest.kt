@@ -15,6 +15,7 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.kyant.backdrop.isRenderEffectSupported
+import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
 import org.junit.Assert.assertEquals
@@ -75,7 +76,8 @@ class SmoothModeGlassScreenshotTest(
                     WuppGlassTopBar(
                         backdropState = backdrop,
                         classicMode = false,
-                        center = { Text("Chats") }
+                        // Real bars set the theme text colour; a bare Text would be black in dark mode.
+                        center = { Text("Chats", color = LocalWaColors.current.textPrimary) }
                     )
                 }
             }
@@ -85,6 +87,8 @@ class SmoothModeGlassScreenshotTest(
         // Smooth mode always turns the live glass off; otherwise it's live wherever
         // RenderEffect exists.
         assertEquals(!smooth && isRenderEffectSupported(), live)
-        composeRule.onRoot().captureRoboImage()
+        val mode = if (smooth) "smooth" else "live"
+        val theme = if (dark) "dark" else "light"
+        composeRule.onRoot().captureRoboImage("build/outputs/roborazzi/glass_bar_${mode}_$theme.png")
     }
 }
