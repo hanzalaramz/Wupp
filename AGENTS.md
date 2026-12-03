@@ -24,6 +24,7 @@ For every bug fix, feature, or improvement in Wupp, check whether something bett
 3. **Found something better? Stop and ask first:** Don't start changing code, adding libraries, or bumping the engine on your own. Stop, tell the user what you found (with links), how it compares to the current way and to the quick fix, and what each would take. Then ask which way to go and wait for a clear answer before making any change. This holds even when the user asked for a fix: offer the quick fix and the better approach side by side and let them choose.
 4. **Nothing better? Go ahead:** If the search turns up nothing better than the planned approach, carry on with the work.
 5. **Report it:** Include a short `Better Approach` section in the response: what you checked (with links), what you found, and what the user picked. If nothing better exists, say that plainly.
+6. Also check other good repos, libraries,modules for UI and animations.
 
 ## Hard Rule: Always Report Realistic WhatsApp Flag Risk
 
