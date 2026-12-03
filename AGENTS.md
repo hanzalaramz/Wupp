@@ -11,6 +11,19 @@ Whenever checking, analyzing, summarizing, or fixing any GitHub issue:
    - **External Links / Reference Apps:** Review any referenced URLs or docs notes explicitly cited by the reporter.
 3. **Report findings explicitly:** When summarizing an issue ("check and tell"), always note what was in the references/screenshots (or state clearly if none were provided).
 
+## Hard Rule: Always Look for a Better Approach Before Building
+
+For every bug fix, feature, or improvement in Wupp, check whether something better already exists before writing new code. Effort is never a reason to skip it: if the better way takes more time or a bigger rewrite, say so and recommend it anyway.
+
+1. **Search before you build:** Look for a better repo, library, module, or approach for the same problem:
+   - **Upstream first:** Check `oxidezap/whatsapp-rust` (the engine Wupp's fork `hanzalaramz/whatsapp-rust` tracks) for commits, PRs, and issues that already fix or add it. Prefer bumping the pinned engine `rev` in `rustbridge/Cargo.toml` over patching around it in the bridge or the app.
+   - **Platform and Jetpack:** Check whether Android or AndroidX already does it (for example Compose, Paging, Media3, WorkManager, the system photo picker, `ActivityResultContracts`).
+   - **Well-kept open-source projects:** Check active libraries and reference apps that solve the same thing (other WhatsApp/Signal/Telegram-style clients, Material and Compose samples).
+   - **Existing Wupp code:** Reuse what the app already has instead of adding a second version.
+2. **Compare honestly:** Weigh the current approach against the best option you found on correctness, smoothness and battery, APK size, how well it's maintained, license (MIT-compatible only: Apache-2.0, MIT, BSD and similar; no GPL code copied into Wupp, no proprietary SDKs or assets), WhatsApp flag risk, and DMCA risk.
+3. **Pick the better one, not the faster one:** Go with the better option unless it's clearly worse for users, raises flag or takedown risk, or can't be licensed. If the change is too big for one PR, do the right fix in steps and say what's left.
+4. **Report it:** Include a short `Better Approach` section in the response: what you checked (with links), what you chose, and why. If nothing better exists, say that plainly.
+
 ## Hard Rule: Always Report Realistic WhatsApp Flag Risk
 
 Whenever analyzing, proposing, or implementing any feature, bug fix, or protocol/UI behavior change in Wupp:
