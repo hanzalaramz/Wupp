@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.Manifest
@@ -196,7 +197,6 @@ import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
@@ -453,49 +453,49 @@ fun HomeScreen(
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
 
-    val chats by viewModel.filteredChats.collectAsState()
-    val groupsChats by viewModel.filteredGroups.collectAsState()
-    val allChats by viewModel.allChats.collectAsState()
-    val allContacts by viewModel.allContacts.collectAsState()
-    val participantMeta by viewModel.participantMeta.collectAsState()
-    val channels by viewModel.channels.collectAsState()
-    val selectedChip by viewModel.selectedFilter.collectAsState()
-    val selectedGroupsChip by viewModel.selectedGroupsFilter.collectAsState()
-    val chatLists by viewModel.chatLists.collectAsState()
-    val selectedListId by viewModel.selectedListId.collectAsState()
-    val selectedGroupsListId by viewModel.selectedGroupsListId.collectAsState()
+    val chats by viewModel.filteredChats.collectAsStateWithLifecycle()
+    val groupsChats by viewModel.filteredGroups.collectAsStateWithLifecycle()
+    val allChats by viewModel.allChats.collectAsStateWithLifecycle()
+    val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
+    val participantMeta by viewModel.participantMeta.collectAsStateWithLifecycle()
+    val channels by viewModel.channels.collectAsStateWithLifecycle()
+    val selectedChip by viewModel.selectedFilter.collectAsStateWithLifecycle()
+    val selectedGroupsChip by viewModel.selectedGroupsFilter.collectAsStateWithLifecycle()
+    val chatLists by viewModel.chatLists.collectAsStateWithLifecycle()
+    val selectedListId by viewModel.selectedListId.collectAsStateWithLifecycle()
+    val selectedGroupsListId by viewModel.selectedGroupsListId.collectAsStateWithLifecycle()
     // Editor for your own chat lists (#279): Pair(list or null for a new one, opened from the Groups tab).
     var chatListEditor by remember { mutableStateOf<Pair<com.wa.beastclient.domain.lists.ChatList?, Boolean>?>(null) }
     // Open "Find by username" dialog (#98), holding what to search for; null = closed.
     var usernameLookupQuery by remember { mutableStateOf<String?>(null) }
-    val searchQuery by viewModel.homeSearchQuery.collectAsState()
-    val ftsHits by viewModel.ftsSearchResults.collectAsState()
-    val stealth by viewModel.stealthConfig.collectAsState()
-    val appLockConfig by viewModel.appLockConfig.collectAsState()
-    val archivedScreenOpen by viewModel.archivedScreenOpen.collectAsState()
-    val archivedChats by viewModel.archivedChats.collectAsState()
-    val allArchivedThreads by viewModel.allArchivedThreads.collectAsState()
-    val archivedScreenGroupFilter by viewModel.archivedScreenGroupFilter.collectAsState()
-    val lockedChatsRevealed by viewModel.lockedChatsRevealed.collectAsState()
-    val hiddenLockedCount by viewModel.hiddenLockedChatsCount.collectAsState()
-    val hiddenLockedJids by viewModel.hiddenLockedJids.collectAsState()
+    val searchQuery by viewModel.homeSearchQuery.collectAsStateWithLifecycle()
+    val ftsHits by viewModel.ftsSearchResults.collectAsStateWithLifecycle()
+    val stealth by viewModel.stealthConfig.collectAsStateWithLifecycle()
+    val appLockConfig by viewModel.appLockConfig.collectAsStateWithLifecycle()
+    val archivedScreenOpen by viewModel.archivedScreenOpen.collectAsStateWithLifecycle()
+    val archivedChats by viewModel.archivedChats.collectAsStateWithLifecycle()
+    val allArchivedThreads by viewModel.allArchivedThreads.collectAsStateWithLifecycle()
+    val archivedScreenGroupFilter by viewModel.archivedScreenGroupFilter.collectAsStateWithLifecycle()
+    val lockedChatsRevealed by viewModel.lockedChatsRevealed.collectAsStateWithLifecycle()
+    val hiddenLockedCount by viewModel.hiddenLockedChatsCount.collectAsStateWithLifecycle()
+    val hiddenLockedJids by viewModel.hiddenLockedJids.collectAsStateWithLifecycle()
     val hideLockedCurrently = AppLockManager.shouldHideLockedChats(appLockConfig, lockedChatsRevealed)
     val showSeconds = LocalWuppShowSeconds.current
-    val bridgeStatus by viewModel.bridgeStatus.collectAsState()
-    val heartbeat by viewModel.heartbeatStatus.collectAsState()
-    val statuses by viewModel.statuses.collectAsState()
-    val callLogs by viewModel.callLogs.collectAsState()
-    val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsState()
-    val failedMediaIds by viewModel.failedMediaIds.collectAsState()
-    val voVault by viewModel.viewOnceVault.collectAsState()
-    val deletedHistory by viewModel.deletedMessagesHistory.collectAsState()
-    val editedHistory by viewModel.editedMessagesHistory.collectAsState()
-    val allEditsHistory by viewModel.allMessageEdits.collectAsState()
-    val customStickers by viewModel.customStickers.collectAsState()
-    val presenceLogs by viewModel.presenceLogs.collectAsState()
-    val profileHistory by viewModel.profileHistory.collectAsState()
-    val bulkResult by viewModel.bulkVerifyOutput.collectAsState()
-    val updateState by viewModel.updateState.collectAsState()
+    val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
+    val heartbeat by viewModel.heartbeatStatus.collectAsStateWithLifecycle()
+    val statuses by viewModel.statuses.collectAsStateWithLifecycle()
+    val callLogs by viewModel.callLogs.collectAsStateWithLifecycle()
+    val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsStateWithLifecycle()
+    val failedMediaIds by viewModel.failedMediaIds.collectAsStateWithLifecycle()
+    val voVault by viewModel.viewOnceVault.collectAsStateWithLifecycle()
+    val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
+    val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
+    val allEditsHistory by viewModel.allMessageEdits.collectAsStateWithLifecycle()
+    val customStickers by viewModel.customStickers.collectAsStateWithLifecycle()
+    val presenceLogs by viewModel.presenceLogs.collectAsStateWithLifecycle()
+    val profileHistory by viewModel.profileHistory.collectAsStateWithLifecycle()
+    val bulkResult by viewModel.bulkVerifyOutput.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
     val unreadChatsCount = remember(allChats, stealth.separateGroupsAndChats, hideLockedCurrently) {
@@ -768,7 +768,7 @@ fun HomeScreen(
     }
 
     val backdropState = rememberWuppBackdropState()
-    val homeAppearance by HomeAppearanceManager.config.collectAsState()
+    val homeAppearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
     val activeTabOrder = remember(
         stealth.separateGroupsAndChats,
         showChannelsTab,
@@ -2128,8 +2128,8 @@ fun HomeScreen(
     }
 
     if (showMultiSendComposer) {
-        val lockedAnnounce by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsState()
-        val hiddenLocked by viewModel.hiddenLockedJids.collectAsState()
+        val lockedAnnounce by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsStateWithLifecycle()
+        val hiddenLocked by viewModel.hiddenLockedJids.collectAsStateWithLifecycle()
         com.wa.beastclient.ui.components.MultiSendComposerDialog(
             allChats = remember(allChats, hiddenLocked) { allChats.filter { it.jid !in hiddenLocked } },
             announceLockedGroups = lockedAnnounce,
@@ -2453,9 +2453,9 @@ fun HomeScreen(
     }
 
     if (showAccountSwitcherSheet) {
-        val accounts by viewModel.accounts.collectAsState()
-        val activeAccountId by viewModel.activeAccountId.collectAsState()
-        val isSwitchingAccount by viewModel.isSwitchingAccount.collectAsState()
+        val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+        val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
+        val isSwitchingAccount by viewModel.isSwitchingAccount.collectAsStateWithLifecycle()
         AccountSwitcherSheet(
             accounts = accounts,
             activeAccountId = activeAccountId,
@@ -2475,7 +2475,7 @@ fun HomeScreen(
         }
         val effectivePrivacy by remember(liveTarget.jid) {
             viewModel.observeEffectivePrivacy(liveTarget.jid)
-        }.collectAsState(initial = null)
+        }.collectAsStateWithLifecycle(initialValue = null)
         val chatSavedCount = remember(deletedHistory, editedHistory, liveTarget.jid) {
             (deletedHistory.asSequence().filter { it.chatJid == liveTarget.jid }.map { it.id } +
                 editedHistory.asSequence().filter { it.chatJid == liveTarget.jid }.map { it.id }).toSet().size
@@ -2778,7 +2778,7 @@ fun HomeScreen(
         lastPeekChat?.let { activePeek ->
             val recentPeekMessages by remember(activePeek.jid) {
                 viewModel.observeRecentMessages(activePeek.jid, limit = 20)
-            }.collectAsState(initial = emptyList())
+            }.collectAsStateWithLifecycle(initialValue = emptyList())
             ChatPeekPopupOverlay(
                 chat = activePeek,
                 recentMessagesDescending = recentPeekMessages,
@@ -4182,9 +4182,9 @@ private fun ChatListRow(
     onRowLongClick: () -> Unit = {},
     onBoundsChanged: (Rect) -> Unit = {}
 ) {
-    val chatDrafts by ChatDraftManager.drafts.collectAsState()
+    val chatDrafts by ChatDraftManager.drafts.collectAsStateWithLifecycle()
     val draftText = chatDrafts[chat.jid].orEmpty()
-    val unreadMentionsByChat by UnreadMentionManager.unreadMentionsByChat.collectAsState()
+    val unreadMentionsByChat by UnreadMentionManager.unreadMentionsByChat.collectAsStateWithLifecycle()
     val hasUnreadMention = chat.isGroup && !unreadMentionsByChat[chat.jid].isNullOrEmpty()
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -5397,7 +5397,7 @@ private fun ChannelListRow(
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
-    val homeAppearance by HomeAppearanceManager.config.collectAsState()
+    val homeAppearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
     val homeAccent = homeAppearance.accentStyle.resolve(colors.isDark)
 
     Row(
@@ -5872,9 +5872,9 @@ private fun CommunityGroupRow(
     onBoundsChanged: (Rect) -> Unit = {}
 ) {
     val colors = LocalWaColors.current
-    val homeAppearance by HomeAppearanceManager.config.collectAsState()
+    val homeAppearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
     val homeAccent = homeAppearance.accentStyle.resolve(colors.isDark)
-    val unreadMentionsByChat by UnreadMentionManager.unreadMentionsByChat.collectAsState()
+    val unreadMentionsByChat by UnreadMentionManager.unreadMentionsByChat.collectAsStateWithLifecycle()
     val hasUnreadMention = chat.isGroup && !unreadMentionsByChat[chat.jid].isNullOrEmpty()
     val title = if (chat.isDefaultSubgroup && (chat.name.isBlank() || chat.name == chat.jid.substringBefore("@"))) {
         appString(R.string.home_announcements)
@@ -6094,15 +6094,15 @@ private fun ToolsVaultTab(
     val context = LocalContext.current
     val tabScope = rememberCoroutineScope()
     val colors = LocalWaColors.current
-    val stealth by viewModel.stealthConfig.collectAsState()
-    val appLockConfig by viewModel.appLockConfig.collectAsState()
-    val bridgeStatus by viewModel.bridgeStatus.collectAsState()
-    val allChats by viewModel.allChats.collectAsState()
-    val accounts by viewModel.accounts.collectAsState()
-    val activeAccountId by viewModel.activeAccountId.collectAsState()
-    val isSwitchingAccount by viewModel.isSwitchingAccount.collectAsState()
-    val updateState by viewModel.updateState.collectAsState()
-    val includePreReleases by viewModel.includePreReleases.collectAsState()
+    val stealth by viewModel.stealthConfig.collectAsStateWithLifecycle()
+    val appLockConfig by viewModel.appLockConfig.collectAsStateWithLifecycle()
+    val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
+    val allChats by viewModel.allChats.collectAsStateWithLifecycle()
+    val accounts by viewModel.accounts.collectAsStateWithLifecycle()
+    val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
+    val isSwitchingAccount by viewModel.isSwitchingAccount.collectAsStateWithLifecycle()
+    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
+    val includePreReleases by viewModel.includePreReleases.collectAsStateWithLifecycle()
     var ownProfile by remember { mutableStateOf(OwnProfileUi()) }
     var selectedCategory by rememberSaveable { mutableStateOf(SettingsCategory.ALL) }
     var settingsSearchQuery by rememberSaveable { mutableStateOf("") }
@@ -7596,7 +7596,7 @@ private fun ToolsVaultTab(
                                 viewModel.updateGlobalStealth { c -> c.copy(hideChannels = it) }
                             }
                         )
-                        val navAppearance by HomeAppearanceManager.config.collectAsState()
+                        val navAppearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
                         val navOrderAll = resolveHomeTabOrder(
                             separateGroupsAndChats = stealth.separateGroupsAndChats,
                             separateChannelsTab = stealth.separateChannelsTab && !stealth.hideChannels,
@@ -8845,7 +8845,7 @@ fun formatFullDateTime(
 ): String {
     if (epochMs <= 0L) return ""
     val pattern = if (use24Hour) "MMM d · HH:mm" else "MMM d · h:mm a"
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs))
+    return com.wa.beastclient.core.i18n.DateFormatCache.format(pattern, epochMs)
 }
 
 internal enum class TopBarStatusTone {

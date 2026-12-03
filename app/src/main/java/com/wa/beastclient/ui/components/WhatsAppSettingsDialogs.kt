@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.widget.Toast
@@ -46,7 +47,6 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -831,8 +831,8 @@ fun StorageUsageDialog(
     val scope = rememberCoroutineScope()
     var stats by remember { mutableStateOf(WuppStorageStats()) }
     var loading by remember { mutableStateOf(true) }
-    val stealthConfig by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsState()
-    val appLockConfig by com.wa.beastclient.domain.security.AppLockManager.config.collectAsState()
+    val stealthConfig by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsStateWithLifecycle()
+    val appLockConfig by com.wa.beastclient.domain.security.AppLockManager.config.collectAsStateWithLifecycle()
     // Same lock as Media Vault and message history (#424). Sizes are only read once unlocked.
     var unlocked by remember { mutableStateOf(!stealthConfig.storageLockEnabled) }
 

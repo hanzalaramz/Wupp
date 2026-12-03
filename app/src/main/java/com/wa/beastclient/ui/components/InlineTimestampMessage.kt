@@ -409,7 +409,7 @@ fun formatMessageClock(
         includeSeconds -> "h:mm:ss a"
         else -> "h:mm a"
     }
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs))
+    return com.wa.beastclient.core.i18n.DateFormatCache.format(pattern, epochMs)
 }
 
 /**
@@ -440,14 +440,14 @@ fun formatLastSeenWhen(
         days == 1 -> com.wa.beastclient.core.i18n.appString(R.string.last_seen_yesterday_at, clock)
         days < 7 -> com.wa.beastclient.core.i18n.appString(
             R.string.last_seen_date_at,
-            SimpleDateFormat("EEE", Locale.getDefault()).format(Date(epochMs)),
+            com.wa.beastclient.core.i18n.DateFormatCache.format("EEE", epochMs),
             clock
         )
         else -> {
             val pattern = android.text.format.DateFormat.getBestDateTimePattern(Locale.getDefault(), "dMMM")
             com.wa.beastclient.core.i18n.appString(
                 R.string.last_seen_date_at,
-                SimpleDateFormat(pattern, Locale.getDefault()).format(Date(epochMs)),
+                com.wa.beastclient.core.i18n.DateFormatCache.format(pattern, epochMs),
                 clock
             )
         }

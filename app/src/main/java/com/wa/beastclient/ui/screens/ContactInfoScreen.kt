@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.content.ClipData
@@ -98,7 +99,6 @@ import androidx.compose.material3.TopAppBar
 import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -315,20 +315,20 @@ fun ContactInfoScreen(
     val colors = LocalWaColors.current
     val dao = remember { WaUiDatabase.getInstance(context).waDao() }
 
-    val chat by viewModel.observeChat(chatJid).collectAsState(initial = null)
-    val allChats by viewModel.allChats.collectAsState()
-    val allContacts by viewModel.allContacts.collectAsState()
+    val chat by viewModel.observeChat(chatJid).collectAsStateWithLifecycle(initialValue = null)
+    val allChats by viewModel.allChats.collectAsStateWithLifecycle()
+    val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
     val contact = remember(chatJid, allContacts) { allContacts.firstOrNull { it.jid == chatJid } }
-    val stealthConfig by viewModel.stealthConfig.collectAsState()
-    val deletedHistory by viewModel.deletedMessagesHistory.collectAsState()
-    val editedHistory by viewModel.editedMessagesHistory.collectAsState()
-    val allEditsHistory by viewModel.allMessageEdits.collectAsState()
+    val stealthConfig by viewModel.stealthConfig.collectAsStateWithLifecycle()
+    val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
+    val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
+    val allEditsHistory by viewModel.allMessageEdits.collectAsStateWithLifecycle()
     var showChatHistorySheet by remember { mutableStateOf(false) }
-    val galleryMedia by viewModel.observeChatGalleryMedia(chatJid).collectAsState(initial = emptyList())
-    val wallMediaItems by viewModel.observeChatMediaWallItems(chatJid).collectAsState(initial = emptyList())
-    val rawDocMessages by viewModel.observeChatDocuments(chatJid).collectAsState(initial = emptyList())
-    val rawLinkMessages by viewModel.observeChatLinkMessages(chatJid).collectAsState(initial = emptyList())
-    val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsState()
+    val galleryMedia by viewModel.observeChatGalleryMedia(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
+    val wallMediaItems by viewModel.observeChatMediaWallItems(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
+    val rawDocMessages by viewModel.observeChatDocuments(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
+    val rawLinkMessages by viewModel.observeChatLinkMessages(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
+    val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsStateWithLifecycle()
     val docItems = remember(rawDocMessages) { rawDocMessages.filter { isDocumentMessage(it) } }
     val linkItems = remember(rawLinkMessages) { extractChatWallLinks(rawLinkMessages) }
     val use24Hour = LocalWuppUse24Hour.current
@@ -362,8 +362,8 @@ fun ContactInfoScreen(
     var groupAdmins by remember { mutableStateOf<Set<String>>(emptySet()) }
     var memberSearchQuery by remember { mutableStateOf("") }
     var isMemberSearchActive by remember { mutableStateOf(false) }
-    val participantMeta by viewModel.participantMeta.collectAsState()
-    val bridgeStatus by viewModel.bridgeStatus.collectAsState()
+    val participantMeta by viewModel.participantMeta.collectAsStateWithLifecycle()
+    val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
     val chatsByJid = remember(allChats) { allChats.associateBy { it.jid } }
     val contactsByJid = remember(allContacts) { allContacts.associateBy { it.jid } }
     val lidToPn = com.wa.beastclient.core.service.WaRealtimeService.persistedLidToPn
@@ -431,8 +431,8 @@ fun ContactInfoScreen(
     }
 
     val effectivePrivacy by viewModel.observeEffectivePrivacy(chatJid)
-        .collectAsState(
-            initial = com.wa.beastclient.domain.stealth.EffectiveChatPrivacy(
+        .collectAsStateWithLifecycle(
+            initialValue = com.wa.beastclient.domain.stealth.EffectiveChatPrivacy(
                 sendReadReceipts = !stealthConfig.hideReadReceipts && !stealthConfig.blueTicksAfterReply,
                 sendPlayedReceipts = !stealthConfig.hidePlayedReceipts,
                 sendChatPresence = !stealthConfig.hideTypingRecording,
@@ -607,7 +607,7 @@ fun ContactInfoScreen(
                             }.distinct()
                         }
                         val username by remember(usernameIds) { dao.observeUsernameFor(usernameIds) }
-                            .collectAsState(initial = null)
+                            .collectAsStateWithLifecycle(initialValue = null)
                         username?.takeIf { it.isNotBlank() }?.let { handle ->
                             val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
                             Text(

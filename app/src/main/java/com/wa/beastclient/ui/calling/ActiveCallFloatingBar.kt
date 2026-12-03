@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.calling
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.R
 
 import com.wa.beastclient.core.i18n.appString
@@ -28,7 +29,6 @@ import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,7 +54,7 @@ fun ActiveCallFloatingBar(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val callState by CallStateManager.uiState.collectAsState()
+    val callState by CallStateManager.uiState.collectAsStateWithLifecycle()
     val mono = LocalWaMonoFamily.current
     val visible = callState.phase != CallPhase.IDLE && callState.phase != CallPhase.FAILED
 

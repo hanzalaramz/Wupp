@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.data.media.sampleSizeCompat
 import com.wa.beastclient.core.i18n.appString
 
@@ -43,7 +44,6 @@ import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -253,7 +253,7 @@ fun VoiceNoteBubble(
         }
     }
 
-    val playbackState by VoiceNotePlaybackManager.state.collectAsState()
+    val playbackState by VoiceNotePlaybackManager.state.collectAsStateWithLifecycle()
     val isThisActive = playbackState.activeMessageId == msg.id
     val isPlaying = isThisActive && playbackState.isPlaying
 

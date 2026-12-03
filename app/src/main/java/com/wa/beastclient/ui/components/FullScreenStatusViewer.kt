@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.graphics.BitmapFactory
@@ -54,7 +55,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
@@ -424,13 +424,13 @@ private fun StatusGroupPage(
     val viewers by remember(current.id, viewersFor, group.isOwn) {
         if (group.isOwn) viewersFor?.invoke(current.id) ?: kotlinx.coroutines.flow.flowOf(emptyList())
         else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
 
     val isPaused = !isPageActive || isPressed || showOverflow || isReplying || showViewers
     // #363: with auto-advance off, a status stays on screen until you tap or swipe.
     val autoAdvance by remember {
         com.wa.beastclient.domain.stealth.StealthMatrixManager.config
-    }.collectAsState()
+    }.collectAsStateWithLifecycle()
     val advanceWhenDone = autoAdvance.statusAutoAdvance
 
     val mediaFile = remember(current.id, current.localMediaPath) {

@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.screens
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.Manifest
@@ -181,7 +182,6 @@ import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -390,7 +390,7 @@ fun ChatScreen(
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
 
-    val isAppLocked by viewModel.isAppLocked.collectAsState()
+    val isAppLocked by viewModel.isAppLocked.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
 
     DisposableEffect(chatJid, lifecycleOwner, isAppLocked) {
@@ -423,13 +423,13 @@ fun ChatScreen(
         }
     }
 
-    val chat by remember(chatJid) { viewModel.observeChat(chatJid) }.collectAsState(initial = null)
-    val contact by remember(chatJid) { viewModel.observeContact(chatJid) }.collectAsState(initial = null)
-    val pinnedMessages by remember(chatJid) { viewModel.observePinnedMessages(chatJid) }.collectAsState(initial = emptyList())
+    val chat by remember(chatJid) { viewModel.observeChat(chatJid) }.collectAsStateWithLifecycle(initialValue = null)
+    val contact by remember(chatJid) { viewModel.observeContact(chatJid) }.collectAsStateWithLifecycle(initialValue = null)
+    val pinnedMessages by remember(chatJid) { viewModel.observePinnedMessages(chatJid) }.collectAsStateWithLifecycle(initialValue = emptyList())
     var pinDurationDialogTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
     val isChannel = chatJid.endsWith("@newsletter")
-    val bridgeStatus by viewModel.bridgeStatus.collectAsState()
-    val isGroupAnnounceLocked by remember(chatJid) { viewModel.isGroupAnnounceLocked(chatJid) }.collectAsState(initial = false)
+    val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
+    val isGroupAnnounceLocked by remember(chatJid) { viewModel.isGroupAnnounceLocked(chatJid) }.collectAsStateWithLifecycle(initialValue = false)
     var groupAdminJids by remember(chatJid) { mutableStateOf<Set<String>>(emptySet()) }
     // Ask for this contact's online / last seen while the chat is open (#289).
     LaunchedEffect(chatJid, bridgeStatus.connectionState) {
@@ -453,7 +453,7 @@ fun ChatScreen(
         chat?.isDefaultSubgroup == true && groupAdminJids.isNotEmpty()
     val quotedReplies by remember(chatJid, threadsEnabled) {
         if (threadsEnabled) viewModel.observeQuotedReplies(chatJid) else kotlinx.coroutines.flow.flowOf(emptyList())
-    }.collectAsState(initial = emptyList())
+    }.collectAsStateWithLifecycle(initialValue = emptyList())
     val isAdminJid: (String) -> Boolean = { raw ->
         val jid = ParticipantDisplayResolver.stripDevice(raw)
         val alt = WaRealtimeService.persistedLidToPn[jid]
@@ -476,8 +476,8 @@ fun ChatScreen(
         else quotedReplies.filter { isAnnouncementReply(it) }.groupBy { it.quotedId.orEmpty() }
     }
     var announcementThreadTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
-    val effectivePrivacy by remember(chatJid) { viewModel.observeEffectivePrivacy(chatJid) }.collectAsState(initial = null)
-    val stealthConfig by viewModel.stealthConfig.collectAsState()
+    val effectivePrivacy by remember(chatJid) { viewModel.observeEffectivePrivacy(chatJid) }.collectAsStateWithLifecycle(initialValue = null)
+    val stealthConfig by viewModel.stealthConfig.collectAsStateWithLifecycle()
     val chatTextDirection = stealthConfig.perChatTextDirection[chatJid] ?: com.wa.beastclient.domain.stealth.ChatTextDirection.AUTO
     val effectiveWallpaper = remember(chatJid, stealthConfig) {
         StealthMatrixManager.resolveChatWallpaper(chatJid, cfg = stealthConfig)
@@ -485,7 +485,7 @@ fun ChatScreen(
     val hasChatWallpaperOverride = remember(chatJid, stealthConfig) {
         StealthMatrixManager.hasChatWallpaperOverride(chatJid, cfg = stealthConfig)
     }
-    val isKnownChatOrContact by remember(chatJid) { viewModel.canInitiateOutbound(chatJid) }.collectAsState(initial = true)
+    val isKnownChatOrContact by remember(chatJid) { viewModel.canInitiateOutbound(chatJid) }.collectAsStateWithLifecycle(initialValue = true)
     var coldStartConfirmed by remember(chatJid) { mutableStateOf(false) }
     val coldStartWarningActive = !isChannel && !isGroupComposerBlocked && !isKnownChatOrContact && !coldStartConfirmed
     val canSendOutbound = true
@@ -528,12 +528,12 @@ fun ChatScreen(
             }
         }
     }
-    val isRecordingVoice by viewModel.isRecordingVoice.collectAsState()
-    val isVoiceRecordingPaused by viewModel.isVoiceRecordingPaused.collectAsState()
-    val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsState()
-    val failedMediaIds by viewModel.failedMediaIds.collectAsState()
+    val isRecordingVoice by viewModel.isRecordingVoice.collectAsStateWithLifecycle()
+    val isVoiceRecordingPaused by viewModel.isVoiceRecordingPaused.collectAsStateWithLifecycle()
+    val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsStateWithLifecycle()
+    val failedMediaIds by viewModel.failedMediaIds.collectAsStateWithLifecycle()
     val chatReactionCounts by remember(chatJid) { viewModel.observeChatReactionCounts(chatJid) }
-        .collectAsState(initial = emptyMap())
+        .collectAsStateWithLifecycle(initialValue = emptyMap())
     val pagedItems = remember(chatJid) { viewModel.pagedMessages(chatJid) }.collectAsLazyPagingItems()
     var showCallingSetupDialog by remember(chatJid) { mutableStateOf(false) }
     var pendingSetupOfficialFallbackDigits by remember(chatJid) { mutableStateOf("") }
@@ -755,7 +755,7 @@ fun ChatScreen(
             }
         }
     }
-    val unreadMentionsByChat by viewModel.unreadMentionsByChat.collectAsState()
+    val unreadMentionsByChat by viewModel.unreadMentionsByChat.collectAsStateWithLifecycle()
     val unreadMentionsForChat = remember(unreadMentionsByChat, chatJid) {
         unreadMentionsByChat[chatJid].orEmpty()
     }
@@ -833,7 +833,7 @@ fun ChatScreen(
             }
         }
     }
-    val activeUnreadDivider by viewModel.activeUnreadDivider.collectAsState()
+    val activeUnreadDivider by viewModel.activeUnreadDivider.collectAsStateWithLifecycle()
     val chatUnreadDivider = activeUnreadDivider?.takeIf { it.chatJid == chatJid }
     var didScrollToUnreadDivider by remember(chatJid) { mutableStateOf(false) }
     LaunchedEffect(chatJid, chatUnreadDivider?.firstUnreadMessageId, pagedItems.itemCount) {
@@ -944,7 +944,7 @@ fun ChatScreen(
             }
         }
     }
-    val allChats by viewModel.allChats.collectAsState()
+    val allChats by viewModel.allChats.collectAsStateWithLifecycle()
     val unreadChatsCount = remember(allChats, stealthConfig.separateGroupsAndChats, chatJid) {
         allChats.count {
             !it.isCommunityParent &&
@@ -955,9 +955,9 @@ fun ChatScreen(
                 it.unreadCount > 0
         }
     }
-    val participantMeta by viewModel.participantMeta.collectAsState()
-    val quotedMsgMeta by viewModel.quotedMsgMeta.collectAsState()
-    val allContacts by viewModel.allContacts.collectAsState()
+    val participantMeta by viewModel.participantMeta.collectAsStateWithLifecycle()
+    val quotedMsgMeta by viewModel.quotedMsgMeta.collectAsStateWithLifecycle()
+    val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
     val chatsByJid = remember(allChats) { allChats.associateBy { it.jid } }
     val contactsByJid = remember(allContacts) { allContacts.associateBy { it.jid } }
     val loadedSnapshot = pagedItems.itemSnapshotList.items
@@ -1104,14 +1104,14 @@ fun ChatScreen(
     var showAttachTray by remember { mutableStateOf(false) }
     var showEmojiPicker by remember(chatJid) { mutableStateOf(false) }
     var holdDockForIme by remember(chatJid) { mutableStateOf(false) }
-    val recentStickers by viewModel.recentStickers.collectAsState()
-    val favoriteStickers by viewModel.favoriteStickers.collectAsState()
-    val favoriteStickerKeys by viewModel.favoriteStickerKeys.collectAsState()
-    val cuppyStickers by viewModel.cuppyStickers.collectAsState()
-    val customStickers by viewModel.customStickers.collectAsState()
-    val deletedHistory by viewModel.deletedMessagesHistory.collectAsState()
-    val editedHistory by viewModel.editedMessagesHistory.collectAsState()
-    val allEditsHistory by viewModel.allMessageEdits.collectAsState()
+    val recentStickers by viewModel.recentStickers.collectAsStateWithLifecycle()
+    val favoriteStickers by viewModel.favoriteStickers.collectAsStateWithLifecycle()
+    val favoriteStickerKeys by viewModel.favoriteStickerKeys.collectAsStateWithLifecycle()
+    val cuppyStickers by viewModel.cuppyStickers.collectAsStateWithLifecycle()
+    val customStickers by viewModel.customStickers.collectAsStateWithLifecycle()
+    val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
+    val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
+    val allEditsHistory by viewModel.allMessageEdits.collectAsStateWithLifecycle()
     var isDockExpanded by rememberSaveable(chatJid) { mutableStateOf(false) }
 
     val keyboardController = LocalSoftwareKeyboardController.current
@@ -3012,7 +3012,7 @@ fun ChatScreen(
                                         }
                                         val myReaction by remember(target.id) {
                                             viewModel.observeMyReaction(target.id)
-                                        }.collectAsState(initial = null)
+                                        }.collectAsStateWithLifecycle(initialValue = null)
                                         activeReactions.forEach { emoji ->
                                             val isCurrent = myReaction == emoji
                                             val emojiInteraction = remember(emoji) { MutableInteractionSource() }
@@ -4892,9 +4892,9 @@ fun ChatScreen(
     }
 
     if (showInAppContactPicker) {
-        val allContactsList by viewModel.allContacts.collectAsState(initial = emptyList())
-        val allChatsList by viewModel.allChats.collectAsState(initial = emptyList())
-        val bridgeStatus by viewModel.bridgeStatus.collectAsState()
+        val allContactsList by viewModel.allContacts.collectAsStateWithLifecycle(initialValue = emptyList())
+        val allChatsList by viewModel.allChats.collectAsStateWithLifecycle(initialValue = emptyList())
+        val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
         InAppContactPickerSheet(
             colors = colors,
             contacts = allContactsList,
@@ -5070,7 +5070,7 @@ fun ChatScreen(
     reactionDetailsTarget?.let { target ->
         val storedReactions by remember(target.id) {
             viewModel.observeReactionsFor(target.id)
-        }.collectAsState(initial = emptyList())
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
         val effectiveReactions = remember(storedReactions, target.reactionSummary, participantMeta, bridgeStatus.ownJid, bridgeStatus.ownLid) {
             if (storedReactions.isNotEmpty()) {
                 ParticipantDisplayResolver.deduplicateReactions(
@@ -5371,7 +5371,7 @@ fun ChatScreen(
 
     // Unlimited Edit History Bottom Sheet
     editHistoryTarget?.let { target ->
-        val edits by viewModel.observeEdits(target.id).collectAsState(initial = emptyList())
+        val edits by viewModel.observeEdits(target.id).collectAsStateWithLifecycle(initialValue = emptyList())
         ModalBottomSheet(
             onDismissRequest = { editHistoryTarget = null },
             containerColor = colors.elevatedBar
@@ -5420,7 +5420,7 @@ fun ChatScreen(
 
     // Message Info Bottom Sheet (DMs & Groups)
     groupReceiptsTarget?.let { target ->
-        val receipts by viewModel.observeGroupReceipts(target.id).collectAsState(initial = emptyList())
+        val receipts by viewModel.observeGroupReceipts(target.id).collectAsStateWithLifecycle(initialValue = emptyList())
         LaunchedEffect(target.id, receipts) {
             val jidsToResolve = buildSet {
                 if (target.senderJid.contains("@")) add(target.senderJid)
@@ -5782,7 +5782,7 @@ fun ChatScreen(
         val galleryItems by remember(chatJid, target.isViewOnce) {
             if (target.isViewOnce) kotlinx.coroutines.flow.flowOf(emptyList())
             else viewModel.observeChatGalleryMedia(chatJid)
-        }.collectAsState(initial = emptyList())
+        }.collectAsStateWithLifecycle(initialValue = emptyList())
         val resolveSenderLabel: (MessageEntity) -> String = { item ->
             if (item.isFromMe) {
                 "You"
@@ -6160,7 +6160,7 @@ fun ChatScreen(
     }
 
     forwardTarget?.let { target ->
-        val lockedGroups by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsState()
+        val lockedGroups by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsStateWithLifecycle()
         ForwardMessageDialog(
             allChats = allChats,
             announceLockedGroups = lockedGroups,
@@ -6176,7 +6176,7 @@ fun ChatScreen(
 
     // Bulk-forward dialog (from multi-select)
     if (forwardTargets.isNotEmpty()) {
-        val lockedGroups by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsState()
+        val lockedGroups by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsStateWithLifecycle()
         ForwardMessageDialog(
             allChats = allChats,
             announceLockedGroups = lockedGroups,
@@ -6462,7 +6462,7 @@ private fun MessageBubbleRow(
     val isViewOnceOpened = msg.viewOnceState == "STRIPPED" ||
         (msg.msgType == "VIEW_ONCE_STRIPPED" && msg.viewOnceState != "AVAILABLE")
     // Standard mode never downloads view-once media; it's opened in the official app instead.
-    val viewOnceBridgeStatus by WaRealtimeService.bridgeStatus.collectAsState()
+    val viewOnceBridgeStatus by WaRealtimeService.bridgeStatus.collectAsStateWithLifecycle()
     val viewOnceDownloadAllowed = WaRealtimeService.isViewOnceDownloadAllowed(viewOnceBridgeStatus.isAndroidCompanion)
     val handleViewOnceTap: () -> Unit = {
         when {
@@ -6734,7 +6734,7 @@ private fun MessageBubbleRow(
                     }
                     // Member label the person set for this group, e.g. "Moderator" (#403).
                     val labelContext = LocalContext.current
-                    val labelVersion by MemberLabelStore.version.collectAsState()
+                    val labelVersion by MemberLabelStore.version.collectAsStateWithLifecycle()
                     val memberLabel = remember(msg.chatJid, cleanSenderJid, msg.senderJid, labelVersion, hideContactNames) {
                         if (hideContactNames) "" else MemberLabelStore.labelFor(
                             labelContext,
@@ -7468,8 +7468,8 @@ private fun MessageBubbleRow(
                     // Poll (#443): options with live vote counts; tap to vote.
                     msg.msgType == "POLL" && !msg.isDeletedBySender -> {
                         val pollDao = remember { com.wa.beastclient.data.db.WaUiDatabase.getInstance(context).waDao() }
-                        val poll by remember(msg.id) { pollDao.observePoll(msg.id) }.collectAsState(initial = null)
-                        val pollVotes by remember(msg.id) { pollDao.observePollVotes(msg.id) }.collectAsState(initial = emptyList())
+                        val poll by remember(msg.id) { pollDao.observePoll(msg.id) }.collectAsStateWithLifecycle(initialValue = null)
+                        val pollVotes by remember(msg.id) { pollDao.observePollVotes(msg.id) }.collectAsStateWithLifecycle(initialValue = emptyList())
                         Box {
                             com.wa.beastclient.ui.components.PollMessageCard(
                                 question = msg.body,
@@ -7730,10 +7730,11 @@ private fun isHiddenPlaceholderMessage(msg: MessageEntity): Boolean {
 
 private fun isSameCalendarDay(ts1: Long, ts2: Long): Boolean {
     if (ts1 <= 0L || ts2 <= 0L) return false
-    val c1 = Calendar.getInstance().apply { timeInMillis = ts1 }
-    val c2 = Calendar.getInstance().apply { timeInMillis = ts2 }
-    return c1.get(Calendar.YEAR) == c2.get(Calendar.YEAR) &&
-        c1.get(Calendar.DAY_OF_YEAR) == c2.get(Calendar.DAY_OF_YEAR)
+    // Runs for every chat row while scrolling: compare local day numbers instead of building
+    // two Calendars per row.
+    val zone = java.util.TimeZone.getDefault()
+    return Math.floorDiv(ts1 + zone.getOffset(ts1), 86_400_000L) ==
+        Math.floorDiv(ts2 + zone.getOffset(ts2), 86_400_000L)
 }
 
 private fun formatChatDateHeader(timestamp: Long): String {
@@ -7749,7 +7750,7 @@ private fun formatChatDateHeader(timestamp: Long): String {
             target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> appString(R.string.chat_today)
         target.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) &&
             target.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR) -> appString(R.string.chat_yesterday)
-        else -> SimpleDateFormat("MMMM d, yyyy", Locale.getDefault()).format(Date(timestamp))
+        else -> com.wa.beastclient.core.i18n.DateFormatCache.format("MMMM d, yyyy", timestamp)
     }
 }
 
@@ -8689,10 +8690,10 @@ internal fun ViewOnceSlimRow(
 @Composable
 private fun StickerSoundButton(msg: MessageEntity, modifier: Modifier = Modifier) {
     val context = LocalContext.current
-    val playingId by StickerSoundPlayer.playingId.collectAsState()
-    val soundPaths by WaRealtimeService.stickerSoundPaths.collectAsState()
-    val downloadingIds by WaRealtimeService.downloadingMediaIds.collectAsState()
-    val failedIds by WaRealtimeService.failedMediaIds.collectAsState()
+    val playingId by StickerSoundPlayer.playingId.collectAsStateWithLifecycle()
+    val soundPaths by WaRealtimeService.stickerSoundPaths.collectAsStateWithLifecycle()
+    val downloadingIds by WaRealtimeService.downloadingMediaIds.collectAsStateWithLifecycle()
+    val failedIds by WaRealtimeService.failedMediaIds.collectAsStateWithLifecycle()
     val soundId = remember(msg.id) { WaRealtimeService.stickerSoundId(msg.id) }
     val soundPath = soundPaths[msg.id]
     val isPlaying = playingId == msg.id

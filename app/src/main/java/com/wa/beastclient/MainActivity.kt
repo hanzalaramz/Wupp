@@ -1,5 +1,6 @@
 package com.wa.beastclient
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.content.Context
@@ -36,7 +37,6 @@ import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableIntStateOf
@@ -299,27 +299,27 @@ open class MainActivity : FragmentActivity() {
                 return@setContent
             }
             val vm: MainViewModel = viewModel()
-            val stealth by vm.stealthConfig.collectAsState()
+            val stealth by vm.stealthConfig.collectAsStateWithLifecycle()
             androidx.compose.runtime.LaunchedEffect(stealth.highRefreshRate) {
                 com.wa.beastclient.ui.theme.applyHighRefreshRate(this@MainActivity, stealth.highRefreshRate)
             }
-            val appLockConfig by vm.appLockConfig.collectAsState()
-            val isAppLocked by vm.isAppLocked.collectAsState()
-            val bridgeStatus by vm.bridgeStatus.collectAsState()
-            val allChats by vm.allChats.collectAsState()
-            val accounts by vm.accounts.collectAsState()
-            val activeAccountId by vm.activeAccountId.collectAsState()
-            val accountGeneration by vm.accountGeneration.collectAsState()
-            val isSwitchingAccount by vm.isSwitchingAccount.collectAsState()
-            val callUiState by CallStateManager.uiState.collectAsState()
-            val updateState by vm.updateState.collectAsState()
-            val showUpdatePrompt by vm.showUpdatePrompt.collectAsState()
+            val appLockConfig by vm.appLockConfig.collectAsStateWithLifecycle()
+            val isAppLocked by vm.isAppLocked.collectAsStateWithLifecycle()
+            val bridgeStatus by vm.bridgeStatus.collectAsStateWithLifecycle()
+            val allChats by vm.allChats.collectAsStateWithLifecycle()
+            val accounts by vm.accounts.collectAsStateWithLifecycle()
+            val activeAccountId by vm.activeAccountId.collectAsStateWithLifecycle()
+            val accountGeneration by vm.accountGeneration.collectAsStateWithLifecycle()
+            val isSwitchingAccount by vm.isSwitchingAccount.collectAsStateWithLifecycle()
+            val callUiState by CallStateManager.uiState.collectAsStateWithLifecycle()
+            val updateState by vm.updateState.collectAsStateWithLifecycle()
+            val showUpdatePrompt by vm.showUpdatePrompt.collectAsStateWithLifecycle()
             var setupDone by remember { mutableStateOf(initialSetupDone) }
             val backStack = rememberNavBackStack(WuppRoute.Home)
             val currentChatJid = WuppBackStackOps.activeChatJid(backStack)
-            val requestedChatJid by pendingOpenChatJid.collectAsState()
-            val requestedChatAccountId by pendingOpenChatAccountId.collectAsState()
-            val requestedShortcutAction by pendingShortcutAction.collectAsState()
+            val requestedChatJid by pendingOpenChatJid.collectAsStateWithLifecycle()
+            val requestedChatAccountId by pendingOpenChatAccountId.collectAsStateWithLifecycle()
+            val requestedShortcutAction by pendingShortcutAction.collectAsStateWithLifecycle()
             var officialCoexistenceDismissed by remember {
                 mutableStateOf(setupPrefs.getBoolean("official_call_coexistence_prompted_v1", false))
             }
@@ -691,7 +691,7 @@ open class MainActivity : FragmentActivity() {
                     AppLockOverlay(config = appLockConfig)
                 }
 
-                val inviteLink by pendingInviteLink.collectAsState()
+                val inviteLink by pendingInviteLink.collectAsStateWithLifecycle()
                 val inviteTarget = when (val l = inviteLink) {
                     is com.wa.beastclient.core.links.WhatsAppLink.Channel ->
                         Triple(com.wa.beastclient.ui.INVITE_KIND_CHANNEL, l.code, l.url)
@@ -719,10 +719,10 @@ open class MainActivity : FragmentActivity() {
                     )
                 }
 
-                val shareData by pendingShareData.collectAsState()
+                val shareData by pendingShareData.collectAsStateWithLifecycle()
                 if (shareData != null && setupDone && bridgeStatus.isLoggedIn && !isAppLocked) {
-                    val allChatsList by vm.allChats.collectAsState()
-                    val hiddenLockedJids by vm.hiddenLockedJids.collectAsState()
+                    val allChatsList by vm.allChats.collectAsStateWithLifecycle()
+                    val hiddenLockedJids by vm.hiddenLockedJids.collectAsStateWithLifecycle()
                     val shareableChats = remember(allChatsList, hiddenLockedJids) {
                         if (hiddenLockedJids.isEmpty()) allChatsList
                         else allChatsList.filter { it.jid !in hiddenLockedJids && it.jid.substringBefore("@").substringBefore(":") !in hiddenLockedJids }

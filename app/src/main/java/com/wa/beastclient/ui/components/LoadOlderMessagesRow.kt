@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -15,7 +16,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -49,7 +49,7 @@ fun LoadOlderMessagesRow(chatJid: String) {
     val colors = LocalWaColors.current
     val scope = rememberCoroutineScope()
     val dao = remember { WaUiDatabase.getInstance(context.applicationContext).waDao() }
-    val oldestTs by remember(chatJid) { dao.observeOldestTimestamp(chatJid) }.collectAsState(initial = null)
+    val oldestTs by remember(chatJid) { dao.observeOldestTimestamp(chatJid) }.collectAsStateWithLifecycle(initialValue = null)
     var loading by remember(chatJid) { mutableStateOf(false) }
     var oldestWhenAsked by remember(chatJid) { mutableStateOf<Long?>(null) }
     var noteRes by remember(chatJid) { mutableStateOf<Int?>(null) }

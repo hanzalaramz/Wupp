@@ -45,6 +45,7 @@ class WaBeastApp : Application(), SingletonImageLoader.Factory {
 
     override fun onCreate() {
         super.onCreate()
+        if (BuildConfig.DEBUG) enableStrictModeLogging()
         AppLogManager.installCrashHandler(this)
         registerActivityLifecycleCallbacks(com.wa.beastclient.core.service.AppVisibilityTracker)
         EagerMediaVault.ensureDirectories(this)
@@ -53,6 +54,29 @@ class WaBeastApp : Application(), SingletonImageLoader.Factory {
         SoundPoolManager.init(this)
         com.wa.beastclient.domain.scheduling.ScheduledMessageManager.init(this)
         WaUiDatabase.getInstance(this)
+    }
+
+    /**
+     * Debug builds log (never crash) whenever the main thread touches disk or network, or a
+     * closeable/activity leaks. Each of those is a frame that can stutter.
+     */
+    private fun enableStrictModeLogging() {
+        android.os.StrictMode.setThreadPolicy(
+            android.os.StrictMode.ThreadPolicy.Builder()
+                .detectDiskReads()
+                .detectDiskWrites()
+                .detectNetwork()
+                .detectCustomSlowCalls()
+                .penaltyLog()
+                .build()
+        )
+        android.os.StrictMode.setVmPolicy(
+            android.os.StrictMode.VmPolicy.Builder()
+                .detectLeakedClosableObjects()
+                .detectActivityLeaks()
+                .penaltyLog()
+                .build()
+        )
     }
 
     override fun onTrimMemory(level: Int) {
