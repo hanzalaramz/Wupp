@@ -3204,11 +3204,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (missing.isEmpty()) return
         // Large groups have hundreds of members: look them up 80 at a time instead of
         // dropping everyone after the first 80 (they stayed as bare numbers).
-        missing.chunked(80).forEach { resolveParticipantChunk(it) }
+        // One batch at a time: each batch can ask WhatsApp about up to 40 unknown people, and
+        // a dozen of those at once when a big group opens looks like a burst from a bot.
+        viewModelScope.launch(Dispatchers.IO) {
+            missing.chunked(80).forEach { resolveParticipantChunk(it) }
+        }
     }
 
-    private fun resolveParticipantChunk(missing: List<String>) {
-        viewModelScope.launch(Dispatchers.IO) {
+    private suspend fun resolveParticipantChunk(missing: List<String>) {
+        withContext(Dispatchers.IO) {
             val raw = WaRealtimeService.resolveParticipantNamesJson(missing.joinToString(","))
             val obj = runCatching { JSONObject(raw) }.getOrNull() ?: JSONObject()
             val parsed = HashMap<String, ResolvedParticipantUi>(missing.size * 2)
@@ -3225,7 +3229,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     altJid = if (key.endsWith("@lid")) {
                         persistedAliases[key].orEmpty()
                     } else if (key.endsWith("@s.whatsapp.net")) {
-                        persistedAliases.entries.firstOrNull { it.value == key }?.key.orEmpty()
+                        // Reverse index instead of scanning every alias for every member.
+                        ParticipantDisplayResolver.lidPnIndexFor(persistedAliases)
+                            .lidsByPn[key]?.firstOrNull().orEmpty()
                     } else ""
                 }
                 val serverSaved = item?.optString("savedName").orEmpty()
