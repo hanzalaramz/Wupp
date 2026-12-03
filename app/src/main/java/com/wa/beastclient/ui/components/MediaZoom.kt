@@ -46,6 +46,8 @@ internal fun mediaZoomTransform(origin: Rect, fullWidth: Float, fullHeight: Floa
         return MediaZoomTransform(1f, 0f, 0f)
     }
     val p = progress.coerceIn(0f, 1f)
+    // Fully open is exactly "no change" (no rounding leftovers or -0 shifts).
+    if (p >= 1f) return MediaZoomTransform(1f, 0f, 0f)
     val aspect = origin.width / origin.height
     val shownWidth = if (aspect > fullWidth / fullHeight) fullWidth else fullHeight * aspect
     val startScale = origin.width / shownWidth
