@@ -199,6 +199,8 @@
     <string name="settings_look_always_bio_subtitle">Show locally synced About/bio in chat header &amp; profile preview (no extra server lookups)</string>
     <string name="settings_look_classic_ui_title">Classic Flat Style</string>
     <string name="settings_look_classic_ui_subtitle">Swap the floating glass pills on top bars, bottom navigation, and the chat box for flat, solid bars</string>
+    <string name="settings_look_smooth_mode_title">Smooth mode</string>
+    <string name="settings_look_smooth_mode_subtitle">Turns off the live glass blur so scrolling stays smooth. Wupp turns this on by itself on lower-end phones.</string>
     <string name="settings_look_compact_rows_title">Compact Chat List</string>
     <string name="settings_look_compact_rows_subtitle">Tighter vertical spacing to fit more chats on screen</string>
     <string name="settings_look_seconds_title">Show Seconds in Timestamps</string>

@@ -9,13 +9,13 @@ import com.wa.beastclient.R
  * Manages low-latency synthesized UI sound effects in res/raw.
  */
 object SoundPoolManager {
-    private var soundPool: SoundPool? = null
-    private var sendId = 0
-    private var incomingId = 0
-    private var pttStartId = 0
-    private var pttEndId = 0
-    private var pttCancelId = 0
-    private var pttSentId = 0
+    @Volatile private var soundPool: SoundPool? = null
+    @Volatile private var sendId = 0
+    @Volatile private var incomingId = 0
+    @Volatile private var pttStartId = 0
+    @Volatile private var pttEndId = 0
+    @Volatile private var pttCancelId = 0
+    @Volatile private var pttSentId = 0
     @Volatile
     private var initialized = false
 

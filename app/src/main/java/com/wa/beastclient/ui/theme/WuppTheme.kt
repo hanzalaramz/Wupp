@@ -518,6 +518,8 @@ val LocalWuppChatFontScale = staticCompositionLocalOf { 1.0f }
 /** Text direction forced for the open chat (Auto follows each message). */
 val LocalWuppChatTextDirection = staticCompositionLocalOf { com.wa.beastclient.domain.stealth.ChatTextDirection.AUTO }
 val LocalWuppClassicUi = staticCompositionLocalOf { false }
+/** Smooth mode: no live glass blur, so scrolling keeps full frame rate on weaker phones. */
+val LocalWuppSmoothMode = staticCompositionLocalOf { false }
 val LocalWuppBubbleRadiusDp = staticCompositionLocalOf { 15 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -537,6 +539,7 @@ fun WuppTheme(
     use24HourFormat: Boolean = false,
     chatFontScale: Float = 1.0f,
     classicUi: Boolean = false,
+    smoothMode: Boolean = false,
     iconPack: com.wa.beastclient.ui.icons.WuppIconPack = com.wa.beastclient.ui.icons.WuppIconPack.AUTO,
     tickStyle: WuppTickStyle = WuppTickStyle.AUTO,
     bubbleStyle: WuppBubbleStyle = WuppBubbleStyle.AUTO,
@@ -678,6 +681,7 @@ fun WuppTheme(
         LocalWuppUse24Hour provides use24HourFormat,
         LocalWuppChatFontScale provides chatFontScale.coerceIn(0.85f, 1.25f),
         LocalWuppClassicUi provides classicUi,
+        LocalWuppSmoothMode provides smoothMode,
         LocalWuppBubbleRadiusDp provides bubbleCornerRadiusDp.coerceIn(4, 24),
         com.wa.beastclient.ui.icons.LocalWuppIconPack provides look.iconPack,
         LocalWuppTickStyle provides look.tickStyle,

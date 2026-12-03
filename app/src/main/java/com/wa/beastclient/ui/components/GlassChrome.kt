@@ -102,6 +102,7 @@ import com.kyant.backdrop.shadow.Shadow
 import com.kyant.shapes.Capsule
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWuppClassicUi
+import com.wa.beastclient.ui.theme.LocalWuppSmoothMode
 import com.wa.beastclient.ui.theme.WaColors
 import kotlinx.coroutines.launch
 import kotlin.math.abs
@@ -156,17 +157,33 @@ internal fun resolveChromeBarSurfaceAlpha(
  */
 @Stable
 class WuppBackdropState internal constructor(
-    val backdrop: LayerBackdrop
+    val backdrop: LayerBackdrop,
+    /**
+     * True when glass over this backdrop really blurs and refracts it live. False on phones
+     * without RenderEffect and in Smooth mode: then the content isn't recorded at all and the
+     * glass shows the frosted (more opaque) look instead.
+     */
+    val live: Boolean
 )
 
 @Composable
 fun rememberWuppBackdropState(): WuppBackdropState {
     val layerBackdrop = rememberLayerBackdrop()
-    return remember(layerBackdrop) { WuppBackdropState(layerBackdrop) }
+    val live = !LocalWuppSmoothMode.current && isRenderEffectSupported()
+    return remember(layerBackdrop, live) { WuppBackdropState(layerBackdrop, live) }
 }
 
+/** The live backdrop to sample, or an empty one when [state] isn't live. */
+internal fun liveBackdropOrEmpty(state: WuppBackdropState?): Backdrop =
+    state?.takeIf { it.live }?.backdrop ?: emptyBackdrop()
+
+/**
+ * Records this content so glass above it can blur it. Skipped when the backdrop isn't live:
+ * recording re-draws the whole content into an extra layer on every frame, which is wasted
+ * work when nothing samples it.
+ */
 fun Modifier.wuppBackdropSource(state: WuppBackdropState): Modifier =
-    this.layerBackdrop(state.backdrop)
+    if (state.live) this.layerBackdrop(state.backdrop) else this
 
 /**
  * Apple-inspired Liquid Glass container backed by Kyant0/AndroidLiquidGlass (`drawBackdrop`)
@@ -214,8 +231,8 @@ fun WuppGlassContainer(
         return
     }
 
-    val backdrop: Backdrop = backdropState?.backdrop ?: emptyBackdrop()
-    val hasLiveBackdrop = backdropState != null && isRenderEffectSupported()
+    val backdrop: Backdrop = liveBackdropOrEmpty(backdropState)
+    val hasLiveBackdrop = backdropState?.live == true
     val surfaceAlpha = surfaceAlphaOverride ?: resolveLiquidGlassSurfaceAlpha(
         isDark = colors.isDark,
         renderEffectSupported = hasLiveBackdrop
@@ -417,8 +434,8 @@ fun WuppGlassTopBar(
     trailing: @Composable RowScope.() -> Unit = {}
 ) {
     val colors = LocalWaColors.current
-    val hasLiveBackdrop = !classicMode && backdropState != null && isRenderEffectSupported()
-    val backdrop: Backdrop = backdropState?.backdrop ?: emptyBackdrop()
+    val hasLiveBackdrop = !classicMode && backdropState?.live == true
+    val backdrop: Backdrop = liveBackdropOrEmpty(backdropState)
     val barTint = resolveChromeBarTintColor(colors)
     // Fading headers need a denser tint than a plain bar, otherwise busy content shows through as mud.
     val barAlpha = resolveChromeBarSurfaceAlpha(
@@ -551,8 +568,8 @@ fun WuppGlassBottomBar(
     content: @Composable BoxScope.() -> Unit
 ) {
     val colors = LocalWaColors.current
-    val hasLiveBackdrop = !classicMode && backdropState != null && isRenderEffectSupported()
-    val backdrop: Backdrop = backdropState?.backdrop ?: emptyBackdrop()
+    val hasLiveBackdrop = !classicMode && backdropState?.live == true
+    val backdrop: Backdrop = liveBackdropOrEmpty(backdropState)
     val barTint = resolveChromeBarTintColor(colors)
     val barAlpha = resolveChromeBarSurfaceAlpha(
         isDark = colors.isDark,
@@ -837,9 +854,9 @@ fun WuppGlassNavBar(
         return
     }
 
-    val outerBackdrop: Backdrop = backdropState?.backdrop ?: emptyBackdrop()
+    val outerBackdrop: Backdrop = liveBackdropOrEmpty(backdropState)
     val tabsBackdrop = rememberLayerBackdrop()
-    val hasLiveBackdrop = backdropState != null && isRenderEffectSupported()
+    val hasLiveBackdrop = backdropState?.live == true
     val barSurfaceTint = if (colors.isDark) Color(0xFF141E24) else Color(0xFFF6F9F7)
     val barSurfaceAlpha = resolveLiquidGlassSurfaceAlpha(
         isDark = colors.isDark,
