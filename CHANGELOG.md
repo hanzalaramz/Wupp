@@ -5,6 +5,7 @@
 ### 🐛 Fixes
 - Answering a call no longer freezes the call screen on some phones, so you can hear and see the other person.
 - Switching a voice note to the earpiece can no longer freeze the app.
+- Long-press menus and the reaction bar are now easy to read on phones without blur, and the chat behind them dims.
 
 ## [1.1.1-pre.3] - 2026-12-03
 

@@ -2,7 +2,6 @@ package com.wa.beastclient.ui.components
 
 import com.wa.beastclient.core.i18n.appString
 
-import android.os.Build
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -221,12 +220,18 @@ internal fun FloatingChatSelectionMenuOverlay(
         val target = targetChat ?: lastTarget
         var menuSizePx by remember(target?.jid) { mutableStateOf(IntSize.Zero) }
 
-        // Keep background whisper-light and pass pointer events through so users can
-        // directly tap or scroll to multi-select more rows without dismissing first.
+        // Dim the list so the menu reads clearly, keeping the long-pressed chat bright. Only
+        // draws: taps and scrolls still pass through to multi-select more rows directly.
+        val scrimHoleRadiusPx = with(density) { 16.dp.toPx() }
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color.Black.copy(alpha = if (colors.isDark) 0.04f else 0.03f))
+                .popupFocusScrim(
+                    color = Color.Black.copy(alpha = resolvePopupScrimAlpha(colors.isDark)),
+                    holeCornerRadiusPx = scrimHoleRadiusPx
+                ) {
+                    rowBoundsInRoot?.translate(-overlayOriginInRoot.x, -overlayOriginInRoot.y)
+                }
         ) {
             if (target != null) {
                 val overlayW = overlaySizePx.width
@@ -261,13 +266,11 @@ internal fun FloatingChatSelectionMenuOverlay(
                 }
                 val menuX = with(density) { 16.dp.roundToPx() }.coerceIn(marginPx, maxMenuX)
 
-                val hasLiveGlass = !classicMode && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                // Blur is only real when the backdrop is live (not in Smooth mode), whatever the
+                // Android version (#485).
+                val hasLiveGlass = !classicMode && backdropState?.live == true
                 val popupGlassTint = if (colors.isDark) Color(0xFF2B2E33) else Color(0xFFF8FAFC)
-                val popupGlassAlpha = if (hasLiveGlass) {
-                    if (colors.isDark) 0.42f else 0.62f
-                } else {
-                    if (colors.isDark) 0.82f else 0.94f
-                }
+                val popupGlassAlpha = resolvePopupGlassAlpha(colors.isDark, liveBlur = hasLiveGlass)
 
                 val maxMenuHeightDp = with(density) {
                     (overlayH - topSafePx - bottomSafePx)

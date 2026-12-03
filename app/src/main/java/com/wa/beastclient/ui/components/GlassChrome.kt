@@ -141,6 +141,58 @@ internal fun resolveLiquidGlassSurfaceAlpha(
 
 internal fun resolveChromeBarTintColor(colors: WaColors): Color = colors.appSurface
 
+/** Popup opacity when nothing is blurred under it: solid enough that no text shows through. */
+internal const val POPUP_SOLID_ALPHA_DARK = 0.97f
+internal const val POPUP_SOLID_ALPHA_LIGHT = 0.98f
+
+/**
+ * How solid a floating popup is: the message menu, the reaction bar, the extra-emoji panel and
+ * the long-press chat menu on Home.
+ *
+ * [liveBlur] must come from [WuppBackdropState.live], not from the Android version. With live blur
+ * the blurred chat is drawn under the popup, so it can stay see-through. Without it (Smooth mode,
+ * which turns on by itself on lower-end phones, or phones without blur) only the sharp messages
+ * are under it, and a see-through popup over sharp text can't be read (#485). Then it's solid.
+ *
+ * [dense] is for bigger panels full of small items (the emoji grid), which need a bit more body.
+ */
+internal fun resolvePopupGlassAlpha(isDark: Boolean, liveBlur: Boolean, dense: Boolean = false): Float = when {
+    !liveBlur -> if (isDark) POPUP_SOLID_ALPHA_DARK else POPUP_SOLID_ALPHA_LIGHT
+    dense -> if (isDark) 0.62f else 0.76f
+    else -> if (isDark) 0.52f else 0.68f
+}
+
+/** Dim over the chat behind a long-press menu, so the menu stands out from busy messages. */
+internal fun resolvePopupScrimAlpha(isDark: Boolean): Float = if (isDark) 0.32f else 0.18f
+
+/**
+ * Dims everything except [hole] (the message or chat the menu belongs to), so that one stays in
+ * focus. Only draws: taps and scrolls still reach the chat, so more items can be selected.
+ * [hole] is read at draw time and is in this element's own coordinates.
+ */
+internal fun Modifier.popupFocusScrim(
+    color: Color,
+    holeCornerRadiusPx: Float,
+    hole: () -> androidx.compose.ui.geometry.Rect?
+): Modifier = drawBehind {
+    val h = hole()
+    if (h == null || h.width <= 0f || h.height <= 0f) {
+        drawRect(color)
+        return@drawBehind
+    }
+    val cutout = androidx.compose.ui.graphics.Path().apply {
+        addRoundRect(
+            androidx.compose.ui.geometry.RoundRect(
+                rect = h,
+                cornerRadius = androidx.compose.ui.geometry.CornerRadius(holeCornerRadiusPx)
+            )
+        )
+    }
+    androidx.compose.ui.graphics.drawscope.clipPath(cutout, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
+        drawRect(color)
+    }
+}
+
 internal fun resolveChromeBarSurfaceAlpha(
     isDark: Boolean,
     renderEffectSupported: Boolean,

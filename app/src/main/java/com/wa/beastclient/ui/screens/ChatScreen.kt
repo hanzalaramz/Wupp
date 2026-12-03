@@ -349,7 +349,10 @@ import com.wa.beastclient.ui.components.formatLastSeenWhen
 import com.wa.beastclient.ui.components.insertTextAtSelection
 import com.wa.beastclient.ui.components.isDocumentMessage
 import com.wa.beastclient.ui.components.openDocumentNatively
+import com.wa.beastclient.ui.components.popupFocusScrim
 import com.wa.beastclient.ui.components.rememberWuppBackdropState
+import com.wa.beastclient.ui.components.resolvePopupGlassAlpha
+import com.wa.beastclient.ui.components.resolvePopupScrimAlpha
 import com.wa.beastclient.ui.components.resolveDocumentDisplayName
 import com.wa.beastclient.ui.components.resolveDocumentMimeType
 import com.wa.beastclient.ui.components.ContactMessageCard
@@ -2965,11 +2968,20 @@ fun ChatScreen(
                     var menuSizePx by remember(target?.id) { mutableStateOf(IntSize.Zero) }
 
                     Box(modifier = Modifier.fillMaxSize()) {
-                        // Whisper-light tint scrim (passes taps and scrolls through so users can directly select more messages)
+                        // Dim the chat so the menu reads clearly over busy messages, but keep the
+                        // long-pressed message bright. Only draws: taps and scrolls still pass
+                        // through, so more messages can be selected directly.
+                        val scrimHoleRadiusPx = with(overlayDensity) { 18.dp.toPx() }
                         Box(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .background(Color.Black.copy(alpha = if (colors.isDark) 0.04f else 0.03f))
+                                .popupFocusScrim(
+                                    color = Color.Black.copy(alpha = resolvePopupScrimAlpha(colors.isDark)),
+                                    holeCornerRadiusPx = scrimHoleRadiusPx
+                                ) {
+                                    target?.let { messageBoundsInRoot[it.id] }
+                                        ?.translate(-overlayOriginInRoot.x, -overlayOriginInRoot.y)
+                                }
                         )
 
                         if (target != null) {
@@ -3035,13 +3047,11 @@ fun ChatScreen(
                                 bLeft.coerceIn(marginPx, maxMenuX)
                             }
 
-                            val hasLiveGlass = !stealthConfig.classicFlatLook && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
+                            // Blur is only real when the backdrop is live: Smooth mode (on by itself on
+                            // lower-end phones) turns it off on any Android version (#485).
+                            val hasLiveGlass = !stealthConfig.classicFlatLook && wallpaperBackdropState.live
                             val popupGlassTint = if (colors.isDark) Color(0xFF2B2E33) else Color(0xFFF8FAFC)
-                            val popupGlassAlpha = if (hasLiveGlass) {
-                                if (colors.isDark) 0.42f else 0.62f
-                            } else {
-                                if (colors.isDark) 0.82f else 0.94f
-                            }
+                            val popupGlassAlpha = resolvePopupGlassAlpha(colors.isDark, liveBlur = hasLiveGlass)
 
                             // 1. Anchored Floating Frosted Emoji Reaction Pill
                             Column(
@@ -3174,11 +3184,7 @@ fun ChatScreen(
                                         refractionHeight = 10.dp,
                                         refractionAmount = 18.dp,
                                         surfaceTintOverride = popupGlassTint,
-                                        surfaceAlphaOverride = if (hasLiveGlass) {
-                                            if (colors.isDark) 0.56f else 0.72f
-                                        } else {
-                                            if (colors.isDark) 0.88f else 0.95f
-                                        },
+                                        surfaceAlphaOverride = resolvePopupGlassAlpha(colors.isDark, liveBlur = hasLiveGlass, dense = true),
                                         showHighlight = false,
                                         classicMode = stealthConfig.classicFlatLook,
                                         modifier = Modifier
