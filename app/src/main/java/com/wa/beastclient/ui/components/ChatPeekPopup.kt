@@ -489,7 +489,11 @@ private fun ChatPeekMessageBubble(
                 )
             }
 
-            val quoted = msg.quotedBody?.trim().orEmpty()
+            // A reply to a photo, voice note... without a caption shows a translated label (#481).
+            val quotedType = if (msg.quotedId.isNullOrBlank()) "" else QuotedPreview.type(null, msg.quotedType, msg.quotedBody)
+            val quoted = QuotedPreview.text(msg.quotedBody, quotedType).ifBlank {
+                QuotedPreview.labelRes(quotedType)?.let { stringResource(it) }.orEmpty()
+            }
             if (quoted.isNotBlank()) {
                 Row(
                     modifier = Modifier

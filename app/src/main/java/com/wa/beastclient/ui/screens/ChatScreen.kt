@@ -275,6 +275,7 @@ import com.wa.beastclient.data.db.MessageReactionEntity
 import com.wa.beastclient.data.media.OutboundQualityMode
 import com.wa.beastclient.ui.components.CallBackConfirmSheet
 import com.wa.beastclient.ui.components.MediaBubbleSizing
+import com.wa.beastclient.data.media.MediaThumbs
 import com.wa.beastclient.data.media.StickerSoundPlayer
 import com.wa.beastclient.data.media.isStickerMatchedByFavoriteKeys
 import com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
@@ -320,6 +321,7 @@ import com.wa.beastclient.ui.components.OutboundMediaPreviewDialog
 import com.wa.beastclient.ui.components.PerChatQuickControlsSheet
 import com.wa.beastclient.ui.components.PinDurationDialog
 import com.wa.beastclient.ui.components.PinnedMessageBanner
+import com.wa.beastclient.ui.components.QuotedPreview
 import com.wa.beastclient.ui.components.ProfilePhotoLightbox
 import com.wa.beastclient.ui.components.StagedOutboundMedia
 import com.wa.beastclient.ui.components.StickerStudioDialog
@@ -6875,20 +6877,30 @@ private fun MessageBubbleRow(
                             Color(0xFFF48FB1)
                         )[abs((quotedDisplay?.keyForColor ?: rawQuoted).hashCode()) % 4]
                     }
-                    val qTypeUpper = quotedMsgType.orEmpty().uppercase()
-                    val hasQuotedThumb = !quotedIsViewOnce && !quotedMediaPath.isNullOrBlank() &&
-                        (qTypeUpper == "IMAGE" || qTypeUpper == "VIDEO" || qTypeUpper == "GIF" || qTypeUpper == "STICKER")
+                    // Type from the stored quoted message, else from the reply itself (#481).
+                    val qTypeUpper = QuotedPreview.type(quotedMsgType, msg.quotedType, msg.quotedBody)
+                    val qIsVisualMedia = qTypeUpper == "IMAGE" || qTypeUpper == "VIDEO" || qTypeUpper == "GIF" || qTypeUpper == "STICKER"
+                    val hasQuotedThumb = !quotedIsViewOnce && !quotedMediaPath.isNullOrBlank() && qIsVisualMedia
+                    // Not downloaded (or not stored here): the small preview that came with it.
+                    val quotedPreviewId = msg.quotedId?.trim().orEmpty()
+                    val usePreviewThumb = !hasQuotedThumb && !quotedIsViewOnce && qTypeUpper != "STICKER" && qIsVisualMedia
+                    val quotedThumbContext = LocalContext.current
                     val quotedThumbBmp by produceState<ImageBitmap?>(
-                        initialValue = null,
-                        key1 = quotedMediaPath,
-                        key2 = qTypeUpper,
-                        key3 = quotedIsViewOnce
+                        initialValue = if (usePreviewThumb) MediaThumbs.cachedSharp(quotedPreviewId) else null,
+                        quotedMediaPath,
+                        qTypeUpper,
+                        quotedIsViewOnce,
+                        quotedPreviewId
                     ) {
-                        value = if (hasQuotedThumb) {
-                            withContext(Dispatchers.IO) {
+                        value = when {
+                            hasQuotedThumb -> withContext(Dispatchers.IO) {
                                 decodeQuotedThumbnailBitmap(quotedMediaPath!!, qTypeUpper == "VIDEO")
                             }
-                        } else null
+                            usePreviewThumb -> withContext(Dispatchers.IO) {
+                                MediaThumbs.loadSharp(quotedThumbContext, quotedPreviewId)
+                            }
+                            else -> null
+                        }
                     }
                     val durationSuffix = if (quotedDurationSec > 0) " (${formatVideoDuration(quotedDurationSec)})" else ""
                     val mediaTypeFallback = when (qTypeUpper) {
@@ -6964,10 +6976,12 @@ private fun MessageBubbleRow(
                                     )
                                 }
                             }
+                            // An old stored "Photo" placeholder shows as the translated label instead.
+                            val quotedText = QuotedPreview.text(msg.quotedBody, qTypeUpper)
                             val resolvedQuotedBody = if (quotedMentionsCsv.isNotBlank() && mentionDisplayResolver != null) {
-                                resolveMentionsInText(msg.quotedBody.orEmpty(), quotedMentionsCsv, mentionDisplayResolver)
+                                resolveMentionsInText(quotedText, quotedMentionsCsv, mentionDisplayResolver)
                             } else {
-                                msg.quotedBody.orEmpty()
+                                quotedText
                             }
                             val displayQuotedText = resolvedQuotedBody.ifBlank {
                                 mediaTypeFallback.ifBlank { appString(R.string.chat_input_placeholder) }
@@ -6986,7 +7000,7 @@ private fun MessageBubbleRow(
                                             modifier = Modifier.size(14.dp)
                                         )
                                     }
-                                    qTypeUpper == "VIDEO" -> {
+                                    qTypeUpper == "VIDEO" || qTypeUpper == "GIF" -> {
                                         Icon(
                                             imageVector = Icons.Rounded.Videocam,
                                             contentDescription = null,
@@ -7307,6 +7321,19 @@ private fun MessageBubbleRow(
                             }
                         }
                         val loadedBmp = previewMeta?.bitmap
+                        // The small preview that came with the message, softly blurred, shown until the
+                        // real picture is here: before download, and while a downloaded one decodes (#481).
+                        val thumbContext = LocalContext.current
+                        val needsPreviewThumb = loadedBmp == null && !(localFile != null && isImageGif)
+                        val previewThumb by produceState(
+                            initialValue = if (needsPreviewThumb) MediaThumbs.cachedBlurred(msg.id) else null,
+                            msg.id,
+                            needsPreviewThumb
+                        ) {
+                            if (needsPreviewThumb && value == null) {
+                                value = withContext(Dispatchers.IO) { MediaThumbs.loadBlurred(thumbContext, msg.id) }
+                            }
+                        }
                         val origW = previewMeta?.origWidth?.takeIf { it > 0 } ?: (loadedBmp?.width ?: 0)
                         val origH = previewMeta?.origHeight?.takeIf { it > 0 } ?: (loadedBmp?.height ?: 0)
                         val mediaRatio = if (origW > 0 && origH > 0) {
@@ -7389,6 +7416,13 @@ private fun MessageBubbleRow(
                                         contentScale = ContentScale.Crop,
                                         modifier = Modifier.fillMaxSize()
                                     )
+                                } else if (previewThumb != null) {
+                                    Image(
+                                        bitmap = previewThumb!!,
+                                        contentDescription = null,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
                                 } else {
                                     Box(
                                         modifier = Modifier
@@ -7453,49 +7487,105 @@ private fun MessageBubbleRow(
                                     }
                                 }
                             } else {
+                                val thumb = previewThumb
+                                val sizeLabel = formatMediaSizeLabel(msg.fileSize)
+                                val typeLabel = if (isVideo) appString(R.string.chat_video_2, "") else appString(R.string.chat_photo)
+                                val stateLabel = when {
+                                    isDownloadingMedia -> if (sizeLabel.isNotBlank()) appString(R.string.chat_downloading, sizeLabel) else appString(R.string.document_message_card_downloading)
+                                    mediaDownloadError != null -> appString(R.string.chat_tap_to_retry, sizeLabel)
+                                    else -> typeLabel + sizeLabel
+                                }
+                                val showRetryColor = mediaDownloadError != null && !isDownloadingMedia
+                                val downloadIcon = if (isVideo || msg.fileSize > 0) Icons.Rounded.Download else Icons.Rounded.Image
                                 Box(
                                     modifier = Modifier
                                         .fillMaxSize()
                                         .background(colors.quotedBg),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Column(
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(6.dp)
-                                    ) {
+                                    if (thumb != null) {
+                                        // Blurred preview with a compact download pill on top (#481).
+                                        Image(
+                                            bitmap = thumb,
+                                            contentDescription = null,
+                                            contentScale = ContentScale.Crop,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
                                         Box(
                                             modifier = Modifier
-                                                .size(48.dp)
+                                                .fillMaxSize()
+                                                .background(Color.Black.copy(alpha = 0.10f))
+                                        )
+                                        val pillLabel = when {
+                                            isDownloadingMedia || mediaDownloadError != null -> stateLabel
+                                            sizeLabel.isNotBlank() -> sizeLabel.removePrefix(" · ")
+                                            else -> typeLabel
+                                        }
+                                        Row(
+                                            modifier = Modifier
+                                                .padding(horizontal = 12.dp)
                                                 .clip(CircleShape)
-                                                .background(Color(0x73000000)),
-                                            contentAlignment = Alignment.Center
+                                                .background(Color.Black.copy(alpha = 0.58f))
+                                                .padding(start = 10.dp, end = 14.dp, top = 7.dp, bottom = 7.dp),
+                                            verticalAlignment = Alignment.CenterVertically,
+                                            horizontalArrangement = Arrangement.spacedBy(8.dp)
                                         ) {
                                             if (isDownloadingMedia) {
                                                 CircularProgressIndicator(
-                                                    color = colors.accentGreen,
-                                                    modifier = Modifier.size(28.dp),
-                                                    strokeWidth = 2.5.dp
+                                                    color = Color.White,
+                                                    modifier = Modifier.size(18.dp),
+                                                    strokeWidth = 2.dp
                                                 )
                                             } else {
                                                 Icon(
-                                                    imageVector = if (isVideo || msg.fileSize > 0) Icons.Rounded.Download else Icons.Rounded.Image,
+                                                    imageVector = downloadIcon,
                                                     contentDescription = appString(R.string.chat_doc_download, msg.msgType),
                                                     tint = Color.White,
-                                                    modifier = Modifier.size(24.dp)
+                                                    modifier = Modifier.size(20.dp)
                                                 )
                                             }
+                                            Text(
+                                                text = pillLabel,
+                                                color = if (showRetryColor) Color(0xFFFFB74D) else Color.White,
+                                                fontSize = WuppTextSize.BodySmall,
+                                                fontWeight = FontWeight.Medium,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis
+                                            )
                                         }
-                                        val sizeLabel = formatMediaSizeLabel(msg.fileSize)
-                                        val stateLabel = when {
-                                            isDownloadingMedia -> if (sizeLabel.isNotBlank()) appString(R.string.chat_downloading, sizeLabel) else appString(R.string.document_message_card_downloading)
-                                            mediaDownloadError != null -> appString(R.string.chat_tap_to_retry, sizeLabel)
-                                            else -> (if (isVideo) "Video" else appString(R.string.chat_photo)) + sizeLabel
+                                    } else {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(48.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0x73000000)),
+                                                contentAlignment = Alignment.Center
+                                            ) {
+                                                if (isDownloadingMedia) {
+                                                    CircularProgressIndicator(
+                                                        color = colors.accentGreen,
+                                                        modifier = Modifier.size(28.dp),
+                                                        strokeWidth = 2.5.dp
+                                                    )
+                                                } else {
+                                                    Icon(
+                                                        imageVector = downloadIcon,
+                                                        contentDescription = appString(R.string.chat_doc_download, msg.msgType),
+                                                        tint = Color.White,
+                                                        modifier = Modifier.size(24.dp)
+                                                    )
+                                                }
+                                            }
+                                            Text(
+                                                text = stateLabel,
+                                                color = if (showRetryColor) Color(0xFFFFB74D) else colors.textSecondary,
+                                                fontSize = WuppTextSize.BodySmall
+                                            )
                                         }
-                                        Text(
-                                            text = stateLabel,
-                                            color = if (mediaDownloadError != null && !isDownloadingMedia) Color(0xFFFFB74D) else colors.textSecondary,
-                                            fontSize = WuppTextSize.BodySmall
-                                        )
                                     }
                                     if (isVideo && msg.durationSec > 0) {
                                         Box(
@@ -9490,8 +9580,5 @@ private fun AnnouncementRepliesPill(count: Int, alignEnd: Boolean, onClick: () -
 }
 
 /** Where the bridge keeps a sticker's small preview (same name rule as its file names). */
-private fun stickerPreviewFile(context: android.content.Context, messageId: String): java.io.File {
-    val safe = messageId.map { c -> if (c.isLetterOrDigit() && c.code < 128 || c == '-' || c == '_' || c == '.') c else '_' }
-        .joinToString("").take(96).ifEmpty { "item" }.let { if (it == "." || it == "..") "item" else it }
-    return java.io.File(com.wa.beastclient.domain.accounts.AccountManager.dataDir(context), "media/sticker_thumbs/$safe.png")
-}
+private fun stickerPreviewFile(context: android.content.Context, messageId: String): java.io.File =
+    MediaThumbs.stickerFile(context, messageId)

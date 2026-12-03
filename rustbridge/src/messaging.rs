@@ -290,8 +290,15 @@ pub async fn normalize_message(
         return NormalizedItem::None;
     }
 
-    let (quoted_id, raw_quoted_sender, quoted_body, mentions_csv, eph_sec) =
-        extract_context_fields(raw_msg, None, &chat_jid);
+    let ContextFields {
+        quoted_id,
+        quoted_sender: raw_quoted_sender,
+        quoted_body,
+        quoted_type,
+        quoted_thumb,
+        mentions_csv,
+        expiration: eph_sec,
+    } = extract_context_fields(raw_msg, None, &chat_jid);
     let quoted_sender = if raw_quoted_sender.ends_with("@lid") {
         let (canon_q, _) = resolve_dm_chat_pair_local(runtime, &raw_quoted_sender, &[]).await;
         canon_q
@@ -422,6 +429,24 @@ pub async fn normalize_message(
         }
     }
 
+    // The small preview pictures that came inside the message (#481): this photo or video's own
+    // (shown blurred until it's downloaded), and the one of the photo or video this replies to
+    // (shown in the reply bar). Nothing is fetched: both arrived with the message. View-once
+    // media keeps no preview, and statuses have their own viewer.
+    {
+        let dir = runtime.files_dir_string();
+        if !is_view_once
+            && !is_status
+            && (msg_type == "IMAGE" || msg_type == "VIDEO" || msg_type == "GIF")
+            && let Some(jpeg) = media_jpeg_thumbnail(base)
+        {
+            save_media_thumb(&dir, &msg_id, jpeg);
+        }
+        if let Some(jpeg) = quoted_thumb.as_deref() {
+            save_media_thumb(&dir, &quoted_id, jpeg);
+        }
+    }
+
     // Photo and video size as sent, so the app can lay out the bubble at its real shape before
     // the file is downloaded (no jump when it loads).
     let (media_w, media_h) = extract_media_dimensions(base);
@@ -483,6 +508,7 @@ pub async fn normalize_message(
         "quotedId": quoted_id,
         "quotedSender": quoted_sender,
         "quotedBody": quoted_body,
+        "quotedType": quoted_type,
         "mentionsCsv": mentions_csv,
         "memberLabel": member_label.as_ref().map(|(l, _)| l.as_str()).unwrap_or(""),
         "memberLabelTsMs": member_label.as_ref().map(|(_, t)| *t).unwrap_or(0),
@@ -593,48 +619,43 @@ fn extract_dual_upload_parent_id(raw: &wa::Message) -> String {
         .unwrap_or_default()
 }
 
-fn extract_context_fields(
-    msg: &wa::Message,
-    ephemeral_opt: Option<u32>,
-    chat_jid: &str,
-) -> (String, String, String, String, i64) {
+/// What a message says about the message it replies to, its mentions and its timer.
+#[derive(Default)]
+struct ContextFields {
+    quoted_id: String,
+    quoted_sender: String,
+    /// The quoted text or caption. Empty for a photo, video, voice note... without a caption:
+    /// the app shows a translated label for [Self::quoted_type] instead (#481).
+    quoted_body: String,
+    /// The quoted message's type in the app's names (IMAGE, VIDEO, GIF, PTT, AUDIO, DOCUMENT,
+    /// STICKER), or empty for text.
+    quoted_type: &'static str,
+    /// The quoted photo or video's small preview picture, if it came with the reply.
+    quoted_thumb: Option<Vec<u8>>,
+    mentions_csv: String,
+    expiration: i64,
+}
+
+fn extract_context_fields(msg: &wa::Message, ephemeral_opt: Option<u32>, chat_jid: &str) -> ContextFields {
     let Some(ctx) = msg.context_info() else {
-        return (
-            String::new(),
-            String::new(),
-            String::new(),
-            String::new(),
-            ephemeral_opt.unwrap_or(0) as i64,
-        );
+        return ContextFields {
+            expiration: ephemeral_opt.unwrap_or(0) as i64,
+            ..ContextFields::default()
+        };
     };
-    let q_id = ctx.stanza_id.clone().unwrap_or_default();
-    let q_sender = ctx
+    let quoted_id = ctx.stanza_id.clone().unwrap_or_default();
+    let quoted_sender = ctx
         .participant
         .as_deref()
         .map(canonical_jid_str)
         .unwrap_or_default();
-    let q_body = ctx
-        .quoted_message
-        .as_option()
-        .map(|qm| {
-            let s = extract_text_or_caption(qm);
-            if !s.is_empty() {
-                s
-            } else if qm.image_message.is_set() {
-                "Photo".to_string()
-            } else if qm.video_message.is_set() {
-                "Video".to_string()
-            } else if qm.audio_message.is_set() {
-                "Audio".to_string()
-            } else if qm.document_message.is_set() {
-                "Document".to_string()
-            } else if qm.sticker_message.is_set() {
-                "Sticker".to_string()
-            } else {
-                String::new()
-            }
-        })
-        .unwrap_or_default();
+    let quoted = ctx.quoted_message.as_option();
+    let quoted_body = quoted.map(extract_text_or_caption).unwrap_or_default();
+    let quoted_type = quoted.map(quoted_media_type).unwrap_or("");
+    let quoted_thumb = quoted
+        .filter(|qm| !quoted_id.is_empty() && !qm.is_view_once())
+        .and_then(|qm| media_jpeg_thumbnail(qm.get_base_message()))
+        .cloned();
     let mut mention_list: Vec<String> = Vec::with_capacity(ctx.mentioned_jid.len() + 2);
     for j in &ctx.mentioned_jid {
         let c = canonical_jid_str(j);
@@ -656,9 +677,64 @@ fn extract_context_fields(
             mention_list.push(c);
         }
     }
-    let mentions = mention_list.join(",");
-    let exp = ephemeral_opt.or(ctx.expiration).unwrap_or(0) as i64;
-    (q_id, q_sender, q_body, mentions, exp)
+    ContextFields {
+        quoted_id,
+        quoted_sender,
+        quoted_body,
+        quoted_type,
+        quoted_thumb,
+        mentions_csv: mention_list.join(","),
+        expiration: ephemeral_opt.or(ctx.expiration).unwrap_or(0) as i64,
+    }
+}
+
+/// The quoted message's type, in the same names `classify_message` uses. Empty for text.
+fn quoted_media_type(qm: &wa::Message) -> &'static str {
+    let b = qm.get_base_message();
+    if b.image_message.is_set() {
+        "IMAGE"
+    } else if let Some(v) = b.video_message.as_option() {
+        if v.gif_playback.unwrap_or(false) { "GIF" } else { "VIDEO" }
+    } else if let Some(a) = b.audio_message.as_option() {
+        if a.ptt.unwrap_or(false) { "PTT" } else { "AUDIO" }
+    } else if b.document_message.is_set() {
+        "DOCUMENT"
+    } else if b.sticker_message.is_set() {
+        "STICKER"
+    } else {
+        ""
+    }
+}
+
+/// Largest photo/video preview picture we keep. WhatsApp's own are a few KB; anything far
+/// bigger is not a normal preview and is skipped.
+const MAX_MEDIA_THUMB_BYTES: usize = 96 * 1024;
+
+/// The small JPEG preview WhatsApp sends inside a photo or video message.
+fn media_jpeg_thumbnail(msg: &wa::Message) -> Option<&Vec<u8>> {
+    msg.image_message
+        .as_option()
+        .and_then(|m| m.jpeg_thumbnail.as_ref())
+        .or_else(|| msg.video_message.as_option().and_then(|m| m.jpeg_thumbnail.as_ref()))
+        .filter(|b| !b.is_empty() && b.len() <= MAX_MEDIA_THUMB_BYTES)
+}
+
+/// Keeps a preview picture as `media/thumbs/<message id>.jpg`, the name the app looks for.
+/// Written once (to a temporary name, then renamed, so the app never reads half a file).
+fn save_media_thumb(files_dir: &str, message_id: &str, jpeg: &[u8]) {
+    if files_dir.is_empty() || message_id.trim().is_empty() || jpeg.is_empty() {
+        return;
+    }
+    let dir = Path::new(files_dir).join("media").join("thumbs");
+    let name = crate::jid_helpers::safe_file_component(message_id);
+    let path = dir.join(format!("{name}.jpg"));
+    if path.exists() || std::fs::create_dir_all(&dir).is_err() {
+        return;
+    }
+    let tmp = dir.join(format!("{name}.jpg.part"));
+    if std::fs::write(&tmp, jpeg).is_ok() && std::fs::rename(&tmp, &path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
 }
 
 fn pick_direct_path(dp: Option<&String>, static_url: Option<&String>, url: Option<&String>) -> String {

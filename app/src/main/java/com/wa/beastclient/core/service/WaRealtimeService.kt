@@ -3978,6 +3978,7 @@ class WaRealtimeService : Service() {
             quotedId = json.optString("quotedId").ifBlank { null },
             quotedSender = json.optString("quotedSender").ifBlank { null },
             quotedBody = json.optString("quotedBody").ifBlank { null },
+            quotedType = json.optString("quotedType").trim().uppercase(),
             mentionsCsv = json.optString("mentionsCsv"),
             reactionSummary = json.optString("reactionSummary")
         ).withLinkPreview(
@@ -6338,6 +6339,7 @@ class WaRealtimeService : Service() {
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
+                    quotedType = quoted?.msgType.orEmpty(),
                     mentionsCsv = mentionsCsv
                 ).withLinkPreview(context, linkPreview)
                 dao.upsertIncomingMessageAndRefreshChat(
@@ -6500,7 +6502,8 @@ class WaRealtimeService : Service() {
                     deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT",
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
-                    quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) }
+                    quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
+                    quotedType = quoted?.msgType.orEmpty()
                 )
                 dao.upsertIncomingMessageAndRefreshChat(
                     message = entity,
@@ -6582,7 +6585,8 @@ class WaRealtimeService : Service() {
                     deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT",
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
-                    quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) }
+                    quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
+                    quotedType = quoted?.msgType.orEmpty()
                 )
                 dao.upsertIncomingMessageAndRefreshChat(
                     message = entity,
@@ -6975,7 +6979,8 @@ class WaRealtimeService : Service() {
                     viewOnceState = if (voActive) "AVAILABLE" else "NONE",
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
-                    quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) }
+                    quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
+                    quotedType = quoted?.msgType.orEmpty()
                 )
                 dao.upsertIncomingMessageAndRefreshChat(
                     message = entity,

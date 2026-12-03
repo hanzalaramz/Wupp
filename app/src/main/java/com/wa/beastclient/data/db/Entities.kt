@@ -181,7 +181,14 @@ data class MessageEntity(
     val mediaHeight: Int = 0,
     /** WhatsApp also delivered an HD copy of this photo/video (hidden as a duplicate, #412). */
     @ColumnInfo(name = "has_hd_copy", defaultValue = "0")
-    val hasHdCopy: Boolean = false
+    val hasHdCopy: Boolean = false,
+    /**
+     * Type of the message this one replies to (IMAGE, VIDEO, GIF, PTT, AUDIO, DOCUMENT, STICKER),
+     * or empty for text or unknown. Lets the reply bar show the right icon and a translated label
+     * even when the quoted message isn't stored here (#481).
+     */
+    @ColumnInfo(name = "quoted_type", defaultValue = "")
+    val quotedType: String = ""
 )
 
 @Fts4(contentEntity = MessageEntity::class)
