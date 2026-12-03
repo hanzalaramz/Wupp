@@ -21,7 +21,9 @@ class JankTallyTest {
         assertEquals(1, s.frozen)
         assertEquals(10.0, s.jankyPercent, 0.0001)
         assertEquals(8.0, s.p50Ms, 0.0001)
-        assertEquals(25.0, s.p90Ms, 0.0001)
+        // 90 of 100 frames took 8 ms, so the 90th-percentile frame is still an 8 ms one;
+        // the slow ones only show from p91 up.
+        assertEquals(8.0, s.p90Ms, 0.0001)
         assertEquals(25.0, s.p99Ms, 0.0001)
     }
 
