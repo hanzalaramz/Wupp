@@ -173,6 +173,8 @@
     <string name="settings_look_always_bio_subtitle">Sohbet üst çubuğu ve profil önizlemesinde senkronize Hakkında yazısını gösterir (ekstra sunucu sorgusu yok)</string>
     <string name="settings_look_classic_ui_title">Klasik Düz Stil</string>
     <string name="settings_look_classic_ui_subtitle">Üst çubuklar, alt gezinme ve sohbet kutusundaki yüzen cam kapsülleri düz, sade çubuklarla değiştirir</string>
+    <string name="settings_look_smooth_mode_title">Akıcı mod</string>
+    <string name="settings_look_smooth_mode_subtitle">Kaydırmanın akıcı kalması için canlı cam bulanıklığını kapatır. Wupp bunu daha düşük donanımlı telefonlarda kendisi açar.</string>
     <string name="settings_look_compact_rows_title">Sıkıştırılmış Sohbet Listesi</string>
     <string name="settings_look_compact_rows_subtitle">Ekrana daha fazla sohbet sığması için satır boşluğunu azaltır</string>
     <string name="settings_look_seconds_title">Saatlerde Saniyeyi Göster</string>

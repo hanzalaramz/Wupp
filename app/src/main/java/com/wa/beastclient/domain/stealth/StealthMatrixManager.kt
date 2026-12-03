@@ -198,6 +198,8 @@ data class GlobalStealthConfig(
     val useSystemFont: Boolean = false,
     val quickReactionEmojis: List<String> = StealthMatrixManager.DEFAULT_QUICK_REACTIONS,
     val classicFlatLook: Boolean = false,
+    /** Smooth mode: "auto" (on for lower-end phones), "on" or "off". See DevicePerformance. */
+    val smoothMode: String = "auto",
     val statusVerticalLayout: Boolean = false,
     val alwaysShowContactBio: Boolean = true,
     val compactChatRows: Boolean = false,
@@ -405,6 +407,7 @@ object StealthMatrixManager {
     private const val KEY_USE_SYSTEM_FONT = "use_system_font"
     private const val KEY_QUICK_REACTIONS = "quick_reaction_emojis_json"
     private const val KEY_CLASSIC_LOOK = "classic_whatsapp_look"
+    private const val KEY_SMOOTH_MODE = "smooth_mode"
     private const val KEY_STATUS_VERTICAL = "status_vertical_layout"
     private const val KEY_ALWAYS_SHOW_BIO = "always_show_contact_bio"
     private const val KEY_COMPACT_CHAT_ROWS = "compact_chat_rows"
@@ -562,6 +565,7 @@ object StealthMatrixManager {
             useSystemFont = prefs.getBoolean(KEY_USE_SYSTEM_FONT, false),
             quickReactionEmojis = parseQuickReactions(prefs.getString(KEY_QUICK_REACTIONS, null)),
             classicFlatLook = prefs.getBoolean(KEY_CLASSIC_LOOK, false),
+            smoothMode = prefs.getString(KEY_SMOOTH_MODE, null) ?: "auto",
             statusVerticalLayout = prefs.getBoolean(KEY_STATUS_VERTICAL, false),
             alwaysShowContactBio = prefs.getBoolean(KEY_ALWAYS_SHOW_BIO, true),
             compactChatRows = prefs.getBoolean(KEY_COMPACT_CHAT_ROWS, false),
@@ -679,6 +683,7 @@ object StealthMatrixManager {
                 .putBoolean(KEY_USE_SYSTEM_FONT, updated.useSystemFont)
                 .putString(KEY_QUICK_REACTIONS, encodeQuickReactions(updated.quickReactionEmojis))
                 .putBoolean(KEY_CLASSIC_LOOK, updated.classicFlatLook)
+                .putString(KEY_SMOOTH_MODE, updated.smoothMode)
                 .putBoolean(KEY_STATUS_VERTICAL, updated.statusVerticalLayout)
                 .putBoolean(KEY_ALWAYS_SHOW_BIO, updated.alwaysShowContactBio)
                 .putBoolean(KEY_COMPACT_CHAT_ROWS, updated.compactChatRows)

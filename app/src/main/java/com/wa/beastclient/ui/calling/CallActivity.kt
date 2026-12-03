@@ -307,6 +307,7 @@ class CallActivity : ComponentActivity() {
                 use24HourFormat = StealthMatrixManager.is24HourEnabled(this, stealth.clockFormat),
                 chatFontScale = stealth.chatFontScale,
                 classicUi = stealth.classicFlatLook,
+                smoothMode = com.wa.beastclient.core.perf.DevicePerformance.smoothModeActive(this, stealth.smoothMode),
                 iconPack = stealth.iconPack,
                 tickStyle = stealth.tickStyle,
                 bubbleStyle = stealth.bubbleStyle,

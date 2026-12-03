@@ -7412,6 +7412,26 @@ private fun ToolsVaultTab(
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.Gauge,
+                            title = stringResource(R.string.settings_look_smooth_mode_title),
+                            checked = remember(stealth.smoothMode) {
+                                com.wa.beastclient.core.perf.DevicePerformance.smoothModeActive(context, stealth.smoothMode)
+                            },
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.settings_look_smooth_mode_title) to
+                                    context.getString(R.string.settings_look_smooth_mode_subtitle)
+                            },
+                            onCheckedChange = {
+                                val pref = if (it) {
+                                    com.wa.beastclient.core.perf.DevicePerformance.SMOOTH_ON
+                                } else {
+                                    com.wa.beastclient.core.perf.DevicePerformance.SMOOTH_OFF
+                                }
+                                viewModel.updateGlobalStealth { c -> c.copy(smoothMode = pref) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.Rows,
                             title = stringResource(R.string.settings_look_compact_rows_title),
                             checked = stealth.compactChatRows,
