@@ -422,19 +422,22 @@ object VoiceNotePlaybackManager {
     private fun routeToEarpiece(context: Context, player: ExoPlayer) {
         if (isEarpieceRouted || isVoipCallActive()) return
         val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager ?: return
-        runCatching {
-            am.mode = AudioManager.MODE_IN_COMMUNICATION
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                val earpiece = am.availableCommunicationDevices.firstOrNull {
-                    it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
-                }
-                if (earpiece != null) {
-                    am.setCommunicationDevice(earpiece)
+        // Off the main thread: the audio service can take seconds to answer (#459).
+        com.wa.beastclient.core.audio.AudioServiceThread.post {
+            runCatching {
+                am.mode = AudioManager.MODE_IN_COMMUNICATION
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                    val earpiece = am.availableCommunicationDevices.firstOrNull {
+                        it.type == AudioDeviceInfo.TYPE_BUILTIN_EARPIECE
+                    }
+                    if (earpiece != null) {
+                        am.setCommunicationDevice(earpiece)
+                    } else {
+                        am.isSpeakerphoneOn = false
+                    }
                 } else {
                     am.isSpeakerphoneOn = false
                 }
-            } else {
-                am.isSpeakerphoneOn = false
             }
         }
         runCatching {
@@ -455,12 +458,14 @@ object VoiceNotePlaybackManager {
         if (!isVoipCallActive()) {
             val am = context.getSystemService(Context.AUDIO_SERVICE) as? AudioManager
             if (am != null) {
-                runCatching {
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        am.clearCommunicationDevice()
+                com.wa.beastclient.core.audio.AudioServiceThread.post {
+                    runCatching {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            am.clearCommunicationDevice()
+                        }
+                        am.isSpeakerphoneOn = false
+                        am.mode = AudioManager.MODE_NORMAL
                     }
-                    am.isSpeakerphoneOn = false
-                    am.mode = AudioManager.MODE_NORMAL
                 }
             }
         }

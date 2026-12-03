@@ -170,6 +170,9 @@ class NativeVoipAudioPipeline(
         private const val TAG = "NativeVoipAudio"
         private const val SAMPLE_RATE = 16_000
         private const val FRAME_SAMPLES = 960 // 60 ms @ 16 kHz mono
+
+        /** Longest the mic waits for the call audio mode before opening anyway. */
+        internal const val MIC_WAIT_FOR_CALL_MODE_MS = 1_500L
     }
 
     private val running = AtomicBoolean(false)
@@ -292,6 +295,10 @@ class NativeVoipAudioPipeline(
 
     private fun runCaptureLoop() {
         Process.setThreadPriority(Process.THREAD_PRIORITY_AUDIO)
+        // Open the mic only after the call audio mode is in place (it's set on the audio
+        // thread now), so the phone's echo cancelling applies. Bounded: a stuck audio
+        // service must not keep the mic closed for the whole call.
+        com.wa.beastclient.core.audio.AudioServiceThread.awaitIdle(MIC_WAIT_FOR_CALL_MODE_MS)
         val minBufBytes = AudioRecord.getMinBufferSize(
             SAMPLE_RATE,
             AudioFormat.CHANNEL_IN_MONO,

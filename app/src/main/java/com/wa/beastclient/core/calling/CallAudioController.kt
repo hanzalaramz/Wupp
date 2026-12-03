@@ -9,17 +9,19 @@ import android.media.AudioPlaybackConfiguration
 import android.media.Ringtone
 import android.media.RingtoneManager
 import android.os.Build
-import android.os.Handler
-import android.os.Looper
 import android.os.PowerManager
 import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
-import java.util.concurrent.Executor
+import com.wa.beastclient.core.audio.AudioServiceThread
 
 /**
  * Coordinates Android telecom audio focus, communication-mode hardware AEC,
  * earpiece/speaker/Bluetooth routing, proximity screen-off wake locks, and native ringtones.
+ *
+ * Every audio-service call runs on [AudioServiceThread], never on the main thread: setting the
+ * call mode can hang for seconds on some phones and used to freeze the call screen (#459).
+ * Route changes are reported through [onRoutesChanged] from that thread.
  */
 class CallAudioController(
     context: Context,
@@ -29,8 +31,6 @@ class CallAudioController(
     private val appContext = context.applicationContext
     private val audioManager = appContext.getSystemService(Context.AUDIO_SERVICE) as AudioManager
     private val powerManager = appContext.getSystemService(Context.POWER_SERVICE) as? PowerManager
-    private val mainHandler = Handler(Looper.getMainLooper())
-    private val mainExecutor = Executor { runnable -> mainHandler.post(runnable) }
 
     private var focusRequest: AudioFocusRequest? = null
     private var playbackCallback: AudioManager.AudioPlaybackCallback? = null
@@ -46,16 +46,13 @@ class CallAudioController(
     private var currentIsVideo: Boolean = false
     private var ringingActive: Boolean = false
 
-    private inline fun runOnMain(crossinline block: () -> Unit) {
-        if (Looper.myLooper() == Looper.getMainLooper()) {
-            block()
-        } else {
-            mainHandler.post { block() }
-        }
+    /** All state below is only touched on the audio thread, so the calls stay in order. */
+    private inline fun runOnAudioThread(crossinline block: () -> Unit) {
+        AudioServiceThread.post { block() }
     }
 
     fun syncTelecomRoute(available: Set<CallAudioRoute>, active: CallAudioRoute) {
-        runOnMain {
+        runOnAudioThread {
             activeRoute = active
             onRoutesChanged(available, active)
             if (inCallAudioActive) {
@@ -73,8 +70,8 @@ class CallAudioController(
     }
 
     fun startRinging() {
-        runOnMain {
-            if (ringingActive) return@runOnMain
+        runOnAudioThread {
+            if (ringingActive) return@runOnAudioThread
             ringingActive = true
             val ringerMode = runCatching { audioManager.ringerMode }
                 .getOrDefault(AudioManager.RINGER_MODE_NORMAL)
@@ -100,7 +97,7 @@ class CallAudioController(
     }
 
     fun stopRinging() {
-        runOnMain {
+        runOnAudioThread {
             ringingActive = false
             runCatching { ringtone?.stop() }
             ringtone = null
@@ -109,10 +106,10 @@ class CallAudioController(
     }
 
     fun startInCallAudio(isVideo: Boolean) {
-        runOnMain {
+        runOnAudioThread {
             if (inCallAudioActive) {
                 updateVideoState(isVideo)
-                return@runOnMain
+                return@runOnAudioThread
             }
             stopRinging()
             currentIsVideo = isVideo
@@ -132,8 +129,8 @@ class CallAudioController(
     }
 
     fun updateVideoState(isVideo: Boolean) {
-        runOnMain {
-            if (currentIsVideo == isVideo) return@runOnMain
+        runOnAudioThread {
+            if (currentIsVideo == isVideo) return@runOnAudioThread
             currentIsVideo = isVideo
             if (inCallAudioActive) {
                 if (!telecomRoutingActive) {
@@ -148,7 +145,7 @@ class CallAudioController(
     }
 
     fun setAudioRoute(route: CallAudioRoute) {
-        runOnMain {
+        runOnAudioThread {
             val available = queryAvailableRoutes()
             val target = if (route in available) route else chooseDefaultRoute(available, currentIsVideo)
             applyAudioRouteInternal(target, available)
@@ -157,7 +154,7 @@ class CallAudioController(
     }
 
     fun stopAll() {
-        runOnMain {
+        runOnAudioThread {
             stopRinging()
             inCallAudioActive = false
             currentIsVideo = false
@@ -337,7 +334,7 @@ class CallAudioController(
             }
         }
         playbackCallback = cb
-        runCatching { audioManager.registerAudioPlaybackCallback(cb, mainHandler) }
+        runCatching { audioManager.registerAudioPlaybackCallback(cb, AudioServiceThread.handler) }
     }
 
     private fun unregisterPlaybackWatcher() {
@@ -353,7 +350,7 @@ class CallAudioController(
             updateProximityLock()
         }
         commDeviceListener = listener
-        runCatching { audioManager.addOnCommunicationDeviceChangedListener(mainExecutor, listener) }
+        runCatching { audioManager.addOnCommunicationDeviceChangedListener(AudioServiceThread.executor, listener) }
     }
 
     private fun unregisterCommDeviceWatcher() {

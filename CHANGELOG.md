@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.1-pre.4] - 2026-12-03
+
+### 🐛 Fixes
+- Answering a call no longer freezes the call screen on some phones, so you can hear and see the other person.
+- Switching a voice note to the earpiece can no longer freeze the app.
+
 ## [1.1.1-pre.3] - 2026-12-03
 
 ### ⚡ Improvements

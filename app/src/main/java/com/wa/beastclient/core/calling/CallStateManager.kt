@@ -425,7 +425,8 @@ object CallStateManager {
                 statusText = appString(R.string.call_connecting)
             )
         }
-        // Set MODE_IN_COMMUNICATION & voice focus synchronously and promote FGS mic type before capture starts.
+        // Queue MODE_IN_COMMUNICATION & voice focus on the audio thread (never here on the main thread, #459);
+        // the mic waits for it before opening. Then promote the FGS mic type before capture starts.
         audioController?.startInCallAudio(isVideo = answerVideo)
         CallForegroundService.sync(ctx, _uiState.value)
 
