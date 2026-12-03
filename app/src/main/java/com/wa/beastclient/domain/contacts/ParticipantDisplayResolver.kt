@@ -6,6 +6,7 @@ import com.wa.beastclient.data.db.GroupReceiptEntity
 import com.wa.beastclient.data.db.MessageReactionEntity
 import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.ui.ResolvedParticipantUi
+import java.util.concurrent.atomic.AtomicLong
 
 data class ParticipantDisplayResult(
     val primary: String,
@@ -32,23 +33,72 @@ object ParticipantDisplayResolver {
         return if (user.isNotBlank() && server.isNotBlank()) "$user@$server" else trimmed
     }
 
-    fun isSelfParticipant(
-        rawJid: String,
-        altJid: String = "",
-        ownJid: String = "",
-        ownLid: String = "",
-        lidToPn: Map<String, String> = emptyMap()
-    ): Boolean {
-        val cleanJid = stripDevice(rawJid)
-        val cleanAlt = stripDevice(altJid)
-        if (cleanJid == MessageReactionEntity.ME_ACTOR ||
-            cleanJid.equals("me@s.whatsapp.net", ignoreCase = true)
-        ) {
-            return true
+    // ---- Lookup indexes -------------------------------------------------------------------
+    // Big groups ask "is this member me?" and "what's their other id?" once per member. Scanning
+    // the whole LID->phone map (tens of thousands of entries on busy accounts) for each member
+    // froze the UI thread. These indexes are built once per map version and reused.
+
+    /** Reverse view of a LID->phone map. Lists keep the map's own order, so "first match" is unchanged. */
+    internal class LidPnIndex(
+        val source: Map<String, String>,
+        val size: Int,
+        val version: Long,
+        /** stripDevice(phone jid) -> lids */
+        val lidsByPn: Map<String, List<String>>,
+        /** phone number (before "@") -> lids */
+        val lidsByNumber: Map<String, List<String>>
+    )
+
+    private val EMPTY_LID_PN_INDEX = LidPnIndex(emptyMap(), 0, -1L, emptyMap(), emptyMap())
+    private val idIndexVersion = AtomicLong()
+
+    @Volatile
+    private var cachedLidPnIndex: LidPnIndex? = null
+
+    /**
+     * Call when an existing LID->phone entry changes its value or the map is cleared. Plain
+     * additions are noticed on their own (the map's size changes).
+     */
+    fun invalidateIdIndexes() {
+        idIndexVersion.incrementAndGet()
+    }
+
+    internal fun lidPnIndexFor(lidToPn: Map<String, String>): LidPnIndex {
+        if (lidToPn.isEmpty()) return EMPTY_LID_PN_INDEX
+        val version = idIndexVersion.get()
+        val size = lidToPn.size
+        cachedLidPnIndex?.let {
+            if (it.source === lidToPn && it.size == size && it.version == version) return it
+        }
+        val byPn = LinkedHashMap<String, MutableList<String>>()
+        val byNumber = LinkedHashMap<String, MutableList<String>>()
+        for ((lid, pn) in lidToPn) {
+            byPn.getOrPut(stripDevice(pn)) { ArrayList(1) }.add(lid)
+            byNumber.getOrPut(pn.substringBefore("@")) { ArrayList(1) }.add(lid)
+        }
+        return LidPnIndex(lidToPn, size, version, byPn, byNumber).also { cachedLidPnIndex = it }
+    }
+
+    private class OwnCandidates(
+        val ownJid: String,
+        val ownLid: String,
+        val index: LidPnIndex,
+        val source: Map<String, String>,
+        val ids: Set<String>
+    )
+
+    @Volatile
+    private var cachedOwnCandidates: OwnCandidates? = null
+
+    /** Every id that means "me": own phone jid, own LID, their bare numbers and mapped aliases. */
+    internal fun ownCandidatesFor(ownJid: String, ownLid: String, lidToPn: Map<String, String>): Set<String> {
+        val index = lidPnIndexFor(lidToPn)
+        cachedOwnCandidates?.let {
+            if (it.ownJid == ownJid && it.ownLid == ownLid && it.index === index && it.source === lidToPn) return it.ids
         }
         // The id map may be keyed by full ids ("123@lid") or bare numbers ("123"); accept both.
         fun mappedPn(id: String): String? = lidToPn[id] ?: lidToPn[id.substringBefore("@")]
-        val ownCandidates = buildSet {
+        val ids = buildSet {
             val cOwn = stripDevice(ownJid)
             if (cOwn.isNotBlank()) {
                 add(cOwn)
@@ -68,15 +118,69 @@ object ParticipantDisplayResolver {
                 }
             }
             if (cOwn.endsWith("@s.whatsapp.net")) {
-                val ownNumber = cOwn.substringBefore("@")
-                for ((lid, pn) in lidToPn) {
-                    if (pn == cOwn || pn.substringBefore("@") == ownNumber) {
-                        add(lid)
-                        add(lid.substringBefore("@"))
-                    }
+                index.lidsByNumber[cOwn.substringBefore("@")]?.forEach { lid ->
+                    add(lid)
+                    add(lid.substringBefore("@"))
                 }
             }
         }
+        cachedOwnCandidates = OwnCandidates(ownJid, ownLid, index, lidToPn, ids)
+        return ids
+    }
+
+    /** participantMeta looked up by each entry's alternate id, keeping the map's order. */
+    internal class MetaAltIndex(
+        val source: Map<String, ResolvedParticipantUi>,
+        val size: Int,
+        private val byAlt: Map<String, IndexedValue<ResolvedParticipantUi>>,
+        private val byAltNumber: Map<String, IndexedValue<ResolvedParticipantUi>>
+    ) {
+        /** Same answer as scanning for the first entry whose alt id is [clean] or has the number [bare]. */
+        fun find(clean: String, bare: String): ResolvedParticipantUi? {
+            val exact = byAlt[clean]
+            val byNumber = if (bare.isNotBlank()) byAltNumber[bare] else null
+            return when {
+                exact == null -> byNumber?.value
+                byNumber == null -> exact.value
+                else -> if (exact.index <= byNumber.index) exact.value else byNumber.value
+            }
+        }
+    }
+
+    @Volatile
+    private var cachedMetaAltIndex: MetaAltIndex? = null
+
+    internal fun metaAltIndexFor(participantMeta: Map<String, ResolvedParticipantUi>): MetaAltIndex {
+        val size = participantMeta.size
+        cachedMetaAltIndex?.let { if (it.source === participantMeta && it.size == size) return it }
+        val byAlt = HashMap<String, IndexedValue<ResolvedParticipantUi>>()
+        val byAltNumber = HashMap<String, IndexedValue<ResolvedParticipantUi>>()
+        participantMeta.values.forEachIndexed { i, meta ->
+            val mAlt = stripDevice(meta.altJid)
+            if (mAlt.isNotEmpty()) byAlt.putIfAbsent(mAlt, IndexedValue(i, meta))
+            val number = mAlt.substringBefore("@")
+            if (number.isNotBlank()) byAltNumber.putIfAbsent(number, IndexedValue(i, meta))
+        }
+        return MetaAltIndex(participantMeta, size, byAlt, byAltNumber).also { cachedMetaAltIndex = it }
+    }
+
+    fun isSelfParticipant(
+        rawJid: String,
+        altJid: String = "",
+        ownJid: String = "",
+        ownLid: String = "",
+        lidToPn: Map<String, String> = emptyMap()
+    ): Boolean {
+        val cleanJid = stripDevice(rawJid)
+        val cleanAlt = stripDevice(altJid)
+        if (cleanJid == MessageReactionEntity.ME_ACTOR ||
+            cleanJid.equals("me@s.whatsapp.net", ignoreCase = true)
+        ) {
+            return true
+        }
+        // The id map may be keyed by full ids ("123@lid") or bare numbers ("123"); accept both.
+        fun mappedPn(id: String): String? = lidToPn[id] ?: lidToPn[id.substringBefore("@")]
+        val ownCandidates = ownCandidatesFor(ownJid, ownLid, lidToPn)
         if (ownCandidates.isEmpty()) return false
         val targets = buildList {
             if (cleanJid.isNotBlank()) {
@@ -112,10 +216,7 @@ object ParticipantDisplayResolver {
             participantMeta["$bare@s.whatsapp.net"]?.let { return it }
             participantMeta["$bare@lid"]?.let { return it }
         }
-        return participantMeta.values.firstOrNull { meta ->
-            val mAlt = stripDevice(meta.altJid)
-            mAlt == clean || (bare.isNotBlank() && mAlt.substringBefore("@") == bare)
-        }
+        return metaAltIndexFor(participantMeta).find(clean, bare)
     }
 
     fun resolveCanonicalJid(
@@ -151,9 +252,7 @@ object ParticipantDisplayResolver {
         ).map(::stripDevice)
         candidates.firstOrNull { it.isNotBlank() && it != canonicalJid }?.let { return it }
         if (canonicalJid.endsWith("@s.whatsapp.net", ignoreCase = true)) {
-            for ((lid, pn) in lidToPn) {
-                if (stripDevice(pn) == canonicalJid) return stripDevice(lid)
-            }
+            lidPnIndexFor(lidToPn).lidsByPn[canonicalJid]?.firstOrNull()?.let { return stripDevice(it) }
         }
         return ""
     }

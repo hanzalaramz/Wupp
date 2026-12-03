@@ -1891,8 +1891,14 @@ fun ChatScreen(
                                     // Only this group's own members. participantMeta is a cache shared by every chat
                                     // you open, so listing all of it showed people from other groups and from
                                     // private chats you had visited.
-                                    val groupMembersSubtitle = remember(
-                                        chat?.isGroup,
+                                    // Built off the UI thread: big groups have hundreds of members, and this
+                                    // re-runs whenever any chat or name changes. The old text stays shown meanwhile.
+                                    val headerIsGroup = chat?.isGroup == true
+                                    val headerHidesNames = stealthConfig.hidesNamesIn(chatJid)
+                                    val groupMembersSubtitle by produceState(
+                                        initialValue = "",
+                                        headerIsGroup,
+                                        headerHidesNames,
                                         isChannel,
                                         groupMembers,
                                         participantMeta,
@@ -1901,52 +1907,59 @@ fun ChatScreen(
                                         bridgeStatus.ownJid,
                                         bridgeStatus.ownLid
                                     ) {
-                                        val members = groupMembers
-                                            .map { ParticipantDisplayResolver.stripDevice(it) }
-                                            .filter { it.isNotBlank() }
-                                            .distinct()
-                                        fun metaFor(jid: String): ResolvedParticipantUi? =
-                                            participantMeta[jid] ?: participantMeta.values.firstOrNull { it.altJid == jid }
-                                        fun isSelfMember(jid: String): Boolean {
-                                            val meta = metaFor(jid)
-                                            return meta?.isSelf == true ||
-                                                ParticipantDisplayResolver.isSelfParticipant(
-                                                    rawJid = jid,
-                                                    altJid = meta?.altJid.orEmpty(),
-                                                    ownJid = bridgeStatus.ownJid,
-                                                    ownLid = bridgeStatus.ownLid,
-                                                    lidToPn = WaRealtimeService.persistedLidToPn
-                                                )
-                                        }
-                                        if (chat?.isGroup != true || isChannel || members.isEmpty()) {
-                                            ""
-                                        } else if (stealthConfig.hidesNamesIn(chatJid)) {
-                                            appString(R.string.chat_participants, members.size)
-                                        } else {
-                                            val others = members
-                                                .asSequence()
-                                                .filter { !isSelfMember(it) }
-                                                .map { jid ->
-                                                    val p = metaFor(jid)
-                                                    val resolved = resolveSenderDisplayInfo(
-                                                        rawJidOrText = jid,
-                                                        explicitName = p?.let { it.savedName.ifBlank { it.pushName } }.orEmpty(),
-                                                        isSelf = false,
-                                                        participantMeta = participantMeta,
-                                                        chatsByJid = chatsByJid,
-                                                        senderPushByJid = senderPushByJid
-                                                    ).primary.removePrefix("~ ").trim()
-                                                    resolved.substringBefore(" ")
-                                                        .ifBlank { resolved }
-                                                }
-                                                .filter { it.isNotBlank() && !it.startsWith("User ·") }
+                                        value = withContext(Dispatchers.Default) {
+                                            val members = groupMembers
+                                                .map { ParticipantDisplayResolver.stripDevice(it) }
+                                                .filter { it.isNotBlank() }
                                                 .distinct()
-                                                .sortedBy { it.lowercase(Locale.getDefault()) }
-                                                .take(8)
-                                                .toList()
-                                            val hasSelf = members.any { isSelfMember(it) }
-                                            val allNames = if (hasSelf) others + appString(R.string.ui_call_you) else others
-                                            allNames.joinToString(", ")
+                                            // Index members' alternate ids once instead of scanning participantMeta per member.
+                                            val metaByAlt = HashMap<String, ResolvedParticipantUi>()
+                                            participantMeta.values.forEach { m ->
+                                                if (m.altJid.isNotEmpty()) metaByAlt.putIfAbsent(m.altJid, m)
+                                            }
+                                            fun metaFor(jid: String): ResolvedParticipantUi? =
+                                                participantMeta[jid] ?: metaByAlt[jid]
+                                            fun isSelfMember(jid: String): Boolean {
+                                                val meta = metaFor(jid)
+                                                return meta?.isSelf == true ||
+                                                    ParticipantDisplayResolver.isSelfParticipant(
+                                                        rawJid = jid,
+                                                        altJid = meta?.altJid.orEmpty(),
+                                                        ownJid = bridgeStatus.ownJid,
+                                                        ownLid = bridgeStatus.ownLid,
+                                                        lidToPn = WaRealtimeService.persistedLidToPn
+                                                    )
+                                            }
+                                            if (!headerIsGroup || isChannel || members.isEmpty()) {
+                                                ""
+                                            } else if (headerHidesNames) {
+                                                appString(R.string.chat_participants, members.size)
+                                            } else {
+                                                val others = members
+                                                    .asSequence()
+                                                    .filter { !isSelfMember(it) }
+                                                    .map { jid ->
+                                                        val p = metaFor(jid)
+                                                        val resolved = resolveSenderDisplayInfo(
+                                                            rawJidOrText = jid,
+                                                            explicitName = p?.let { it.savedName.ifBlank { it.pushName } }.orEmpty(),
+                                                            isSelf = false,
+                                                            participantMeta = participantMeta,
+                                                            chatsByJid = chatsByJid,
+                                                            senderPushByJid = senderPushByJid
+                                                        ).primary.removePrefix("~ ").trim()
+                                                        resolved.substringBefore(" ")
+                                                            .ifBlank { resolved }
+                                                    }
+                                                    .filter { it.isNotBlank() && !it.startsWith("User ·") }
+                                                    .distinct()
+                                                    .sortedBy { it.lowercase(Locale.getDefault()) }
+                                                    .take(8)
+                                                    .toList()
+                                                val hasSelf = members.any { isSelfMember(it) }
+                                                val allNames = if (hasSelf) others + appString(R.string.ui_call_you) else others
+                                                allNames.joinToString(", ")
+                                            }
                                         }
                                     }
                                     Row(verticalAlignment = Alignment.CenterVertically) {

@@ -180,6 +180,16 @@ jobs:
           rm -f release.jks debug-fallback.jks
           (cd dist && sha256sum *.apk > SHA256SUMS.txt)
 
+      # R8 map for this build. Needed to read stack traces in users' freeze/crash logs
+      # (retrace --partition-map mapping.prt stack.txt).
+      - name: Keep R8 mapping
+        uses: actions/upload-artifact@v4
+        with:
+          name: r8-mapping-${{ steps.meta.outputs.tag }}
+          path: app/build/outputs/mapping/release/
+          retention-days: 90
+          if-no-files-found: warn
+
       - name: Create GitHub Release (with CHANGELOG notes)
         if: steps.notes.outputs.has_notes == 'true'
         uses: softprops/action-gh-release@v2

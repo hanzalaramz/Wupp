@@ -4796,6 +4796,7 @@ class WaRealtimeService : Service() {
                 val cleanPn = pnJid.trim()
                 if (!cleanLid.endsWith("@lid") || !cleanPn.endsWith("@s.whatsapp.net")) continue
                 val existing = persistedLidToPn.put(cleanLid, cleanPn)
+                if (existing != null && existing != cleanPn) ParticipantDisplayResolver.invalidateIdIndexes()
                 instance?.chatAliasToCanonical?.set(cleanLid, cleanPn)
                 if (existing != cleanPn) {
                     val activeEditor = editor ?: AccountManager.getScopedPreferences(context, ALIAS_PREFS_NAME).edit().also {
@@ -4814,6 +4815,7 @@ class WaRealtimeService : Service() {
         internal fun resetAliasesForAccountSwitch(context: Context) {
             synchronized(persistedLidToPn) {
                 persistedLidToPn.clear()
+                ParticipantDisplayResolver.invalidateIdIndexes()
                 aliasesLoaded = false
             }
             loadPersistedAliases(context)

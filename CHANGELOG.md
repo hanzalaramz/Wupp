@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.1] - 2026-12-03
+
+### 🐛 Fixes
+- Fixed the app freezing in big groups when opening the chat or group info.
+
 ## [1.1.0] - 2026-12-02
 
 The first stable release since 0.4.3, bringing together everything from the 0.4.4 pre-releases.
