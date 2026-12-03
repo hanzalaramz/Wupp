@@ -1,6 +1,16 @@
 # Changelog
 
-## [1.1.1] - 2026-12-03
+## [1.1.1-pre.1] - 2026-12-03
+
+### ✨ Features
+- New Smooth mode in Settings → Looks. It turns off the live glass blur so scrolling stays smooth, and turns on by itself on lower-end phones.
+
+### ⚡ Improvements
+- Wupp opens and scrolls faster right after an update.
+- Smoother scrolling in chats. Photo and video previews are ready before they scroll into view.
+- Chat and contact lists refresh less often during a sync, so the app stutters less.
+- Wupp does less work while it's in the background.
+- The log now notes how smooth the app ran, so lag reports come with numbers.
 
 ### 🐛 Fixes
 - Fixed the app freezing in big groups when opening the chat or group info.
