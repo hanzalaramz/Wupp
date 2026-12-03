@@ -114,7 +114,11 @@ internal const val MEDIA_ZOOM_CLOSE_MS = 220
  * Null before the first layout.
  */
 internal fun centeredLightboxPageKey(pages: List<androidx.compose.foundation.pager.PageInfo>): String? =
-    pages.minByOrNull { kotlin.math.abs(it.offset) }?.key as? String
+    centeredPageKey(pages.map { it.key to it.offset })
+
+/** [centeredLightboxPageKey] on plain (key, offset) pairs. */
+internal fun centeredPageKey(keyOffsets: List<Pair<Any, Int>>): String? =
+    keyOffsets.minByOrNull { kotlin.math.abs(it.second) }?.first as? String
 
 internal fun resolveLightboxStartIndex(pages: List<MessageEntity>, targetId: String): Int =
     pages.indexOfFirst { it.id == targetId }.coerceAtLeast(0)
