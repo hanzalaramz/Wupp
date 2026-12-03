@@ -69,6 +69,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.CompositingStrategy
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -188,7 +189,7 @@ internal fun Modifier.popupFocusScrim(
             )
         )
     }
-    androidx.compose.ui.graphics.drawscope.clipPath(cutout, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
+    clipPath(cutout, clipOp = androidx.compose.ui.graphics.ClipOp.Difference) {
         drawRect(color)
     }
 }
