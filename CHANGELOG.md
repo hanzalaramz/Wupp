@@ -1,6 +1,6 @@
 # Changelog
 
-## [1.1.1-pre.4] - 2026-12-03
+## [1.1.1-pre.4] - 2026-12-04
 
 ### 🐛 Fixes
 - Answering a call no longer freezes the call screen on some phones, so you can hear and see the other person.
