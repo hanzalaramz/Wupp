@@ -199,6 +199,10 @@ dependencies {
     implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.activity:activity-compose:1.13.0")
     implementation("androidx.lifecycle:lifecycle-runtime-ktx:2.11.0")
+    // Installs the baseline profile (src/main/baseline-prof.txt plus the profiles AndroidX
+    // libraries ship) on sideloaded installs. Without it, a GitHub APK runs uncompiled
+    // after every update until Android gets around to compiling it in the background.
+    implementation("androidx.profileinstaller:profileinstaller:1.4.1")
     implementation("androidx.lifecycle:lifecycle-viewmodel-compose:2.11.0")
     implementation("androidx.lifecycle:lifecycle-service:2.11.0")
     implementation("androidx.navigation3:navigation3-runtime:1.2.0")

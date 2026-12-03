@@ -2349,7 +2349,8 @@ fun ChatScreen(
                     ) {
                     items(
                         count = pagedItems.itemCount,
-                        key = { index -> pagedMessageKey(pagedItems, index) }
+                        key = { index -> pagedMessageKey(pagedItems, index) },
+                        contentType = { index -> messageRowContentType(pagedItems.peek(index)) }
                     ) { index ->
                         val msg = pagedItems[index] ?: return@items
                         if (isRepeatOfEarlierPagedItem(pagedItems, index, msg.id) ||
