@@ -2131,4 +2131,17 @@
     <string name="storage_delete_downloaded_media_confirm">Elimina</string>
     <string name="storage_downloaded_media_deleted">Liberati %1$s</string>
     <string name="storage_no_downloaded_media">Nessun media scaricato in questa chat</string>
+    <string name="emoji_style_title">Stile emoji</string>
+    <string name="emoji_style_system">Predefinito del telefono</string>
+    <string name="emoji_style_custom">Il tuo font</string>
+    <string name="emoji_style_noto_credit">Google · SIL Open Font License 1.1</string>
+    <string name="emoji_style_openmoji_credit">OpenMoji, il progetto di emoji open source · CC BY-SA 4.0</string>
+    <string name="emoji_style_custom_hint">Importa un file .ttf di emoji che possiedi</string>
+    <string name="emoji_style_download_size">Tocca per scaricare (%1$s)</string>
+    <string name="emoji_style_downloading">Download in corso…</string>
+    <string name="emoji_style_download_failed">Download non riuscito. Controlla la connessione e riprova.</string>
+    <string name="emoji_style_import_failed">Questo file non è un font utilizzabile da Wupp.</string>
+    <string name="emoji_style_import_other">Importa un altro font</string>
+    <string name="emoji_style_remove">Rimuovi font</string>
+    <string name="emoji_style_note">Cambia le emoji nei messaggi e nell’elenco chat su questo telefono. I font arrivano dai loro autori, non da WhatsApp. Gli altri continuano a vedere le loro emoji.</string>
 </resources>

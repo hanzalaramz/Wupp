@@ -54,6 +54,7 @@ import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppChatFontScale
 import com.wa.beastclient.ui.theme.LocalWuppChatTextDirection
+import com.wa.beastclient.ui.theme.LocalWuppEmojiFontFamily
 import com.wa.beastclient.domain.stealth.ChatTextDirection
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
@@ -153,13 +154,15 @@ fun InlineTimestampMessage(
     val timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour)
     val linkColor = colors.accentGreen
     val codeBg = colors.elevatedBar.copy(alpha = 0.65f)
-    val styledText = androidx.compose.runtime.remember(displayText, msg.mentionsCsv, linkColor, codeBg) {
+    // #497: the emoji style picked in Settings, applied to just the emoji.
+    val emojiFamily = LocalWuppEmojiFontFamily.current
+    val styledText = androidx.compose.runtime.remember(displayText, msg.mentionsCsv, linkColor, codeBg, emojiFamily) {
         formatWhatsAppBody(
             text = displayText,
             linkColor = linkColor,
             codeBg = codeBg,
             highlightMentions = msg.mentionsCsv.isNotBlank()
-        )
+        ).withEmojiFont(emojiFamily)
     }
 
     // A text of one to three emoji and nothing else is drawn big, like WhatsApp.
@@ -175,6 +178,7 @@ fun InlineTimestampMessage(
         Column(modifier = modifier, horizontalAlignment = Alignment.End) {
             Text(
                 text = displayText.trim(),
+                fontFamily = emojiFamily,
                 fontSize = (jumboEmojiFontSizeSp(jumboCount) * fontScale).sp,
                 lineHeight = (jumboEmojiFontSizeSp(jumboCount) * 1.2f * fontScale).sp
             )

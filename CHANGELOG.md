@@ -11,6 +11,7 @@
 - "Select text" in a message's More menu, to copy just part of a long message.
 - Optional bubble tail at the top of the first message in a row.
 - Replies under an announcement now show who replied.
+- Emoji style picker: phone default, Noto Color Emoji, OpenMoji, or your own font.
 
 ### ⚡ Improvements
 - When you swipe between tabs, the title and the tab bar highlight now move with your finger.

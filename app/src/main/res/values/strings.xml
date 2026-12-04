@@ -2225,4 +2225,19 @@
     <string name="storage_delete_downloaded_media_confirm">Delete</string>
     <string name="storage_downloaded_media_deleted">Freed %1$s</string>
     <string name="storage_no_downloaded_media">No downloaded media in this chat</string>
+    <string name="emoji_style_title">Emoji style</string>
+    <string name="emoji_style_system">Phone default</string>
+    <string name="emoji_style_noto" translatable="false">Noto Color Emoji</string>
+    <string name="emoji_style_openmoji" translatable="false">OpenMoji</string>
+    <string name="emoji_style_custom">Your own font</string>
+    <string name="emoji_style_noto_credit">Google · SIL Open Font License 1.1</string>
+    <string name="emoji_style_openmoji_credit">OpenMoji, the open-source emoji project · CC BY-SA 4.0</string>
+    <string name="emoji_style_custom_hint">Import an emoji .ttf file you own</string>
+    <string name="emoji_style_download_size">Tap to download (%1$s)</string>
+    <string name="emoji_style_downloading">Downloading…</string>
+    <string name="emoji_style_download_failed">Download failed. Check your connection and try again.</string>
+    <string name="emoji_style_import_failed">That file isn’t a font Wupp can use.</string>
+    <string name="emoji_style_import_other">Import a different font</string>
+    <string name="emoji_style_remove">Remove font</string>
+    <string name="emoji_style_note">Changes emoji in messages and the chat list on this phone. Fonts come from their makers, not from WhatsApp. Other people still see their own emoji.</string>
 </resources>

@@ -2126,4 +2126,17 @@
     <string name="storage_delete_downloaded_media_confirm">Sil</string>
     <string name="storage_downloaded_media_deleted">%1$s boşaltıldı</string>
     <string name="storage_no_downloaded_media">Bu sohbette indirilen medya yok</string>
+    <string name="emoji_style_title">Emoji stili</string>
+    <string name="emoji_style_system">Telefon varsayılanı</string>
+    <string name="emoji_style_custom">Kendi yazı tipin</string>
+    <string name="emoji_style_noto_credit">Google · SIL Open Font License 1.1</string>
+    <string name="emoji_style_openmoji_credit">OpenMoji, açık kaynak emoji projesi · CC BY-SA 4.0</string>
+    <string name="emoji_style_custom_hint">Sahip olduğun bir emoji .ttf dosyasını içe aktar</string>
+    <string name="emoji_style_download_size">İndirmek için dokun (%1$s)</string>
+    <string name="emoji_style_downloading">İndiriliyor…</string>
+    <string name="emoji_style_download_failed">İndirme başarısız. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="emoji_style_import_failed">Bu dosya Wupp’un kullanabileceği bir yazı tipi değil.</string>
+    <string name="emoji_style_import_other">Başka bir yazı tipi içe aktar</string>
+    <string name="emoji_style_remove">Yazı tipini kaldır</string>
+    <string name="emoji_style_note">Bu telefondaki mesajlarda ve sohbet listesinde emojileri değiştirir. Yazı tipleri WhatsApp’tan değil, yapımcılarından gelir. Diğer kişiler kendi emojilerini görmeye devam eder.</string>
 </resources>

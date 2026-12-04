@@ -515,6 +515,8 @@ val LocalWaMonoFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monosp
 val LocalWuppShowSeconds = staticCompositionLocalOf { false }
 val LocalWuppUse24Hour = staticCompositionLocalOf { false }
 val LocalWuppChatFontScale = staticCompositionLocalOf { 1.0f }
+/** Font for emoji in chat messages when the user picked an emoji style (#497); null = the phone's own. */
+val LocalWuppEmojiFontFamily = staticCompositionLocalOf<FontFamily?> { null }
 /** Sticker size in chats, in dp (#499). */
 val LocalWuppStickerSizeDp = staticCompositionLocalOf { com.wa.beastclient.domain.stealth.STICKER_SIZE_DEFAULT_DP }
 /** Text direction forced for the open chat (Auto follows each message). */
@@ -541,6 +543,7 @@ fun WuppTheme(
     use24HourFormat: Boolean = false,
     chatFontScale: Float = 1.0f,
     stickerSizeDp: Int = com.wa.beastclient.domain.stealth.STICKER_SIZE_DEFAULT_DP,
+    emojiFontPath: String? = null,
     classicUi: Boolean = false,
     smoothMode: Boolean = false,
     iconPack: com.wa.beastclient.ui.icons.WuppIconPack = com.wa.beastclient.ui.icons.WuppIconPack.AUTO,
@@ -677,7 +680,16 @@ fun WuppTheme(
         )
     }
 
+    // #497: the picked emoji font, used only on emoji in chat text. A file Android can't open
+    // just falls back to the phone's own emoji.
+    val emojiFontFamily = remember(emojiFontPath) {
+        emojiFontPath?.let { path ->
+            runCatching { FontFamily(androidx.compose.ui.text.font.Font(java.io.File(path))) }.getOrNull()
+        }
+    }
+
     CompositionLocalProvider(
+        LocalWuppEmojiFontFamily provides emojiFontFamily,
         LocalWaColors provides waColors,
         LocalWaMonoFamily provides sansFamily,
         LocalWuppShowSeconds provides showSecondsInTimestamps,

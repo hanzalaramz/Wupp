@@ -2131,4 +2131,17 @@
     <string name="storage_delete_downloaded_media_confirm">Supprimer</string>
     <string name="storage_downloaded_media_deleted">%1$s libérés</string>
     <string name="storage_no_downloaded_media">Aucun média téléchargé dans cette discussion</string>
+    <string name="emoji_style_title">Style des emojis</string>
+    <string name="emoji_style_system">Par défaut du téléphone</string>
+    <string name="emoji_style_custom">Votre police</string>
+    <string name="emoji_style_noto_credit">Google · SIL Open Font License 1.1</string>
+    <string name="emoji_style_openmoji_credit">OpenMoji, le projet d’emojis open source · CC BY-SA 4.0</string>
+    <string name="emoji_style_custom_hint">Importez un fichier .ttf d’emojis qui vous appartient</string>
+    <string name="emoji_style_download_size">Appuyez pour télécharger (%1$s)</string>
+    <string name="emoji_style_downloading">Téléchargement…</string>
+    <string name="emoji_style_download_failed">Échec du téléchargement. Vérifiez votre connexion et réessayez.</string>
+    <string name="emoji_style_import_failed">Ce fichier n’est pas une police utilisable par Wupp.</string>
+    <string name="emoji_style_import_other">Importer une autre police</string>
+    <string name="emoji_style_remove">Supprimer la police</string>
+    <string name="emoji_style_note">Change les emojis dans les messages et la liste des discussions sur ce téléphone. Les polices viennent de leurs créateurs, pas de WhatsApp. Les autres voient toujours leurs propres emojis.</string>
 </resources>

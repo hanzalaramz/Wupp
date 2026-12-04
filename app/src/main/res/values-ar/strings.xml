@@ -2117,4 +2117,17 @@
     <string name="storage_delete_downloaded_media_confirm">حذف</string>
     <string name="storage_downloaded_media_deleted">تم تحرير %1$s</string>
     <string name="storage_no_downloaded_media">لا توجد وسائط منزّلة في هذه الدردشة</string>
+    <string name="emoji_style_title">نمط الرموز التعبيرية</string>
+    <string name="emoji_style_system">افتراضي الهاتف</string>
+    <string name="emoji_style_custom">خطك الخاص</string>
+    <string name="emoji_style_noto_credit">Google · SIL Open Font License 1.1</string>
+    <string name="emoji_style_openmoji_credit">OpenMoji، مشروع الرموز التعبيرية مفتوح المصدر · CC BY-SA 4.0</string>
+    <string name="emoji_style_custom_hint">استورد ملف خط رموز تعبيرية ‎.ttf‎ تملكه</string>
+    <string name="emoji_style_download_size">اضغط للتنزيل (%1$s)</string>
+    <string name="emoji_style_downloading">جارٍ التنزيل…</string>
+    <string name="emoji_style_download_failed">فشل التنزيل. تحقّق من اتصالك وحاول مرة أخرى.</string>
+    <string name="emoji_style_import_failed">هذا الملف ليس خطًا يمكن لـ Wupp استخدامه.</string>
+    <string name="emoji_style_import_other">استيراد خط آخر</string>
+    <string name="emoji_style_remove">إزالة الخط</string>
+    <string name="emoji_style_note">يغيّر الرموز التعبيرية في الرسائل وقائمة الدردشات على هذا الهاتف. تأتي الخطوط من صانعيها، لا من واتساب. يرى الآخرون رموزهم كما هي.</string>
 </resources>

@@ -223,6 +223,8 @@ data class GlobalStealthConfig(
     val chatFontScale: Float = 1.0f,
     /** How big stickers show in chats, in dp (#499). */
     val stickerSizeDp: Int = STICKER_SIZE_DEFAULT_DP,
+    /** Emoji look in chats: an [com.wa.beastclient.data.emoji.EmojiStyle] key (#497). */
+    val emojiStyle: String = "system",
     /** Composer: camera on the left, attach (+) on the right (#483). */
     val composerSwapCameraAndAttach: Boolean = false,
     /** Composer: attach (+) sits inside the message field, next to the sticker button (#483). */
@@ -437,6 +439,7 @@ object StealthMatrixManager {
     private const val KEY_ENTER_IS_SEND = "enter_is_send"
     private const val KEY_CHAT_FONT_SCALE = "chat_font_scale"
     private const val KEY_STICKER_SIZE_DP = "sticker_size_dp"
+    private const val KEY_EMOJI_STYLE = "emoji_style"
     private const val KEY_COMPOSER_SWAP_CAMERA_ATTACH = "composer_swap_camera_attach"
     private const val KEY_COMPOSER_ATTACH_INSIDE = "composer_attach_inside_field"
     private const val KEY_NOTIFY_DM = "notify_dm_enabled"
@@ -600,6 +603,7 @@ object StealthMatrixManager {
             chatFontScale = prefs.getFloat(KEY_CHAT_FONT_SCALE, 1.0f).coerceIn(0.85f, 1.25f),
             stickerSizeDp = prefs.getInt(KEY_STICKER_SIZE_DP, STICKER_SIZE_DEFAULT_DP)
                 .coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP),
+            emojiStyle = prefs.getString(KEY_EMOJI_STYLE, "system").orEmpty().ifBlank { "system" },
             composerSwapCameraAndAttach = prefs.getBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, false),
             composerAttachInsideField = prefs.getBoolean(KEY_COMPOSER_ATTACH_INSIDE, false),
             notifyDmEnabled = prefs.getBoolean(KEY_NOTIFY_DM, true),
@@ -722,6 +726,7 @@ object StealthMatrixManager {
                 .putBoolean(KEY_ENTER_IS_SEND, updated.enterIsSend)
                 .putFloat(KEY_CHAT_FONT_SCALE, updated.chatFontScale.coerceIn(0.85f, 1.25f))
                 .putInt(KEY_STICKER_SIZE_DP, updated.stickerSizeDp.coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP))
+                .putString(KEY_EMOJI_STYLE, updated.emojiStyle)
                 .putBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, updated.composerSwapCameraAndAttach)
                 .putBoolean(KEY_COMPOSER_ATTACH_INSIDE, updated.composerAttachInsideField)
                 .putBoolean(KEY_NOTIFY_DM, updated.notifyDmEnabled)

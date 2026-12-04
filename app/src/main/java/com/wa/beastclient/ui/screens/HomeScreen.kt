@@ -306,6 +306,7 @@ import com.wa.beastclient.ui.components.callLogDayLabel
 import com.wa.beastclient.ui.components.groupCallLogs
 import com.wa.beastclient.ui.components.HomeWallpaperLayer
 import com.wa.beastclient.ui.components.LocalHomeWallpaperOn
+import com.wa.beastclient.ui.components.withEmojiFont
 import androidx.compose.runtime.CompositionLocalProvider
 import com.wa.beastclient.ui.components.parseCallLog
 import com.wa.beastclient.ui.components.DiagnosticsLogsDialog
@@ -4710,8 +4711,13 @@ private fun ChatListRow(
                     )
                 } else {
                     val subtitle = resolveChatSubtitlePreview(chat)
+                    // #497: the picked emoji style shows in the list too.
+                    val emojiFamily = com.wa.beastclient.ui.theme.LocalWuppEmojiFontFamily.current
+                    val styledSubtitle = remember(subtitle, emojiFamily) {
+                        androidx.compose.ui.text.AnnotatedString(subtitle).withEmojiFont(emojiFamily)
+                    }
                     Text(
-                        text = subtitle,
+                        text = styledSubtitle,
                         color = when {
                             chat.chatPresence.isNotBlank() -> homeAccent
                             chat.lastMessageIsDeleted -> colors.antiDeleteRed
@@ -6473,6 +6479,7 @@ private fun ToolsVaultTab(
     var showGalleryContactsDialog by remember { mutableStateOf(false) }
     var showWallpaperDialog by remember { mutableStateOf(false) }
     var showHomeWallpaperDialog by remember { mutableStateOf(false) }
+    var showEmojiStyleDialog by remember { mutableStateOf(false) }
     var showReactionDialog by remember { mutableStateOf(false) }
     var showAppLockDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
@@ -7619,6 +7626,14 @@ private fun ToolsVaultTab(
                                 }
                             }
                         )
+                        // #497: emoji look in chats.
+                        ExpressiveSegmentedActionRow(
+                            icon = WuppGlyphs.ReactionAdd,
+                            title = stringResource(R.string.emoji_style_title),
+                            subtitle = stringResource(com.wa.beastclient.data.emoji.EmojiStyle.fromKey(stealth.emojiStyle).labelRes),
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onClick = { showEmojiStyleDialog = true }
+                        )
                         ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.Typeface,
                             title = stringResource(R.string.settings_system_font_title),
@@ -8560,6 +8575,13 @@ private fun ToolsVaultTab(
         )
     }
 
+    if (showEmojiStyleDialog) {
+        com.wa.beastclient.ui.components.EmojiStyleDialog(
+            selectedKey = stealth.emojiStyle,
+            onSelect = { key -> viewModel.updateGlobalStealth { c -> c.copy(emojiStyle = key) } },
+            onDismiss = { showEmojiStyleDialog = false }
+        )
+    }
     if (showHomeWallpaperDialog) {
         com.wa.beastclient.ui.components.HomeWallpaperDialog(
             currentUri = stealth.homeWallpaperUri,

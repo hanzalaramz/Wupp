@@ -57,6 +57,58 @@ internal fun jumboEmojiCount(text: String, max: Int = JUMBO_EMOJI_MAX): Int {
     return count
 }
 
+/**
+ * Where the emoji sit in [text], as char ranges (end exclusive), so a chosen emoji font can be
+ * applied to just those characters (#497). Same grammar as [jumboEmojiCount]. Symbols below
+ * U+1F000 (© ™ ↔ ☀ ❤ …) only count when an emoji selector (U+FE0F) follows; without it they're
+ * text symbols and keep the text font.
+ */
+internal fun emojiRanges(text: String): List<IntRange> {
+    if (text.isEmpty()) return emptyList()
+    val ranges = ArrayList<IntRange>()
+    val n = text.length
+    var i = 0
+    while (i < n) {
+        val start = i
+        val cp = text.codePointAt(i)
+        val next = i + Character.charCount(cp)
+        var end = when {
+            (cp in '0'.code..'9'.code || cp == '#'.code || cp == '*'.code) -> {
+                var j = next
+                if (j < n && text[j] == '️') j++
+                if (j < n && text[j] == '⃣') j + 1 else -1
+            }
+            isRegionalIndicator(cp) ->
+                if (next < n && isRegionalIndicator(text.codePointAt(next))) {
+                    next + Character.charCount(text.codePointAt(next))
+                } else {
+                    -1
+                }
+            isEmojiBase(cp) && (cp >= 0x1F000 || (next < n && text[next] == '️')) -> next
+            else -> -1
+        }
+        if (end < 0) {
+            i = next
+            continue
+        }
+        while (end < n) {
+            val mod = text.codePointAt(end)
+            when {
+                mod == 0xFE0F || mod == 0x20E3 || mod in 0x1F3FB..0x1F3FF || mod in 0xE0020..0xE007F ->
+                    end += Character.charCount(mod)
+                mod == 0x200D && end + 1 < n && isEmojiBase(text.codePointAt(end + 1)) ->
+                    end += 1 + Character.charCount(text.codePointAt(end + 1))
+                else -> break
+            }
+        }
+        val last = ranges.lastOrNull()
+        if (last != null && last.last + 1 == start) ranges[ranges.size - 1] = last.first until end
+        else ranges.add(start until end)
+        i = end
+    }
+    return ranges
+}
+
 private fun isRegionalIndicator(cp: Int): Boolean = cp in 0x1F1E6..0x1F1FF
 
 private fun isEmojiBase(cp: Int): Boolean = when (cp) {
@@ -77,4 +129,19 @@ internal fun jumboEmojiFontSizeSp(count: Int): Float = when (count) {
     1 -> 48f
     2 -> 40f
     else -> 34f
+}
+
+/** [this] with [family] on every emoji (#497); unchanged when no emoji style is picked. */
+internal fun androidx.compose.ui.text.AnnotatedString.withEmojiFont(
+    family: androidx.compose.ui.text.font.FontFamily?
+): androidx.compose.ui.text.AnnotatedString {
+    if (family == null) return this
+    val ranges = emojiRanges(text)
+    if (ranges.isEmpty()) return this
+    val source = this
+    return androidx.compose.ui.text.buildAnnotatedString {
+        append(source)
+        val style = androidx.compose.ui.text.SpanStyle(fontFamily = family)
+        ranges.forEach { addStyle(style, it.first, it.last + 1) }
+    }
 }
