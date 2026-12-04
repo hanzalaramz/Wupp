@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.1-pre.6] - 2026-12-04
+
+### ✨ New
+- Emoji style picker: phone default, Noto Color Emoji, OpenMoji, or your own font.
+
+### 🐛 Fixes
+- Admin-only groups no longer show the message box for a moment before switching to "Only admins can send messages".
+
 ## [1.1.1-pre.5] - 2026-12-04
 
 ### ✨ New
@@ -11,7 +19,6 @@
 - "Select text" in a message's More menu, to copy just part of a long message.
 - Optional bubble tail at the top of the first message in a row.
 - Replies under an announcement now show who replied.
-- Emoji style picker: phone default, Noto Color Emoji, OpenMoji, or your own font.
 
 ### ⚡ Improvements
 - When you swipe between tabs, the title and the tab bar highlight now move with your finger.
@@ -24,7 +31,6 @@
 - The Home wallpaper now covers the top bar, search bar and archived row.
 - The chat keeps your place while Meta AI writes a long answer.
 - The text size slider no longer goes past sizes that do nothing.
-- Admin-only groups no longer show the message box for a moment before switching to "Only admins can send messages".
 - Settings no longer shows its title twice or jumps when you swipe to it.
 - The unread number on the Chats tab now matches the Unread filter.
 - Call filter buttons fade at the edge instead of getting cut off mid-word.
