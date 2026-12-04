@@ -1,100 +1,45 @@
 # Changelog
 
-## [1.1.1-pre.6] - 2026-12-04
+## [1.1.1] - 2026-12-04
+
+Everything from the 1.1.1 test builds, now stable.
 
 ### ✨ New
+- Smooth mode in Settings › Looks turns off the glass blur so scrolling stays smooth. It turns on by itself on lower-end phones.
+- A typing bubble shows under the last message while someone types, and in groups it shows who.
+- Photos and videos grow out of their bubble when you open them.
+- Messages you send with no internet show right away with a clock and go out by themselves when you're back online. If one still fails, tap "Not sent" to try again.
 - Emoji style picker: phone default, Noto Color Emoji, OpenMoji, or your own font.
-
-### 🐛 Fixes
-- Admin-only groups no longer show the message box for a moment before switching to "Only admins can send messages".
-- Settings stays on the page and spot you left when you switch tabs and come back.
-- Your Home wallpaper now also shows behind Archived chats and the Settings screen, with no black areas.
-
-## [1.1.1-pre.5] - 2026-12-04
-
-### ✨ New
 - Sticker size slider in Settings › Chats.
-- Message bar options: put the camera on the left, or the attach button inside the message box.
-- Long-press New chat to jump to your locked chats.
-- Edit contact from a contact's info page. The new name shows in Wupp right away.
+- Message bar options: camera on the left, or the attach button inside the message box.
+- Edit a contact from their info page.
 - Delete downloaded media for one chat or all chats. The messages stay and can be downloaded again.
-- "Select text" in a message's More menu, to copy just part of a long message.
-- Optional bubble tail at the top of the first message in a row.
-- Replies under an announcement now show who replied.
+- "Select text" in a message's More menu.
+- Optional bubble tail on the first message in a row.
+- Long-press New chat to jump to your locked chats.
+- Replies under an announcement show who replied.
 
 ### ⚡ Improvements
-- When you swipe between tabs, the title and the tab bar highlight now move with your finger.
-- Chats open fully ready: saved names, the unread line and the admins-only bar are there from the start.
-- Messages fade out under the chat's top bar and message box instead of showing through them.
-- The photo viewer stays dark while it closes, and its top and bottom bars fade in smoothly and are easier to read.
-- The tab bar is easier to read over busy screens.
+- Wupp opens and scrolls faster, with less stutter in chats, Home and during a sync.
+- Calmer, quicker motion: screens slide in from the side, new messages fade in, and read ticks fade to blue.
+- Chats open fully ready, at the right spot, with names, the unread line and the admin-only bar already there.
+- Photos open with no black flash and sharpen when the full one loads.
+- When you swipe between tabs, the title and the tab bar move with your finger.
+- Messages fade out under the chat's top bar and message box.
+- Calls no longer hang up when the internet drops for a moment or you switch between Wi-Fi and mobile data.
+- Wupp does less work in the background.
 
 ### 🐛 Fixes
-- The Home wallpaper now covers the top bar, search bar and archived row.
+- Fixed the app freezing in big groups, when answering a call on some phones, and when switching a voice note to the earpiece.
+- Admin-only groups no longer show the message box for a moment.
+- Settings stays on the page and spot you left when you switch tabs.
+- Your Home wallpaper now shows behind the top bar, Archived chats and Settings, with no black areas.
+- Long-press menus are easier to read on phones without blur.
+- Photos and videos show a blurred preview before download, and replies to them show a small picture.
+- The unread number on the Chats tab matches the Unread filter.
 - The chat keeps your place while Meta AI writes a long answer.
-- The text size slider no longer goes past sizes that do nothing.
-- Settings no longer shows its title twice or jumps when you swipe to it.
-- The unread number on the Chats tab now matches the Unread filter.
-- Call filter buttons fade at the edge instead of getting cut off mid-word.
-- Long chat names no longer touch the time in the chat list.
-- Messages you send with no internet now show right away with a clock, and go out by themselves when you're back online.
-- A message that still can't be sent gets a "Not sent" mark you can tap to try again.
-- Calls no longer hang up when the internet drops for a moment or you switch between Wi-Fi and mobile data. The call shows "Reconnecting…" and carries on.
-
-## [1.1.1-pre.4] - 2026-12-04
-
-### 🐛 Fixes
-- Answering a call no longer freezes the call screen on some phones, so you can hear and see the other person.
-- Switching a voice note to the earpiece can no longer freeze the app.
-- Long-press menus and the reaction bar are now easy to read on phones without blur, and the chat behind them dims.
-- Photos and videos now show a blurred preview before you download them.
-- Replies to a photo or video now show its small picture, with a translated label.
-
-## [1.1.1-pre.3] - 2026-12-03
-
-### ⚡ Improvements
-- Photos open without a black flash: the picture shows right away and sharpens when the full one loads.
-- Chats with unread messages open at the right spot, with no jump after the slide.
-- Profile pictures, chat wallpaper and stickers load in the background and stay ready, so opening chats and scrolling stutter less.
-
-### 🐛 Fixes
-- The photo viewer no longer flashes another photo's caption when it opens.
-- The group name no longer bounces when you open a group.
-- No more extra fade and dimming behind photos as they open.
-
-## [1.1.1-pre.2] - 2026-12-03
-
-### ✨ Features
-- When someone is typing, a bubble with three dots shows under the last message until they stop or their message arrives. In groups it shows who is typing.
-- Photos and videos grow out of their bubble when you open them, and shrink back when you close them.
-
-### ⚡ Improvements
-- Calmer, quicker motion: screens slide in from the side with no bounce.
-- Opening a chat stays smooth. Photos load after the slide, and the chat starts loading as soon as you touch it.
-- New messages fade in, and chats glide to the top of the list when a message arrives.
-- Read ticks fade from grey to blue.
-- Smoother scrolling on Home.
-- Swipe to reply gives a light tap when it's ready.
-- The log now shows how smooth each screen ran, and opening a chat on its own.
-
-### 🐛 Fixes
-- "typing…" and "recording audio…" now show in your app language.
-- Swipe to reply moves the right way in Arabic.
-
-## [1.1.1-pre.1] - 2026-12-03
-
-### ✨ Features
-- New Smooth mode in Settings → Looks. It turns off the live glass blur so scrolling stays smooth, and turns on by itself on lower-end phones.
-
-### ⚡ Improvements
-- Wupp opens and scrolls faster right after an update.
-- Smoother scrolling in chats. Photo and video previews are ready before they scroll into view.
-- Chat and contact lists refresh less often during a sync, so the app stutters less.
-- Wupp does less work while it's in the background.
-- The log now notes how smooth the app ran, so lag reports come with numbers.
-
-### 🐛 Fixes
-- Fixed the app freezing in big groups when opening the chat or group info.
+- "typing…" shows in your app language, and swipe to reply goes the right way in Arabic.
+- Long chat names no longer touch the time, and call filter buttons no longer get cut off.
 
 ## [1.1.0] - 2026-12-02
 
