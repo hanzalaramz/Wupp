@@ -5104,11 +5104,6 @@ fun ChatScreen(
         QuickScheduleSheet(
             colors = colors,
             onDismiss = { showQuickSchedule = false },
-            onMoreOptions = {
-                showQuickSchedule = false
-                editingScheduledMessage = null
-                showScheduleDialog = true
-            },
             onSchedule = { epochMs ->
                 val text = draftValue.text.trim()
                 if (text.isNotEmpty()) {

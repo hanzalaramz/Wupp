@@ -49,7 +49,6 @@ class QuickScheduleSheetTest {
                     QuickScheduleSheet(
                         colors = LocalWaColors.current,
                         onDismiss = {},
-                        onMoreOptions = {},
                         onSchedule = { picked = it }
                     )
                 }
@@ -57,7 +56,6 @@ class QuickScheduleSheetTest {
         }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Schedule message").assertExists()
-        composeRule.onNodeWithText("More options").assertExists()
         val sendNodes = composeRule.onAllNodesWithText("Send", substring = true).fetchSemanticsNodes()
         assertTrue("send button shows", sendNodes.isNotEmpty())
         captureScreenRoboImage("build/outputs/roborazzi/quick_schedule_sheet.png")
