@@ -242,13 +242,16 @@ fun QuickScheduleSheet(
                     disabledContainerColor = colors.textPrimary.copy(alpha = 0.10f),
                     disabledContentColor = colors.textSecondary
                 ),
-                contentPadding = PaddingValues(horizontal = 20.dp, vertical = 14.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp)
+                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .heightIn(min = 40.dp)
             ) {
                 Text(
                     text = buttonText,
-                    fontSize = WuppTextSize.BodyLarge,
-                    fontWeight = FontWeight.SemiBold,
+                    fontSize = WuppTextSize.Body,
+                    fontWeight = FontWeight.Medium,
                     maxLines = 2,
                     textAlign = TextAlign.Center,
                     overflow = TextOverflow.Ellipsis
