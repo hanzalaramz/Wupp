@@ -1958,6 +1958,30 @@ pub async fn request_group_history_backfill(
     }
 }
 
+/// A new message id in the same format the engine gives every send, made on the phone so the app
+/// can show (and queue) a message before it goes out. Works with no connection.
+pub fn generate_message_id(runtime: &BridgeRuntime) -> String {
+    match runtime.client_arc() {
+        Some(client) => client.generate_message_id().to_string(),
+        None => whatsapp_rust::wacore::request::RequestUtils::message_id_at(
+            None,
+            crate::runtime::now_secs().max(0) as u64,
+        ),
+    }
+}
+
+/// Sends under the id the app already shows the message with, when it has one. Sending a queued
+/// message again with the same id can't give the other person a second copy: WhatsApp drops a
+/// repeat of an id it already has. Empty lets the engine pick.
+fn with_chosen_message_id(opts: SendOptions, message_id: &str) -> Result<SendOptions, String> {
+    let id = message_id.trim();
+    if id.is_empty() {
+        return Ok(opts);
+    }
+    let mid = MessageId::new(id).map_err(|e| format!("invalid message id: {e}"))?;
+    Ok(opts.with_message_id(mid))
+}
+
 pub async fn send_text_message(
     runtime: &BridgeRuntime,
     chat_jid_str: &str,
@@ -1968,6 +1992,7 @@ pub async fn send_text_message(
     mentions_csv: &str,
     ghost_typing: bool,
     link_preview_json: &str,
+    message_id: &str,
 ) -> Result<String, String> {
     let client = runtime
         .client_arc()
@@ -1994,7 +2019,7 @@ pub async fn send_text_message(
 
     let canonical_to = canonical_jid_str(&to.to_string());
     let eph_secs = runtime.chat_ephemeral_secs(&canonical_to);
-    let mut opts = SendOptions::default();
+    let mut opts = with_chosen_message_id(SendOptions::default(), message_id)?;
     if eph_secs > 0 {
         opts = opts.with_ephemeral_expiration(eph_secs);
     }
@@ -2014,6 +2039,7 @@ pub async fn send_contact_message(
     quoted_id: &str,
     quoted_sender: &str,
     quoted_body: &str,
+    message_id: &str,
 ) -> Result<String, String> {
     let client = runtime
         .client_arc()
@@ -2049,7 +2075,7 @@ pub async fn send_contact_message(
 
     let canonical_to = canonical_jid_str(&to.to_string());
     let eph_secs = runtime.chat_ephemeral_secs(&canonical_to);
-    let mut opts = SendOptions::default();
+    let mut opts = with_chosen_message_id(SendOptions::default(), message_id)?;
     if eph_secs > 0 {
         opts = opts.with_ephemeral_expiration(eph_secs);
     }
@@ -2072,6 +2098,7 @@ pub async fn send_location_message(
     quoted_id: &str,
     quoted_sender: &str,
     quoted_body: &str,
+    message_id: &str,
 ) -> Result<String, String> {
     let client = runtime
         .client_arc()
@@ -2119,7 +2146,7 @@ pub async fn send_location_message(
 
     let canonical_to = canonical_jid_str(&to.to_string());
     let eph_secs = runtime.chat_ephemeral_secs(&canonical_to);
-    let mut opts = SendOptions::default();
+    let mut opts = with_chosen_message_id(SendOptions::default(), message_id)?;
     if eph_secs > 0 {
         opts = opts.with_ephemeral_expiration(eph_secs);
     }
@@ -2233,11 +2260,14 @@ pub async fn send_media_message(
     quoted_id: &str,
     quoted_sender: &str,
     quoted_body: &str,
+    message_id: &str,
 ) -> Result<String, String> {
     let client = runtime
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
     let to = parse_jid_flexible(chat_jid_str)?;
+    // Checked before the upload, so a bad id doesn't cost one.
+    let base_opts = with_chosen_message_id(SendOptions::default(), message_id)?;
     let path_owned = file_path.to_string();
     let data = tokio::task::spawn_blocking(move || std::fs::read(&path_owned))
         .await
@@ -2444,7 +2474,7 @@ pub async fn send_media_message(
 
     let canonical_to = canonical_jid_str(&to.to_string());
     let eph_secs = runtime.chat_ephemeral_secs(&canonical_to);
-    let mut opts = SendOptions::default();
+    let mut opts = base_opts;
     if eph_secs > 0 {
         opts = opts.with_ephemeral_expiration(eph_secs);
     }

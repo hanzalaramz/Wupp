@@ -24,9 +24,10 @@ import java.io.File
         MessageReactionEntity::class,
         PollEntity::class,
         PollVoteEntity::class,
-        ContactUsernameEntity::class
+        ContactUsernameEntity::class,
+        OutboxEntity::class
     ],
-    version = 14,
+    version = 15,
     exportSchema = true
 )
 abstract class WaUiDatabase : RoomDatabase() {
@@ -183,6 +184,19 @@ abstract class WaUiDatabase : RoomDatabase() {
             }
         }
 
+        /** Messages sent with no connection, kept until they go out. */
+        internal val MIGRATION_14_15 = object : Migration(14, 15) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL(
+                    "CREATE TABLE IF NOT EXISTS `outbox` (`message_id` TEXT NOT NULL, `chat_jid` TEXT NOT NULL, " +
+                        "`kind` TEXT NOT NULL, `payload_json` TEXT NOT NULL, `created_at` INTEGER NOT NULL, " +
+                        "`attempts` INTEGER NOT NULL DEFAULT 0, `last_error` TEXT NOT NULL DEFAULT '', " +
+                        "PRIMARY KEY(`message_id`))"
+                )
+                db.execSQL("CREATE INDEX IF NOT EXISTS `index_outbox_created_at` ON `outbox` (`created_at`)")
+            }
+        }
+
         fun getInstance(context: Context): WaUiDatabase {
             AccountManager.init(context)
             return INSTANCE ?: synchronized(this) {
@@ -204,7 +218,8 @@ abstract class WaUiDatabase : RoomDatabase() {
                         MIGRATION_10_11,
                         MIGRATION_11_12,
                         MIGRATION_12_13,
-                        MIGRATION_13_14
+                        MIGRATION_13_14,
+                        MIGRATION_14_15
                     )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .addCallback(object : Callback() {

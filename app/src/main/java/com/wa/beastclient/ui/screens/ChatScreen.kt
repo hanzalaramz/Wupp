@@ -150,6 +150,7 @@ import androidx.compose.material.icons.rounded.Stop
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
+import androidx.compose.material.icons.rounded.Refresh
 import androidx.compose.material.icons.rounded.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
@@ -268,7 +269,9 @@ import com.wa.beastclient.core.calling.extractDialablePhoneDigits
 import com.wa.beastclient.core.calling.isColdCallBlocked
 import com.wa.beastclient.core.linkpreview.LinkPreviewData
 import com.wa.beastclient.core.linkpreview.LinkPreviewFetcher
+import com.wa.beastclient.core.service.OutboxStatus
 import com.wa.beastclient.core.service.WaRealtimeService
+import com.wa.beastclient.ui.components.NotSentRed
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.MessageReactionEntity
@@ -2847,6 +2850,10 @@ fun ChatScreen(
                                             onPollVote = onPollVote
                                         )
                                     }
+                                }
+                                // Turned down several times while connected: one tap sends it again.
+                                if (msg.isFromMe && msg.deliveryStatus == OutboxStatus.FAILED) {
+                                    NotSentRetryPill(onClick = { viewModel.retryUnsentMessage(msg.id) })
                                 }
                                 // Member replies to a community announcement fold under it (#395).
                                 val threadReplyCount = announcementReplies[msg.id]?.size ?: 0
@@ -9599,6 +9606,40 @@ private fun AnnouncementRepliesPill(count: Int, alignEnd: Boolean, onClick: () -
             Text(
                 text = pluralStringResource(R.plurals.announcement_replies_count, count, count),
                 color = colors.textPrimary,
+                fontSize = WuppTextSize.BodySmall,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+private fun NotSentRetryPill(onClick: () -> Unit) {
+    val colors = LocalWaColors.current
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .clip(CircleShape)
+                .background(if (colors.isDark) Color(0xE61E2327) else Color(0xF0FFFFFF))
+                .border(0.6.dp, NotSentRed.copy(alpha = 0.45f), CircleShape)
+                .clickable(onClick = onClick)
+                .padding(horizontal = 12.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Refresh,
+                contentDescription = null,
+                tint = NotSentRed,
+                modifier = Modifier.size(16.dp)
+            )
+            Text(
+                text = stringResource(R.string.message_not_sent_tap_to_retry),
+                color = NotSentRed,
                 fontSize = WuppTextSize.BodySmall,
                 fontWeight = FontWeight.Medium
             )

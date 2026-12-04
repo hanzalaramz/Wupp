@@ -10,6 +10,7 @@ mod mobile_companion;
 mod polls;
 mod runtime;
 mod voip;
+mod voip_net;
 
 use std::cell::Cell;
 use std::sync::Once;

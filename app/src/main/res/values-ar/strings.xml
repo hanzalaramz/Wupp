@@ -1019,6 +1019,9 @@
     <string name="call_end_to_end_encrypted">مشفرة تمامًا</string>
     <string name="call_end_to_end_encrypted_video">فيديو مشفر تمامًا</string>
     <string name="call_connecting">جارٍ الاتصال…</string>
+    <string name="call_state_reconnecting">جارٍ إعادة الاتصال…</string>
+    <string name="message_not_sent">لم تُرسَل</string>
+    <string name="message_not_sent_tap_to_retry">لم تُرسَل. انقر لإعادة المحاولة</string>
     <string name="call_call">مكالمة</string>
     <string name="call_minimize">تصغير</string>
     <string name="call_peer">الطرف الآخر</string>

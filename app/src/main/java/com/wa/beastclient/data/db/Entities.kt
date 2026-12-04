@@ -386,6 +386,36 @@ data class PollVoteEntity(
     }
 }
 
+/**
+ * A message waiting to go out because there was no connection when it was sent. The message
+ * itself is in `messages` under the same id with a clock; this row holds what is needed to send
+ * it, and is removed once WhatsApp has it.
+ */
+@Entity(
+    tableName = "outbox",
+    indices = [Index(value = ["created_at"])]
+)
+data class OutboxEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "message_id")
+    val messageId: String,
+    @ColumnInfo(name = "chat_jid")
+    val chatJid: String,
+    /** TEXT, CONTACT, LOCATION or MEDIA. */
+    @ColumnInfo(name = "kind")
+    val kind: String,
+    /** The send's fields, as JSON (see `OutboxPayload`). */
+    @ColumnInfo(name = "payload_json")
+    val payloadJson: String,
+    @ColumnInfo(name = "created_at")
+    val createdAt: Long,
+    /** Tries made while connected. Tries cut short by losing the connection don't count. */
+    @ColumnInfo(name = "attempts", defaultValue = "0")
+    val attempts: Int = 0,
+    @ColumnInfo(name = "last_error", defaultValue = "")
+    val lastError: String = ""
+)
+
 /** A contact's WhatsApp @username (#98), learned from the normal contact sync. */
 @Entity(tableName = "contact_usernames")
 data class ContactUsernameEntity(

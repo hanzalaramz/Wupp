@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PushPin
 import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.LocalTextStyle
@@ -64,6 +65,9 @@ import kotlin.math.roundToInt
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
+
+/** A message that couldn't be sent (same red as the call screen's hang-up). */
+internal val NotSentRed = Color(0xFFE53935)
 
 fun formatDeletedLabel(
     deletedAtMs: Long,
@@ -410,6 +414,16 @@ fun DeliveryTickIcon(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
+    if (status.equals(com.wa.beastclient.core.service.OutboxStatus.FAILED, ignoreCase = true)) {
+        // Not sent: same mark in every tick style, so it never reads as "waiting".
+        Icon(
+            imageVector = Icons.Rounded.ErrorOutline,
+            contentDescription = stringResource(R.string.message_not_sent),
+            tint = NotSentRed,
+            modifier = modifier.size(width = 17.dp, height = 13.dp)
+        )
+        return
+    }
     val tickStyle = com.wa.beastclient.ui.theme.LocalWuppTickStyle.current
     if (tickStyle != com.wa.beastclient.ui.theme.WuppTickStyle.CLASSIC &&
         tickStyle != com.wa.beastclient.ui.theme.WuppTickStyle.AUTO

@@ -969,6 +969,7 @@ interface WaDao {
         WHERE chat_jid = :chatJid
           AND is_from_me = 1
           AND timestamp <= :maxTs
+          AND delivery_status NOT IN ('PENDING', 'FAILED')
           AND (CASE delivery_status WHEN 'PLAYED' THEN 4 WHEN 'READ' THEN 3 WHEN 'DELIVERED' THEN 2 WHEN 'SENT' THEN 1 ELSE 0 END) < :newRank
         """
     )
@@ -986,10 +987,69 @@ interface WaDao {
         WHERE jid = :chatJid
           AND last_message_from_me = 1
           AND last_message_timestamp <= :maxTs
+          AND last_message_status NOT IN ('PENDING', 'FAILED')
           AND (CASE last_message_status WHEN 'PLAYED' THEN 4 WHEN 'READ' THEN 3 WHEN 'DELIVERED' THEN 2 WHEN 'SENT' THEN 1 ELSE 0 END) < :newRank
         """
     )
     suspend fun markDmChatLastStatusIfHigher(chatJid: String, maxTs: Long, status: String, newRank: Int)
+
+    // ---- Outbox: messages sent while offline (see MessageOutbox) ----
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsertOutbox(row: OutboxEntity)
+
+    @Query("SELECT * FROM outbox ORDER BY created_at ASC, rowid ASC")
+    suspend fun getOutbox(): List<OutboxEntity>
+
+    @Query("SELECT * FROM outbox WHERE message_id = :messageId")
+    suspend fun getOutboxRow(messageId: String): OutboxEntity?
+
+    @Query("DELETE FROM outbox WHERE message_id = :messageId")
+    suspend fun deleteOutboxRow(messageId: String)
+
+    @Query("UPDATE outbox SET attempts = :attempts, last_error = :lastError WHERE message_id = :messageId")
+    suspend fun updateOutboxAttempt(messageId: String, attempts: Int, lastError: String)
+
+    @Query("UPDATE outbox SET payload_json = :payloadJson WHERE message_id = :messageId")
+    suspend fun updateOutboxPayload(messageId: String, payloadJson: String)
+
+    /** Between waiting (clock) and not sent (retry): both rank 0, so the rank-based updates can't do it. */
+    @Query(
+        "UPDATE messages SET delivery_status = :status " +
+            "WHERE id = :messageId AND is_from_me = 1 AND delivery_status IN ('PENDING', 'FAILED')"
+    )
+    suspend fun setUnsentMessageStatus(messageId: String, status: String)
+
+    @Query(
+        "UPDATE chats SET last_message_status = :status " +
+            "WHERE last_message_id = :messageId AND last_message_status IN ('PENDING', 'FAILED')"
+    )
+    suspend fun setUnsentChatLastStatus(messageId: String, status: String)
+
+    /** Shows the message at once with a clock, and keeps what's needed to send it later. */
+    @Transaction
+    suspend fun enqueueOutgoingMessage(message: MessageEntity, row: OutboxEntity) {
+        upsertIncomingMessageAndRefreshChat(
+            message = message,
+            chatNameHint = "",
+            isGroup = message.chatJid.endsWith("@g.us"),
+            incrementUnread = false
+        )
+        upsertOutbox(row)
+    }
+
+    /** WhatsApp has the message: one tick, and nothing left to send. */
+    @Transaction
+    suspend fun markOutboxSent(messageId: String) {
+        deleteOutboxRow(messageId)
+        updateDeliveryStatus(messageId, "SENT")
+    }
+
+    @Transaction
+    suspend fun markUnsent(messageId: String, status: String) {
+        setUnsentMessageStatus(messageId, status)
+        setUnsentChatLastStatus(messageId, status)
+    }
 
     @Transaction
     suspend fun updateDeliveryStatus(
@@ -1891,6 +1951,8 @@ interface WaDao {
      */
     @Transaction
     suspend fun deleteMessagePermanentlyFromDb(messageId: String): String? {
+        // A message deleted before it went out must not go out later.
+        deleteOutboxRow(messageId)
         val existing = getMessage(messageId) ?: return null
         deleteMessageById(messageId)
         deleteEditsForMessage(messageId)

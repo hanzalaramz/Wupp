@@ -1044,6 +1044,9 @@
     <string name="call_end_to_end_encrypted">Cifrado de extremo a extremo</string>
     <string name="call_end_to_end_encrypted_video">Vídeo cifrado de extremo a extremo</string>
     <string name="call_connecting">Conectando…</string>
+    <string name="call_state_reconnecting">Reconectando…</string>
+    <string name="message_not_sent">No enviado</string>
+    <string name="message_not_sent_tap_to_retry">No enviado. Toca para reintentar</string>
     <string name="call_call">Llamada</string>
     <string name="call_minimize">Minimizar</string>
     <string name="call_peer">Contacto</string>

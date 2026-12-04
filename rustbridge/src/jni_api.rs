@@ -232,6 +232,17 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePairWith
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGenerateMessageId<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+) -> jstring {
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    new_jstr(&mut env, &messaging::generate_message_id(&rt))
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendTextMessage<'a>(
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,
@@ -243,6 +254,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
     mentions_csv: JString<'a>,
     ghost_typing: jboolean,
     link_preview_json: JString<'a>,
+    message_id: JString<'a>,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let t = jstr(&mut env, &text);
@@ -251,6 +263,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
     let qb = jstr(&mut env, &quoted_body);
     let mc = jstr(&mut env, &mentions_csv);
     let lp = jstr(&mut env, &link_preview_json);
+    let mid = jstr(&mut env, &message_id);
     let Some(rt) = get_rt(&mut env) else {
         return std::ptr::null_mut();
     };
@@ -264,6 +277,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
         &mc,
         ghost_typing != JNI_FALSE,
         &lp,
+        &mid,
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -349,6 +363,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendCont
     quoted_id: JString<'a>,
     quoted_sender: JString<'a>,
     quoted_body: JString<'a>,
+    message_id: JString<'a>,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let dn = jstr(&mut env, &display_name);
@@ -356,6 +371,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendCont
     let qid = jstr(&mut env, &quoted_id);
     let qs = jstr(&mut env, &quoted_sender);
     let qb = jstr(&mut env, &quoted_body);
+    let mid = jstr(&mut env, &message_id);
     let Some(rt) = get_rt(&mut env) else {
         return std::ptr::null_mut();
     };
@@ -367,6 +383,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendCont
         &qid,
         &qs,
         &qb,
+        &mid,
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -389,6 +406,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendLoca
     quoted_id: JString<'a>,
     quoted_sender: JString<'a>,
     quoted_body: JString<'a>,
+    message_id: JString<'a>,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let nm = jstr(&mut env, &name);
@@ -397,6 +415,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendLoca
     let qid = jstr(&mut env, &quoted_id);
     let qs = jstr(&mut env, &quoted_sender);
     let qb = jstr(&mut env, &quoted_body);
+    let mid = jstr(&mut env, &message_id);
     let Some(rt) = get_rt(&mut env) else {
         return std::ptr::null_mut();
     };
@@ -411,6 +430,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendLoca
         &qid,
         &qs,
         &qb,
+        &mid,
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -435,6 +455,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
     quoted_id: JString<'a>,
     quoted_sender: JString<'a>,
     quoted_body: JString<'a>,
+    message_id: JString<'a>,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let fp = jstr(&mut env, &file_path);
@@ -445,6 +466,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
     let qid = jstr(&mut env, &quoted_id);
     let qs = jstr(&mut env, &quoted_sender);
     let qb = jstr(&mut env, &quoted_body);
+    let mid = jstr(&mut env, &message_id);
     let Some(rt) = get_rt(&mut env) else {
         return std::ptr::null_mut();
     };
@@ -462,6 +484,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
         &qid,
         &qs,
         &qb,
+        &mid,
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -497,6 +520,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendGifM
         duration_sec,
         "",
         true,
+        "",
         "",
         "",
         "",

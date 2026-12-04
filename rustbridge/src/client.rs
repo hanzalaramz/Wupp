@@ -23,6 +23,7 @@ use crate::mobile_companion::{
     WHATSAPP_MOBILE_TCP_HOST, WHATSAPP_MOBILE_TCP_PORT_FALLBACK, WHATSAPP_MOBILE_TCP_PORT_PRIMARY,
 };
 use crate::runtime::{now_millis, now_secs, BridgeRuntime, ConnectionMode};
+use crate::voip_net::ResilientRelayDialer;
 
 /// Opens `filesDir/wa_rust.db`, initializes bridge metadata tables, builds either the Standard
 /// WhatsApp Web `Bot` (default) or the isolated Native Android Companion `Bot` via upstream
@@ -133,6 +134,12 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
     };
 
     let client = bot.client();
+    // Calls ride out short network drops instead of hanging up (see `voip_net`).
+    client.set_relay_datagram_dialer(Arc::new(ResilientRelayDialer::new(Arc::new(|reconnecting| {
+        if let Some(rt) = BridgeRuntime::get() {
+            rt.emit_json("CALL_NETWORK", serde_json::json!({ "reconnecting": reconnecting }));
+        }
+    }))));
     let snap = client.persistence_manager().get_device_snapshot();
     let is_logged_in = snap.pn.is_some() || snap.lid.is_some();
     let device_slot = snap.pn.as_ref().map(|j| j.device).unwrap_or(0);

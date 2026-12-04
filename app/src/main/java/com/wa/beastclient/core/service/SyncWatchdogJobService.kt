@@ -51,6 +51,8 @@ class SyncWatchdogJobService : JobService() {
             kotlinx.coroutines.CoroutineScope(kotlinx.coroutines.Dispatchers.IO).launch {
                 com.wa.beastclient.domain.scheduling.ScheduledMessageManager.processDueMessages(appCtx)
             }
+            // Safety net for messages still waiting from an earlier offline spell.
+            MessageOutbox.kick(appCtx)
         }
         jobFinished(params, false)
         return false

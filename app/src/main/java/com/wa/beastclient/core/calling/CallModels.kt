@@ -73,7 +73,9 @@ data class CallUiState(
     val lastRecordingPath: String? = null,
     val activeAudioEmojiId: String? = null,
     /** Ringtone and vibration stopped for this incoming call; it can still be answered (#421). */
-    val ringSilenced: Boolean = false
+    val ringSilenced: Boolean = false,
+    /** The call's network is down for now; the call stays up while it tries to come back. */
+    val isReconnecting: Boolean = false
 ) {
     val isInProgress: Boolean
         get() = phase != CallPhase.IDLE

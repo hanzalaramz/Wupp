@@ -686,6 +686,9 @@
     <string name="call_end_to_end_encrypted">Uçtan uca şifreli</string>
     <string name="call_end_to_end_encrypted_video">Uçtan uca şifreli video</string>
     <string name="call_connecting">Bağlanıyor…</string>
+    <string name="call_state_reconnecting">Yeniden bağlanıyor…</string>
+    <string name="message_not_sent">Gönderilmedi</string>
+    <string name="message_not_sent_tap_to_retry">Gönderilmedi. Tekrar denemek için dokunun</string>
     <string name="call_call">Arama</string>
     <string name="call_minimize">Küçült</string>
     <string name="call_peer">Karşı taraf</string>

@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.1.1-pre.5] - 2026-12-04
+
+### 🐛 Fixes
+- Messages you send with no internet now show right away with a clock, and go out by themselves when you're back online.
+- A message that still can't be sent gets a "Not sent" mark you can tap to try again.
+- Calls no longer hang up when the internet drops for a moment or you switch between Wi-Fi and mobile data. The call shows "Reconnecting…" and carries on.
+
 ## [1.1.1-pre.4] - 2026-12-04
 
 ### 🐛 Fixes

@@ -2217,6 +2217,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Sends a message marked "not sent" again, under the same id. */
+    fun retryUnsentMessage(messageId: String) {
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            com.wa.beastclient.core.service.MessageOutbox.retry(appContext, messageId)
+        }
+    }
+
     fun deleteMessageFromDevice(messageId: String) {
         viewModelScope.launch {
             WaRealtimeService.deleteMessagePermanently(appContext, messageId)

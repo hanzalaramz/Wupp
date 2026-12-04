@@ -46,10 +46,10 @@ class QuotedTypeMigrationTest {
             db.version = 13
         }
 
-        // Room runs the migration, then checks every table against what the app expects.
-        // A wrong migration throws here.
+        // Room runs the migrations up to the current version, then checks every table against
+        // what the app expects. A wrong migration throws here.
         val room = Room.databaseBuilder(context, WaUiDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(WaUiDatabase.MIGRATION_13_14)
+            .addMigrations(WaUiDatabase.MIGRATION_13_14, WaUiDatabase.MIGRATION_14_15)
             .allowMainThreadQueries()
             .build()
         try {

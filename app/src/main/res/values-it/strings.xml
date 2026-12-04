@@ -1044,6 +1044,9 @@
     <string name="call_end_to_end_encrypted">Crittografia end-to-end</string>
     <string name="call_end_to_end_encrypted_video">Video con crittografia end-to-end</string>
     <string name="call_connecting">Connessione…</string>
+    <string name="call_state_reconnecting">Riconnessione…</string>
+    <string name="message_not_sent">Non inviato</string>
+    <string name="message_not_sent_tap_to_retry">Non inviato. Tocca per riprovare</string>
     <string name="call_call">Chiamata</string>
     <string name="call_minimize">Riduci</string>
     <string name="call_peer">Interlocutore</string>

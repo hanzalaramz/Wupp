@@ -658,6 +658,38 @@ object CallStateManager {
         videoPipeline?.requestSyncKeyframe()
     }
 
+    /**
+     * The call's network dropped ([reconnecting] = true) or came back. The bridge keeps the call
+     * up through it (up to about 30 s), so this only changes what the screen says.
+     */
+    fun onCallNetworkChanged(reconnecting: Boolean) {
+        mainScope.launch {
+            val cur = _uiState.value
+            if (!cur.isInProgress || cur.phase == CallPhase.FAILED || cur.isReconnecting == reconnecting) return@launch
+            _uiState.update {
+                it.copy(
+                    isReconnecting = reconnecting,
+                    statusText = callStatusText(it.copy(isReconnecting = reconnecting))
+                )
+            }
+            if (!reconnecting && cur.isVideo && !cur.isCameraOff) {
+                // The picture froze while the network was gone; start it again from a full frame.
+                videoPipeline?.requestSyncKeyframeBurst()
+            }
+            appContext?.let { CallForegroundService.sync(it, _uiState.value) }
+        }
+    }
+
+    /** What the status line says during a connected call. */
+    private fun callStatusText(state: CallUiState): String =
+        if (state.phase == CallPhase.ACTIVE && state.isReconnecting) {
+            appString(R.string.call_state_reconnecting)
+        } else if (state.phase == CallPhase.ACTIVE) {
+            formatCallTimer(state.durationSec)
+        } else {
+            state.statusText
+        }
+
     fun onMediaPermissionsGranted() {
         val cur = _uiState.value
         if (cur.phase == CallPhase.IDLE || cur.phase == CallPhase.FAILED) return
@@ -1039,7 +1071,7 @@ object CallStateManager {
                     _uiState.update {
                         it.copy(
                             durationSec = elapsedSec,
-                            statusText = formatCallTimer(elapsedSec),
+                            statusText = callStatusText(it.copy(durationSec = elapsedSec)),
                             recordingDurationSec = recSec
                         )
                     }

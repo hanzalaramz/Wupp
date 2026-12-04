@@ -258,7 +258,8 @@ internal fun resolveEventChannelRoute(eventType: String): RealtimeEventRoute = w
     "CALL_VIDEO_STATE",
     "CALL_KEYFRAME_NEEDED",
     "CALL_TERMINATED",
-    "CALL_ACCEPTED_ELSEWHERE" -> RealtimeEventRoute.CALL
+    "CALL_ACCEPTED_ELSEWHERE",
+    "CALL_NETWORK" -> RealtimeEventRoute.CALL
     "HISTORY_SYNC_BATCH",
     "CONTACTS_SYNC_BATCH",
     "LID_PN_MAPPINGS",
@@ -1210,6 +1211,7 @@ class WaRealtimeService : Service() {
             val connected = runCatching { Whatsbridge.isConnected() }.getOrDefault(false)
             if (connected) {
                 watchdogConsecutiveFailures = 0
+                MessageOutbox.flush(applicationContext)
                 return@launch
             }
             if (!hasValidatedInternet()) return@launch
@@ -1655,6 +1657,8 @@ class WaRealtimeService : Service() {
                 promoteForeground(statusLine)
                 if (st == "CONNECTED") {
                     watchdogConsecutiveFailures = 0
+                    // Messages written while offline go out now; their clocks turn into ticks.
+                    MessageOutbox.kick(applicationContext)
                     clearPresenceSubscriptions()
                     SyncWatchdogJobService.schedulePeriodic(applicationContext)
                     runCatching {
@@ -1749,6 +1753,9 @@ class WaRealtimeService : Service() {
             )
             "CALL_KEYFRAME_NEEDED" -> CallStateManager.onNativeKeyframeNeeded(
                 callId = json.optString("callId")
+            )
+            "CALL_NETWORK" -> CallStateManager.onCallNetworkChanged(
+                reconnecting = json.optBoolean("reconnecting", false)
             )
             "BRIDGE_LOG" -> {
                 val lvl = json.optString("level", "INFO")
@@ -6269,8 +6276,8 @@ class WaRealtimeService : Service() {
             linkPreview: LinkPreviewData? = null
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
-                ensureOnlineForOutbound()
                 val dao = WaUiDatabase.getInstance(context).waDao()
+                requireLinkedForOutbound(requireLinkedSession, R.string.wa_realtime_open_wupp_and_reconnect_before_replying)
                 val effectiveChatJid = resolveCanonicalOutboundChatJid(context, dao, chatJid)
                 val aliases = findKnownAliasesFor(context, effectiveChatJid)
                 if (!allowUnsavedColdStart &&
@@ -6308,26 +6315,8 @@ class WaRealtimeService : Service() {
                 val mentionsCsv = mentionSet.joinToString(",")
 
                 val ownJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" }
-                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
-                val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                    Whatsbridge.sendTextMessage(
-                        effectiveChatJid,
-                        text,
-                        quoted?.id ?: "",
-                        quoted?.senderJid ?: "",
-                        quoted?.body ?: "",
-                        mentionsCsv,
-                        !privacy.sendChatPresence,
-                        linkPreview?.toBridgeJson().orEmpty()
-                    )
-                } else if (requireLinkedSession) {
-                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_replying))
-                } else {
-                    "LOCAL_${UUID.randomUUID().toString().take(12).uppercase()}"
-                }
-
                 val entity = MessageEntity(
-                    id = stanzaId,
+                    id = MessageOutbox.newMessageId(),
                     chatJid = effectiveChatJid,
                     senderJid = ownJid,
                     senderName = "You",
@@ -6335,21 +6324,37 @@ class WaRealtimeService : Service() {
                     timestamp = System.currentTimeMillis(),
                     body = text,
                     msgType = "TEXT",
-                    deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT",
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
                     quotedType = quoted?.msgType.orEmpty(),
                     mentionsCsv = mentionsCsv
                 ).withLinkPreview(context, linkPreview)
-                dao.upsertIncomingMessageAndRefreshChat(
-                    message = entity,
-                    chatNameHint = "",
-                    isGroup = effectiveChatJid.endsWith("@g.us"),
-                    incrementUnread = false
-                )
                 SoundPoolManager.playSend()
-                entity
+                MessageOutbox.submit(
+                    context,
+                    entity,
+                    OutboxSend.Text(
+                        chatJid = effectiveChatJid,
+                        text = text,
+                        quotedId = quoted?.id.orEmpty(),
+                        quotedSender = quoted?.senderJid.orEmpty(),
+                        quotedBody = quoted?.body.orEmpty(),
+                        mentionsCsv = mentionsCsv,
+                        ghostTyping = !privacy.sendChatPresence,
+                        linkPreviewJson = linkPreview?.toBridgeJson().orEmpty()
+                    )
+                )
+            }
+        }
+
+        /**
+         * A message can wait for a connection, but not for an account: with nothing linked there
+         * is no one to send it as. [required] is set by notification replies, which say so.
+         */
+        private fun requireLinkedForOutbound(required: Boolean, messageRes: Int) {
+            if (required && !runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
+                error(appString(messageRes))
             }
         }
 
@@ -6456,8 +6461,8 @@ class WaRealtimeService : Service() {
             allowUnsavedColdStart: Boolean = false
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
-                ensureOnlineForOutbound()
                 val dao = WaUiDatabase.getInstance(context).waDao()
+                requireLinkedForOutbound(requireLinkedSession, R.string.wa_realtime_open_wupp_and_reconnect_before_sending_2)
                 val effectiveChatJid = resolveCanonicalOutboundChatJid(context, dao, chatJid)
                 val aliases = findKnownAliasesFor(context, effectiveChatJid)
                 if (!allowUnsavedColdStart &&
@@ -6472,25 +6477,9 @@ class WaRealtimeService : Service() {
                     error("ERROR_463_GUARD: First message to unsaved contact blocked to protect companion Error 463 ban. Confirm cold-start send first.")
                 }
                 val ownJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" }
-                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
-                val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                    Whatsbridge.sendContactMessage(
-                        effectiveChatJid,
-                        displayName,
-                        vcard,
-                        quoted?.id ?: "",
-                        quoted?.senderJid ?: "",
-                        quoted?.body ?: ""
-                    )
-                } else if (requireLinkedSession) {
-                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_sending_2))
-                } else {
-                    "LOCAL_${UUID.randomUUID().toString().take(12).uppercase()}"
-                }
-
                 val bodyText = if (phoneNumber.isNotBlank()) "$displayName\n$phoneNumber" else displayName
                 val entity = MessageEntity(
-                    id = stanzaId,
+                    id = MessageOutbox.newMessageId(),
                     chatJid = effectiveChatJid,
                     senderJid = ownJid,
                     senderName = "You",
@@ -6499,20 +6488,24 @@ class WaRealtimeService : Service() {
                     body = bodyText,
                     msgType = "CONTACT",
                     mimeType = "text/vcard",
-                    deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT",
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
                     quotedType = quoted?.msgType.orEmpty()
                 )
-                dao.upsertIncomingMessageAndRefreshChat(
-                    message = entity,
-                    chatNameHint = "",
-                    isGroup = effectiveChatJid.endsWith("@g.us"),
-                    incrementUnread = false
-                )
                 SoundPoolManager.playSend()
-                entity
+                MessageOutbox.submit(
+                    context,
+                    entity,
+                    OutboxSend.Contact(
+                        chatJid = effectiveChatJid,
+                        displayName = displayName,
+                        vcard = vcard,
+                        quotedId = quoted?.id.orEmpty(),
+                        quotedSender = quoted?.senderJid.orEmpty(),
+                        quotedBody = quoted?.body.orEmpty()
+                    )
+                )
             }
         }
 
@@ -6529,8 +6522,8 @@ class WaRealtimeService : Service() {
             allowUnsavedColdStart: Boolean = false
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
-                ensureOnlineForOutbound()
                 val dao = WaUiDatabase.getInstance(context).waDao()
+                requireLinkedForOutbound(requireLinkedSession, R.string.wa_realtime_open_wupp_and_reconnect_before_sending)
                 val effectiveChatJid = resolveCanonicalOutboundChatJid(context, dao, chatJid)
                 val aliases = findKnownAliasesFor(context, effectiveChatJid)
                 if (!allowUnsavedColdStart &&
@@ -6547,25 +6540,6 @@ class WaRealtimeService : Service() {
                 val ownJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" }
                 val cleanName = name.trim()
                 val cleanAddr = address.trim()
-                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
-                val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                    Whatsbridge.sendLocationMessage(
-                        effectiveChatJid,
-                        latitude,
-                        longitude,
-                        cleanName,
-                        cleanAddr,
-                        url.trim(),
-                        quoted?.id ?: "",
-                        quoted?.senderJid ?: "",
-                        quoted?.body ?: ""
-                    )
-                } else if (requireLinkedSession) {
-                    error(appString(R.string.wa_realtime_open_wupp_and_reconnect_before_sending))
-                } else {
-                    "LOCAL_${UUID.randomUUID().toString().take(12).uppercase()}"
-                }
-
                 val bodyText = com.wa.beastclient.ui.components.buildLocationBodyText(
                     latitude = latitude,
                     longitude = longitude,
@@ -6573,7 +6547,7 @@ class WaRealtimeService : Service() {
                     address = cleanAddr
                 )
                 val entity = MessageEntity(
-                    id = stanzaId,
+                    id = MessageOutbox.newMessageId(),
                     chatJid = effectiveChatJid,
                     senderJid = ownJid,
                     senderName = "You",
@@ -6582,20 +6556,27 @@ class WaRealtimeService : Service() {
                     body = bodyText,
                     msgType = "LOCATION",
                     mimeType = "application/x-wa-location",
-                    deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT",
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
                     quotedType = quoted?.msgType.orEmpty()
                 )
-                dao.upsertIncomingMessageAndRefreshChat(
-                    message = entity,
-                    chatNameHint = "",
-                    isGroup = effectiveChatJid.endsWith("@g.us"),
-                    incrementUnread = false
-                )
                 SoundPoolManager.playSend()
-                entity
+                MessageOutbox.submit(
+                    context,
+                    entity,
+                    OutboxSend.Location(
+                        chatJid = effectiveChatJid,
+                        latitude = latitude,
+                        longitude = longitude,
+                        name = cleanName,
+                        address = cleanAddr,
+                        url = url.trim(),
+                        quotedId = quoted?.id.orEmpty(),
+                        quotedSender = quoted?.senderJid.orEmpty(),
+                        quotedBody = quoted?.body.orEmpty()
+                    )
+                )
             }
         }
 
@@ -6715,7 +6696,7 @@ class WaRealtimeService : Service() {
             targetChatJids: Collection<String>
         ): Result<Int> = withContext(Dispatchers.IO) {
             runCatching {
-                ensureOnlineForOutbound()
+                // No connection check: each forwarded copy waits in the outbox if it has to.
                 require(isForwardableMessageType(msg)) { "This message type cannot be forwarded" }
                 val targets = normalizeForwardTargetJids(targetChatJids)
                 require(targets.isNotEmpty()) { "Select at least one chat to forward to" }
@@ -6867,7 +6848,6 @@ class WaRealtimeService : Service() {
             quoted: MessageEntity? = null
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
-                ensureOnlineForOutbound()
                 val dao = WaUiDatabase.getInstance(context).waDao()
                 val effectiveChatJid = resolveCanonicalOutboundChatJid(context, dao, chatJid)
                 val aliases = findKnownAliasesFor(context, effectiveChatJid)
@@ -6923,44 +6903,16 @@ class WaRealtimeService : Service() {
                     prepared.mimeType
                 }
 
-                markChatReadBeforeOutboundReplyIfNeeded(dao, effectiveChatJid)
                 // Photos and videos carry their size and a tiny preview, like WhatsApp's own (#285).
-                var outThumb: File? = null
-                if (!isVoiceNote && (msgType == "IMAGE" || msgType == "VIDEO")) {
+                // The preview file stays until the message has gone out.
+                val outMeta = if (!isVoiceNote && (msgType == "IMAGE" || msgType == "VIDEO")) {
                     com.wa.beastclient.data.media.OutboundMediaMeta.build(prepared.file, isVideo = msgType == "VIDEO", cacheDir = context.applicationContext.cacheDir)
-                        ?.let { meta ->
-                            outThumb = meta.thumbnail
-                            runCatching {
-                                Whatsbridge.setOutboundMediaMeta(
-                                    prepared.file.absolutePath,
-                                    meta.width,
-                                    meta.height,
-                                    meta.thumbnail?.absolutePath.orEmpty()
-                                )
-                            }
-                        }
-                }
-                val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                    Whatsbridge.sendMediaMessage(
-                        effectiveChatJid,
-                        prepared.file.absolutePath,
-                        resolvedOutMime,
-                        caption,
-                        wireModeWithVo,
-                        isVoiceNote,
-                        effectiveDurationSec.toLong(),
-                        waveformCsv,
-                        quoted?.id ?: "",
-                        quoted?.senderJid ?: "",
-                        quoted?.body ?: ""
-                    )
                 } else {
-                    "MEDIA_${UUID.randomUUID().toString().take(12).uppercase()}"
+                    null
                 }
-                outThumb?.let { runCatching { it.delete() } }
 
                 val entity = MessageEntity(
-                    id = stanzaId,
+                    id = MessageOutbox.newMessageId(),
                     chatJid = effectiveChatJid,
                     senderJid = _bridgeStatus.value.ownJid.ifBlank { "me@s.whatsapp.net" },
                     senderName = "You",
@@ -6974,7 +6926,6 @@ class WaRealtimeService : Service() {
                     fileSize = prepared.fileSize,
                     durationSec = effectiveDurationSec,
                     waveformCsv = waveformCsv,
-                    deliveryStatus = if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) "SENT" else "LOCAL_SENT",
                     isViewOnce = voActive,
                     viewOnceState = if (voActive) "AVAILABLE" else "NONE",
                     quotedId = quoted?.id,
@@ -6982,14 +6933,28 @@ class WaRealtimeService : Service() {
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
                     quotedType = quoted?.msgType.orEmpty()
                 )
-                dao.upsertIncomingMessageAndRefreshChat(
-                    message = entity,
-                    chatNameHint = "",
-                    isGroup = effectiveChatJid.endsWith("@g.us"),
-                    incrementUnread = false
+                if (isVoiceNote) SoundPoolManager.playPttSent() else SoundPoolManager.playSend()
+                val stored = MessageOutbox.submit(
+                    context,
+                    entity,
+                    OutboxSend.Media(
+                        chatJid = effectiveChatJid,
+                        filePath = prepared.file.absolutePath,
+                        mimeType = resolvedOutMime,
+                        caption = caption,
+                        wireMode = wireModeWithVo,
+                        isVoiceNote = isVoiceNote,
+                        durationSec = effectiveDurationSec.toLong(),
+                        waveformCsv = waveformCsv,
+                        quotedId = quoted?.id.orEmpty(),
+                        quotedSender = quoted?.senderJid.orEmpty(),
+                        quotedBody = quoted?.body.orEmpty(),
+                        width = outMeta?.width ?: 0,
+                        height = outMeta?.height ?: 0,
+                        thumbnailPath = outMeta?.thumbnail?.absolutePath.orEmpty()
+                    )
                 )
                 if (isVoiceNote) {
-                    SoundPoolManager.playPttSent()
                     EagerMediaVault.transcribeAndExtractWaveformAsync(
                         context = context,
                         dao = dao,
@@ -6998,10 +6963,8 @@ class WaRealtimeService : Service() {
                         durationSec = durationSec,
                         existingWaveformCsv = waveformCsv
                     )
-                } else {
-                    SoundPoolManager.playSend()
                 }
-                entity
+                stored
             }
         }
 
@@ -7021,6 +6984,8 @@ class WaRealtimeService : Service() {
         suspend fun editOwnMessage(context: Context, chatJid: String, messageId: String, newText: String): Result<Unit> =
             withContext(Dispatchers.IO) {
                 runCatching {
+                    // Not sent yet: just change what will be sent.
+                    if (MessageOutbox.editQueuedText(context, messageId, newText)) return@runCatching
                     ensureOnlineForOutbound()
                     val dao = WaUiDatabase.getInstance(context).waDao()
                     dao.applyMessageEdit(messageId, newText, System.currentTimeMillis())
@@ -7037,9 +7002,14 @@ class WaRealtimeService : Service() {
             messageId: String
         ): Result<Unit> = withContext(Dispatchers.IO) {
             runCatching {
-                ensureOnlineForOutbound()
                 val appCtx = context.applicationContext
                 val dao = WaUiDatabase.getInstance(appCtx).waDao()
+                // Not sent yet: nobody else has it, so removing it here is enough.
+                if (MessageOutbox.isQueued(appCtx, messageId)) {
+                    deleteMessagePermanentlyInternal(appCtx, dao, messageId)
+                    return@runCatching
+                }
+                ensureOnlineForOutbound()
                 if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
                     Whatsbridge.revokeMessage(chatJid, messageId)
                 }
@@ -7131,7 +7101,7 @@ class WaRealtimeService : Service() {
             isLoggedIn: Boolean
         ): Boolean = !isAlreadyViewed && !offlineMode && !isOwnOrSystemSender && isLoggedIn
 
-        private suspend fun markChatReadBeforeOutboundReplyIfNeeded(
+        internal suspend fun markChatReadBeforeOutboundReplyIfNeeded(
             dao: WaDao,
             chatJid: String
         ) {

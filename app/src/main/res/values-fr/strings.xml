@@ -1044,6 +1044,9 @@
     <string name="call_end_to_end_encrypted">Chiffré de bout en bout</string>
     <string name="call_end_to_end_encrypted_video">Vidéo chiffrée de bout en bout</string>
     <string name="call_connecting">Connexion…</string>
+    <string name="call_state_reconnecting">Reconnexion…</string>
+    <string name="message_not_sent">Non envoyé</string>
+    <string name="message_not_sent_tap_to_retry">Non envoyé. Appuyez pour réessayer</string>
     <string name="call_call">Appel</string>
     <string name="call_minimize">Réduire</string>
     <string name="call_peer">Correspondant</string>

@@ -135,6 +135,14 @@ object Whatsbridge {
     @JvmStatic
     fun pairWithPhoneNumber(phone: String): String = nativePairWithPhoneNumber(phone).orEmpty()
 
+    /**
+     * A new message id in WhatsApp's format, made on the phone. Works offline, so a message can
+     * be shown and queued before it is sent; pass it back as `messageId` when sending.
+     */
+    @JvmStatic
+    fun generateMessageId(): String = nativeGenerateMessageId().orEmpty()
+
+    /** [messageId] empty lets the engine pick one; set it to send a queued message under its id. */
     @JvmStatic
     fun sendTextMessage(
         chatJid: String,
@@ -144,7 +152,8 @@ object Whatsbridge {
         quotedBody: String,
         mentionsCsv: String,
         ghostTyping: Boolean,
-        linkPreviewJson: String = ""
+        linkPreviewJson: String = "",
+        messageId: String = ""
     ): String = nativeSendTextMessage(
         chatJid,
         text,
@@ -153,7 +162,8 @@ object Whatsbridge {
         quotedBody,
         mentionsCsv,
         ghostTyping,
-        linkPreviewJson
+        linkPreviewJson,
+        messageId
     ).orEmpty()
 
     /** Sends a poll (#443). [optionsJson] is a JSON array of option names. Returns the message id. */
@@ -176,14 +186,16 @@ object Whatsbridge {
         vcard: String,
         quotedId: String = "",
         quotedSender: String = "",
-        quotedBody: String = ""
+        quotedBody: String = "",
+        messageId: String = ""
     ): String = nativeSendContactMessage(
         chatJid,
         displayName,
         vcard,
         quotedId,
         quotedSender,
-        quotedBody
+        quotedBody,
+        messageId
     ).orEmpty()
 
     @JvmStatic
@@ -196,7 +208,8 @@ object Whatsbridge {
         url: String = "",
         quotedId: String = "",
         quotedSender: String = "",
-        quotedBody: String = ""
+        quotedBody: String = "",
+        messageId: String = ""
     ): String = nativeSendLocationMessage(
         chatJid,
         latitude,
@@ -206,7 +219,8 @@ object Whatsbridge {
         url,
         quotedId,
         quotedSender,
-        quotedBody
+        quotedBody,
+        messageId
     ).orEmpty()
 
     @JvmStatic
@@ -221,7 +235,8 @@ object Whatsbridge {
         waveformCsv: String,
         quotedId: String = "",
         quotedSender: String = "",
-        quotedBody: String = ""
+        quotedBody: String = "",
+        messageId: String = ""
     ): String = nativeSendMediaMessage(
         chatJid,
         filePath,
@@ -233,7 +248,8 @@ object Whatsbridge {
         waveformCsv,
         quotedId,
         quotedSender,
-        quotedBody
+        quotedBody,
+        messageId
     ).orEmpty()
 
     @JvmStatic
@@ -509,6 +525,7 @@ object Whatsbridge {
     private external fun nativeIsConnected(): Boolean
     private external fun nativeGetOwnJID(): String?
     private external fun nativePairWithPhoneNumber(phone: String): String?
+    private external fun nativeGenerateMessageId(): String?
     private external fun nativeSendTextMessage(
         chatJid: String,
         text: String,
@@ -517,7 +534,8 @@ object Whatsbridge {
         quotedBody: String,
         mentionsCsv: String,
         ghostTyping: Boolean,
-        linkPreviewJson: String
+        linkPreviewJson: String,
+        messageId: String
     ): String?
     private external fun nativeSendPoll(chatJid: String, question: String, optionsJson: String, multipleAnswers: Boolean): String?
     private external fun nativeVotePoll(pollId: String, optionsJson: String): String?
@@ -529,7 +547,8 @@ object Whatsbridge {
         vcard: String,
         quotedId: String,
         quotedSender: String,
-        quotedBody: String
+        quotedBody: String,
+        messageId: String
     ): String?
 
     private external fun nativeSendLocationMessage(
@@ -541,7 +560,8 @@ object Whatsbridge {
         url: String,
         quotedId: String,
         quotedSender: String,
-        quotedBody: String
+        quotedBody: String,
+        messageId: String
     ): String?
     private external fun nativeSendMediaMessage(
         chatJid: String,
@@ -554,7 +574,8 @@ object Whatsbridge {
         waveformCsv: String,
         quotedId: String,
         quotedSender: String,
-        quotedBody: String
+        quotedBody: String,
+        messageId: String
     ): String?
     private external fun nativeSendGifMessage(
         chatJid: String,
