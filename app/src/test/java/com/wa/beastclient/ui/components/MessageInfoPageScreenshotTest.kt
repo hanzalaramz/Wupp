@@ -45,6 +45,8 @@ class MessageInfoPageScreenshotTest {
         add(Calendar.DAY_OF_YEAR, -1)
         set(Calendar.HOUR_OF_DAY, 19)
         set(Calendar.MINUTE, 13)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
     private fun page(msg: MessageEntity, isGroup: Boolean, receipts: List<GroupReceiptEntity>, name: String, dark: Boolean = true) {
@@ -91,7 +93,7 @@ class MessageInfoPageScreenshotTest {
         body = body,
         deliveryStatus = status,
         deliveredAt = yesterday + 2_000,
-        readAt = if (status == "READ") yesterday + 30_000 else 0L
+        readAt = if (status == "READ") yesterday + 5 * 60_000 else 0L
     )
 
     @Test
@@ -99,6 +101,7 @@ class MessageInfoPageScreenshotTest {
         page(mine("Acha", "READ"), isGroup = false, receipts = emptyList(), name = "message_info_dm")
         composeRule.onNodeWithText("Read").assertExists()
         composeRule.onNodeWithText("Delivered").assertExists()
+        composeRule.onNodeWithText("Yesterday, 7:18 PM").assertExists()
         composeRule.onNodeWithText("Yesterday, 7:13 PM").assertExists()
     }
 
