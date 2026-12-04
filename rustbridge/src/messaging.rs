@@ -348,15 +348,6 @@ pub async fn normalize_message(
                 local_media_path = existing.clone();
                 if was_wanted {
                     let fsize = std::fs::metadata(&existing).map(|m| m.len() as usize).unwrap_or(0);
-                    let wf = if meta.msg_type.eq_ignore_ascii_case("PTT")
-                        || meta.msg_type.eq_ignore_ascii_case("AUDIO")
-                    {
-                        std::fs::read(&existing)
-                            .map(|b| compute_40_bar_waveform(&b))
-                            .unwrap_or_default()
-                    } else {
-                        String::new()
-                    };
                     runtime.emit_json(
                         "MEDIA_DOWNLOADED",
                         json!({
@@ -371,7 +362,7 @@ pub async fn normalize_message(
                             "isFromMe": info.source.is_from_me,
                             "mediaType": meta.msg_type,
                             "mimeType": meta.mime_type,
-                            "waveformCsv": wf,
+                            "waveformCsv": "",
                         }),
                     );
                 }
@@ -1391,7 +1382,7 @@ fn spawn_auto_download(
             return;
         }
         match res {
-            Ok((path, file_size, wf)) => {
+            Ok((path, file_size)) => {
                 rt_dl.emit_json(
                     "MEDIA_DOWNLOADED",
                     json!({
@@ -1406,7 +1397,7 @@ fn spawn_auto_download(
                         "isFromMe": meta.is_from_me != 0,
                         "mediaType": meta.msg_type,
                         "mimeType": meta.mime_type,
-                        "waveformCsv": wf,
+                        "waveformCsv": "",
                     }),
                 );
             }
@@ -1466,7 +1457,7 @@ async fn download_and_save_media(
     runtime: &BridgeRuntime,
     meta: &MediaMetaRow,
     expected_gen: u64,
-) -> Result<(String, usize, String), String> {
+) -> Result<(String, usize), String> {
     if !runtime.is_session_authenticated(expected_gen) {
         return Err("session changed or not connected".to_string());
     }
@@ -1486,14 +1477,7 @@ async fn download_and_save_media(
         &meta.file_name,
     ) {
         if let Ok(existing_bytes) = std::fs::read(&existing_path) {
-            let wf = if meta.msg_type.eq_ignore_ascii_case("PTT")
-                || meta.msg_type.eq_ignore_ascii_case("AUDIO")
-            {
-                compute_40_bar_waveform(&existing_bytes)
-            } else {
-                String::new()
-            };
-            return Ok((existing_path, existing_bytes.len(), wf));
+            return Ok((existing_path, existing_bytes.len()));
         }
     }
 
@@ -1594,11 +1578,6 @@ async fn download_and_save_media(
     };
 
     let size = bytes.len();
-    let wf = if meta.msg_type.eq_ignore_ascii_case("PTT") || meta.msg_type.eq_ignore_ascii_case("AUDIO") {
-        compute_40_bar_waveform(&bytes)
-    } else {
-        String::new()
-    };
     let path = save_media_bytes(
         &files_dir,
         &meta.message_id,
@@ -1607,7 +1586,7 @@ async fn download_and_save_media(
         &meta.file_name,
         &bytes,
     )?;
-    Ok((path, size, wf))
+    Ok((path, size))
 }
 
 async fn request_peer_media_recovery(
@@ -1743,27 +1722,6 @@ async fn request_peer_media_recovery(
     sent_or_pending
 }
 
-fn compute_40_bar_waveform(data: &[u8]) -> String {
-    const BARS: usize = 40;
-    if data.len() < BARS {
-        return "25,40,65,50,80,60,45,70,85,55,40,75,90,65,50,35,60,80,70,45,35,55,75,65,50,85,70,45,60,75,55,40,65,80,60,45,70,50,35,25".into();
-    }
-    let chunk = data.len() / BARS;
-    (0..BARS)
-        .map(|i| {
-            let start = i * chunk;
-            let end = (start + chunk).min(data.len());
-            let sum: u32 = data[start..end]
-                .iter()
-                .map(|&b| u32::from(b.abs_diff(128)))
-                .sum();
-            let avg = sum / ((end - start).max(1) as u32);
-            (15 + (avg * 85) / 128).min(100).to_string()
-        })
-        .collect::<Vec<_>>()
-        .join(",")
-}
-
 pub async fn request_media_download(
     runtime: &Arc<BridgeRuntime>,
     chat_jid: &str,
@@ -1803,15 +1761,6 @@ pub async fn request_media_download(
             &meta.file_name,
         ) {
             let fsize = std::fs::metadata(&existing).map(|m| m.len() as usize).unwrap_or(0);
-            let wf = if meta.msg_type.eq_ignore_ascii_case("PTT")
-                || meta.msg_type.eq_ignore_ascii_case("AUDIO")
-            {
-                std::fs::read(&existing)
-                    .map(|b| compute_40_bar_waveform(&b))
-                    .unwrap_or_default()
-            } else {
-                String::new()
-            };
             runtime.emit_json(
                 "MEDIA_DOWNLOADED",
                 json!({
@@ -1826,7 +1775,7 @@ pub async fn request_media_download(
                     "isFromMe": meta.is_from_me != 0,
                     "mediaType": meta.msg_type,
                     "mimeType": meta.mime_type,
-                    "waveformCsv": wf,
+                    "waveformCsv": "",
                 }),
             );
             return Ok(());

@@ -1,11 +1,8 @@
 package com.wa.beastclient.ui.components
 
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.wa.beastclient.data.media.sampleSizeCompat
 import com.wa.beastclient.core.i18n.appString
 
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -82,124 +79,20 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
-import kotlin.math.abs
-import kotlin.math.cos
 import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.pow
-import kotlin.math.sin
 import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.data.db.WaUiDatabase
+import com.wa.beastclient.data.media.VoiceWaveform
 
 private const val VOICE_WAVEFORM_BARS = 42
 
-private fun resampleNormalizedWaveform(samples: List<Int>, targetBars: Int): List<Float> {
-    if (samples.isEmpty()) return emptyList()
-    val raw = FloatArray(targetBars) { idx ->
-        val startPos = (idx.toFloat() / targetBars.toFloat()) * samples.size.toFloat()
-        val endPos = ((idx + 1).toFloat() / targetBars.toFloat()) * samples.size.toFloat()
-        val lo = startPos.toInt().coerceIn(0, samples.lastIndex)
-        val hi = max(lo, (endPos - 0.001f).toInt().coerceIn(0, samples.lastIndex))
-        var peak = 0
-        for (i in lo..hi) {
-            if (samples[i] > peak) peak = samples[i]
-        }
-        peak.toFloat()
-    }
-    val minV = raw.minOrNull() ?: 0f
-    val maxV = raw.maxOrNull() ?: 1f
-    val span = maxV - minV
-    return if (span <= 6f) {
-        emptyList()
-    } else {
-        raw.map { v ->
-            val norm = ((v - minV) / span).coerceIn(0f, 1f)
-            norm.toDouble().pow(0.82).toFloat()
-        }
-    }
-}
-
-private fun extractVbrPacketWaveform(path: String, targetBars: Int): List<Float>? {
-    val file = File(path)
-    if (!file.exists() || file.length() <= 64L) return null
-    val extractor = MediaExtractor()
-    return try {
-        extractor.setDataSource(file.absolutePath)
-        var audioTrack = -1
-        var durationUs = 0L
-        for (i in 0 until extractor.trackCount) {
-            val fmt = extractor.getTrackFormat(i)
-            if (fmt.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
-                audioTrack = i
-                if (fmt.containsKey(MediaFormat.KEY_DURATION)) {
-                    durationUs = fmt.getLong(MediaFormat.KEY_DURATION)
-                }
-                break
-            }
-        }
-        if (audioTrack < 0) return null
-        val scratch = com.wa.beastclient.data.media.audioSampleScratch()
-        extractor.selectTrack(audioTrack)
-        val packets = ArrayList<Pair<Long, Int>>(256)
-        var maxTs = durationUs
-        var count = 0
-        while (count < 4000) {
-            val sz = extractor.sampleSizeCompat(scratch)
-            if (sz <= 0L) break
-            val ts = extractor.sampleTime.coerceAtLeast(0L)
-            if (ts > maxTs) maxTs = ts
-            packets.add(ts to sz.toInt())
-            count++
-            if (!extractor.advance()) break
-        }
-        if (packets.size < 4) return null
-        val sums = FloatArray(targetBars)
-        val hits = IntArray(targetBars)
-        val useTime = maxTs > 0L
-        val spanUs = maxTs.coerceAtLeast(1L)
-        packets.forEachIndexed { idx, (ts, sz) ->
-            val b = if (useTime) {
-                ((ts.toDouble() / spanUs.toDouble()) * (targetBars - 0.001)).toInt().coerceIn(0, targetBars - 1)
-            } else {
-                ((idx.toDouble() / packets.size.toDouble()) * (targetBars - 0.001)).toInt().coerceIn(0, targetBars - 1)
-            }
-            sums[b] += sz.toFloat()
-            hits[b]++
-        }
-        val avgs = FloatArray(targetBars) { i -> if (hits[i] > 0) sums[i] / hits[i] else 0f }
-        val nonZero = avgs.filter { it > 0f }
-        val minV = nonZero.minOrNull() ?: 0f
-        val maxV = nonZero.maxOrNull() ?: 0f
-        val span = maxV - minV
-        if (span <= 2f) return null
-        avgs.map { v ->
-            if (v <= 0f) 0f
-            else (((v - minV) / span).coerceIn(0f, 1f)).toDouble().pow(0.84).toFloat()
-        }
-    } catch (_: Throwable) {
-        null
-    } finally {
-        runCatching { extractor.release() }
-    }
-}
-
-private fun syntheticSpeechWaveform(seedKey: String, targetBars: Int): List<Float> {
-    val seed = abs(seedKey.hashCode())
-    val phaseA = (seed % 31) * 0.21f
-    val phaseB = ((seed / 31) % 29) * 0.27f
-    return List(targetBars) { i ->
-        val t = i.toFloat() / (targetBars - 1).coerceAtLeast(1).toFloat()
-        val edgeTaper = (min(i, targetBars - 1 - i).coerceAtMost(3) / 3f)
-        val phrase = 0.5f + 0.5f * sin(t * 11.5f + phaseA)
-        val syllable = 0.5f + 0.5f * sin(t * 31f + phaseB) * cos(t * 17f - phaseA)
-        val raw = (phrase * 0.62f + syllable * 0.38f) * (0.18f + 0.82f * edgeTaper)
-        if (i == 0 || i == targetBars - 1) 0.04f else raw.coerceIn(0.03f, 0.96f)
-    }
-}
+/** Shown until a real waveform is known: an even row of dots, never a made-up shape. */
+private val FLAT_WAVEFORM = List(VOICE_WAVEFORM_BARS) { 0f }
 
 /**
  * Interactive Voice Note (PTT) bubble with mirrored incoming/outgoing layout:
  * - Mirrored layout: outgoing places Avatar/Speed on the left; incoming places Play on the left & Avatar/Speed on the right
- * - Avatar smoothly morphs into the 1×/1.5×/2× speed pill during playback so the 42-bar waveform stays wide and uncluttered
+ * - Avatar smoothly morphs into the 1×/1.5×/2× speed pill during playback so the waveform stays wide and uncluttered
  * - Tap & drag waveform scrubbing with active thumb dot + Ghost Audio receipt guard
  */
 @Composable
@@ -219,16 +112,10 @@ fun VoiceNoteBubble(
     val mono = LocalWaMonoFamily.current
     val context = LocalContext.current
 
-    val csvNormalized = remember(msg.waveformCsv) {
-        val parsed = msg.waveformCsv.split(",").mapNotNull { it.trim().toIntOrNull() }
-        val minV = parsed.minOrNull() ?: 0
-        val maxV = parsed.maxOrNull() ?: 0
-        val looksLikeFlatByteEntropy = parsed.size >= 8 && (maxV - minV) <= 14 && minV >= 32
-        if (parsed.size >= 8 && !looksLikeFlatByteEntropy) {
-            resampleNormalizedWaveform(parsed, VOICE_WAVEFORM_BARS).takeIf { it.isNotEmpty() }
-        } else {
-            null
-        }
+    // The sender's own waveform (from the message) when there is one. Otherwise build it once
+    // from the downloaded audio, the same way WhatsApp does, and save it.
+    val trustedWaveform = remember(msg.waveformCsv) {
+        msg.waveformCsv.takeIf { VoiceWaveform.isTrusted(it) }?.let { VoiceWaveform.parse(it) }
     }
 
     val mediaFileExists = remember(msg.localMediaPath) {
@@ -237,19 +124,31 @@ fun VoiceNoteBubble(
     }
 
     val peaks by produceState(
-        initialValue = csvNormalized ?: syntheticSpeechWaveform(msg.id, VOICE_WAVEFORM_BARS),
-        key1 = csvNormalized,
+        initialValue = trustedWaveform?.let { VoiceWaveform.toBars(it, VOICE_WAVEFORM_BARS) }
+            ?: FLAT_WAVEFORM,
+        key1 = trustedWaveform,
         key2 = msg.localMediaPath,
         key3 = mediaFileExists
     ) {
-        value = when {
-            csvNormalized != null -> csvNormalized
-            mediaFileExists && !msg.localMediaPath.isNullOrBlank() -> {
-                withContext(Dispatchers.IO) {
-                    extractVbrPacketWaveform(msg.localMediaPath, VOICE_WAVEFORM_BARS)
-                } ?: syntheticSpeechWaveform(msg.id, VOICE_WAVEFORM_BARS)
+        if (trustedWaveform != null) {
+            value = VoiceWaveform.toBars(trustedWaveform, VOICE_WAVEFORM_BARS)
+            return@produceState
+        }
+        val path = msg.localMediaPath
+        if (!mediaFileExists || path.isNullOrBlank()) {
+            value = FLAT_WAVEFORM
+            return@produceState
+        }
+        val built = withContext(VoiceWaveform.decodeDispatcher) { VoiceWaveform.fromFile(File(path)) }
+        if (built == null) {
+            value = FLAT_WAVEFORM
+            return@produceState
+        }
+        value = VoiceWaveform.toBars(built, VOICE_WAVEFORM_BARS)
+        withContext(Dispatchers.IO) {
+            runCatching {
+                WaUiDatabase.getInstance(context).waDao().updateWaveform(msg.id, built.joinToString(","))
             }
-            else -> syntheticSpeechWaveform(msg.id, VOICE_WAVEFORM_BARS)
         }
     }
 

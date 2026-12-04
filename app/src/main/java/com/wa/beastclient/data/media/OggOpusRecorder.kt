@@ -259,18 +259,21 @@ internal class OggOpusMuxer(
 }
 
 internal fun compute64BarWaveformFromPcmLevels(levels: List<Int>): IntArray {
-    if (levels.isEmpty()) {
-        return IntArray(64) { idx -> 18 + ((idx * 7) % 35) }
-    }
-    return IntArray(64) { bin ->
-        val start = (bin * levels.size) / 64
-        val end = (((bin + 1) * levels.size) / 64).coerceAtLeast(start + 1).coerceAtMost(levels.size)
+    if (levels.isEmpty()) return IntArray(VoiceWaveform.SAMPLES)
+    val bins = IntArray(VoiceWaveform.SAMPLES) { bin ->
+        val start = (bin * levels.size) / VoiceWaveform.SAMPLES
+        val end = (((bin + 1) * levels.size) / VoiceWaveform.SAMPLES).coerceAtLeast(start + 1).coerceAtMost(levels.size)
         var peak = 0
-        for (i in start until end) {
+        for (i in start.coerceAtMost(levels.lastIndex) until end) {
             if (levels[i] > peak) peak = levels[i]
         }
-        peak.coerceIn(6, 100)
+        peak
     }
+    // Scale so the loudest part is 100, like WhatsApp phones do, so quiet recordings
+    // don't show up as a flat line on the other side.
+    val top = bins.maxOrNull() ?: 0
+    if (top <= 0) return IntArray(VoiceWaveform.SAMPLES)
+    return IntArray(VoiceWaveform.SAMPLES) { (bins[it] * 100 / top).coerceIn(0, 100) }
 }
 
 /**

@@ -82,10 +82,13 @@ class OggOpusMuxerTest {
     }
 
     @Test
-    fun `compute64BarWaveformFromPcmLevels always outputs 64 clamped bars`() {
-        val bars = compute64BarWaveformFromPcmLevels(listOf(0, 50, 120, 30, 85))
+    fun `compute64BarWaveformFromPcmLevels outputs 64 bars scaled to the loudest`() {
+        val bars = compute64BarWaveformFromPcmLevels(listOf(6, 20, 40, 10, 30))
         assertEquals(64, bars.size)
-        assertTrue(bars.all { it in 6..100 })
+        assertTrue(bars.all { it in 0..100 })
+        assertEquals(100, bars.max())
+        assertEquals(15, bars.first())
+        assertTrue(compute64BarWaveformFromPcmLevels(emptyList()).all { it == 0 })
     }
 
     private data class ParsedOggPage(

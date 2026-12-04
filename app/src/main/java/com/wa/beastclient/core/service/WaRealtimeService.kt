@@ -54,6 +54,7 @@ import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.data.media.CustomStickerStore
 import com.wa.beastclient.data.media.EagerMediaVault
+import com.wa.beastclient.data.media.VoiceWaveform
 import com.wa.beastclient.data.media.OutboundQualityMode
 import com.wa.beastclient.data.media.SoundPoolManager
 import com.wa.beastclient.data.media.StickerFavoritesStore
@@ -6894,7 +6895,7 @@ class WaRealtimeService : Service() {
                 }
                 val waveformCsv = if (isVoiceNote) {
                     waveformCsvOverride.trim().ifBlank {
-                        EagerMediaVault.extract40BarWaveform(prepared.file).joinToString(",")
+                        VoiceWaveform.fromFileCsv(prepared.file)
                     }
                 } else ""
                 val voActive = isViewOnce && isViewOnceSupportedForMediaType(

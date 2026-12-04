@@ -932,6 +932,9 @@ interface WaDao {
         waveformCsv: String
     )
 
+    @Query("UPDATE messages SET waveform_csv = :waveformCsv WHERE id = :messageId")
+    suspend fun updateWaveform(messageId: String, waveformCsv: String)
+
     @Query("UPDATE messages SET audio_transcript = :transcript WHERE id = :messageId")
     suspend fun updateAudioTranscript(messageId: String, transcript: String)
 

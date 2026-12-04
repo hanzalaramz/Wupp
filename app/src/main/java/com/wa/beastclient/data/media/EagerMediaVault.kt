@@ -8,8 +8,6 @@ import android.content.ContentValues
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
-import android.media.MediaExtractor
-import android.media.MediaFormat
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -56,7 +54,7 @@ data class PreparedMedia(
 
 /**
  * Handles vault directory layout, SHA-256 media integrity, HD/Original outbound preparation,
- * Gallery exports, 40-bar waveform extraction, and coroutine-based offline voice transcription.
+ * Gallery exports, voice note waveforms, and coroutine-based offline voice transcription.
  */
 object EagerMediaVault {
     @OptIn(ExperimentalCoroutinesApi::class)
@@ -611,9 +609,10 @@ object EagerMediaVault {
                 val file = File(localPath)
                 if (!file.exists()) return@launch
 
-                val waveform = existingWaveformCsv.ifBlank {
-                    extract40BarWaveform(file).joinToString(",")
-                }
+                // Keep the sender's waveform; build one from the sound only when it's missing
+                // or is a made-up one stored by an older build.
+                val waveform = existingWaveformCsv.takeIf { VoiceWaveform.isTrusted(it) }
+                    ?: VoiceWaveform.fromFileCsv(file)
                 val transcript = runOfflineTranscriptionEngine(context, file, durationSec, waveform)
 
                 val sha = computeSha256(file)
@@ -629,112 +628,6 @@ object EagerMediaVault {
                 }
             } finally {
                 pendingWaveformIds.remove(messageId)
-            }
-        }
-    }
-
-    fun extract40BarWaveform(file: File): IntArray {
-        if (!file.exists() || file.length() <= 44L) {
-            return IntArray(40) { idx -> 18 + ((idx * 19) % 68) }
-        }
-        // Check if WAV RIFF header is present for exact PCM RMS extraction
-        runCatching {
-            val header = ByteArray(44)
-            file.inputStream().use { it.read(header) }
-            if (header[0] == 'R'.code.toByte() && header[1] == 'I'.code.toByte() &&
-                header[2] == 'F'.code.toByte() && header[3] == 'F'.code.toByte()
-            ) {
-                val all = file.readBytes()
-                val totalShorts = max(40, (all.size - 44) / 2)
-                val step = max(1, totalShorts / 40)
-                val buf = ByteBuffer.wrap(all, 44, all.size - 44).order(ByteOrder.LITTLE_ENDIAN)
-                val bars = IntArray(40)
-                for (b in 0 until 40) {
-                    var sumSq = 0.0
-                    var count = 0
-                    val baseIdx = b * step
-                    for (s in 0 until step) {
-                        val pos = (baseIdx + s) * 2
-                        if (pos + 1 < buf.limit()) {
-                            val sample = buf.getShort(pos).toDouble() / 32768.0
-                            sumSq += sample * sample
-                            count++
-                        }
-                    }
-                    val rms = if (count > 0) sqrt(sumSq / count) else 0.1
-                    bars[b] = (rms * 165.0).roundToInt().coerceIn(8, 99)
-                }
-                return bars
-            }
-        }
-
-        // Compressed OGG/Opus or M4A: sample VBR packet sizes via MediaExtractor (tracks true speech energy)
-        return runCatching {
-            val extractor = MediaExtractor()
-            try {
-                extractor.setDataSource(file.absolutePath)
-                var audioTrack = -1
-                var durationUs = 0L
-                for (i in 0 until extractor.trackCount) {
-                    val fmt = extractor.getTrackFormat(i)
-                    if (fmt.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
-                        audioTrack = i
-                        if (fmt.containsKey(MediaFormat.KEY_DURATION)) {
-                            durationUs = fmt.getLong(MediaFormat.KEY_DURATION)
-                        }
-                        break
-                    }
-                }
-                if (audioTrack < 0) throw IllegalStateException("No audio track")
-                val scratch = com.wa.beastclient.data.media.audioSampleScratch()
-                extractor.selectTrack(audioTrack)
-                val samples = ArrayList<Pair<Long, Int>>(256)
-                var maxTimeUs = durationUs
-                var steps = 0
-                while (steps < 4000) {
-                    val sz = extractor.sampleSizeCompat(scratch)
-                    if (sz <= 0L) break
-                    val ts = extractor.sampleTime.coerceAtLeast(0L)
-                    if (ts > maxTimeUs) maxTimeUs = ts
-                    samples.add(ts to sz.toInt())
-                    steps++
-                    if (!extractor.advance()) break
-                }
-                if (samples.size < 4) throw IllegalStateException("Too few audio packets")
-                val buckets = FloatArray(40)
-                val counts = IntArray(40)
-                val totalSpanUs = maxTimeUs.coerceAtLeast(1L)
-                val useTimeBuckets = maxTimeUs > 0L
-                samples.forEachIndexed { idx, (ts, sz) ->
-                    val b = if (useTimeBuckets) {
-                        ((ts.toDouble() / totalSpanUs.toDouble()) * 39.999).toInt().coerceIn(0, 39)
-                    } else {
-                        ((idx.toDouble() / samples.size.toDouble()) * 39.999).toInt().coerceIn(0, 39)
-                    }
-                    buckets[b] += sz.toFloat()
-                    counts[b]++
-                }
-                val avgs = FloatArray(40) { i -> if (counts[i] > 0) buckets[i] / counts[i] else 0f }
-                val nonZero = avgs.filter { it > 0f }
-                val minV = nonZero.minOrNull() ?: 0f
-                val maxV = nonZero.maxOrNull() ?: 1f
-                val span = (maxV - minV).coerceAtLeast(1f)
-                IntArray(40) { i ->
-                    val v = avgs[i]
-                    if (v <= 0f) 4
-                    else {
-                        val norm = ((v - minV) / span).coerceIn(0f, 1f)
-                        (4 + (Math.pow(norm.toDouble(), 0.85) * 94.0).roundToInt()).coerceIn(4, 98)
-                    }
-                }
-            } finally {
-                runCatching { extractor.release() }
-            }
-        }.getOrElse {
-            IntArray(40) { idx ->
-                val edge = min(idx, 39 - idx).coerceAtMost(4) / 4f
-                val wave = 0.5f + 0.35f * kotlin.math.sin(idx * 0.72).toFloat() + 0.15f * kotlin.math.cos(idx * 1.35).toFloat()
-                (4 + (wave * edge * 86f).roundToInt()).coerceIn(4, 94)
             }
         }
     }
