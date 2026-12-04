@@ -223,10 +223,25 @@
     <string name="status_composer_text_tab">نص</string>
     <string name="status_composer_media_tab">صورة / فيديو</string>
     <string name="status_composer_placeholder">اكتب حالة…</string>
-    <string name="status_composer_share_wa">النشر في واتساب</string>
     <string name="status_composer_pick_media">اختر صورة أو فيديو</string>
-    <string name="status_composer_zero_risk_note">يفتح واتساب الرسمي للنشر في حالتي بشكل آمن.</string>
     <string name="status_composer_no_wa_fallback">تعذر فتح واتساب مباشرة؛ اختره من قائمة المشاركة.</string>
+    <string name="status_post_button">نشر الحالة</string>
+    <string name="status_post_share_instead">المشاركة عبر واتساب بدلًا من ذلك</string>
+    <string name="status_post_audience_note">تصل إلى الأشخاص الذين اخترتهم في هاتفك من الإعدادات › الخصوصية › الحالة.</string>
+    <string name="status_post_too_fast">انتظر بضع ثوانٍ قبل النشر مرة أخرى</string>
+    <string name="status_post_needs_update">حدّث Wupp لنشر الحالات من هنا</string>
+    <string name="status_post_failed">تعذّر نشر حالتك. حاول مرة أخرى.</string>
+    <string name="status_post_audience_unknown">افتح الإعدادات › الخصوصية › الحالة في هاتفك مرة واحدة، ثم حاول مرة أخرى.</string>
+    <string name="status_post_audience_unsupported">خصوصية حالتك مضبوطة على الأصدقاء المقربين. اختر جهات اتصالي أو قائمة في هاتفك، أو شارك عبر واتساب.</string>
+    <string name="status_post_no_recipients">لا يوجد من يستلمها بعد. تحقّق من خصوصية حالتك في هاتفك.</string>
+    <plurals name="status_posted_to">
+        <item quantity="zero">لم تُنشر الحالة لأحد</item>
+        <item quantity="one">نُشرت الحالة لشخص واحد</item>
+        <item quantity="two">نُشرت الحالة لشخصين</item>
+        <item quantity="few">نُشرت الحالة لـ %d أشخاص</item>
+        <item quantity="many">نُشرت الحالة لـ %d شخصًا</item>
+        <item quantity="other">نُشرت الحالة لـ %d شخص</item>
+    </plurals>
     <string name="chat_delete_dialog_title">حذف الرسالة؟</string>
     <string name="chat_delete_captured_title">الحذف من الجهاز؟</string>
     <string name="chat_delete_captured_body">احتفظت ميزة منع الحذف بهذه الرسالة المحذوفة. هل تريد إزالتها نهائيًا من هذا الجهاز؟</string>

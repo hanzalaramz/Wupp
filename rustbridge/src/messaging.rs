@@ -2336,7 +2336,7 @@ pub fn set_outbound_media_meta(file_path: &str, meta: OutboundMediaMeta) {
     }
 }
 
-fn take_outbound_media_meta(file_path: &str) -> Option<OutboundMediaMeta> {
+pub(crate) fn take_outbound_media_meta(file_path: &str) -> Option<OutboundMediaMeta> {
     outbound_media_meta().lock().ok().and_then(|mut m| m.remove(file_path))
 }
 

@@ -380,6 +380,26 @@ pub async fn get_contact_meta(shared: &SharedSqlite, jid_or_lid: &str) -> Option
         .flatten()
 }
 
+/// Contacts saved in the phone's address book (WhatsApp sends their names through app
+/// state), as (jid, lid) pairs. Either side may be empty. Used as the status audience (#496).
+pub async fn list_saved_contacts(shared: &SharedSqlite) -> Vec<(String, String)> {
+    shared
+        .read(move |conn| {
+            diesel::sql_query(
+                "SELECT jid, lid, full_name, push_name, business_name
+                 FROM wa_contacts
+                 WHERE full_name != ''",
+            )
+            .get_results::<ContactMetaRow>(conn)
+            .map_err(|e| StoreError::Database(Box::new(e)))
+        })
+        .await
+        .unwrap_or_default()
+        .into_iter()
+        .map(|row| (row.jid, row.lid))
+        .collect()
+}
+
 pub async fn list_contact_lid_pn_pairs(shared: &SharedSqlite) -> Vec<(String, String)> {
     shared
         .read(move |conn| {

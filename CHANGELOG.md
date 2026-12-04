@@ -2,6 +2,9 @@
 
 ## [1.1.3-pre.1] - 2026-12-05
 
+### ✨ New
+- Post a text, photo or video status right from Wupp. It goes to the people picked in your phone's status privacy.
+
 ### ⚡ Improvements
 - If WhatsApp is also on your phone, Wupp now helps you turn off its message and call alerts too, so you don't get everything twice.
 - The lock-screen call permission prompt no longer opens on top of other prompts.

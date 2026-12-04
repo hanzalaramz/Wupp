@@ -244,10 +244,22 @@
     <string name="status_composer_text_tab">Testo</string>
     <string name="status_composer_media_tab">Foto / video</string>
     <string name="status_composer_placeholder">Scrivi uno stato…</string>
-    <string name="status_composer_share_wa">Pubblica su WhatsApp</string>
     <string name="status_composer_pick_media">Scegli foto o video</string>
-    <string name="status_composer_zero_risk_note">Apre l’app ufficiale di WhatsApp per pubblicare senza problemi nel tuo stato.</string>
     <string name="status_composer_no_wa_fallback">Impossibile aprire WhatsApp direttamente. Sceglilo dal menu di condivisione.</string>
+    <string name="status_post_button">Pubblica stato</string>
+    <string name="status_post_share_instead">Condividi con WhatsApp</string>
+    <string name="status_post_audience_note">Lo vedono le persone scelte sul telefono in Impostazioni › Privacy › Stato.</string>
+    <string name="status_post_too_fast">Aspetta qualche secondo prima di pubblicare di nuovo</string>
+    <string name="status_post_needs_update">Aggiorna Wupp per pubblicare stati da qui</string>
+    <string name="status_post_failed">Impossibile pubblicare lo stato. Riprova.</string>
+    <string name="status_post_audience_unknown">Apri una volta Impostazioni › Privacy › Stato sul telefono, poi riprova.</string>
+    <string name="status_post_audience_unsupported">La privacy dello stato è impostata su Amici più stretti. Scegli I miei contatti o un elenco sul telefono, oppure condividi con WhatsApp.</string>
+    <string name="status_post_no_recipients">Ancora nessuno a cui inviarlo. Controlla la privacy dello stato sul telefono.</string>
+    <plurals name="status_posted_to">
+        <item quantity="one">Stato pubblicato per %d persona</item>
+        <item quantity="many">Stato pubblicato per %d persone</item>
+        <item quantity="other">Stato pubblicato per %d persone</item>
+    </plurals>
 
     <!-- Message Delete & Anti-Delete Device Removal (#37) -->
     <string name="chat_delete_dialog_title">Eliminare il messaggio?</string>

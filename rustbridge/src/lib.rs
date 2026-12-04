@@ -11,6 +11,7 @@ mod mobile_companion;
 mod polls;
 mod runtime;
 mod scheduled;
+mod status_post;
 mod video_rate;
 mod voip;
 mod voip_net;

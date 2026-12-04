@@ -244,10 +244,21 @@
     <string name="status_composer_text_tab">Texto</string>
     <string name="status_composer_media_tab">Foto / vídeo</string>
     <string name="status_composer_placeholder">Escribe un estado…</string>
-    <string name="status_composer_share_wa">Publicar en WhatsApp</string>
     <string name="status_composer_pick_media">Elegir foto o vídeo</string>
-    <string name="status_composer_zero_risk_note">Abre la app oficial de WhatsApp para publicarlo en Mi estado sin problemas.</string>
     <string name="status_composer_no_wa_fallback">No se pudo abrir WhatsApp directamente; elígelo en el menú de compartir.</string>
+    <string name="status_post_button">Publicar estado</string>
+    <string name="status_post_share_instead">Compartir por WhatsApp</string>
+    <string name="status_post_audience_note">Lo verán las personas que elegiste en tu teléfono en Ajustes › Privacidad › Estado.</string>
+    <string name="status_post_too_fast">Espera unos segundos antes de volver a publicar</string>
+    <string name="status_post_needs_update">Actualiza Wupp para publicar estados desde aquí</string>
+    <string name="status_post_failed">No se pudo publicar tu estado. Inténtalo de nuevo.</string>
+    <string name="status_post_audience_unknown">Abre Ajustes › Privacidad › Estado en tu teléfono una vez y vuelve a intentarlo.</string>
+    <string name="status_post_audience_unsupported">La privacidad de tu estado está en Mejores amigos. Elige Mis contactos o una lista en tu teléfono, o compártelo por WhatsApp.</string>
+    <string name="status_post_no_recipients">Todavía no hay nadie a quien enviarlo. Revisa la privacidad de tu estado en el teléfono.</string>
+    <plurals name="status_posted_to">
+        <item quantity="one">Estado publicado para %d persona</item>
+        <item quantity="other">Estado publicado para %d personas</item>
+    </plurals>
 
     <!-- Message Delete & Anti-Delete Device Removal (#37) -->
     <string name="chat_delete_dialog_title">¿Eliminar mensaje?</string>
