@@ -3066,7 +3066,7 @@ private const val HOME_WALLPAPER_SURFACE_ALPHA = 0.55f
 private const val HOME_IDLE_PREWARM_DELAY_MS = 1_500L
 
 @Composable
-private fun IosInlineSearchBar(
+internal fun IosInlineSearchBar(
     query: String,
     onQueryChange: (String) -> Unit,
     placeholder: String = appString(R.string.ui_home_appearance_search),

@@ -6699,7 +6699,7 @@ private fun ActionSheetRow(
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun MessageBubbleRow(
+internal fun MessageBubbleRow(
     msg: MessageEntity,
     isGroup: Boolean,
     isChannel: Boolean = false,
@@ -8288,7 +8288,7 @@ private fun formatChatDateHeader(timestamp: Long): String {
 }
 
 @Composable
-private fun DateHeaderPill(timestamp: Long) {
+internal fun DateHeaderPill(timestamp: Long) {
     val colors = LocalWaColors.current
     // Solid enough to read over any bubble it floats above, with brighter text.
     val pillBg = if (colors.isDark) Color(0xFA1B2127) else Color(0xFAECF2F6)
@@ -9225,7 +9225,7 @@ private fun formatVideoDuration(seconds: Int): String {
     return String.format(Locale.US, "%d:%02d", mins, rem)
 }
 
-private data class SenderDisplayInfo(
+internal data class SenderDisplayInfo(
     val primary: String,
     val secondaryPhone: String = "",
     val keyForColor: String = primary
