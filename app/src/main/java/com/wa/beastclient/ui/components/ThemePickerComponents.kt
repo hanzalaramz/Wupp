@@ -109,6 +109,8 @@ fun ThemeSelectorGrid(
     onBubbleCornerRadiusChange: ((Int) -> Unit)? = null,
     bubbleTails: Boolean = true,
     onToggleBubbleTails: ((Boolean) -> Unit)? = null,
+    bubbleTailOnTop: Boolean = false,
+    onToggleBubbleTailOnTop: ((Boolean) -> Unit)? = null,
     customOutgoingBubbleArgb: Long = 0L,
     customIncomingBubbleArgb: Long = 0L,
     onCustomBubbleColorsChange: ((Long, Long) -> Unit)? = null,
@@ -434,6 +436,46 @@ fun ThemeSelectorGrid(
             }
         }
 
+        // #481: put the tail on the first bubble's top corner instead of the last bubble's bottom.
+        if (onToggleBubbleTailOnTop != null && bubbleTails) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(WuppRadius.Large))
+                    .background(colors.appSurface.copy(alpha = 0.55f))
+                    .toggleable(
+                        value = bubbleTailOnTop,
+                        role = Role.Switch,
+                        onValueChange = { onToggleBubbleTailOnTop.invoke(it) }
+                    )
+                    .padding(horizontal = 12.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.ui_theme_picker_tail_on_top),
+                        color = colors.textPrimary,
+                        fontSize = WuppTextSize.Body,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                    Text(
+                        text = stringResource(R.string.ui_theme_picker_tail_on_top_subtitle),
+                        color = colors.textSecondary,
+                        fontSize = WuppTextSize.Label
+                    )
+                }
+                Switch(
+                    checked = bubbleTailOnTop,
+                    onCheckedChange = null,
+                    colors = SwitchDefaults.colors(
+                        checkedTrackColor = colors.accentGreen,
+                        checkedThumbColor = Color.White
+                    )
+                )
+            }
+        }
+
         if (onSelectFontStyle != null) {
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text(
@@ -502,6 +544,8 @@ fun ThemePickerDialog(
     onBubbleCornerRadiusChange: ((Int) -> Unit)? = null,
     bubbleTails: Boolean = true,
     onToggleBubbleTails: ((Boolean) -> Unit)? = null,
+    bubbleTailOnTop: Boolean = false,
+    onToggleBubbleTailOnTop: ((Boolean) -> Unit)? = null,
     customOutgoingBubbleArgb: Long = 0L,
     customIncomingBubbleArgb: Long = 0L,
     onCustomBubbleColorsChange: ((Long, Long) -> Unit)? = null,
@@ -544,6 +588,8 @@ fun ThemePickerDialog(
                     onBubbleCornerRadiusChange = onBubbleCornerRadiusChange,
                     bubbleTails = bubbleTails,
                     onToggleBubbleTails = onToggleBubbleTails,
+                    bubbleTailOnTop = bubbleTailOnTop,
+                    onToggleBubbleTailOnTop = onToggleBubbleTailOnTop,
                     customOutgoingBubbleArgb = customOutgoingBubbleArgb,
                     customIncomingBubbleArgb = customIncomingBubbleArgb,
                     onCustomBubbleColorsChange = onCustomBubbleColorsChange,

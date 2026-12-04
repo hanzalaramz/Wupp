@@ -515,6 +515,8 @@ val LocalWaMonoFamily = staticCompositionLocalOf<FontFamily> { FontFamily.Monosp
 val LocalWuppShowSeconds = staticCompositionLocalOf { false }
 val LocalWuppUse24Hour = staticCompositionLocalOf { false }
 val LocalWuppChatFontScale = staticCompositionLocalOf { 1.0f }
+/** Sticker size in chats, in dp (#499). */
+val LocalWuppStickerSizeDp = staticCompositionLocalOf { com.wa.beastclient.domain.stealth.STICKER_SIZE_DEFAULT_DP }
 /** Text direction forced for the open chat (Auto follows each message). */
 val LocalWuppChatTextDirection = staticCompositionLocalOf { com.wa.beastclient.domain.stealth.ChatTextDirection.AUTO }
 val LocalWuppClassicUi = staticCompositionLocalOf { false }
@@ -538,6 +540,7 @@ fun WuppTheme(
     showSecondsInTimestamps: Boolean = false,
     use24HourFormat: Boolean = false,
     chatFontScale: Float = 1.0f,
+    stickerSizeDp: Int = com.wa.beastclient.domain.stealth.STICKER_SIZE_DEFAULT_DP,
     classicUi: Boolean = false,
     smoothMode: Boolean = false,
     iconPack: com.wa.beastclient.ui.icons.WuppIconPack = com.wa.beastclient.ui.icons.WuppIconPack.AUTO,
@@ -680,6 +683,10 @@ fun WuppTheme(
         LocalWuppShowSeconds provides showSecondsInTimestamps,
         LocalWuppUse24Hour provides use24HourFormat,
         LocalWuppChatFontScale provides chatFontScale.coerceIn(0.85f, 1.25f),
+        LocalWuppStickerSizeDp provides stickerSizeDp.coerceIn(
+            com.wa.beastclient.domain.stealth.STICKER_SIZE_MIN_DP,
+            com.wa.beastclient.domain.stealth.STICKER_SIZE_MAX_DP
+        ),
         LocalWuppClassicUi provides classicUi,
         LocalWuppSmoothMode provides smoothMode,
         LocalWuppBubbleRadiusDp provides bubbleCornerRadiusDp.coerceIn(4, 24),

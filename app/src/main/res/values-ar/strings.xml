@@ -2095,4 +2095,26 @@
     <string name="username_found">تم العثور على: %1$s</string>
     <string name="username_open_chat">فتح الدردشة</string>
     <string name="username_search">بحث</string>
+    <string name="settings_sticker_size_title">حجم الملصقات</string>
+    <string name="settings_sticker_size_value">%1$d%%</string>
+    <string name="settings_composer_swap_camera_title">الكاميرا على الجانب الآخر</string>
+    <string name="settings_composer_swap_camera_subtitle">تبديل مكان زر الكاميرا وزر الإرفاق (+) في شريط الرسائل.</string>
+    <string name="settings_composer_attach_inside_title">زر الإرفاق داخل مربع الرسالة</string>
+    <string name="settings_composer_attach_inside_subtitle">نقل زر الإرفاق (+) إلى داخل مربع الرسالة بجانب زر الملصقات.</string>
+    <string name="home_open_locked_chats">فتح الدردشات المقفلة</string>
+    <string name="chat_select_text">تحديد النص</string>
+    <string name="chat_select_text_hint">اضغط مطولًا لتحديد الكلمات، ثم انسخها أو شاركها.</string>
+    <string name="chat_copy_all_text">نسخ الكل</string>
+    <string name="ui_theme_picker_tail_on_top">الذيل في الأعلى</string>
+    <string name="ui_theme_picker_tail_on_top_subtitle">توجيه أول فقاعة في السلسلة من زاويتها العلوية</string>
+    <string name="contact_info_edit_contact">تعديل جهة الاتصال</string>
+    <string name="contact_info_no_contacts_app">لا يوجد تطبيق جهات اتصال</string>
+    <string name="storage_downloaded_chat_media">وسائط الدردشات المنزّلة</string>
+    <string name="storage_delete_downloaded_media">حذف الوسائط المنزّلة</string>
+    <string name="storage_delete_downloaded_media_title">حذف الوسائط المنزّلة؟</string>
+    <string name="storage_delete_downloaded_media_body_all">سيتم حذف %1$s من الصور والفيديوهات والرسائل الصوتية والمستندات والملصقات من كل الدردشات. تبقى الرسائل، ويمكنك تنزيلها مرة أخرى ما دام واتساب يحتفظ بها. تبقى وسائط العرض لمرة واحدة والحالات.</string>
+    <string name="storage_delete_downloaded_media_body_chat">سيتم حذف %1$s من الصور والفيديوهات والرسائل الصوتية والمستندات والملصقات من هذه الدردشة. تبقى الرسائل، ويمكنك تنزيلها مرة أخرى ما دام واتساب يحتفظ بها.</string>
+    <string name="storage_delete_downloaded_media_confirm">حذف</string>
+    <string name="storage_downloaded_media_deleted">تم تحرير %1$s</string>
+    <string name="storage_no_downloaded_media">لا توجد وسائط منزّلة في هذه الدردشة</string>
 </resources>

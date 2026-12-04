@@ -14,13 +14,14 @@ import androidx.compose.ui.unit.dp
 import com.wa.beastclient.ui.theme.WuppRadius
 
 /**
- * Custom WhatsApp bubble shape supporting a compact 6.dp curved tail on the leading cluster item
- * and rounder 16.dp corners matching Official WhatsApp proportions.
+ * Chat bubble with a small curved tail on the sender's side. The tail sits at the bottom
+ * corner by default, or at the top corner when [tailOnTop] is set (#481).
  */
 class TailBubbleShape(
     private val isFromMe: Boolean,
     private val showTail: Boolean,
-    private val cornerRadiusDp: Int = 15
+    private val cornerRadiusDp: Int = 15,
+    private val tailOnTop: Boolean = false
 ) : Shape {
     override fun createOutline(
         size: Size,
@@ -44,7 +45,34 @@ class TailBubbleShape(
         val h = size.height
 
         val path = Path().apply {
-            if (isFromMe) {
+            if (tailOnTop && isFromMe) {
+                // Square top corner with the tail running out from it, toward the sender's side.
+                val bodyRight = (w - tailW).coerceAtLeast(r * 1.5f)
+                moveTo(r, 0f)
+                lineTo(w - 3.5f, 0f)
+                quadraticTo(w + 0.5f, 0f, w - 1f, 1.5f)
+                quadraticTo(bodyRight, 3f, bodyRight, tailRise)
+                lineTo(bodyRight, h - r)
+                quadraticTo(bodyRight, h, bodyRight - r, h)
+                lineTo(r, h)
+                quadraticTo(0f, h, 0f, h - r)
+                lineTo(0f, r)
+                quadraticTo(0f, 0f, r, 0f)
+                close()
+            } else if (tailOnTop) {
+                val bodyLeft = tailW.coerceAtMost(w * 0.25f)
+                moveTo(3.5f, 0f)
+                lineTo(w - r, 0f)
+                quadraticTo(w, 0f, w, r)
+                lineTo(w, h - r)
+                quadraticTo(w, h, w - r, h)
+                lineTo(bodyLeft + r, h)
+                quadraticTo(bodyLeft, h, bodyLeft, h - r)
+                lineTo(bodyLeft, tailRise)
+                quadraticTo(bodyLeft, 3f, 1f, 1.5f)
+                quadraticTo(-0.5f, 0f, 3.5f, 0f)
+                close()
+            } else if (isFromMe) {
                 val bodyRight = (w - tailW).coerceAtLeast(r * 1.5f)
                 moveTo(r, 0f)
                 lineTo(bodyRight - r, 0f)
@@ -91,13 +119,14 @@ fun styledBubbleShape(
     showTail: Boolean,
     isFirstInCluster: Boolean,
     isLastInCluster: Boolean,
-    cornerRadiusDp: Int
+    cornerRadiusDp: Int,
+    tailOnTop: Boolean = false
 ): Shape {
     val r = cornerRadiusDp.coerceIn(4, 24).dp
     return when (style) {
         com.wa.beastclient.ui.theme.WuppBubbleStyle.AUTO,
         com.wa.beastclient.ui.theme.WuppBubbleStyle.CLASSIC ->
-            if (showTail) TailBubbleShape(isFromMe, true, cornerRadiusDp) else whatsAppClusterInnerShape(cornerRadiusDp)
+            if (showTail) TailBubbleShape(isFromMe, true, cornerRadiusDp, tailOnTop) else whatsAppClusterInnerShape(cornerRadiusDp)
 
         com.wa.beastclient.ui.theme.WuppBubbleStyle.ROUND -> RoundedCornerShape(maxOf(r, 20.dp))
 

@@ -7,6 +7,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import android.content.Intent
+import android.provider.ContactsContract
+import kotlinx.coroutines.launch
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.material.icons.rounded.DeleteSweep
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.material.icons.rounded.Edit
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.media.MediaMetadataRetriever
@@ -282,6 +289,30 @@ internal fun resolveMemberDisplayPhone(
     return ""
 }
 
+/**
+ * Opens Android's own contact editor for this number (#458): the saved contact when there is
+ * one, otherwise "new contact" with the name and number filled in. Editing there updates the
+ * phone's contacts, which official WhatsApp also reads; Wupp picks the new name up on return.
+ */
+internal fun buildEditContactIntent(context: android.content.Context, phoneDigits: String, displayName: String): Intent {
+    val existing = com.wa.beastclient.domain.contacts.DeviceContactFallbackResolver
+        .findPhonebookContactUri(context, phoneDigits)
+    return if (existing != null) {
+        Intent(Intent.ACTION_EDIT, existing)
+            // Return to Wupp after Save instead of staying in the Contacts app.
+            .putExtra("finishActivityOnSaveCompleted", true)
+    } else {
+        Intent(ContactsContract.Intents.Insert.ACTION).apply {
+            type = ContactsContract.RawContacts.CONTENT_TYPE
+            putExtra(ContactsContract.Intents.Insert.PHONE, "+$phoneDigits")
+            if (displayName.isNotBlank() && displayName.any { it.isLetter() }) {
+                putExtra(ContactsContract.Intents.Insert.NAME, displayName)
+            }
+            putExtra("finishActivityOnSaveCompleted", true)
+        }
+    }
+}
+
 internal fun isGroupMemberAdmin(
     participantJid: String,
     resolvedChatJid: String,
@@ -339,6 +370,21 @@ fun ContactInfoScreen(
     val chatTitle = remember(chat?.name, contact?.name, chatJid) {
         chat?.name?.ifBlank { contact?.name }.orEmpty().ifBlank { chatJid.substringBefore("@") }
     }
+    // #458: the person's phone number, for the system contact editor (LID chats map to it).
+    val contactPhoneDigits = remember(chatJid) {
+        val pnJid = when {
+            chatJid.endsWith("@s.whatsapp.net") -> chatJid
+            chatJid.endsWith("@lid") -> com.wa.beastclient.core.service.WaRealtimeService.persistedLidToPn[chatJid].orEmpty()
+            else -> ""
+        }
+        pnJid.substringBefore("@").substringBefore(":").filter { it.isDigit() }
+    }
+    val canEditContact = !isGroup && !isChannel && contactPhoneDigits.isNotBlank() &&
+        !com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chatJid, chat?.name)
+    val editContactLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
+        // Whatever happened in the editor, pick up the phonebook name for this number.
+        viewModel.applyEditedContact(chatJid, contactPhoneDigits)
+    }
     val effectiveAbout = remember(chat?.aboutText, contact?.aboutText) {
         chat?.aboutText?.takeIf { it.isNotBlank() }
             ?: contact?.aboutText?.takeIf { it.isNotBlank() }.orEmpty()
@@ -349,6 +395,9 @@ fun ContactInfoScreen(
     var showOverflowMenu by remember { mutableStateOf(false) }
     var showProfilePhotoLightbox by remember { mutableStateOf(false) }
     var showClearChatDialog by remember { mutableStateOf(false) }
+    // #464: size of this chat's downloaded media, measured when the confirm dialog opens.
+    var deleteMediaSizeBytes by remember { mutableStateOf<Long?>(null) }
+    val mediaScope = rememberCoroutineScope()
     var showWallpaperDialog by remember { mutableStateOf(false) }
     var showGhostPrivacySheet by remember { mutableStateOf(false) }
     var showMediaVisibilityDialog by remember { mutableStateOf(false) }
@@ -501,6 +550,21 @@ fun ContactInfoScreen(
                                     viewModel.exportChatToText(chatJid, context)
                                 }
                             )
+                            if (canEditContact) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Rounded.Edit, null) },
+                                    text = { Text(stringResource(R.string.contact_info_edit_contact)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        val intent = buildEditContactIntent(context, contactPhoneDigits, chatTitle)
+                                        com.wa.beastclient.domain.security.AppLockManager.suspendNextBackgroundLock()
+                                        val opened = runCatching { editContactLauncher.launch(intent) }.isSuccess
+                                        if (!opened) {
+                                            Toast.makeText(context, appString(R.string.contact_info_no_contacts_app), Toast.LENGTH_SHORT).show()
+                                        }
+                                    }
+                                )
+                            }
                             DropdownMenuItem(
                                 leadingIcon = { Icon(Icons.Rounded.Wallpaper, null) },
                                 text = { Text(stringResource(R.string.ui_contact_info_wallpaper_sound)) },
@@ -534,6 +598,16 @@ fun ContactInfoScreen(
                                         if (!pinned) {
                                             Toast.makeText(context, appString(R.string.contact_info_pin_shortcut_failed), Toast.LENGTH_SHORT).show()
                                         }
+                                    }
+                                )
+                            }
+                            if (!isChannel) {
+                                DropdownMenuItem(
+                                    leadingIcon = { Icon(Icons.Rounded.DeleteSweep, null) },
+                                    text = { Text(stringResource(R.string.storage_delete_downloaded_media)) },
+                                    onClick = {
+                                        showOverflowMenu = false
+                                        mediaScope.launch { deleteMediaSizeBytes = viewModel.downloadedMediaBytes(chatJid) }
                                     }
                                 )
                             }
@@ -1779,6 +1853,32 @@ fun ContactInfoScreen(
                     }
                 }
             }
+        }
+    }
+
+    deleteMediaSizeBytes?.let { bytes ->
+        if (bytes <= 0L) {
+            LaunchedEffect(bytes) {
+                Toast.makeText(context, appString(R.string.storage_no_downloaded_media), Toast.LENGTH_SHORT).show()
+                deleteMediaSizeBytes = null
+            }
+        } else {
+            com.wa.beastclient.ui.components.DeleteDownloadedMediaConfirmDialog(
+                sizeText = com.wa.beastclient.ui.components.formatBytesCompact(bytes),
+                allChats = false,
+                onConfirm = {
+                    deleteMediaSizeBytes = null
+                    mediaScope.launch {
+                        val freed = viewModel.deleteDownloadedMedia(chatJid)
+                        Toast.makeText(
+                            context,
+                            appString(R.string.storage_downloaded_media_deleted, com.wa.beastclient.ui.components.formatBytesCompact(freed)),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                },
+                onDismiss = { deleteMediaSizeBytes = null }
+            )
         }
     }
 

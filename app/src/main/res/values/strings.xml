@@ -2203,4 +2203,26 @@
     <string name="username_found">Found: %1$s</string>
     <string name="username_open_chat">Open chat</string>
     <string name="username_search">Search</string>
+    <string name="settings_sticker_size_title">Sticker size</string>
+    <string name="settings_sticker_size_value">%1$d%%</string>
+    <string name="settings_composer_swap_camera_title">Camera on the left</string>
+    <string name="settings_composer_swap_camera_subtitle">Swap the camera and attach (+) buttons in the message bar.</string>
+    <string name="settings_composer_attach_inside_title">Attach button in the message box</string>
+    <string name="settings_composer_attach_inside_subtitle">Move the attach (+) button into the message box, next to the sticker button.</string>
+    <string name="home_open_locked_chats">Open locked chats</string>
+    <string name="chat_select_text">Select text</string>
+    <string name="chat_select_text_hint">Press and hold to pick words, then copy or share them.</string>
+    <string name="chat_copy_all_text">Copy all</string>
+    <string name="ui_theme_picker_tail_on_top">Tail at the top</string>
+    <string name="ui_theme_picker_tail_on_top_subtitle">Point the first bubble in a row from its top corner</string>
+    <string name="contact_info_edit_contact">Edit contact</string>
+    <string name="contact_info_no_contacts_app">No contacts app found</string>
+    <string name="storage_downloaded_chat_media">Downloaded chat media</string>
+    <string name="storage_delete_downloaded_media">Delete downloaded media</string>
+    <string name="storage_delete_downloaded_media_title">Delete downloaded media?</string>
+    <string name="storage_delete_downloaded_media_body_all">Removes %1$s of photos, videos, voice notes, documents and stickers from all chats. The messages stay, and you can download them again while WhatsApp still has them. View-once media and statuses are kept.</string>
+    <string name="storage_delete_downloaded_media_body_chat">Removes %1$s of photos, videos, voice notes, documents and stickers from this chat. The messages stay, and you can download them again while WhatsApp still has them.</string>
+    <string name="storage_delete_downloaded_media_confirm">Delete</string>
+    <string name="storage_downloaded_media_deleted">Freed %1$s</string>
+    <string name="storage_no_downloaded_media">No downloaded media in this chat</string>
 </resources>

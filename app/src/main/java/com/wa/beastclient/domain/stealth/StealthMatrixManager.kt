@@ -184,6 +184,11 @@ data class ChatWallpaperOverride(
     val offsetYFraction: Float = 0f
 )
 
+/** Sticker size range in chats, in dp (#499). The default matches the old fixed size. */
+const val STICKER_SIZE_MIN_DP = 90
+const val STICKER_SIZE_DEFAULT_DP = 150
+const val STICKER_SIZE_MAX_DP = 200
+
 data class GlobalStealthConfig(
     val ghostPresence: Boolean = true,
     val ghostOutboundGuardPrompt: Boolean = false,
@@ -216,6 +221,12 @@ data class GlobalStealthConfig(
     val hideChannels: Boolean = false,
     val enterIsSend: Boolean = false,
     val chatFontScale: Float = 1.0f,
+    /** How big stickers show in chats, in dp (#499). */
+    val stickerSizeDp: Int = STICKER_SIZE_DEFAULT_DP,
+    /** Composer: camera on the left, attach (+) on the right (#483). */
+    val composerSwapCameraAndAttach: Boolean = false,
+    /** Composer: attach (+) sits inside the message field, next to the sticker button (#483). */
+    val composerAttachInsideField: Boolean = false,
     val notifyDmEnabled: Boolean = true,
     val notifyGroupEnabled: Boolean = true,
     val notifyShowPreview: Boolean = true,
@@ -250,6 +261,8 @@ data class GlobalStealthConfig(
     val customFontPath: String = "",
     val bubbleCornerRadiusDp: Int = 15,
     val bubbleTails: Boolean = true,
+    /** Tail on the first bubble's top corner (WhatsApp style) instead of the last bubble's bottom (#481). */
+    val bubbleTailOnTop: Boolean = false,
     val bubbleStyle: WuppBubbleStyle = WuppBubbleStyle.AUTO,
     val tickStyle: WuppTickStyle = WuppTickStyle.AUTO,
     val iconPack: WuppIconPack = WuppIconPack.AUTO,
@@ -423,6 +436,9 @@ object StealthMatrixManager {
     private const val KEY_HIDE_CHANNELS = "hide_channels"
     private const val KEY_ENTER_IS_SEND = "enter_is_send"
     private const val KEY_CHAT_FONT_SCALE = "chat_font_scale"
+    private const val KEY_STICKER_SIZE_DP = "sticker_size_dp"
+    private const val KEY_COMPOSER_SWAP_CAMERA_ATTACH = "composer_swap_camera_attach"
+    private const val KEY_COMPOSER_ATTACH_INSIDE = "composer_attach_inside_field"
     private const val KEY_NOTIFY_DM = "notify_dm_enabled"
     private const val KEY_NOTIFY_GROUP = "notify_group_enabled"
     private const val KEY_NOTIFY_PREVIEW = "notify_show_preview"
@@ -450,6 +466,7 @@ object StealthMatrixManager {
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_BUBBLE_CORNER_RADIUS_DP = "bubble_corner_radius_dp"
     private const val KEY_BUBBLE_TAILS = "bubble_tails"
+    private const val KEY_BUBBLE_TAIL_ON_TOP = "bubble_tail_on_top"
     private const val KEY_BUBBLE_STYLE = "bubble_style"
     private const val KEY_TICK_STYLE = "tick_style"
     private const val KEY_ICON_PACK = "icon_pack"
@@ -581,6 +598,10 @@ object StealthMatrixManager {
             hideChannels = prefs.getBoolean(KEY_HIDE_CHANNELS, false),
             enterIsSend = prefs.getBoolean(KEY_ENTER_IS_SEND, false),
             chatFontScale = prefs.getFloat(KEY_CHAT_FONT_SCALE, 1.0f).coerceIn(0.85f, 1.25f),
+            stickerSizeDp = prefs.getInt(KEY_STICKER_SIZE_DP, STICKER_SIZE_DEFAULT_DP)
+                .coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP),
+            composerSwapCameraAndAttach = prefs.getBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, false),
+            composerAttachInsideField = prefs.getBoolean(KEY_COMPOSER_ATTACH_INSIDE, false),
             notifyDmEnabled = prefs.getBoolean(KEY_NOTIFY_DM, true),
             notifyGroupEnabled = prefs.getBoolean(KEY_NOTIFY_GROUP, true),
             notifyShowPreview = prefs.getBoolean(KEY_NOTIFY_PREVIEW, true),
@@ -618,6 +639,7 @@ object StealthMatrixManager {
             customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: "",
             bubbleCornerRadiusDp = prefs.getInt(KEY_BUBBLE_CORNER_RADIUS_DP, 15).coerceIn(4, 24),
             bubbleTails = prefs.getBoolean(KEY_BUBBLE_TAILS, true),
+            bubbleTailOnTop = prefs.getBoolean(KEY_BUBBLE_TAIL_ON_TOP, false),
             bubbleStyle = WuppBubbleStyle.fromStorageKey(prefs.getString(KEY_BUBBLE_STYLE, null)),
             tickStyle = WuppTickStyle.fromStorageKey(prefs.getString(KEY_TICK_STYLE, null)),
             iconPack = WuppIconPack.fromStorageKey(prefs.getString(KEY_ICON_PACK, null)),
@@ -699,6 +721,9 @@ object StealthMatrixManager {
                 .putBoolean(KEY_HIDE_CHANNELS, updated.hideChannels)
                 .putBoolean(KEY_ENTER_IS_SEND, updated.enterIsSend)
                 .putFloat(KEY_CHAT_FONT_SCALE, updated.chatFontScale.coerceIn(0.85f, 1.25f))
+                .putInt(KEY_STICKER_SIZE_DP, updated.stickerSizeDp.coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP))
+                .putBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, updated.composerSwapCameraAndAttach)
+                .putBoolean(KEY_COMPOSER_ATTACH_INSIDE, updated.composerAttachInsideField)
                 .putBoolean(KEY_NOTIFY_DM, updated.notifyDmEnabled)
                 .putBoolean(KEY_NOTIFY_GROUP, updated.notifyGroupEnabled)
                 .putBoolean(KEY_NOTIFY_PREVIEW, updated.notifyShowPreview)
@@ -733,6 +758,7 @@ object StealthMatrixManager {
                 .putString(KEY_CUSTOM_FONT_PATH, updated.customFontPath)
                 .putInt(KEY_BUBBLE_CORNER_RADIUS_DP, updated.bubbleCornerRadiusDp.coerceIn(4, 24))
                 .putBoolean(KEY_BUBBLE_TAILS, updated.bubbleTails)
+                .putBoolean(KEY_BUBBLE_TAIL_ON_TOP, updated.bubbleTailOnTop)
                 .putString(KEY_BUBBLE_STYLE, updated.bubbleStyle.storageKey)
                 .putString(KEY_TICK_STYLE, updated.tickStyle.storageKey)
                 .putString(KEY_ICON_PACK, updated.iconPack.storageKey)

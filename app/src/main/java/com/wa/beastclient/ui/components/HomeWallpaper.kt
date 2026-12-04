@@ -27,6 +27,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
@@ -59,6 +60,9 @@ fun rememberWallpaperBitmap(uri: String): ImageBitmap? {
     }
     return bitmap
 }
+
+/** True while a Home wallpaper is set, so the bars and rows above it turn see-through (#461). */
+val LocalHomeWallpaperOn = staticCompositionLocalOf { false }
 
 /** The Home wallpaper, darkened and blurred, filling its parent (#388). */
 @Composable

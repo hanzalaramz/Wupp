@@ -32,6 +32,8 @@ import androidx.compose.material.icons.rounded.Edit
 import androidx.compose.material.icons.rounded.Info
 import androidx.compose.material.icons.rounded.Security
 import androidx.compose.material3.AlertDialog
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material.icons.rounded.DeleteSweep
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
@@ -824,7 +826,9 @@ fun BlockedContactsDialog(
 fun StorageUsageDialog(
     onLoadStats: suspend () -> WuppStorageStats,
     onClearTempCache: suspend () -> Long,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    onLoadDownloadedMediaBytes: (suspend () -> Long)? = null,
+    onDeleteDownloadedMedia: (suspend () -> Long)? = null
 ) {
     val colors = LocalWaColors.current
     val context = LocalContext.current
@@ -836,11 +840,37 @@ fun StorageUsageDialog(
     // Same lock as Media Vault and message history (#424). Sizes are only read once unlocked.
     var unlocked by remember { mutableStateOf(!stealthConfig.storageLockEnabled) }
 
+    // #464: downloaded chat media can be deleted while the messages stay.
+    var downloadedMediaBytes by remember { mutableStateOf(0L) }
+    var confirmDeleteMedia by remember { mutableStateOf(false) }
+
     LaunchedEffect(unlocked) {
         if (unlocked) {
             stats = onLoadStats()
+            downloadedMediaBytes = onLoadDownloadedMediaBytes?.invoke() ?: 0L
             loading = false
         }
+    }
+
+    if (confirmDeleteMedia && onDeleteDownloadedMedia != null) {
+        DeleteDownloadedMediaConfirmDialog(
+            sizeText = formatBytesCompact(downloadedMediaBytes),
+            allChats = true,
+            onConfirm = {
+                confirmDeleteMedia = false
+                scope.launch {
+                    val freed = onDeleteDownloadedMedia()
+                    stats = onLoadStats()
+                    downloadedMediaBytes = onLoadDownloadedMediaBytes?.invoke() ?: 0L
+                    Toast.makeText(
+                        context,
+                        appString(R.string.storage_downloaded_media_deleted, formatBytesCompact(freed)),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            },
+            onDismiss = { confirmDeleteMedia = false }
+        )
     }
 
     if (!unlocked) {
@@ -893,6 +923,22 @@ fun StorageUsageDialog(
                     StorageStatRow(appString(R.string.whats_app_settings_saved_media_vault), formatBytesCompact(stats.vaultBytes))
                     StorageStatRow(appString(R.string.whats_app_settings_local_chat_database), formatBytesCompact(stats.dbBytes))
                     StorageStatRow(appString(R.string.whats_app_settings_temporary_previews_amp_cache), formatBytesCompact(stats.tempCacheBytes))
+                    if (onDeleteDownloadedMedia != null) {
+                        StorageStatRow(appString(R.string.storage_downloaded_chat_media), formatBytesCompact(downloadedMediaBytes))
+                        OutlinedButton(
+                            onClick = { confirmDeleteMedia = true },
+                            enabled = downloadedMediaBytes > 0L,
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Icon(Icons.Rounded.DeleteSweep, null, tint = colors.antiDeleteRed, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text(
+                                text = stringResource(R.string.storage_delete_downloaded_media),
+                                color = colors.antiDeleteRed,
+                                fontWeight = FontWeight.SemiBold
+                            )
+                        }
+                    }
                     HorizontalDivider(color = colors.divider.copy(alpha = 0.5f))
                     Text(
                         text = stringResource(R.string.ui_whats_app_settings_clearing_temp_cache_frees_temporary),
@@ -928,6 +974,51 @@ fun StorageUsageDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(R.string.common_close), color = colors.textSecondary)
+            }
+        }
+    )
+}
+
+/**
+ * Asks before deleting downloaded media (#464). The messages stay; the files can be
+ * downloaded again for as long as WhatsApp keeps them.
+ */
+@Composable
+fun DeleteDownloadedMediaConfirmDialog(
+    sizeText: String,
+    allChats: Boolean,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    val colors = LocalWaColors.current
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = colors.elevatedBar,
+        title = {
+            Text(
+                text = stringResource(R.string.storage_delete_downloaded_media_title),
+                color = colors.textPrimary,
+                fontWeight = FontWeight.Bold
+            )
+        },
+        text = {
+            Text(
+                text = stringResource(
+                    if (allChats) R.string.storage_delete_downloaded_media_body_all else R.string.storage_delete_downloaded_media_body_chat,
+                    sizeText
+                ),
+                color = colors.textSecondary,
+                fontSize = WuppTextSize.Body
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.storage_delete_downloaded_media_confirm), color = colors.antiDeleteRed, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
             }
         }
     )

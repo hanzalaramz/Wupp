@@ -2109,4 +2109,26 @@
     <string name="username_found">Trovato: %1$s</string>
     <string name="username_open_chat">Apri chat</string>
     <string name="username_search">Cerca</string>
+    <string name="settings_sticker_size_title">Dimensione degli sticker</string>
+    <string name="settings_sticker_size_value">%1$d%%</string>
+    <string name="settings_composer_swap_camera_title">Fotocamera a sinistra</string>
+    <string name="settings_composer_swap_camera_subtitle">Scambia i pulsanti fotocamera e allega (+) nella barra dei messaggi.</string>
+    <string name="settings_composer_attach_inside_title">Allega nella casella del messaggio</string>
+    <string name="settings_composer_attach_inside_subtitle">Sposta il pulsante allega (+) nella casella del messaggio, accanto al pulsante sticker.</string>
+    <string name="home_open_locked_chats">Apri chat bloccate</string>
+    <string name="chat_select_text">Seleziona testo</string>
+    <string name="chat_select_text_hint">Tieni premuto per scegliere le parole, poi copiale o condividile.</string>
+    <string name="chat_copy_all_text">Copia tutto</string>
+    <string name="ui_theme_picker_tail_on_top">Punta in alto</string>
+    <string name="ui_theme_picker_tail_on_top_subtitle">Il primo fumetto di una serie punta dal suo angolo superiore</string>
+    <string name="contact_info_edit_contact">Modifica contatto</string>
+    <string name="contact_info_no_contacts_app">Nessuna app Contatti trovata</string>
+    <string name="storage_downloaded_chat_media">Media scaricati dalle chat</string>
+    <string name="storage_delete_downloaded_media">Elimina media scaricati</string>
+    <string name="storage_delete_downloaded_media_title">Eliminare i media scaricati?</string>
+    <string name="storage_delete_downloaded_media_body_all">Rimuove %1$s di foto, video, messaggi vocali, documenti e sticker da tutte le chat. I messaggi restano e puoi riscaricarli finché WhatsApp li conserva. I media visualizzabili una volta e gli stati vengono mantenuti.</string>
+    <string name="storage_delete_downloaded_media_body_chat">Rimuove %1$s di foto, video, messaggi vocali, documenti e sticker da questa chat. I messaggi restano e puoi riscaricarli finché WhatsApp li conserva.</string>
+    <string name="storage_delete_downloaded_media_confirm">Elimina</string>
+    <string name="storage_downloaded_media_deleted">Liberati %1$s</string>
+    <string name="storage_no_downloaded_media">Nessun media scaricato in questa chat</string>
 </resources>

@@ -2104,4 +2104,26 @@
     <string name="username_found">Bulundu: %1$s</string>
     <string name="username_open_chat">Sohbeti aç</string>
     <string name="username_search">Ara</string>
+    <string name="settings_sticker_size_title">Çıkartma boyutu</string>
+    <string name="settings_sticker_size_value">%%%1$d</string>
+    <string name="settings_composer_swap_camera_title">Kamera solda</string>
+    <string name="settings_composer_swap_camera_subtitle">Mesaj çubuğundaki kamera ve ekle (+) düğmelerinin yerini değiştirir.</string>
+    <string name="settings_composer_attach_inside_title">Ekle düğmesi mesaj kutusunda</string>
+    <string name="settings_composer_attach_inside_subtitle">Ekle (+) düğmesini mesaj kutusunun içine, çıkartma düğmesinin yanına taşır.</string>
+    <string name="home_open_locked_chats">Kilitli sohbetleri aç</string>
+    <string name="chat_select_text">Metni seç</string>
+    <string name="chat_select_text_hint">Kelimeleri seçmek için basılı tutun, sonra kopyalayın veya paylaşın.</string>
+    <string name="chat_copy_all_text">Tümünü kopyala</string>
+    <string name="ui_theme_picker_tail_on_top">Kuyruk üstte</string>
+    <string name="ui_theme_picker_tail_on_top_subtitle">Bir dizideki ilk balonu üst köşesinden yönlendir</string>
+    <string name="contact_info_edit_contact">Kişiyi düzenle</string>
+    <string name="contact_info_no_contacts_app">Kişiler uygulaması bulunamadı</string>
+    <string name="storage_downloaded_chat_media">İndirilen sohbet medyası</string>
+    <string name="storage_delete_downloaded_media">İndirilen medyayı sil</string>
+    <string name="storage_delete_downloaded_media_title">İndirilen medya silinsin mi?</string>
+    <string name="storage_delete_downloaded_media_body_all">Tüm sohbetlerden %1$s fotoğraf, video, sesli mesaj, belge ve çıkartma silinir. Mesajlar kalır; WhatsApp sakladığı sürece yeniden indirebilirsiniz. Tek seferlik medya ve durumlar korunur.</string>
+    <string name="storage_delete_downloaded_media_body_chat">Bu sohbetten %1$s fotoğraf, video, sesli mesaj, belge ve çıkartma silinir. Mesajlar kalır; WhatsApp sakladığı sürece yeniden indirebilirsiniz.</string>
+    <string name="storage_delete_downloaded_media_confirm">Sil</string>
+    <string name="storage_downloaded_media_deleted">%1$s boşaltıldı</string>
+    <string name="storage_no_downloaded_media">Bu sohbette indirilen medya yok</string>
 </resources>

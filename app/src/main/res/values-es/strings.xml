@@ -2109,4 +2109,26 @@
     <string name="username_found">Encontrado: %1$s</string>
     <string name="username_open_chat">Abrir chat</string>
     <string name="username_search">Buscar</string>
+    <string name="settings_sticker_size_title">Tamaño de los stickers</string>
+    <string name="settings_sticker_size_value">%1$d%%</string>
+    <string name="settings_composer_swap_camera_title">Cámara a la izquierda</string>
+    <string name="settings_composer_swap_camera_subtitle">Intercambia los botones de cámara y adjuntar (+) en la barra de mensajes.</string>
+    <string name="settings_composer_attach_inside_title">Adjuntar dentro del cuadro de texto</string>
+    <string name="settings_composer_attach_inside_subtitle">Mueve el botón adjuntar (+) dentro del cuadro de texto, junto al botón de stickers.</string>
+    <string name="home_open_locked_chats">Abrir chats bloqueados</string>
+    <string name="chat_select_text">Seleccionar texto</string>
+    <string name="chat_select_text_hint">Mantén pulsado para elegir palabras y luego cópialas o compártelas.</string>
+    <string name="chat_copy_all_text">Copiar todo</string>
+    <string name="ui_theme_picker_tail_on_top">Cola arriba</string>
+    <string name="ui_theme_picker_tail_on_top_subtitle">La primera burbuja de cada grupo apunta desde su esquina superior</string>
+    <string name="contact_info_edit_contact">Editar contacto</string>
+    <string name="contact_info_no_contacts_app">No hay una app de contactos</string>
+    <string name="storage_downloaded_chat_media">Archivos descargados de chats</string>
+    <string name="storage_delete_downloaded_media">Borrar archivos descargados</string>
+    <string name="storage_delete_downloaded_media_title">¿Borrar archivos descargados?</string>
+    <string name="storage_delete_downloaded_media_body_all">Se borrarán %1$s de fotos, videos, notas de voz, documentos y stickers de todos los chats. Los mensajes se quedan y puedes volver a descargarlos mientras WhatsApp los conserve. Se mantienen los archivos de visualización única y los estados.</string>
+    <string name="storage_delete_downloaded_media_body_chat">Se borrarán %1$s de fotos, videos, notas de voz, documentos y stickers de este chat. Los mensajes se quedan y puedes volver a descargarlos mientras WhatsApp los conserve.</string>
+    <string name="storage_delete_downloaded_media_confirm">Borrar</string>
+    <string name="storage_downloaded_media_deleted">Se liberaron %1$s</string>
+    <string name="storage_no_downloaded_media">No hay archivos descargados en este chat</string>
 </resources>

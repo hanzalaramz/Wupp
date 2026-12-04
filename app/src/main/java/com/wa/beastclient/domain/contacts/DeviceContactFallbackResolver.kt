@@ -3,6 +3,7 @@ package com.wa.beastclient.domain.contacts
 import android.Manifest
 import android.content.Context
 import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.SystemClock
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
@@ -334,6 +335,67 @@ object DeviceContactFallbackResolver {
         val index = getOrLoadIndex(context, forceRefresh = false)
         if (index.isEmpty) return false
         return !index.lookup("", jid, altJid).isNullOrBlank()
+    }
+
+    /**
+     * The phonebook contact saved under [phoneDigits], as a lookup link the system contact
+     * editor can open (#458). Null without contacts permission or when nobody is saved there.
+     */
+    fun findPhonebookContactUri(context: Context, phoneDigits: String): Uri? {
+        if (!hasReadContactsPermission(context) || phoneDigits.isBlank()) return null
+        return runCatching {
+            val filter = Uri.withAppendedPath(ContactsContract.PhoneLookup.CONTENT_FILTER_URI, Uri.encode("+$phoneDigits"))
+            context.contentResolver.query(
+                filter,
+                arrayOf(ContactsContract.PhoneLookup._ID, ContactsContract.PhoneLookup.LOOKUP_KEY),
+                null,
+                null,
+                null
+            )?.use { cursor ->
+                if (cursor.moveToFirst()) {
+                    ContactsContract.Contacts.getLookupUri(cursor.getLong(0), cursor.getString(1))
+                } else {
+                    null
+                }
+            }
+        }.getOrNull()
+    }
+
+    /**
+     * Right after the user edited or added a contact from Wupp (#458): use the phonebook name
+     * for [jid] in chats and contacts at once, even when phonebook names aren't preferred.
+     * The server name is backed up first, so turning the phonebook options off can restore it.
+     * Returns the name applied, or null when the phonebook has none.
+     */
+    suspend fun applyEditedContactName(context: Context, dao: WaDao, jid: String, phoneDigits: String): String? {
+        if (!hasReadContactsPermission(context) || jid.isBlank()) return null
+        val name = getOrLoadIndex(context, forceRefresh = true).lookup(phoneDigits, jid)?.trim()
+        if (name.isNullOrBlank()) return null
+        val chat = dao.getChat(jid)
+        val contact = dao.getContact(jid)
+        val prefs = AccountManager.getScopedPreferences(context, BACKUP_PREFS_NAME)
+        val appliedSet = prefs.getStringSet(KEY_APPLIED_JIDS, emptySet())?.toMutableSet() ?: mutableSetOf()
+        val editor = prefs.edit()
+        if (!appliedSet.contains(jid)) {
+            val serverName = chat?.name?.trim()?.takeUnless { isServerNameMissing(it, jid) }
+                ?: contact?.name?.trim()?.takeUnless { isServerNameMissing(it, jid) }
+            if (serverName != null && serverName != name) {
+                editor.putString(KEY_SERVER_BACKUP_PREFIX + jid, serverName)
+            }
+        }
+        appliedSet.add(jid)
+        editor.putStringSet(KEY_APPLIED_JIDS, appliedSet).apply()
+        if (chat != null && chat.name != name) {
+            dao.updateChatName(jid, name, overwrite = true)
+        }
+        val now = System.currentTimeMillis()
+        dao.upsertContacts(
+            listOf(
+                (contact ?: ContactEntity(jid = jid, name = name, avatarPath = chat?.avatarPath))
+                    .copy(name = name, isSaved = true, updatedAt = now)
+            )
+        )
+        return name
     }
 
     suspend fun restoreServerNames(

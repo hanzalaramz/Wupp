@@ -3152,6 +3152,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** Back from the system contact editor (#458): show the new phonebook name everywhere. */
+    fun applyEditedContact(jid: String, phoneDigits: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val applied = DeviceContactFallbackResolver.applyEditedContactName(appContext, dao, jid, phoneDigits)
+            if (applied != null) _participantMeta.value = emptyMap()
+        }
+    }
+
     fun syncDeviceContactFallbacks(forceRefresh: Boolean = true, notifyUser: Boolean = false) {
         viewModelScope.launch(Dispatchers.IO) {
             if (!DeviceContactFallbackResolver.isFallbackEnabled()) {
@@ -3464,6 +3472,37 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     suspend fun clearTempCache(): Long = kotlinx.coroutines.withContext(Dispatchers.IO) {
         WaRealtimeService.clearSafeTempCache(appContext)
     }
+
+    /** Space used by downloaded chat media that "delete downloaded media" would free (#464). */
+    suspend fun downloadedMediaBytes(chatJid: String? = null): Long = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val plan = com.wa.beastclient.domain.storage.planDownloadedMediaCleanup(dao.getMessageMediaRefs(), chatJid)
+        plan.files.sumOf { path -> ownedMediaFile(path)?.takeIf { it.isFile }?.length() ?: 0L }
+    }
+
+    /**
+     * Deletes downloaded photos, videos, voice notes, documents and stickers for one chat or
+     * all of them, keeping the messages so they can be downloaded again (#464). Phone-only:
+     * nothing is sent to WhatsApp. Returns the bytes freed.
+     */
+    suspend fun deleteDownloadedMedia(chatJid: String? = null): Long = kotlinx.coroutines.withContext(Dispatchers.IO) {
+        val plan = com.wa.beastclient.domain.storage.planDownloadedMediaCleanup(dao.getMessageMediaRefs(), chatJid)
+        var freed = 0L
+        plan.files.forEach { path ->
+            val file = ownedMediaFile(path) ?: return@forEach
+            val size = if (file.isFile) file.length() else 0L
+            if (!file.exists() || file.delete()) freed += size
+        }
+        plan.messageIds.chunked(500).forEach { dao.clearLocalMediaPaths(it) }
+        freed
+    }
+
+    /** [path] as a file, only when it sits inside Wupp's own storage; never touch anything else. */
+    private fun ownedMediaFile(path: String): java.io.File? = runCatching {
+        val file = java.io.File(path).canonicalFile
+        val roots = listOfNotNull(appContext.filesDir?.parentFile, appContext.getExternalFilesDir(null)?.parentFile)
+            .map { it.canonicalPath + java.io.File.separator }
+        file.takeIf { f -> roots.any { f.path.startsWith(it) } }
+    }.getOrNull()
 
     private fun showToast(text: String) {
         viewModelScope.launch(Dispatchers.Main) {

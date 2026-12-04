@@ -2109,4 +2109,26 @@
     <string name="username_found">Trouvé : %1$s</string>
     <string name="username_open_chat">Ouvrir la discussion</string>
     <string name="username_search">Rechercher</string>
+    <string name="settings_sticker_size_title">Taille des stickers</string>
+    <string name="settings_sticker_size_value">%1$d %%</string>
+    <string name="settings_composer_swap_camera_title">Appareil photo à gauche</string>
+    <string name="settings_composer_swap_camera_subtitle">Inverse les boutons appareil photo et joindre (+) dans la barre de message.</string>
+    <string name="settings_composer_attach_inside_title">Joindre dans la zone de message</string>
+    <string name="settings_composer_attach_inside_subtitle">Place le bouton joindre (+) dans la zone de message, à côté du bouton stickers.</string>
+    <string name="home_open_locked_chats">Ouvrir les discussions verrouillées</string>
+    <string name="chat_select_text">Sélectionner le texte</string>
+    <string name="chat_select_text_hint">Appuyez longuement pour choisir des mots, puis copiez-les ou partagez-les.</string>
+    <string name="chat_copy_all_text">Tout copier</string>
+    <string name="ui_theme_picker_tail_on_top">Pointe en haut</string>
+    <string name="ui_theme_picker_tail_on_top_subtitle">La première bulle d’une série pointe depuis son coin supérieur</string>
+    <string name="contact_info_edit_contact">Modifier le contact</string>
+    <string name="contact_info_no_contacts_app">Aucune appli Contacts trouvée</string>
+    <string name="storage_downloaded_chat_media">Médias téléchargés des discussions</string>
+    <string name="storage_delete_downloaded_media">Supprimer les médias téléchargés</string>
+    <string name="storage_delete_downloaded_media_title">Supprimer les médias téléchargés ?</string>
+    <string name="storage_delete_downloaded_media_body_all">Supprime %1$s de photos, vidéos, messages vocaux, documents et stickers de toutes les discussions. Les messages restent et vous pouvez les retélécharger tant que WhatsApp les conserve. Les médias à vue unique et les statuts sont gardés.</string>
+    <string name="storage_delete_downloaded_media_body_chat">Supprime %1$s de photos, vidéos, messages vocaux, documents et stickers de cette discussion. Les messages restent et vous pouvez les retélécharger tant que WhatsApp les conserve.</string>
+    <string name="storage_delete_downloaded_media_confirm">Supprimer</string>
+    <string name="storage_downloaded_media_deleted">%1$s libérés</string>
+    <string name="storage_no_downloaded_media">Aucun média téléchargé dans cette discussion</string>
 </resources>

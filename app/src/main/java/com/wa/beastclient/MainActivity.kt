@@ -473,6 +473,7 @@ open class MainActivity : FragmentActivity() {
                 showSecondsInTimestamps = stealth.showSecondsInTimestamps,
                 use24HourFormat = StealthMatrixManager.is24HourEnabled(this, stealth.clockFormat),
                 chatFontScale = stealth.chatFontScale,
+                stickerSizeDp = stealth.stickerSizeDp,
                 classicUi = stealth.classicFlatLook,
                 smoothMode = com.wa.beastclient.core.perf.DevicePerformance.smoothModeActive(this, stealth.smoothMode),
                 iconPack = stealth.iconPack,

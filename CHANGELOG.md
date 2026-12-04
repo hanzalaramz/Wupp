@@ -2,7 +2,20 @@
 
 ## [1.1.1-pre.5] - 2026-12-04
 
+### ✨ New
+- Sticker size slider in Settings › Chats.
+- Message bar options: put the camera on the left, or the attach button inside the message box.
+- Long-press New chat to jump to your locked chats.
+- Edit contact from a contact's info page. The new name shows in Wupp right away.
+- Delete downloaded media for one chat or all chats. The messages stay and can be downloaded again.
+- "Select text" in a message's More menu, to copy just part of a long message.
+- Optional bubble tail at the top of the first message in a row.
+- Replies under an announcement now show who replied.
+
 ### 🐛 Fixes
+- The Home wallpaper now covers the top bar, search bar and archived row.
+- The chat keeps your place while Meta AI writes a long answer.
+- The text size slider no longer goes past sizes that do nothing.
 - Messages you send with no internet now show right away with a clock, and go out by themselves when you're back online.
 - A message that still can't be sent gets a "Not sent" mark you can tap to try again.
 - Calls no longer hang up when the internet drops for a moment or you switch between Wi-Fi and mobile data. The call shows "Reconnecting…" and carries on.
