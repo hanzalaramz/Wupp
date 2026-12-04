@@ -35,17 +35,23 @@
 
 <h2><a id="screenshots"></a>Screenshots</h2>
 
+<b>Chats</b>
+
 <img src="assets/screenshots/chats_dark.png" alt="Chat list in the dark theme" width="24%" />
 <img src="assets/screenshots/chat_dark.png" alt="A chat showing an edited message, a kept deleted message, a reply and a reaction" width="24%" />
-<img src="assets/screenshots/privacy.png" alt="Privacy settings" width="24%" />
-<img src="assets/screenshots/calls.png" alt="Call settings" width="24%" />
-
-<br/><br/>
-
 <img src="assets/screenshots/chats_light.png" alt="Chat list in the light theme" width="24%" />
 <img src="assets/screenshots/chat_light.png" alt="A chat in the light theme" width="24%" />
 
-<sub>Chat screenshots use made-up people and are rendered from the app's own UI code (see <a href="#screenshots-for-developers">how they're made</a>).</sub>
+<br/><br/>
+
+<b>Settings</b>
+
+<img src="assets/screenshots/settings_privacy.png" alt="Privacy, stealth and security settings" width="24%" />
+<img src="assets/screenshots/settings_calls.png" alt="Call settings" width="24%" />
+<img src="assets/screenshots/settings_appearance.png" alt="Appearance settings with sticker size and message bar options" width="24%" />
+<img src="assets/screenshots/settings_updates.png" alt="Updates, backup and GitHub support settings" width="24%" />
+
+<sub>Every screenshot is drawn from the app's own UI code with made-up people, so no real account appears (see <a href="#screenshots-for-developers">how they're made</a>).</sub>
 
 </div>
 
@@ -190,13 +196,13 @@ gradle testDebugUnitTest
 <summary><b><a id="screenshots-for-developers"></a>Refresh the README screenshots</b></summary>
 <br/>
 
-The chat screenshots are drawn by [Roborazzi](https://github.com/takahirom/roborazzi) from Wupp's real chat rows, bubbles and bars, filled with made-up people, so no real account ever ends up in the repo.
+The screenshots are drawn by [Roborazzi](https://github.com/takahirom/roborazzi) from Wupp's real chat rows, bubbles, bars and setting rows, filled with made-up people, so no real account ever ends up in the repo.
 
 ```bash
-gradle :app:testDebugUnitTest --tests "*ReadmeShowcaseScreenshotTest" -Proborazzi.record=true
+gradle :app:testDebugUnitTest --tests "*ReadmeShowcaseScreenshotTest" --tests "*ReadmeSettingsScreenshotTest" -Proborazzi.record=true
 ```
 
-The images land in `app/build/outputs/roborazzi/readme_*.png`. Copy them to `assets/screenshots/`.
+The images land in `app/build/outputs/roborazzi/readme_*.png`. Copy them to `assets/screenshots/` (the README uses 720 px wide copies).
 
 </details>
 
