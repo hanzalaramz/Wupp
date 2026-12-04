@@ -451,7 +451,7 @@ private val DeletedMarkRed = Color(0xFFFF344D)
  * see-through between them. Ring and slash are each about a fifth of the width.
  */
 @Composable
-private fun DeletedMark(description: String) {
+internal fun DeletedMark(description: String) {
     Canvas(
         modifier = Modifier
             .padding(end = 1.5.dp)

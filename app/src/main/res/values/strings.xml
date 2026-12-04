@@ -421,8 +421,6 @@
     <string name="ui_message_history_this_removes_saved_deleted_and">This removes saved deleted and edited message records from this device to free storage.</string>
     <string name="ui_message_history_clear_all">Clear All</string>
     <string name="ui_message_info_message_info">Message info</string>
-    <string name="ui_message_info_receipts_by_member">Receipts by member</string>
-    <string name="ui_message_info_no_individual_receipts_recorded_for">No individual receipts recorded for this message yet.</string>
     <string name="ui_message_info_message_id">Message ID</string>
     <string name="ui_outbound_media_preview_aa" translatable="false">Aa</string>
     <string name="ui_per_chat_quick_controls_privacy_for_this_chat">Privacy for This Chat</string>
@@ -801,19 +799,12 @@
     <string name="git_hub_what_broke_and_what_did_you">What broke, and what did you expect to happen? Steps to reproduce help a lot.</string>
     <string name="git_hub_bug">Bug</string>
     <!-- Moved out of MessageInfoSheet.kt -->
-    <string name="message_info_copy_message_id">Copy Message ID</string>
     <string name="message_info_message_id_copied">Message ID copied</string>
-    <string name="message_info_unknown">Unknown</string>
     <string name="message_info_received">Received</string>
     <string name="message_info_sent">Sent</string>
     <string name="message_info_played">Played</string>
     <string name="message_info_read">Read</string>
     <string name="message_info_delivered">Delivered</string>
-    <string name="message_info_queued">Queued</string>
-    <string name="message_info_not_played_yet">Not played yet</string>
-    <string name="message_info_not_read_yet">Not read yet</string>
-    <string name="message_info_waiting_for_device">Waiting for device</string>
-    <string name="message_info_disappearing">Disappearing (%1$s)</string>
     <string name="message_info_pinned">Pinned</string>
     <!-- Moved out of MediaVaultSheet.kt -->
     <string name="media_vault_delete_recording">Delete recording</string>
@@ -2250,4 +2241,8 @@
     <string name="quick_schedule_send_on">Send on %1$s at %2$s</string>
     <string name="quick_schedule_pick_future">Pick a time later than now</string>
     <string name="quick_schedule_done">Scheduled for %1$s</string>
+    <string name="message_info_day_time">%1$s, %2$s</string>
+    <string name="message_info_played_by">Played by</string>
+    <string name="message_info_read_by">Read by</string>
+    <string name="message_info_delivered_to">Delivered to</string>
 </resources>

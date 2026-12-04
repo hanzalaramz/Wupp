@@ -420,8 +420,6 @@
     <string name="ui_message_history_this_removes_saved_deleted_and">Rimuove da questo dispositivo i messaggi eliminati e modificati salvati, per liberare spazio.</string>
     <string name="ui_message_history_clear_all">Cancella tutto</string>
     <string name="ui_message_info_message_info">Info messaggio</string>
-    <string name="ui_message_info_receipts_by_member">Conferme per membro</string>
-    <string name="ui_message_info_no_individual_receipts_recorded_for">Ancora nessuna conferma individuale per questo messaggio.</string>
     <string name="ui_message_info_message_id">ID messaggio</string>
     <string name="ui_per_chat_quick_controls_privacy_for_this_chat">Privacy di questa chat</string>
     <string name="ui_per_chat_quick_controls_send_read_receipts_blue_ticks">Invia conferme di lettura (spunte blu)</string>
@@ -779,19 +777,12 @@
     <string name="git_hub_feature">Funzione</string>
     <string name="git_hub_what_broke_and_what_did_you">Cosa si è rotto e cosa ti aspettavi che succedesse? I passaggi per riprodurlo aiutano molto.</string>
     <string name="git_hub_bug">Bug</string>
-    <string name="message_info_copy_message_id">Copia ID messaggio</string>
     <string name="message_info_message_id_copied">ID messaggio copiato</string>
-    <string name="message_info_unknown">Sconosciuto</string>
     <string name="message_info_received">Ricevuto</string>
     <string name="message_info_sent">Inviato</string>
     <string name="message_info_played">Ascoltato</string>
     <string name="message_info_read">Letto</string>
     <string name="message_info_delivered">Consegnato</string>
-    <string name="message_info_queued">In coda</string>
-    <string name="message_info_not_played_yet">Non ancora ascoltato</string>
-    <string name="message_info_not_read_yet">Non ancora letto</string>
-    <string name="message_info_waiting_for_device">In attesa del dispositivo</string>
-    <string name="message_info_disappearing">Effimero (%1$s)</string>
     <string name="message_info_pinned">Fissato</string>
     <string name="media_vault_delete_recording">Elimina registrazione</string>
     <string name="media_vault_play_call_recording">Riproduci registrazione della chiamata</string>
@@ -2154,4 +2145,8 @@
     <string name="quick_schedule_send_on">Invia %1$s alle %2$s</string>
     <string name="quick_schedule_pick_future">Scegli un orario successivo</string>
     <string name="quick_schedule_done">Programmato per %1$s</string>
+    <string name="message_info_day_time">%1$s, %2$s</string>
+    <string name="message_info_played_by">Riprodotto da</string>
+    <string name="message_info_read_by">Letto da</string>
+    <string name="message_info_delivered_to">Consegnato a</string>
 </resources>

@@ -6,6 +6,7 @@
 - Type a message and long-press Send to schedule it: pick a day and time, then tap Send.
 
 ### ⚡ Improvements
+- Message info is now a full page like WhatsApp: the message on your wallpaper, then when it was read and delivered.
 - Message times now sit like WhatsApp: a little below the text, with bigger ticks right next to them.
 - New attach menu: bigger colored icons, four per row, with the quick tools on top.
 - Chat list looks more like WhatsApp: "Yesterday" or the day instead of an old time, small icons for photos, voice notes and calls, and a round unread badge.

@@ -391,8 +391,6 @@
     <string name="ui_message_history_this_removes_saved_deleted_and">يزيل هذا سجلات الرسائل المحذوفة والمعدلة المحفوظة من هذا الجهاز لتوفير مساحة.</string>
     <string name="ui_message_history_clear_all">مسح الكل</string>
     <string name="ui_message_info_message_info">معلومات الرسالة</string>
-    <string name="ui_message_info_receipts_by_member">الإيصالات حسب العضو</string>
-    <string name="ui_message_info_no_individual_receipts_recorded_for">لم تُسجل إيصالات فردية لهذه الرسالة بعد.</string>
     <string name="ui_message_info_message_id">معرّف الرسالة</string>
     <string name="ui_per_chat_quick_controls_privacy_for_this_chat">الخصوصية لهذه الدردشة</string>
     <string name="ui_per_chat_quick_controls_send_read_receipts_blue_ticks">إرسال إيصالات القراءة (العلامتان الزرقاوان)</string>
@@ -754,19 +752,12 @@
     <string name="git_hub_feature">ميزة</string>
     <string name="git_hub_what_broke_and_what_did_you">ما الذي تعطل، وما الذي توقعت حدوثه؟ خطوات إعادة المشكلة تساعد كثيرًا.</string>
     <string name="git_hub_bug">خطأ</string>
-    <string name="message_info_copy_message_id">نسخ معرّف الرسالة</string>
     <string name="message_info_message_id_copied">تم نسخ معرّف الرسالة</string>
-    <string name="message_info_unknown">غير معروف</string>
     <string name="message_info_received">مستلمة</string>
     <string name="message_info_sent">مرسلة</string>
     <string name="message_info_played">تم تشغيلها</string>
     <string name="message_info_read">مقروءة</string>
     <string name="message_info_delivered">تم التسليم</string>
-    <string name="message_info_queued">في قائمة الانتظار</string>
-    <string name="message_info_not_played_yet">لم تُشغّل بعد</string>
-    <string name="message_info_not_read_yet">لم تُقرأ بعد</string>
-    <string name="message_info_waiting_for_device">بانتظار الجهاز</string>
-    <string name="message_info_disappearing">ذاتية الاختفاء (%1$s)</string>
     <string name="message_info_pinned">مثبتة</string>
     <string name="media_vault_delete_recording">حذف التسجيل</string>
     <string name="media_vault_play_call_recording">تشغيل تسجيل المكالمة</string>
@@ -2140,4 +2131,8 @@
     <string name="quick_schedule_send_on">إرسال يوم %1$s الساعة %2$s</string>
     <string name="quick_schedule_pick_future">اختر وقتًا بعد الآن</string>
     <string name="quick_schedule_done">تمت الجدولة في %1$s</string>
+    <string name="message_info_day_time">%1$s، %2$s</string>
+    <string name="message_info_played_by">شغّلها</string>
+    <string name="message_info_read_by">قرأها</string>
+    <string name="message_info_delivered_to">وصلت إلى</string>
 </resources>

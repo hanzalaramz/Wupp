@@ -375,7 +375,7 @@ import com.wa.beastclient.ui.components.resolveDocumentMimeType
 import com.wa.beastclient.ui.components.ContactMessageCard
 import com.wa.beastclient.ui.components.ContactSharingHelper
 import com.wa.beastclient.ui.components.InAppContactPickerSheet
-import com.wa.beastclient.ui.components.MessageInfoSheet
+import com.wa.beastclient.ui.components.MessageInfoPage
 import com.wa.beastclient.ui.components.SendContactPreviewDialog
 import com.wa.beastclient.ui.components.SharedContactPreview
 import com.wa.beastclient.ui.components.isContactMessage
@@ -5693,7 +5693,7 @@ fun ChatScreen(
         }
     }
 
-    // Message Info Bottom Sheet (DMs & Groups)
+    // Message info page (DMs & groups)
     groupReceiptsTarget?.let { target ->
         val receipts by viewModel.observeGroupReceipts(target.id).collectAsStateWithLifecycle(initialValue = emptyList())
         LaunchedEffect(target.id, receipts) {
@@ -5713,15 +5713,45 @@ fun ChatScreen(
                 viewModel.resolveParticipantsLocally(jidsToResolve, forceRefreshUnresolved = true)
             }
         }
-        MessageInfoSheet(
+        val infoIsGroup = chat?.isGroup == true || chatJid.endsWith("@g.us")
+        MessageInfoPage(
             msg = target,
-            isGroup = chat?.isGroup == true || chatJid.endsWith("@g.us"),
+            isGroup = infoIsGroup,
             groupReceipts = receipts,
-            colors = colors,
             mono = mono,
             showSeconds = showSeconds,
             use24Hour = use24Hour,
             onDismiss = { groupReceiptsTarget = null },
+            wallpaper = { mod ->
+                DoodleBackground(
+                    wallpaperUriOverride = effectiveWallpaper.uri,
+                    wallpaperDimOverride = effectiveWallpaper.dim,
+                    showDoodleOverride = effectiveWallpaper.showDoodle,
+                    wallpaperScaleOverride = effectiveWallpaper.scale,
+                    wallpaperOffsetXOverride = effectiveWallpaper.offsetXFraction,
+                    wallpaperOffsetYOverride = effectiveWallpaper.offsetYFraction,
+                    backdropState = null,
+                    modifier = mod
+                ) {}
+            },
+            bubble = {
+                // The real bubble, read-only: taps do nothing and playing a voice note here
+                // never sends a played receipt.
+                MessageBubbleRow(
+                    msg = target,
+                    isGroup = infoIsGroup,
+                    showTail = stealthConfig.bubbleTails,
+                    showSenderHeader = false,
+                    tailOnTop = stealthConfig.bubbleTailOnTop,
+                    ghostPlayedActive = true,
+                    onClickEditBadge = {},
+                    onManualSendPlayedReceipt = {},
+                    onOpenMedia = {},
+                    onLongPress = {},
+                    hideContactNames = stealthConfig.hidesNamesIn(chatJid),
+                    hideProfilePictures = stealthConfig.hidesDpsIn(chatJid)
+                )
+            },
             participantMeta = participantMeta,
             chatsByJid = chatsByJid,
             contactsByJid = contactsByJid,

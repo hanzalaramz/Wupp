@@ -420,8 +420,6 @@
     <string name="ui_message_history_this_removes_saved_deleted_and">Cela supprime de cet appareil les messages supprimés et modifiés conservés, pour libérer de l’espace.</string>
     <string name="ui_message_history_clear_all">Tout effacer</string>
     <string name="ui_message_info_message_info">Infos du message</string>
-    <string name="ui_message_info_receipts_by_member">Confirmations par membre</string>
-    <string name="ui_message_info_no_individual_receipts_recorded_for">Aucune confirmation individuelle pour ce message pour le moment.</string>
     <string name="ui_message_info_message_id">ID du message</string>
     <string name="ui_per_chat_quick_controls_privacy_for_this_chat">Confidentialité de cette discussion</string>
     <string name="ui_per_chat_quick_controls_send_read_receipts_blue_ticks">Envoyer les confirmations de lecture (coches bleues)</string>
@@ -779,19 +777,12 @@
     <string name="git_hub_feature">Fonction</string>
     <string name="git_hub_what_broke_and_what_did_you">Qu’est-ce qui ne marche pas, et à quoi vous attendiez-vous ? Les étapes pour reproduire le problème aident beaucoup.</string>
     <string name="git_hub_bug">Bug</string>
-    <string name="message_info_copy_message_id">Copier l’ID du message</string>
     <string name="message_info_message_id_copied">ID du message copié</string>
-    <string name="message_info_unknown">Inconnu</string>
     <string name="message_info_received">Reçu</string>
     <string name="message_info_sent">Envoyé</string>
     <string name="message_info_played">Écouté</string>
     <string name="message_info_read">Lu</string>
     <string name="message_info_delivered">Distribué</string>
-    <string name="message_info_queued">En attente</string>
-    <string name="message_info_not_played_yet">Pas encore écouté</string>
-    <string name="message_info_not_read_yet">Pas encore lu</string>
-    <string name="message_info_waiting_for_device">En attente de l’appareil</string>
-    <string name="message_info_disappearing">Éphémère (%1$s)</string>
     <string name="message_info_pinned">Épinglé</string>
     <string name="media_vault_delete_recording">Supprimer l’enregistrement</string>
     <string name="media_vault_play_call_recording">Lire l’enregistrement de l’appel</string>
@@ -2154,4 +2145,8 @@
     <string name="quick_schedule_send_on">Envoyer le %1$s à %2$s</string>
     <string name="quick_schedule_pick_future">Choisissez une heure plus tard</string>
     <string name="quick_schedule_done">Programmé pour le %1$s</string>
+    <string name="message_info_day_time">%1$s, %2$s</string>
+    <string name="message_info_played_by">Écouté par</string>
+    <string name="message_info_read_by">Lu par</string>
+    <string name="message_info_delivered_to">Distribué à</string>
 </resources>

@@ -421,19 +421,12 @@
     <string name="git_hub_feature">Özellik</string>
     <string name="git_hub_what_broke_and_what_did_you">Ne bozuldu ve ne olmasını bekliyordunuz? Hatayı tekrarlama adımları çok yardımcı olur.</string>
     <string name="git_hub_bug">Hata</string>
-    <string name="message_info_copy_message_id">Mesaj kimliğini kopyala</string>
     <string name="message_info_message_id_copied">Mesaj kimliği kopyalandı</string>
-    <string name="message_info_unknown">Bilinmiyor</string>
     <string name="message_info_received">Alındı</string>
     <string name="message_info_sent">Gönderildi</string>
     <string name="message_info_played">Oynatıldı</string>
     <string name="message_info_read">Okundu</string>
     <string name="message_info_delivered">İletildi</string>
-    <string name="message_info_queued">Sırada</string>
-    <string name="message_info_not_played_yet">Henüz oynatılmadı</string>
-    <string name="message_info_not_read_yet">Henüz okunmadı</string>
-    <string name="message_info_waiting_for_device">Cihaz bekleniyor</string>
-    <string name="message_info_disappearing">Süreli (%1$s)</string>
     <string name="message_info_pinned">Sabitlendi</string>
     <string name="media_vault_delete_recording">Kaydı sil</string>
     <string name="media_vault_play_call_recording">Arama kaydını oynat</string>
@@ -1618,8 +1611,6 @@
     <string name="ui_message_history_this_removes_saved_deleted_and">Bu işlem, yer açmak için kaydedilen silinmiş ve düzenlenmiş mesaj kayıtlarını bu cihazdan kaldırır.</string>
     <string name="ui_message_history_clear_all">Tümünü temizle</string>
     <string name="ui_message_info_message_info">Mesaj bilgisi</string>
-    <string name="ui_message_info_receipts_by_member">Üyelere göre bilgiler</string>
-    <string name="ui_message_info_no_individual_receipts_recorded_for">Bu mesaj için henüz kişi bazında bilgi kaydedilmedi.</string>
     <string name="ui_message_info_message_id">Mesaj kimliği</string>
     <string name="ui_per_chat_quick_controls_privacy_for_this_chat">Bu sohbet için gizlilik</string>
     <string name="ui_per_chat_quick_controls_send_read_receipts_blue_ticks">Okundu bilgisi gönder (mavi tikler)</string>
@@ -2149,4 +2140,8 @@
     <string name="quick_schedule_send_on">%1$s %2$s saatinde gönder</string>
     <string name="quick_schedule_pick_future">Şu andan sonraki bir saat seçin</string>
     <string name="quick_schedule_done">%1$s için planlandı</string>
+    <string name="message_info_day_time">%1$s, %2$s</string>
+    <string name="message_info_played_by">Dinleyenler</string>
+    <string name="message_info_read_by">Okuyanlar</string>
+    <string name="message_info_delivered_to">İletilenler</string>
 </resources>
