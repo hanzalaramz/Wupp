@@ -7,6 +7,8 @@
 
 ### 🐛 Fixes
 - Admin-only groups no longer show the message box for a moment before switching to "Only admins can send messages".
+- Settings stays on the page and spot you left when you switch tabs and come back.
+- Your Home wallpaper now also shows behind Archived chats and the Settings screen, with no black areas.
 
 ## [1.1.1-pre.5] - 2026-12-04
 

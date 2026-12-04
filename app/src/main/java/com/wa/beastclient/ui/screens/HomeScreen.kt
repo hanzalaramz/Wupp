@@ -44,6 +44,7 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -2051,27 +2052,43 @@ fun HomeScreen(
                 }
             }
 
+            // These screens cover the tabs, so with a Home wallpaper they draw it again themselves,
+            // full height and lined up with the one behind, instead of a plain dark fill (#507).
+            val overlayBackdrop: @Composable BoxScope.() -> Unit = {
+                Box(
+                    Modifier
+                        .matchParentSize()
+                        .then(
+                            if (useSurfaceGradient) Modifier.background(surfaceGradientBrush)
+                            else Modifier.background(effectiveAppSurface)
+                        )
+                )
+                if (homeWallpaperOn) {
+                    HomeWallpaperLayer(stealth.homeWallpaperUri, stealth.homeWallpaperDim, stealth.homeWallpaperBlur)
+                }
+            }
+
             AnimatedVisibility(
                 visible = settingsScreenOpen,
-                modifier = Modifier.padding(top = contentTopPad),
                 enter = if (isReducedMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
                 exit = if (isReducedMotion) fadeOut() else slideOutHorizontally { it } + fadeOut()
             ) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .background(effectiveAppSurface)
-                ) {
-                    settingsPage(true)
+                Box(modifier = Modifier.fillMaxSize()) {
+                    overlayBackdrop()
+                    Box(modifier = Modifier.fillMaxSize().padding(top = contentTopPad)) {
+                        settingsPage(true)
+                    }
                 }
             }
 
             AnimatedVisibility(
                 visible = archivedScreenOpen,
-                modifier = Modifier.padding(top = contentTopPad),
                 enter = if (isReducedMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
                 exit = if (isReducedMotion) fadeOut() else slideOutHorizontally { it } + fadeOut()
             ) {
+              Box(modifier = Modifier.fillMaxSize()) {
+                overlayBackdrop()
+                Box(modifier = Modifier.fillMaxSize().padding(top = contentTopPad)) {
                 ArchivedChatsContent(
                     chats = archivedChats,
                     emptyText = if (archivedScreenGroupFilter == true) {
@@ -2086,13 +2103,15 @@ fun HomeScreen(
                     reducedMotion = isReducedMotion,
                     showSeconds = showSeconds,
                     hideStealthBadges = stealth.hideStealthStatusBadges,
-                    background = effectiveAppSurface,
+                    background = Color.Transparent,
                     bottomPadding = contentBottomPad,
                     onRowBoundsChanged = recordRowBounds,
                     onAvatarClick = handleAvatarClick,
                     onChatClick = handleChatClick,
                     onChatLongClick = handleLongClick
                 )
+                }
+              }
             }
 
             Box(
@@ -6422,16 +6441,9 @@ private fun ToolsVaultTab(
         selectedCategory = category
     }
 
-    // Coming back to Settings from another tab starts at the top, not wherever the list was left
-    // (it used to reopen scrolled to the bottom). Returning from a screen opened here keeps the spot.
-    var settingsWasActive by rememberSaveable { mutableStateOf(false) }
-    LaunchedEffect(isTabActive) {
-        if (isTabActive && !settingsWasActive) {
-            settingsSearchQuery = ""
-            openCategory(SettingsCategory.ALL)
-        }
-        settingsWasActive = isTabActive
-    }
+    // Leaving the You tab and coming back keeps the open settings page and its scroll spot, so you
+    // can check a change on another tab and come straight back to it (#506). Only back or the
+    // top-left arrow returns to the main list.
     val telegramFlashAlpha = remember { Animatable(0f) }
     var pendingTelegramFlash by remember { mutableStateOf(false) }
     LaunchedEffect(isTabActive, highlightTelegramInSettings) {
