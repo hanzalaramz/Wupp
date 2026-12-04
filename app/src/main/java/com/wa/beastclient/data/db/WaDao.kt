@@ -14,6 +14,12 @@ data class UnreadMessageSenderTuple(
     @ColumnInfo(name = "sender_jid") val senderJid: String
 )
 
+/** Who sent a group's last message, for the "~ " before people you haven't saved. */
+data class GroupLastSenderRow(
+    @ColumnInfo(name = "chat_jid") val chatJid: String,
+    @ColumnInfo(name = "sender_jid") val senderJid: String
+)
+
 data class ChatReactionCountRow(
     @ColumnInfo(name = "message_id") val messageId: String,
     val emoji: String,
@@ -61,6 +67,16 @@ interface WaDao {
 
     @Query("SELECT * FROM contacts ORDER BY is_saved DESC, LOWER(name) ASC")
     fun observeContacts(): Flow<List<ContactEntity>>
+
+    /** Sender of each group's last incoming message. Local only. */
+    @Query(
+        """
+        SELECT c.jid AS chat_jid, m.sender_jid AS sender_jid
+        FROM chats c INNER JOIN messages m ON m.id = c.last_message_id
+        WHERE c.is_group = 1 AND c.last_message_from_me = 0 AND m.sender_jid != ''
+        """
+    )
+    fun observeGroupLastSenders(): Flow<List<GroupLastSenderRow>>
 
     @Query("SELECT * FROM contacts WHERE jid = :jid LIMIT 1")
     suspend fun getContact(jid: String): ContactEntity?
@@ -1912,9 +1928,14 @@ interface WaDao {
                 )
             )
         } else {
-            val shouldAdvancePreview = effectiveMessage.timestamp >= existingChat.lastMessageTimestamp ||
-                existingChat.lastMessageId == effectiveMessage.id ||
-                (effectiveMessage.isFromMe && effectiveMessage.timestamp / 1000L == existingChat.lastMessageTimestamp / 1000L)
+            val shouldAdvancePreview = shouldAdvanceChatPreview(
+                incomingTs = effectiveMessage.timestamp,
+                incomingFromMe = effectiveMessage.isFromMe,
+                isNewMessage = isNewMessage,
+                sameMessage = existingChat.lastMessageId == effectiveMessage.id,
+                lastTs = existingChat.lastMessageTimestamp,
+                lastFromMe = existingChat.lastMessageFromMe
+            )
             val resolvedUnread = when {
                 effectiveMessage.isFromMe && shouldAdvancePreview -> 0
                 shouldBumpUnread -> existingChat.unreadCount + 1
@@ -2171,6 +2192,27 @@ interface WaDao {
                 else -> msg.body
             }
         }
+
+        /**
+         * Whether a message should become the chat's last-message line in the list.
+         * Messages you send carry this phone's exact time; replies carry the server's time cut to
+         * whole seconds. So a quick reply (Meta AI answers within a second) can look up to a
+         * second older than your question. A brand-new reply that close behind your own last
+         * message still takes over the line, like WhatsApp.
+         */
+        fun shouldAdvanceChatPreview(
+            incomingTs: Long,
+            incomingFromMe: Boolean,
+            isNewMessage: Boolean,
+            sameMessage: Boolean,
+            lastTs: Long,
+            lastFromMe: Boolean
+        ): Boolean = incomingTs >= lastTs ||
+            sameMessage ||
+            (incomingFromMe && incomingTs / 1000L == lastTs / 1000L) ||
+            (!incomingFromMe && isNewMessage && lastFromMe && lastTs - incomingTs < QUICK_REPLY_SKEW_MS)
+
+        private const val QUICK_REPLY_SKEW_MS = 2_000L
 
         private fun formatDurationShort(sec: Int): String {
             val s = sec.coerceAtLeast(0)

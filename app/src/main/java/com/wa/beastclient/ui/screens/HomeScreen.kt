@@ -51,6 +51,11 @@ import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.requiredSize
+import androidx.compose.foundation.layout.defaultMinSize
+import androidx.compose.foundation.layout.aspectRatio
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -75,6 +80,19 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.Headphones
+import androidx.compose.material.icons.rounded.PhotoCamera
+import androidx.compose.material.icons.rounded.Gif
+import androidx.compose.material.icons.rounded.Description
+import androidx.compose.material.icons.rounded.LocationOn
+import androidx.compose.material.icons.rounded.Poll
+import androidx.compose.material.icons.rounded.MissedVideoCall
+import androidx.compose.material.icons.automirrored.rounded.PhoneCallback
+import androidx.compose.material.icons.automirrored.rounded.PhoneForwarded
+import androidx.compose.material.icons.automirrored.rounded.PhoneMissed
+import androidx.compose.foundation.text.appendInlineContent
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.CallMade
 import androidx.compose.material.icons.automirrored.rounded.CallMissed
@@ -530,6 +548,7 @@ fun HomeScreen(
     val groupsChats by viewModel.filteredGroups.collectAsStateWithLifecycle()
     val allChats by viewModel.allChats.collectAsStateWithLifecycle()
     val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
+    val unsavedGroupSenders by viewModel.groupsWithUnsavedLastSender.collectAsStateWithLifecycle()
     val participantMeta by viewModel.participantMeta.collectAsStateWithLifecycle()
     val channels by viewModel.channels.collectAsStateWithLifecycle()
     val selectedChip by viewModel.selectedFilter.collectAsStateWithLifecycle()
@@ -955,7 +974,18 @@ fun HomeScreen(
     // With a Home wallpaper the picture runs under the top bar too, so the bar goes see-through (#461).
     val homeWallpaperOn = stealth.homeWallpaperUri.startsWith("file:")
 
-    CompositionLocalProvider(LocalHomeWallpaperOn provides homeWallpaperOn) {
+    val wuppAccounts by com.wa.beastclient.domain.accounts.AccountManager.accounts.collectAsStateWithLifecycle()
+    val activeWuppAccountId by com.wa.beastclient.domain.accounts.AccountManager.activeAccountId.collectAsStateWithLifecycle()
+    // Your own name comes from what Wupp already saved for this account; nothing is fetched for it.
+    val ownPushName = wuppAccounts.firstOrNull { it.id == activeWuppAccountId }?.pushName.orEmpty()
+    val selfChatIdentity = remember(bridgeStatus.ownJid, bridgeStatus.ownLid, ownPushName) {
+        SelfChatIdentity(bridgeStatus.ownJid, bridgeStatus.ownLid, ownPushName)
+    }
+    CompositionLocalProvider(
+        LocalHomeWallpaperOn provides homeWallpaperOn,
+        LocalUnsavedGroupSenders provides unsavedGroupSenders,
+        LocalSelfChatIdentity provides selfChatIdentity
+    ) {
     Scaffold(
         containerColor = effectiveAppSurface,
         topBar = {
@@ -3629,11 +3659,22 @@ internal fun ContactAvatar(
         )
         pairs[abs(jid.substringBefore("@").hashCode()) % pairs.size]
     }
+    val isDarkAvatar = LocalWaColors.current.isDark
+    val showsDefaultPerson = avatarBmp == null && !isGroup && (hideAvatar || initialChar.isNullOrBlank())
     Box(
         modifier = modifier
             .size(size)
             .clip(CircleShape)
-            .background(if (isGroup) Color(0xFF1F353D) else palette.first),
+            .background(
+                when {
+                    // A real picture draws its own background. Pictures with see-through parts
+                    // (Meta AI's ring) no longer sit on a coloured disc.
+                    avatarBmp != null -> Color.Transparent
+                    isGroup -> Color(0xFF1F353D)
+                    showsDefaultPerson -> if (isDarkAvatar) DEFAULT_AVATAR_BG_DARK else DEFAULT_AVATAR_BG_LIGHT
+                    else -> palette.first
+                }
+            ),
         contentAlignment = Alignment.Center
     ) {
         if (avatarBmp != null) {
@@ -3659,15 +3700,24 @@ internal fun ContactAvatar(
                 maxLines = 1
             )
         } else {
-            Icon(
+            // No picture: a big filled silhouette whose shoulders run off the bottom of the
+            // circle, like WhatsApp's default. Drawn filled whatever icon pack is picked.
+            androidx.compose.material3.Icon(
                 imageVector = Icons.Rounded.Person,
                 contentDescription = null,
-                tint = palette.second,
-                modifier = Modifier.size(size * 0.58f)
+                tint = if (isDarkAvatar) DEFAULT_AVATAR_FG_DARK else DEFAULT_AVATAR_FG_LIGHT,
+                modifier = Modifier
+                    .requiredSize(size * 1.2f)
+                    .offset(y = size * 0.12f)
             )
         }
     }
 }
+
+private val DEFAULT_AVATAR_BG_DARK = Color(0xFF3B4A54)
+private val DEFAULT_AVATAR_FG_DARK = Color(0xFF8696A0)
+private val DEFAULT_AVATAR_BG_LIGHT = Color(0xFFDFE5E7)
+private val DEFAULT_AVATAR_FG_LIGHT = Color(0xFFFFFFFF)
 
 @Composable
 private fun ChatsTabContent(
@@ -4335,6 +4385,13 @@ internal fun localizeStoredPreview(preview: String): String {
 }
 
 internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
+    val base = chatPreviewBase(chat)
+    val sender = chatPreviewSender(chat, base)
+    return if (sender.isNotBlank()) "$sender: $base" else base
+}
+
+/** The last message's text alone, without the group sender in front. */
+private fun chatPreviewBase(chat: ChatEntity): String {
     val isViewOncePreview = chat.lastMessageType.startsWith("VIEW_ONCE") ||
         chat.lastMessagePreview.startsWith("View once")
 
@@ -4347,7 +4404,7 @@ internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
         "DOCUMENT" -> appString(R.string.home_document)
         else -> ""
     }
-    val baseSubtitle = when {
+    return when {
         chat.chatPresence.isNotBlank() -> com.wa.beastclient.ui.components.typingStatusLabel(
             chat.chatPresence,
             if (chat.isGroup) WaRealtimeService.typingSenderNames.value[chat.jid].orEmpty() else ""
@@ -4366,6 +4423,10 @@ internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
             }
         else -> fallbackPreview
     }
+}
+
+/** The group member's name to put before the preview, or "" when none is shown. */
+private fun chatPreviewSender(chat: ChatEntity, baseSubtitle: String): String {
     val rawSender = chat.lastMessageSenderName.trim()
     val cleanSender = when {
         rawSender.isBlank() -> ""
@@ -4386,10 +4447,113 @@ internal fun resolveChatSubtitlePreview(chat: ChatEntity): String {
         !baseSubtitle.startsWith("$cleanSender:") &&
         !baseSubtitle.contains(" reacted ")
     ) {
-        "$cleanSender: $baseSubtitle"
+        cleanSender
     } else {
-        baseSubtitle
+        ""
     }
+}
+
+/** The small icon WhatsApp puts before a chat's last message in the list. */
+internal enum class ChatPreviewIcon {
+    VOICE, AUDIO, PHOTO, VIDEO, GIF, DOCUMENT, STICKER, LOCATION, POLL,
+    CALL_IN, CALL_OUT, CALL_MISSED, VIDEO_CALL_IN, VIDEO_CALL_OUT, VIDEO_CALL_MISSED;
+
+    val isCall: Boolean get() = ordinal >= CALL_IN.ordinal
+    val isMissedCall: Boolean get() = this == CALL_MISSED || this == VIDEO_CALL_MISSED
+}
+
+/**
+ * One chat row's last-message line, in parts: "~ Ali: [mic] 0:06".
+ * [unsavedSender] puts "~ " before a group member you haven't saved.
+ */
+internal data class ChatRowPreview(
+    val sender: String,
+    val unsavedSender: Boolean,
+    val icon: ChatPreviewIcon?,
+    val text: String
+)
+
+/** Groups whose last message came from someone you haven't saved (see MainViewModel). */
+internal val LocalUnsavedGroupSenders = androidx.compose.runtime.compositionLocalOf<Set<String>> { emptySet() }
+
+/** Emoji the saved previews start with ("📷 Photo"). The list draws a real icon in their place. */
+private val STORED_PREVIEW_EMOJI = listOf("📷", "🎥", "📄", "💟", "📊", "📍", "📞", "🎤", "🎵")
+private val VOICE_DURATION_REGEX = Regex("""\((\d+:\d{2})\)\s*$""")
+
+internal fun stripPreviewEmoji(text: String): String {
+    val t = text.trimStart()
+    val hit = STORED_PREVIEW_EMOJI.firstOrNull { t.startsWith(it) } ?: return text
+    return t.removePrefix(hit).trimStart()
+}
+
+internal fun resolveChatRowPreview(chat: ChatEntity, unsavedSender: Boolean = false): ChatRowPreview {
+    val base = chatPreviewBase(chat)
+    val sender = chatPreviewSender(chat, base)
+    // "~ " only before a WhatsApp name, never before a bare phone number.
+    val tilde = unsavedSender && sender.isNotBlank() &&
+        sender.firstOrNull()?.let { it == '+' || it.isDigit() } != true
+    val plain = chat.chatPresence.isBlank() &&
+        !chat.lastMessageIsDeleted &&
+        !chat.lastMessageType.startsWith("VIEW_ONCE") &&
+        !chat.lastMessagePreview.startsWith("View once") &&
+        !chat.lastMessagePreview.startsWith("Opened") &&
+        !base.contains(" reacted ")
+    if (!plain) return ChatRowPreview(sender, tilde, null, base)
+
+    val isCall = chat.lastMessageType == "CALL" || chat.lastMessagePreview.startsWith("📞 ")
+    if (isCall) {
+        val info = com.wa.beastclient.ui.components.parseCallLog(
+            MessageEntity(
+                id = chat.lastMessageId?.ifBlank { null } ?: chat.jid,
+                chatJid = chat.jid,
+                senderJid = "",
+                isFromMe = chat.lastMessageFromMe,
+                timestamp = chat.lastMessageTimestamp,
+                body = chat.lastMessagePreview.removePrefix("📞").trim().replace(" · ", "|"),
+                msgType = "CALL"
+            )
+        )
+        val icon = when {
+            info.isMissed && info.isVideo -> ChatPreviewIcon.VIDEO_CALL_MISSED
+            info.isMissed -> ChatPreviewIcon.CALL_MISSED
+            info.isVideo && info.isOutgoing -> ChatPreviewIcon.VIDEO_CALL_OUT
+            info.isVideo -> ChatPreviewIcon.VIDEO_CALL_IN
+            info.isOutgoing -> ChatPreviewIcon.CALL_OUT
+            else -> ChatPreviewIcon.CALL_IN
+        }
+        // WhatsApp shows only the call's title here: "Voice call", "Missed video call".
+        val title = when {
+            info.isMissed && !info.title.contains("Missed", ignoreCase = true) &&
+                info.title == appString(R.string.chat_video_call) -> appString(R.string.call_state_missed_video_call)
+            info.isMissed && !info.title.contains("Missed", ignoreCase = true) &&
+                info.title == appString(R.string.chat_voice_call) -> appString(R.string.call_state_missed_voice_call)
+            else -> info.title
+        }
+        return ChatRowPreview(sender, tilde, icon, title)
+    }
+
+    val icon = when (chat.lastMessageType) {
+        "PTT" -> ChatPreviewIcon.VOICE
+        "AUDIO" -> ChatPreviewIcon.AUDIO
+        "IMAGE" -> ChatPreviewIcon.PHOTO
+        "VIDEO" -> ChatPreviewIcon.VIDEO
+        "GIF" -> ChatPreviewIcon.GIF
+        "DOCUMENT" -> ChatPreviewIcon.DOCUMENT
+        "STICKER" -> ChatPreviewIcon.STICKER
+        "LOCATION" -> ChatPreviewIcon.LOCATION
+        "POLL" -> ChatPreviewIcon.POLL
+        else -> null
+    } ?: return ChatRowPreview(sender, tilde, null, base)
+
+    val text = when (icon) {
+        // WhatsApp shows just the length: "[mic] 0:06".
+        ChatPreviewIcon.VOICE -> VOICE_DURATION_REGEX.find(chat.lastMessagePreview)?.groupValues?.get(1)
+            ?.takeIf { it != "0:00" }
+            ?: stripPreviewEmoji(appString(R.string.home_voice_message))
+        ChatPreviewIcon.GIF -> stripPreviewEmoji(base).ifBlank { "GIF" }
+        else -> stripPreviewEmoji(base)
+    }
+    return ChatRowPreview(sender, tilde, icon, text)
 }
 
 @OptIn(ExperimentalFoundationApi::class)
@@ -4478,7 +4642,7 @@ private fun homeRowPlacementSpec() = androidx.compose.animation.core.spring(
 )
 
 @Composable
-private fun ChatListRow(
+internal fun ChatListRow(
     chat: ChatEntity,
     selected: Boolean = false,
     compactRows: Boolean = false,
@@ -4498,6 +4662,8 @@ private fun ChatListRow(
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
     val homeAccent = homeAppearance.accentStyle.resolve(colors.isDark)
+    val selfChat = LocalSelfChatIdentity.current
+    val isSelfChat = !chat.isGroup && selfChat.isSelfChat(chat.jid)
     val rowInteraction = remember { MutableInteractionSource() }
     // Finger down on the row: start loading this chat so it opens with messages ready.
     val prewarmChat = com.wa.beastclient.ui.navigation.LocalChatPrewarm.current
@@ -4628,20 +4794,39 @@ private fun ChatListRow(
                 horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    text = chatListTitle(chat),
-                    color = colors.textPrimary,
-                    fontWeight = when {
-                        airyRows -> if (chat.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal
-                        chat.unreadCount > 0 && homeAppearance.boldUnreadTitles -> FontWeight.Bold
-                        else -> FontWeight.SemiBold
-                    },
-                    fontFamily = if (editorialRows) androidx.compose.ui.text.font.FontFamily.Serif else null,
-                    fontSize = ((if (compactRows) 15f else 16f) * homeAppearance.titleScale).sp,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f)
-                )
+                // Meta AI gets a small verified mark after its name, like WhatsApp (Wupp's own
+                // Material icon, not WhatsApp's artwork).
+                val isMetaAiChat = !chat.isGroup &&
+                    com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chat.jid, chat.name)
+                Row(
+                    modifier = Modifier.weight(1f),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(
+                        text = if (isSelfChat) selfChatTitle(chat, selfChat) else chatListTitle(chat),
+                        color = colors.textPrimary,
+                        fontWeight = when {
+                            airyRows -> if (chat.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal
+                            chat.unreadCount > 0 && homeAppearance.boldUnreadTitles -> FontWeight.Bold
+                            else -> FontWeight.SemiBold
+                        },
+                        fontFamily = if (editorialRows) androidx.compose.ui.text.font.FontFamily.Serif else null,
+                        fontSize = ((if (compactRows) 15f else 16f) * homeAppearance.titleScale).sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    if (isMetaAiChat) {
+                        Icon(
+                            imageVector = Icons.Rounded.Verified,
+                            contentDescription = appString(R.string.home_verified_badge),
+                            tint = colors.blueTick,
+                            modifier = Modifier
+                                .padding(start = 4.dp)
+                                .size(16.dp)
+                        )
+                    }
+                }
                 // Room between a long name's "…" and the time, so they never touch.
                 Spacer(modifier = Modifier.width(12.dp))
                 // "28 minutes ago" from the last seen WhatsApp already sent for this contact (#381).
@@ -4670,7 +4855,7 @@ private fun ChatListRow(
                     Spacer(modifier = Modifier.width(6.dp))
                 }
                 Text(
-                    text = formatMessageClock(chat.lastMessageTimestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
+                    text = com.wa.beastclient.ui.components.formatChatListTime(chat.lastMessageTimestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
                     fontFamily = mono,
                     fontSize = WuppTextSize.Label,
                     color = if (chat.unreadCount > 0) homeAccent else colors.textSecondary
@@ -4685,8 +4870,12 @@ private fun ChatListRow(
                     chat.lastMessagePreview.startsWith("View once")
 
                 val showDraft = draftText.isNotBlank() && chat.chatPresence.isBlank()
+                val unsavedGroupSenders = LocalUnsavedGroupSenders.current
+                val rowPreview = resolveChatRowPreview(chat, unsavedSender = chat.jid in unsavedGroupSenders)
                 if (chat.chatPresence.isBlank() && !showDraft) {
-                    if (chat.lastMessageIsDeleted) {
+                    if (rowPreview.icon?.isCall == true) {
+                        // Calls show no ticks, like WhatsApp.
+                    } else if (chat.lastMessageIsDeleted) {
                         Icon(
                             painter = painterResource(R.drawable.ic_delete_sweep),
                             contentDescription = null,
@@ -4697,7 +4886,7 @@ private fun ChatListRow(
                         )
                     } else if (chat.lastMessageFromMe) {
                         DeliveryTickIcon(
-                            status = chat.lastMessageStatus,
+                            status = if (isSelfChat) selfChatTickStatus(chat.lastMessageStatus) else chat.lastMessageStatus,
                             mutedColor = colors.textSecondary,
                             modifier = Modifier.padding(end = 4.dp)
                         )
@@ -4729,14 +4918,36 @@ private fun ChatListRow(
                         modifier = Modifier.weight(1f)
                     )
                 } else {
-                    val subtitle = resolveChatSubtitlePreview(chat)
                     // #497: the picked emoji style shows in the list too.
                     val emojiFamily = com.wa.beastclient.ui.theme.LocalWuppEmojiFontFamily.current
-                    val styledSubtitle = remember(subtitle, emojiFamily) {
-                        androidx.compose.ui.text.AnnotatedString(subtitle).withEmojiFont(emojiFamily)
+                    val styledSubtitle = remember(rowPreview, emojiFamily) {
+                        buildAnnotatedString {
+                            if (rowPreview.sender.isNotBlank()) {
+                                append(if (rowPreview.unsavedSender) "~ ${rowPreview.sender}: " else "${rowPreview.sender}: ")
+                            }
+                            if (rowPreview.icon != null) appendInlineContent(CHAT_PREVIEW_ICON_ID, "\u200B")
+                            append(rowPreview.text)
+                        }.withEmojiFont(emojiFamily)
                     }
+                    val previewIcon = rowPreview.icon
+                    val previewFontSize = (13.5f * homeAppearance.subtitleScale).sp
+                    val inlineIcons = if (previewIcon == null) emptyMap() else mapOf(
+                        CHAT_PREVIEW_ICON_ID to androidx.compose.foundation.text.InlineTextContent(
+                            androidx.compose.ui.text.Placeholder(
+                                width = previewFontSize * 1.42f,
+                                height = previewFontSize * 1.2f,
+                                placeholderVerticalAlign = androidx.compose.ui.text.PlaceholderVerticalAlign.TextCenter
+                            )
+                        ) {
+                            ChatPreviewIconGlyph(
+                                icon = previewIcon,
+                                tint = chatPreviewIconTint(previewIcon, chat, homeAccent, colors)
+                            )
+                        }
+                    )
                     Text(
                         text = styledSubtitle,
+                        inlineContent = inlineIcons,
                         color = when {
                             chat.chatPresence.isNotBlank() -> homeAccent
                             chat.lastMessageIsDeleted -> colors.antiDeleteRed
@@ -4798,20 +5009,23 @@ private fun ChatListRow(
                     if (chat.unreadCount > 0) {
                         when (homeAppearance.unreadBadgeStyle) {
                             HomeBadgeStyle.SOLID_PILL -> {
+                                // WhatsApp's badge: a round accent dot that grows into a pill
+                                // for longer counts, with plain (not mono) numbers.
                                 Box(
                                     modifier = Modifier
                                         .animateContentSize()
-                                        .clip(RoundedCornerShape(WuppRadius.Medium))
+                                        .defaultMinSize(minWidth = 21.dp, minHeight = 21.dp)
+                                        .clip(CircleShape)
                                         .background(homeAccent)
-                                        .padding(horizontal = 7.dp, vertical = 2.dp),
+                                        .padding(horizontal = 5.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
                                     Text(
                                         text = if (chat.unreadCount > 999) "999+" else chat.unreadCount.toString(),
                                         color = homeAccent.contrastingContentColor(),
-                                        fontSize = WuppTextSize.Caption,
-                                        fontWeight = FontWeight.Bold,
-                                        fontFamily = mono
+                                        fontSize = 12.sp,
+                                        lineHeight = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
                                     )
                                 }
                             }
@@ -4846,6 +5060,56 @@ private fun ChatListRow(
                 }
             }
         }
+    }
+}
+
+private const val CHAT_PREVIEW_ICON_ID = "chat_preview_icon"
+
+/**
+ * Colour of the small icon before a chat's last message. A voice note is green until it's
+ * played and blue after, like WhatsApp; one you sent stays grey until it's played.
+ */
+internal fun chatPreviewIconTint(
+    icon: ChatPreviewIcon,
+    chat: ChatEntity,
+    accent: Color,
+    colors: com.wa.beastclient.ui.theme.WaColors
+): Color = when {
+    icon.isMissedCall -> colors.antiDeleteRed
+    icon == ChatPreviewIcon.VOICE && chat.lastMessageStatus == "PLAYED" -> colors.blueTick
+    icon == ChatPreviewIcon.VOICE && !chat.lastMessageFromMe -> accent
+    else -> colors.textSecondary
+}
+
+@Composable
+private fun ChatPreviewIconGlyph(icon: ChatPreviewIcon, tint: Color) {
+    val vector = when (icon) {
+        ChatPreviewIcon.VOICE -> Icons.Rounded.Mic
+        ChatPreviewIcon.AUDIO -> Icons.Rounded.Headphones
+        ChatPreviewIcon.PHOTO -> Icons.Rounded.PhotoCamera
+        ChatPreviewIcon.VIDEO -> Icons.Rounded.Videocam
+        ChatPreviewIcon.GIF -> Icons.Rounded.Gif
+        ChatPreviewIcon.DOCUMENT -> Icons.Rounded.Description
+        ChatPreviewIcon.STICKER -> Icons.Rounded.EmojiEmotions
+        ChatPreviewIcon.LOCATION -> Icons.Rounded.LocationOn
+        ChatPreviewIcon.POLL -> Icons.Rounded.Poll
+        ChatPreviewIcon.CALL_IN -> Icons.AutoMirrored.Rounded.PhoneCallback
+        ChatPreviewIcon.CALL_OUT -> Icons.AutoMirrored.Rounded.PhoneForwarded
+        ChatPreviewIcon.CALL_MISSED -> Icons.AutoMirrored.Rounded.PhoneMissed
+        ChatPreviewIcon.VIDEO_CALL_IN, ChatPreviewIcon.VIDEO_CALL_OUT -> Icons.Rounded.Videocam
+        ChatPreviewIcon.VIDEO_CALL_MISSED -> Icons.Rounded.MissedVideoCall
+    }
+    Box(
+        modifier = Modifier.fillMaxSize(),
+        contentAlignment = Alignment.CenterStart
+    ) {
+        // Filled like WhatsApp's; thin outlined glyphs from the icon pack get lost at text size.
+        androidx.compose.material3.Icon(
+            imageVector = vector,
+            contentDescription = null,
+            tint = tint,
+            modifier = Modifier.fillMaxHeight().aspectRatio(1f)
+        )
     }
 }
 
@@ -5795,7 +6059,7 @@ private fun ChannelListRow(
                 if (channel.lastMessageTimestamp > 0L) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = formatMessageClock(channel.lastMessageTimestamp, includeSeconds = LocalWuppShowSeconds.current, use24Hour = LocalWuppUse24Hour.current),
+                        text = com.wa.beastclient.ui.components.formatChatListTime(channel.lastMessageTimestamp, includeSeconds = LocalWuppShowSeconds.current, use24Hour = LocalWuppUse24Hour.current),
                         fontFamily = mono,
                         fontSize = WuppTextSize.Label,
                         color = if (channel.unreadCount > 0) colors.brightGreen else colors.textSecondary
@@ -6277,7 +6541,7 @@ private fun CommunityGroupRow(
                 if (chat.lastMessageTimestamp > 0L) {
                     Spacer(modifier = Modifier.width(8.dp))
                     Text(
-                        text = formatMessageClock(chat.lastMessageTimestamp, includeSeconds = LocalWuppShowSeconds.current, use24Hour = LocalWuppUse24Hour.current),
+                        text = com.wa.beastclient.ui.components.formatChatListTime(chat.lastMessageTimestamp, includeSeconds = LocalWuppShowSeconds.current, use24Hour = LocalWuppUse24Hour.current),
                         color = if (chat.unreadCount > 0) colors.accentGreen else colors.textSecondary,
                         fontSize = WuppTextSize.Label
                     )
@@ -9336,6 +9600,30 @@ private fun <T> SettingsChoiceDialog(
  * Title for a chat row. Unsaved people whose name is just their number show it formatted for
  * their country ("+91 98765 43210") instead of a raw run of digits (#395).
  */
+/** Who "you" are, so the Home list can show your own chat as "Name (You)" like WhatsApp. */
+internal data class SelfChatIdentity(val ownJid: String = "", val ownLid: String = "", val pushName: String = "") {
+    fun isSelfChat(jid: String): Boolean =
+        StealthMatrixManager.isSelfChatJid(jid, ownJid) ||
+            (ownLid.isNotBlank() && StealthMatrixManager.isSelfChatJid(jid, ownLid))
+}
+
+internal val LocalSelfChatIdentity = androidx.compose.runtime.compositionLocalOf { SelfChatIdentity() }
+
+/** "Hanzala (You)". Uses your WhatsApp name when Wupp knows it, else the chat's own title. */
+internal fun selfChatTitle(chat: ChatEntity, self: SelfChatIdentity): String {
+    val suffix = appString(R.string.home_self_chat_title, "").trim()
+    val base = self.pushName.trim().ifBlank { chatListTitle(chat) }
+        .removeSuffix("(You)").let { if (suffix.isNotBlank()) it.removeSuffix(suffix) else it }.trim()
+    return appString(R.string.home_self_chat_title, base)
+}
+
+/**
+ * Messages to yourself never get a read receipt, so WhatsApp shows them as read once sent.
+ * Still-sending messages keep their clock.
+ */
+internal fun selfChatTickStatus(status: String): String =
+    if (com.wa.beastclient.data.db.WaDao.deliveryRank(status) >= 1) "READ" else status
+
 internal fun chatListTitle(chat: ChatEntity): String {
     val raw = chat.name.ifBlank { chat.jid.substringBefore("@") }
     if (chat.isGroup || chat.jid.endsWith("@lid")) return raw

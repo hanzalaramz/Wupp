@@ -1242,6 +1242,8 @@
     <string name="home_start_chat_with">Avvia una chat con +%1$s</string>
     <string name="home_scan_or_show_qr_code">Scansiona o mostra codice QR</string>
     <string name="home_message_yourself">Messaggio a te stesso</string>
+    <string name="home_self_chat_title">%1$s (Tu)</string>
+    <string name="home_verified_badge">Verificato</string>
     <string name="home_re_link_as_standard">Ricollega in modalità standard</string>
     <string name="home_re_link_as_android">Ricollega come Android</string>
     <string name="home_both_qr_code_and_phone_number">• Il collegamento con codice QR e con numero di telefono tornerà a funzionare.</string>

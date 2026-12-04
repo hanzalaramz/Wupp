@@ -1217,6 +1217,8 @@
     <string name="home_start_chat_with">بدء دردشة مع ‎+%1$s</string>
     <string name="home_scan_or_show_qr_code">مسح أو عرض رمز QR</string>
     <string name="home_message_yourself">راسل نفسك</string>
+    <string name="home_self_chat_title">%1$s (أنت)</string>
+    <string name="home_verified_badge">موثّق</string>
     <string name="home_re_link_as_standard">إعادة الربط كجهاز عادي</string>
     <string name="home_re_link_as_android">إعادة الربط كجهاز أندرويد</string>
     <string name="home_both_qr_code_and_phone_number">• سيعمل الربط برمز QR وبرقم الهاتف كلاهما مرة أخرى.</string>

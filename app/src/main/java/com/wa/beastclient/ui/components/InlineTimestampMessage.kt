@@ -505,6 +505,31 @@ internal fun calendarDaysAgo(
     return (dayIndex(nowMs) - dayIndex(epochMs)).coerceAtLeast(0L).coerceAtMost(100_000L).toInt()
 }
 
+/**
+ * The time on the right of a chat row, like WhatsApp: the clock for today, "Yesterday", the day
+ * name for the past week ("Wednesday"), then a short date ("12/1/26", in the phone's own order).
+ */
+fun formatChatListTime(
+    epochMs: Long,
+    nowMs: Long = System.currentTimeMillis(),
+    includeSeconds: Boolean = com.wa.beastclient.domain.stealth.StealthMatrixManager.config.value.showSecondsInTimestamps,
+    use24Hour: Boolean = com.wa.beastclient.domain.stealth.StealthMatrixManager.defaultUse24Hour()
+): String {
+    if (epochMs <= 0L) return ""
+    val days = calendarDaysAgo(epochMs, nowMs)
+    return when {
+        days == 0 -> formatMessageClock(epochMs, includeSeconds = includeSeconds, use24Hour = use24Hour)
+        days == 1 -> com.wa.beastclient.core.i18n.appString(R.string.chat_yesterday)
+        days < 7 -> com.wa.beastclient.core.i18n.DateFormatCache.format("EEEE", epochMs)
+        else -> {
+            val locale = Locale.getDefault()
+            val pattern = (java.text.DateFormat.getDateInstance(java.text.DateFormat.SHORT, locale) as? java.text.SimpleDateFormat)
+                ?.toPattern() ?: "d/M/yy"
+            com.wa.beastclient.core.i18n.DateFormatCache.format(pattern, epochMs, locale)
+        }
+    }
+}
+
 /** "today at 9:12 am", "yesterday at 9:12 am", "Mon at 9:12 am" or "3 Nov at 9:12 am" (#200). */
 fun formatLastSeenWhen(
     epochMs: Long,

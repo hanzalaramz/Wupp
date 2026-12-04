@@ -600,6 +600,27 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    /**
+     * Groups whose last message came from someone you haven't saved. The Home list puts
+     * "~ " before their name, like WhatsApp. Worked out on the phone; nothing is asked
+     * from the server.
+     */
+    val groupsWithUnsavedLastSender: StateFlow<Set<String>> = activeDaoFlow
+        .flatMapLatest { d -> combine(d.observeGroupLastSenders(), d.observeContacts()) { rows, contacts -> rows to contacts } }
+        .throttleLatest(DB_LIST_THROTTLE_MS)
+        .map { (rows, contacts) ->
+            if (rows.isEmpty()) return@map emptySet()
+            val saved = contacts.asSequence().filter { it.isSaved }.map { normalizeSenderJid(it.jid) }.toHashSet()
+            val senders = rows.map { normalizeSenderJid(it.senderJid) }
+            val aliases = runCatching {
+                WaRealtimeService.findKnownAliasesForBatch(appContext, senders.filter { it !in saved })
+            }.getOrDefault(emptyMap())
+            groupsWithUnsavedSender(rows, saved, aliases)
+        }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
+
     val callLogs: StateFlow<List<MessageEntity>> = activeDaoFlow
         .flatMapLatest { it.observeCallLogs() }
         .throttleLatest(DB_LIST_THROTTLE_MS)
@@ -3800,3 +3821,23 @@ internal const val COMMUNITIES_TAB_ID = 2
 
 /** Gap between messages when sending one text to several chats: 2 to 4.5 seconds (#396). */
 internal fun multiSendGapMs(random: kotlin.random.Random): Long = random.nextLong(2_000L, 4_500L)
+
+/** "123:4@s.whatsapp.net" → "123@s.whatsapp.net", so device ids don't hide a saved contact. */
+internal fun normalizeSenderJid(jid: String): String {
+    val clean = jid.trim()
+    if (!clean.contains("@")) return clean
+    return clean.substringBefore("@").substringBefore(":") + "@" + clean.substringAfter("@")
+}
+
+/** Group jids whose last sender is neither saved nor known under a saved alias (lid ↔ phone). */
+internal fun groupsWithUnsavedSender(
+    rows: List<com.wa.beastclient.data.db.GroupLastSenderRow>,
+    savedJids: Set<String>,
+    aliases: Map<String, String>
+): Set<String> = rows.asSequence()
+    .filter { row ->
+        val jid = normalizeSenderJid(row.senderJid)
+        jid !in savedJids && aliases[jid]?.let { normalizeSenderJid(it) in savedJids } != true
+    }
+    .map { it.chatJid }
+    .toSet()

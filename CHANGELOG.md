@@ -8,9 +8,16 @@
 ### ⚡ Improvements
 - Message times now sit like WhatsApp: a little below the text, with bigger ticks right next to them.
 - New attach menu: bigger colored icons, four per row, with the quick tools on top.
+- Chat list looks more like WhatsApp: "Yesterday" or the day instead of an old time, small icons for photos, voice notes and calls, and a round unread badge.
+- Voice notes in the chat list show a green mic, then a blue one once played (also when played on your phone).
+- Your own chat shows as "Name (You)" with read ticks, and Meta AI gets a verified mark.
+- Group members you haven't saved show with "~" before their name in the chat list.
+- Default profile picture is now a filled silhouette.
 
 ### 🐛 Fixes
 - The media quality and @everyone buttons in the attach menu are now translated.
+- Meta AI's answer now shows as the last message in the chat list instead of your question.
+- Pictures with see-through parts, like Meta AI's logo, no longer sit on a colored circle.
 
 ## [1.1.1] - 2026-12-04
 

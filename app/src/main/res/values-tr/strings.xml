@@ -884,6 +884,8 @@
     <string name="home_start_chat_with">+%1$s ile sohbet başlat</string>
     <string name="home_scan_or_show_qr_code">QR kod tara veya göster</string>
     <string name="home_message_yourself">Kendine mesaj gönder</string>
+    <string name="home_self_chat_title">%1$s (Sen)</string>
+    <string name="home_verified_badge">Doğrulanmış</string>
     <string name="home_re_link_as_standard">Standart olarak yeniden bağla</string>
     <string name="home_re_link_as_android">Android olarak yeniden bağla</string>
     <string name="home_both_qr_code_and_phone_number">• QR kod ve telefon numarasıyla bağlama yeniden çalışır.</string>

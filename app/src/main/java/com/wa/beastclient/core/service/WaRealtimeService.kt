@@ -3225,6 +3225,11 @@ class WaRealtimeService : Service() {
                 if (!isOwnGroupMessageReceipt) {
                     dao.updateDeliveryStatus(id, receiptType, timestamp)
                 }
+                // A voice note you played on your phone: mark it played here too, so the
+                // chat list shows the blue mic like WhatsApp does.
+                if (receiptType == "PLAYED_SELF" && msgRow != null && !msgRow.isFromMe) {
+                    dao.updateDeliveryStatus(id, "PLAYED", timestamp)
+                }
                 if (msgRow == null) {
                     hasUnknownReceiptId = true
                 }

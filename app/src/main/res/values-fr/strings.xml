@@ -1242,6 +1242,8 @@
     <string name="home_start_chat_with">Démarrer une discussion avec +%1$s</string>
     <string name="home_scan_or_show_qr_code">Scanner ou afficher un code QR</string>
     <string name="home_message_yourself">Message à vous-même</string>
+    <string name="home_self_chat_title">%1$s (Vous)</string>
+    <string name="home_verified_badge">Vérifié</string>
     <string name="home_re_link_as_standard">Réassocier en mode standard</string>
     <string name="home_re_link_as_android">Réassocier en tant qu’Android</string>
     <string name="home_both_qr_code_and_phone_number">• L’association par code QR et par numéro de téléphone fonctionnera à nouveau.</string>
