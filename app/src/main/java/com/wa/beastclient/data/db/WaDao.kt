@@ -25,13 +25,15 @@ data class MessageMediaRef(
     val id: String,
     @ColumnInfo(name = "chat_jid") val chatJid: String,
     @ColumnInfo(name = "local_media_path") val localMediaPath: String,
-    @ColumnInfo(name = "is_view_once") val isViewOnce: Boolean
+    @ColumnInfo(name = "is_view_once") val isViewOnce: Boolean,
+    /** The sender deleted it for everyone: the file here is the only copy left. */
+    @ColumnInfo(name = "is_deleted_by_sender") val isDeletedBySender: Boolean = false
 )
 
 @Dao
 interface WaDao {
     /** Every message that has a downloaded file on this phone (#464). */
-    @Query("SELECT id, chat_jid, local_media_path, is_view_once FROM messages WHERE local_media_path IS NOT NULL AND local_media_path != ''")
+    @Query("SELECT id, chat_jid, local_media_path, is_view_once, is_deleted_by_sender FROM messages WHERE local_media_path IS NOT NULL AND local_media_path != ''")
     suspend fun getMessageMediaRefs(): List<MessageMediaRef>
 
     /** Forgets the downloaded file of these messages; they show "tap to download" again (#464). */

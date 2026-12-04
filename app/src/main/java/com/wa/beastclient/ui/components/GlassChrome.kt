@@ -1051,6 +1051,7 @@ fun WuppGlassNavBar(
     val outerBackdrop: Backdrop = liveBackdropOrEmpty(backdropState)
     val tabsBackdrop = rememberLayerBackdrop()
     val hasLiveBackdrop = backdropState?.live == true
+    val homeWallpaperOn = LocalHomeWallpaperOn.current
     val barSurfaceTint = if (colors.isDark) Color(0xFF141E24) else Color(0xFFF6F9F7)
     val barSurfaceAlpha = resolveNavPillSurfaceAlpha(
         isDark = colors.isDark,
@@ -1190,12 +1191,22 @@ fun WuppGlassNavBar(
             // Fades the list out behind and below the pill, down through the gesture bar, so
             // half-hidden rows don't peek out around the pill's edges.
             .background(
-                Brush.verticalGradient(
-                    0.0f to Color.Transparent,
-                    0.4f to colors.appSurface.copy(alpha = NAV_SCRIM_MID_ALPHA),
-                    0.8f to colors.appSurface.copy(alpha = NAV_SCRIM_LOW_ALPHA),
-                    1.0f to colors.appSurface.copy(alpha = NAV_SCRIM_EDGE_ALPHA)
-                )
+                if (homeWallpaperOn) {
+                    // A Home wallpaper runs to the bottom edge (#461): only a light shade there,
+                    // so the picture isn't covered by a dark band.
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.65f to Color.Transparent,
+                        1.0f to colors.appSurface.copy(alpha = if (colors.isDark) 0.24f else 0.32f)
+                    )
+                } else {
+                    Brush.verticalGradient(
+                        0.0f to Color.Transparent,
+                        0.4f to colors.appSurface.copy(alpha = NAV_SCRIM_MID_ALPHA),
+                        0.8f to colors.appSurface.copy(alpha = NAV_SCRIM_LOW_ALPHA),
+                        1.0f to colors.appSurface.copy(alpha = NAV_SCRIM_EDGE_ALPHA)
+                    )
+                }
             )
             .navigationBarsPadding()
             .padding(

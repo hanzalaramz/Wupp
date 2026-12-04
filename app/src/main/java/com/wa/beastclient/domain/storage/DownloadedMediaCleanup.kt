@@ -14,13 +14,15 @@ internal data class DownloadedMediaCleanupPlan(
  * Picks the downloaded chat media to remove, for one chat ([chatJid]) or every chat (null).
  *
  * The messages stay, so a file can be downloaded again while WhatsApp still keeps it.
- * Left alone: view-once media (it can't be downloaded twice) and statuses (their saved
- * copies live in Media Vault). A file that another, untouched message also points to is
+ * Left alone: view-once media (it can't be downloaded twice), media from messages the sender
+ * deleted for everyone (WhatsApp no longer has it, so the copy here is the last one) and
+ * statuses (their saved copies live in Media Vault). A file that another, untouched message also points to is
  * kept, together with every message that uses it, so nothing outside the choice changes.
  */
 internal fun planDownloadedMediaCleanup(refs: List<MessageMediaRef>, chatJid: String?): DownloadedMediaCleanupPlan {
     val candidates = refs.filter { ref ->
         !ref.isViewOnce &&
+            !ref.isDeletedBySender &&
             ref.chatJid != STATUS_BROADCAST_JID &&
             (chatJid == null || ref.chatJid == chatJid)
     }

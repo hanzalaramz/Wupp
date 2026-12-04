@@ -6,8 +6,8 @@ import org.junit.Test
 
 class DownloadedMediaCleanupTest {
 
-    private fun ref(id: String, chat: String, path: String, viewOnce: Boolean = false) =
-        MessageMediaRef(id = id, chatJid = chat, localMediaPath = path, isViewOnce = viewOnce)
+    private fun ref(id: String, chat: String, path: String, viewOnce: Boolean = false, deletedBySender: Boolean = false) =
+        MessageMediaRef(id = id, chatJid = chat, localMediaPath = path, isViewOnce = viewOnce, isDeletedBySender = deletedBySender)
 
     private val alice = "111@s.whatsapp.net"
     private val group = "222@g.us"
@@ -31,6 +31,20 @@ class DownloadedMediaCleanupTest {
                 ref("a", alice, "/v/a.jpg")
             ),
             chatJid = null
+        )
+        assertEquals(listOf("a"), plan.messageIds)
+        assertEquals(setOf("/v/a.jpg"), plan.files)
+    }
+
+    @Test
+    fun mediaFromMessagesDeletedBySenderIsKept() {
+        // WhatsApp has already dropped these, so the file here can't be downloaded again.
+        val plan = planDownloadedMediaCleanup(
+            listOf(
+                ref("gone", alice, "/v/gone.jpg", deletedBySender = true),
+                ref("a", alice, "/v/a.jpg")
+            ),
+            chatJid = alice
         )
         assertEquals(listOf("a"), plan.messageIds)
         assertEquals(setOf("/v/a.jpg"), plan.files)
