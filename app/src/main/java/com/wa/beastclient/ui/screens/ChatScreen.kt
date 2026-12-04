@@ -2844,7 +2844,7 @@ fun ChatScreen(
                                         quotedDurationSec = quotedDurationSec,
                                         mentionDisplayResolver = mentionDisplayResolver,
                                         onClickSenderAvatar = clickAvatar,
-                                        ghostPlayedActive = effectivePrivacy?.sendPlayedReceipts == false,
+                                        ghostPlayedActive = playedReceiptsBlocked(effectivePrivacy?.sendPlayedReceipts),
                                         isDownloadingMedia = downloadingMediaIds.contains(msg.id),
                                         mediaDownloadError = failedMediaIds[msg.id],
                                         isSelectionMode = isInSelectionMode,
@@ -2903,7 +2903,7 @@ fun ChatScreen(
                                             quotedDurationSec = quotedDurationSec,
                                             mentionDisplayResolver = mentionDisplayResolver,
                                             onClickSenderAvatar = clickAvatar,
-                                            ghostPlayedActive = effectivePrivacy?.sendPlayedReceipts == false,
+                                            ghostPlayedActive = playedReceiptsBlocked(effectivePrivacy?.sendPlayedReceipts),
                                             isDownloadingMedia = downloadingMediaIds.contains(msg.id),
                                             mediaDownloadError = failedMediaIds[msg.id],
                                             isSelectionMode = isInSelectionMode,
@@ -9946,3 +9946,10 @@ private fun NotSentRetryPill(onClick: () -> Unit) {
 /** Where the bridge keeps a sticker's small preview (same name rule as its file names). */
 private fun stickerPreviewFile(context: android.content.Context, messageId: String): java.io.File =
     MediaThumbs.stickerFile(context, messageId)
+
+/**
+ * True when a played receipt must not go out. While the chat's privacy settings are still
+ * loading ([sendPlayed] is null) it stays blocked, so a voice note started in that first
+ * moment can never send a played receipt you turned off.
+ */
+internal fun playedReceiptsBlocked(sendPlayed: Boolean?): Boolean = sendPlayed != true
