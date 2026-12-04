@@ -430,6 +430,21 @@ object Whatsbridge {
     fun sendStatusReaction(authorJid: String, statusId: String, emoji: String) =
         nativeSendStatusReaction(authorJid, statusId, emoji)
 
+    /**
+     * Posts a status from Wupp (#496) to the audience set on the phone. [kind] is "text",
+     * "image" or "video". Returns {"id", "recipients"} JSON; throws with a STATUS_* code
+     * when the audience is unknown or empty.
+     */
+    @JvmStatic
+    fun postStatus(
+        kind: String,
+        text: String,
+        backgroundArgb: Int,
+        filePath: String,
+        caption: String,
+        durationSec: Int
+    ): String = nativePostStatus(kind, text, backgroundArgb, filePath, caption, durationSec) ?: "{}"
+
     @JvmStatic
     fun pinChatMessage(
         chatJid: String,
@@ -644,6 +659,14 @@ object Whatsbridge {
     private external fun nativeFetchGroupLockState(groupJid: String): Boolean
     private external fun nativeGetGroupInfoJson(groupJid: String): String?
     private external fun nativeSetOutboundMediaMeta(filePath: String, width: Int, height: Int, thumbnailPath: String)
+    private external fun nativePostStatus(
+        kind: String,
+        text: String,
+        backgroundArgb: Int,
+        filePath: String,
+        caption: String,
+        durationSec: Int
+    ): String?
     private external fun nativeRequestOlderMessages(chatJid: String, oldestMsgId: String, oldestFromMe: Boolean, oldestTimestampMs: Long, count: Int)
     private external fun nativeResolveInviteLink(kind: String, code: String): String?
     private external fun nativeJoinInvite(kind: String, target: String): String?

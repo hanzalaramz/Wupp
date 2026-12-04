@@ -60,6 +60,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -399,7 +400,7 @@ fun StatusComposerSheet(
                     modifier = Modifier.size(16.dp)
                 )
                 Text(
-                    text = stringResource(R.string.status_composer_zero_risk_note),
+                    text = stringResource(R.string.status_post_audience_note),
                     color = Color(0xFFAEB8BF),
                     fontSize = WuppTextSize.Label,
                     lineHeight = 16.sp
@@ -412,9 +413,82 @@ fun StatusComposerSheet(
                 pickedMediaUri != null
             }
 
+            // #496: post straight from Wupp. WhatsApp sends it to the audience set on the phone.
             Button(
                 onClick = {
                     if (!canShare) return@Button
+                    isSharing = true
+                    scope.launch {
+                        val mediaUri = if (mode == StatusComposerMode.MEDIA) pickedMediaUri else null
+                        val mediaMime = pickedMimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg"
+                        val sourceFile = mediaUri?.let { copyStatusMediaToCache(context, it, mediaMime) }
+                        val result = if (mediaUri != null && sourceFile == null) {
+                            Result.failure(IllegalStateException(context.getString(R.string.status_post_failed)))
+                        } else {
+                            com.wa.beastclient.core.service.WaRealtimeService.postStatus(
+                                context = context,
+                                text = if (mode == StatusComposerMode.TEXT) textBody else "",
+                                backgroundArgb = STATUS_BG_PALETTE[selectedPaletteIndex].toArgb(),
+                                sourceFile = sourceFile,
+                                mimeType = mediaMime,
+                                caption = if (mode == StatusComposerMode.MEDIA) mediaCaption else ""
+                            )
+                        }
+                        withContext(Dispatchers.IO) { sourceFile?.delete() }
+                        isSharing = false
+                        result.onSuccess { count ->
+                            Toast.makeText(
+                                context,
+                                context.resources.getQuantityString(R.plurals.status_posted_to, count, count),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                            onDismiss()
+                        }.onFailure { err ->
+                            Toast.makeText(
+                                context,
+                                err.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.status_post_failed),
+                                Toast.LENGTH_LONG
+                            ).show()
+                        }
+                    }
+                },
+                enabled = canShare,
+                shape = RoundedCornerShape(WuppRadius.XXLarge),
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = Color(0xFF2BC46D),
+                    contentColor = Color(0xFF072B17),
+                    disabledContainerColor = Color(0xFF20382D),
+                    disabledContentColor = Color(0xFF6B8576)
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+            ) {
+                if (isSharing) {
+                    androidx.compose.material3.CircularProgressIndicator(
+                        color = Color(0xFF072B17),
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(18.dp)
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.AutoMirrored.Rounded.Send,
+                        contentDescription = null,
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+                Spacer(modifier = Modifier.width(8.dp))
+                Text(
+                    text = stringResource(R.string.status_post_button),
+                    fontSize = WuppTextSize.BodyLarge,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+
+            // The old way still works: hand it to official WhatsApp to post.
+            androidx.compose.material3.TextButton(
+                onClick = {
+                    if (!canShare) return@TextButton
                     isSharing = true
                     scope.launch {
                         val launchedDirectly = if (mode == StatusComposerMode.TEXT) {
@@ -440,32 +514,30 @@ fun StatusComposerSheet(
                     }
                 },
                 enabled = canShare,
-                shape = RoundedCornerShape(WuppRadius.XXLarge),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2BC46D),
-                    contentColor = Color(0xFF072B17),
-                    disabledContainerColor = Color(0xFF20382D),
-                    disabledContentColor = Color(0xFF6B8576)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
+                modifier = Modifier.fillMaxWidth()
             ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.Send,
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp)
-                )
-                Spacer(modifier = Modifier.width(8.dp))
                 Text(
-                    text = stringResource(R.string.status_composer_share_wa),
-                    fontSize = WuppTextSize.BodyLarge,
-                    fontWeight = FontWeight.Bold
+                    text = stringResource(R.string.status_post_share_instead),
+                    color = Color(0xFFAEB8BF),
+                    fontSize = WuppTextSize.Body
                 )
             }
         }
     }
 }
+
+/** Copies the picked photo or video to a cache file for posting (#496); null if it can't be read. */
+private suspend fun copyStatusMediaToCache(context: Context, uri: Uri, mime: String): File? =
+    withContext(Dispatchers.IO) {
+        val ext = if (mime.startsWith("video/", ignoreCase = true)) "mp4" else "jpg"
+        runCatching {
+            val out = File(context.cacheDir, "status_post_${System.currentTimeMillis()}.$ext")
+            context.contentResolver.openInputStream(uri)?.use { input ->
+                FileOutputStream(out).use { output -> input.copyTo(output) }
+            }
+            out.takeIf { it.exists() && it.length() > 0L }
+        }.getOrNull()
+    }
 
 private suspend fun launchWhatsAppTextStatusShare(context: Context, text: String): Boolean =
     withContext(Dispatchers.Main) {

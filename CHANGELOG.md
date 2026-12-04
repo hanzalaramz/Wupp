@@ -32,6 +32,9 @@
 - A message that still can't be sent gets a "Not sent" mark you can tap to try again.
 - Calls no longer hang up when the internet drops for a moment or you switch between Wi-Fi and mobile data. The call shows "Reconnecting…" and carries on.
 
+### 📸 Status
+- Post a text, photo or video status right from Wupp. It goes to the people picked in your phone's status privacy.
+
 ## [1.1.1-pre.4] - 2026-12-04
 
 ### 🐛 Fixes
