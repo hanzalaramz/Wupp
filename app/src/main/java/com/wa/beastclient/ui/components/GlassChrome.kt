@@ -55,6 +55,8 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -62,6 +64,7 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.graphics.Brush
@@ -237,6 +240,101 @@ internal fun liveBackdropOrEmpty(state: WuppBackdropState?): Backdrop =
  */
 fun Modifier.wuppBackdropSource(state: WuppBackdropState): Modifier =
     if (state.live) this.layerBackdrop(state.backdrop) else this
+
+/**
+ * Where a scrolling list fades out under a header ([topEdgePx] from the top) and above a
+ * bottom bar ([bottomEdgePx] from the bottom), as gradient stops over [heightPx]. The list is
+ * fully visible between the two edges plus [fadePx], and gone past them. Stops are clamped and
+ * kept in order so a tiny or keyboard-squashed list still gets a valid gradient.
+ */
+internal fun scrollEdgeFadeStops(
+    heightPx: Float,
+    topEdgePx: Float,
+    bottomEdgePx: Float,
+    fadePx: Float
+): List<Pair<Float, Float>> {
+    if (heightPx <= 0f) return listOf(0f to 1f, 1f to 1f)
+    fun frac(y: Float) = (y / heightPx).coerceIn(0f, 1f)
+    val topClear = frac(topEdgePx - fadePx * 0.15f)
+    val topSolid = frac(topEdgePx + fadePx).coerceAtLeast(topClear)
+    val bottomSolid = frac(heightPx - bottomEdgePx - fadePx * 0.15f).coerceAtLeast(topSolid)
+    val bottomClear = frac(heightPx - bottomEdgePx + fadePx).coerceAtLeast(bottomSolid)
+    return listOf(
+        0f to 0f,
+        topClear to 0f,
+        topSolid to 1f,
+        bottomSolid to 1f,
+        bottomClear to 0f,
+        1f to 0f
+    )
+}
+
+/**
+ * Keeps scrolling content from showing through a see-through header and bottom bar: the content
+ * fades out right at [topEdge] (the header's bottom) and [bottomEdge] (the bottom bar's top,
+ * measured from this element's bottom). With [softEdges] off (Smooth mode) it's a plain clip,
+ * which costs nothing; the fade needs one extra offscreen layer.
+ */
+fun Modifier.scrollEdgeFade(
+    topEdge: () -> Dp,
+    bottomEdge: () -> Dp,
+    softEdges: Boolean,
+    fade: Dp = 14.dp
+): Modifier = if (!softEdges) {
+    drawWithContent {
+        val top = topEdge().toPx().coerceIn(0f, size.height)
+        val bottom = (size.height - bottomEdge().toPx()).coerceIn(top, size.height)
+        clipRect(top = top, bottom = bottom) { this@drawWithContent.drawContent() }
+    }
+} else {
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val stops = scrollEdgeFadeStops(
+                heightPx = size.height,
+                topEdgePx = topEdge().toPx(),
+                bottomEdgePx = bottomEdge().toPx(),
+                fadePx = fade.toPx()
+            ).map { (at, alpha) -> at to Color.Black.copy(alpha = alpha) }.toTypedArray()
+            drawRect(brush = Brush.verticalGradient(*stops), blendMode = BlendMode.DstIn)
+        }
+}
+
+/**
+ * Fades a sideways-scrolling row out at whichever edge has more to scroll to, so its items
+ * aren't cut mid-word against whatever sits next to it. Mirrors for right-to-left languages.
+ */
+fun Modifier.horizontalScrollEdgeFade(state: androidx.compose.foundation.ScrollState, fade: Dp = 24.dp): Modifier =
+    graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+        .drawWithContent {
+            drawContent()
+            val towardStart = state.canScrollBackward
+            val towardEnd = state.canScrollForward
+            if (!towardStart && !towardEnd) return@drawWithContent
+            val width = fade.toPx().coerceAtMost(size.width / 3f)
+            val rtl = layoutDirection == LayoutDirection.Rtl
+            val fadeLeft = if (rtl) towardEnd else towardStart
+            val fadeRight = if (rtl) towardStart else towardEnd
+            if (fadeLeft) {
+                drawRect(
+                    brush = Brush.horizontalGradient(listOf(Color.Transparent, Color.Black), startX = 0f, endX = width),
+                    size = androidx.compose.ui.geometry.Size(width, size.height),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+            if (fadeRight) {
+                drawRect(
+                    brush = Brush.horizontalGradient(
+                        listOf(Color.Black, Color.Transparent),
+                        startX = size.width - width,
+                        endX = size.width
+                    ),
+                    topLeft = androidx.compose.ui.geometry.Offset(size.width - width, 0f),
+                    size = androidx.compose.ui.geometry.Size(width, size.height),
+                    blendMode = BlendMode.DstIn
+                )
+            }
+        }
 
 /**
  * Apple-inspired Liquid Glass container backed by Kyant0/AndroidLiquidGlass (`drawBackdrop`)
@@ -669,6 +767,42 @@ private data class GlassNavTab(
     val badgeCount: Int = 0
 )
 
+/**
+ * Turns a pager position (page index + offset fraction, pages in [pagerTabOrder]) into a position
+ * in the nav bar's slots ([navTabIds]). Both lists are normally the same order; mapping through
+ * the tab ids keeps the pill right even if they differ. Null when a page has no slot.
+ */
+internal fun mapPagerPositionToNavPosition(
+    pagerPosition: Float,
+    pagerTabOrder: List<Int>,
+    navTabIds: List<Int>
+): Float? {
+    if (pagerTabOrder.isEmpty() || navTabIds.isEmpty()) return null
+    val clamped = pagerPosition.coerceIn(0f, (pagerTabOrder.size - 1).toFloat())
+    val lower = kotlin.math.floor(clamped).toInt()
+    val upper = (lower + 1).coerceAtMost(pagerTabOrder.lastIndex)
+    val fraction = clamped - lower
+    val lowerSlot = navTabIds.indexOf(pagerTabOrder[lower])
+    val upperSlot = navTabIds.indexOf(pagerTabOrder[upper])
+    if (lowerSlot < 0 || upperSlot < 0) return null
+    return lowerSlot + (upperSlot - lowerSlot) * fraction
+}
+
+internal const val NAV_PILL_BLUR_DP = 14f
+internal const val NAV_SCRIM_MID_ALPHA = 0.5f
+internal const val NAV_SCRIM_LOW_ALPHA = 0.88f
+internal const val NAV_SCRIM_EDGE_ALPHA = 0.94f
+
+/**
+ * How solid the floating tab pill is. More solid than other glass, because its small labels sit
+ * over whatever list is scrolling past. Without live blur (Smooth mode, older phones) the list
+ * under it is sharp, so it's nearly opaque.
+ */
+internal fun resolveNavPillSurfaceAlpha(isDark: Boolean, liveBlur: Boolean): Float = when {
+    liveBlur -> if (isDark) 0.70f else 0.80f
+    else -> if (isDark) 0.95f else 0.97f
+}
+
 internal fun computeLiquidNavSpan(left: Float, right: Float): Float {
     return (right - left).coerceIn(0.85f, 2.5f)
 }
@@ -738,6 +872,13 @@ fun WuppGlassNavBar(
     onMoveTab: ((tabId: Int, step: Int) -> Unit)? = null,
     onHideTab: ((tabId: Int) -> Unit)? = null,
     onEditTabs: (() -> Unit)? = null,
+    /**
+     * Where a finger swipe of the home pager is right now (page + offset fraction, in
+     * [pagerTabOrder] order), or null when no swipe is running. The active pill follows it
+     * frame by frame instead of jumping after the page settles.
+     */
+    livePagerPosition: (() -> Float?)? = null,
+    pagerTabOrder: List<Int> = emptyList(),
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
@@ -911,9 +1052,9 @@ fun WuppGlassNavBar(
     val tabsBackdrop = rememberLayerBackdrop()
     val hasLiveBackdrop = backdropState?.live == true
     val barSurfaceTint = if (colors.isDark) Color(0xFF141E24) else Color(0xFFF6F9F7)
-    val barSurfaceAlpha = resolveLiquidGlassSurfaceAlpha(
+    val barSurfaceAlpha = resolveNavPillSurfaceAlpha(
         isDark = colors.isDark,
-        renderEffectSupported = hasLiveBackdrop
+        liveBlur = hasLiveBackdrop
     )
 
     val activePosition = tabs.indexOfFirst { it.index == currentTab }.coerceAtLeast(0)
@@ -942,6 +1083,13 @@ fun WuppGlassNavBar(
     // When moving backward, the leading left edge springs ahead first while the trailing right edge follows.
     // This creates an organic jelly stretch in transit that cleanly contracts and settles back at the destination.
     LaunchedEffect(activePosition, isScrubbing) {
+        // Mid-swipe the active tab flips as soon as the swipe passes halfway. The pill is already
+        // following the finger then (below), so springing ahead to the new tab would pull it away
+        // from a finger that's holding still. The swipe follower settles it when the swipe ends.
+        if (!isScrubbing && livePagerPosition?.invoke() != null) {
+            scrubFraction = activePosition.toFloat()
+            return@LaunchedEffect
+        }
         if (!isScrubbing) {
             scrubFraction = activePosition.toFloat()
             val targetLeft = activePosition.toFloat()
@@ -994,6 +1142,36 @@ fun WuppGlassNavBar(
         }
     }
 
+    // Follow a page swipe finger for finger. snapTo() also stops any spring that's running, and
+    // the swipe always ends exactly on a whole page, so the pill lands on the right tab.
+    if (livePagerPosition != null) {
+        val latestNavIds by rememberUpdatedState(tabs.map { it.index })
+        val latestPagerOrder by rememberUpdatedState(pagerTabOrder)
+        val latestActivePosition by rememberUpdatedState(activePosition)
+        LaunchedEffect(livePagerPosition) {
+            var following = false
+            snapshotFlow { livePagerPosition() }.collect { pagerPos ->
+                if (isScrubbing) return@collect
+                if (pagerPos == null) {
+                    // The swipe ended. If its last frame wasn't seen, ease onto the tab it chose.
+                    if (following) {
+                        following = false
+                        val target = latestActivePosition.toFloat()
+                        launch { leftEdge.animateTo(target, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                        launch { rightEdge.animateTo(target + 1f, spring(dampingRatio = 0.8f, stiffness = 500f)) }
+                    }
+                    return@collect
+                }
+                // Set before mapping: whatever happens, the end of this swipe settles the pill.
+                following = true
+                val navPos = mapPagerPositionToNavPosition(pagerPos, latestPagerOrder, latestNavIds)
+                    ?: return@collect
+                leftEdge.snapTo(navPos)
+                rightEdge.snapTo(navPos + 1f)
+            }
+        }
+    }
+
     val panelOffsetPx by remember(density, isScrubbing) {
         derivedStateOf {
             if (!isScrubbing) 0f
@@ -1009,11 +1187,14 @@ fun WuppGlassNavBar(
     Box(
         modifier = modifier
             .fillMaxWidth()
+            // Fades the list out behind and below the pill, down through the gesture bar, so
+            // half-hidden rows don't peek out around the pill's edges.
             .background(
                 Brush.verticalGradient(
                     0.0f to Color.Transparent,
-                    0.65f to Color.Transparent,
-                    1.0f to colors.appSurface.copy(alpha = if (colors.isDark) 0.24f else 0.32f)
+                    0.4f to colors.appSurface.copy(alpha = NAV_SCRIM_MID_ALPHA),
+                    0.8f to colors.appSurface.copy(alpha = NAV_SCRIM_LOW_ALPHA),
+                    1.0f to colors.appSurface.copy(alpha = NAV_SCRIM_EDGE_ALPHA)
                 )
             )
             .navigationBarsPadding()
@@ -1043,7 +1224,9 @@ fun WuppGlassNavBar(
                     effects = {
                         if (hasLiveBackdrop) {
                             vibrancy()
-                            blur(8.dp.toPx())
+                            // Strong enough that text under the pill turns into soft color, not
+                            // readable words fighting with the tab labels.
+                            blur(NAV_PILL_BLUR_DP.dp.toPx())
                             lens(
                                 refractionHeight = 16.dp.toPx(),
                                 refractionAmount = 28.dp.toPx(),

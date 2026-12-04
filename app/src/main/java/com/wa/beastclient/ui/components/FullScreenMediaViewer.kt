@@ -110,6 +110,23 @@ internal const val MEDIA_ZOOM_OPEN_MS = 280
 internal const val MEDIA_ZOOM_CLOSE_MS = 220
 
 /**
+ * How dark the black behind the photo is at zoom [progress] (0 = in the bubble, 1 = full screen).
+ * It stays fully black over the first 40% of the way out of full screen and then eases to clear,
+ * so the chat fades in behind the shrinking photo instead of popping in early. Plain linear
+ * alpha dropped most of the black in the first few frames of the close.
+ */
+internal fun mediaZoomBackdropAlpha(progress: Float): Float {
+    val t = (progress / 0.6f).coerceIn(0f, 1f)
+    return t * t * (3f - 2f * t)
+}
+
+/**
+ * How visible the top bar and the reply bar are at zoom [progress]: they fade in over the last
+ * 40% of the grow (not after it ends) and are gone by the time the photo has shrunk 40%.
+ */
+internal fun mediaChromeOpenGate(progress: Float): Float = ((progress - 0.6f) / 0.4f).coerceIn(0f, 1f)
+
+/**
  * Key (message id) of the page nearest the middle of the screen, from the pager's latest layout.
  * Null before the first layout.
  */
@@ -178,7 +195,6 @@ fun FullScreenMediaViewer(
             }
         }
     }
-    val chromeReady by remember(msg.id) { androidx.compose.runtime.derivedStateOf { openProgress.value > 0.95f } }
     var syncedInitialForGallery by remember(msg.id) { mutableStateOf(false) }
     LaunchedEffect(msg.id, pages) {
         if (!syncedInitialForGallery && gallery.any { it.id == msg.id }) {
@@ -198,6 +214,19 @@ fun FullScreenMediaViewer(
 
     var showChrome by remember { mutableStateOf(true) }
     var showOverflow by remember { mutableStateOf(false) }
+    // The bars go the moment closing starts (a short fade, not the default slow one), so they
+    // never sit on top of the chat's own header while the photo shrinks back into its bubble.
+    val chromeToggleAlpha by androidx.compose.animation.core.animateFloatAsState(
+        targetValue = if (showChrome && !closing) 1f else 0f,
+        animationSpec = androidx.compose.animation.core.tween(if (closing) 70 else 180),
+        label = "lightbox_chrome_alpha"
+    )
+    val chromeOpenEnough by remember(msg.id) {
+        androidx.compose.runtime.derivedStateOf { mediaChromeOpenGate(openProgress.value) > 0f }
+    }
+    // Not composed while invisible, so hidden buttons can't catch taps meant for the photo.
+    val chromeComposed = chromeToggleAlpha > 0.01f && chromeOpenEnough
+    val chromeAlpha: () -> Float = { chromeToggleAlpha * mediaChromeOpenGate(openProgress.value) }
 
     val use24Hour = LocalWuppUse24Hour.current
     val formattedTime = remember(current.timestamp, use24Hour) {
@@ -238,7 +267,7 @@ fun FullScreenMediaViewer(
             modifier = Modifier
                 .fillMaxSize()
                 // Black fades in as the photo grows, so the chat shows around it at first.
-                .drawBehind { drawRect(Color.Black.copy(alpha = openProgress.value)) }
+                .drawBehind { drawRect(Color.Black.copy(alpha = mediaZoomBackdropAlpha(openProgress.value))) }
         ) {
             HorizontalPager(
                 state = pagerState,
@@ -269,20 +298,15 @@ fun FullScreenMediaViewer(
             // Top bar overlay with AMOLED dark-glass circular action orbs
             val darkOrbBg = Color(0xD914181D)
             val darkOrbBorder = Color.White.copy(alpha = 0.14f)
-            AnimatedVisibility(
-                visible = showChrome && chromeReady && !closing,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.TopCenter)
-            ) {
+            if (chromeComposed) {
                 Row(
                     modifier = Modifier
+                        .align(Alignment.TopCenter)
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Black.copy(alpha = 0.82f), Color.Transparent)
-                            )
-                        )
+                        .graphicsLayer { alpha = chromeAlpha() }
+                        // Dark from the status bar down past the bar, so white text and icons
+                        // stay readable on a light photo (a QR code, a document, snow).
+                        .lightboxEdgeScrim(top = true)
                         .statusBarsPadding()
                         .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
@@ -443,20 +467,13 @@ fun FullScreenMediaViewer(
 
             // Bottom caption + AMOLED Reply pill + Quick emoji reaction orbs.
             // Shown once the photo has finished growing, and hidden while it shrinks back.
-            AnimatedVisibility(
-                visible = showChrome && chromeReady && !closing,
-                enter = fadeIn(),
-                exit = fadeOut(),
-                modifier = Modifier.align(Alignment.BottomCenter)
-            ) {
+            if (chromeComposed) {
                 Column(
                     modifier = Modifier
+                        .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .background(
-                            Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.86f))
-                            )
-                        )
+                        .graphicsLayer { alpha = chromeAlpha() }
+                        .lightboxEdgeScrim(top = false)
                         .navigationBarsPadding()
                         .padding(horizontal = 14.dp, vertical = 12.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
@@ -519,6 +536,29 @@ fun FullScreenMediaViewer(
             }
         }
     }
+}
+
+/**
+ * Black gradient behind the viewer's top or bottom bar. Solid enough behind the bar's own text,
+ * then it runs on past the bar so there's no visible edge where the photo starts.
+ */
+private fun Modifier.lightboxEdgeScrim(top: Boolean): Modifier = drawBehind {
+    val run = 56.dp.toPx()
+    val total = size.height + run
+    val solidUntil = size.height / total
+    val brush = Brush.verticalGradient(
+        0f to Color.Black.copy(alpha = 0.78f),
+        solidUntil * 0.8f to Color.Black.copy(alpha = 0.62f),
+        solidUntil to Color.Black.copy(alpha = 0.42f),
+        1f to Color.Transparent,
+        startY = if (top) 0f else size.height,
+        endY = if (top) total else size.height - total
+    )
+    drawRect(
+        brush = brush,
+        topLeft = androidx.compose.ui.geometry.Offset(0f, if (top) 0f else -run),
+        size = androidx.compose.ui.geometry.Size(size.width, total)
+    )
 }
 
 @Composable
