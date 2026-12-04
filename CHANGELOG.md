@@ -19,6 +19,7 @@
 - Meta AI's answer now shows as the last message in the chat list instead of your question.
 - Pictures with see-through parts, like Meta AI's logo, no longer sit on a colored circle.
 - Playing a voice note right as a chat opens can no longer send a played receipt you turned off.
+- Tapping a reaction (or opening edit history) now shows the whole list right away, no need to drag it up.
 - Scheduled messages people send you now show up at their time instead of going missing.
 - Fewer reconnect loops after being offline for a while (engine update).
 

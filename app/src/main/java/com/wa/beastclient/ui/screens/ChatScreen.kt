@@ -180,6 +180,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
@@ -5336,9 +5337,12 @@ fun ChatScreen(
     }
 
     reactionDetailsTarget?.let { target ->
-        val storedReactions by remember(target.id) {
+        // Wait for the first read of the reactor list (a quick local query) before showing the
+        // sheet, so it opens at its real height instead of growing after it has slid up.
+        val loadedReactions by remember(target.id) {
             viewModel.observeReactionsFor(target.id)
-        }.collectAsStateWithLifecycle(initialValue = emptyList())
+        }.collectAsStateWithLifecycle<List<MessageReactionEntity>?>(initialValue = null)
+        val storedReactions = loadedReactions ?: return@let
         val effectiveReactions = remember(storedReactions, target.reactionSummary, participantMeta, bridgeStatus.ownJid, bridgeStatus.ownLid) {
             if (storedReactions.isNotEmpty()) {
                 ParticipantDisplayResolver.deduplicateReactions(
@@ -5395,8 +5399,11 @@ fun ChatScreen(
         val chipBg = if (colors.isDark) Color(0xFF252A2E) else colors.pillInactiveBg
         val chipSelectedBg = if (colors.isDark) Color(0xFF353C42) else colors.pillActiveBg
 
+        // The reactor list loads a moment after the sheet opens, so a half-open first stop
+        // would leave it cut off. Open straight to full content height, like WhatsApp.
         ModalBottomSheet(
             onDismissRequest = { reactionDetailsTarget = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = sheetBg
         ) {
             Column(
@@ -5642,6 +5649,7 @@ fun ChatScreen(
         val edits by viewModel.observeEdits(target.id).collectAsStateWithLifecycle(initialValue = emptyList())
         ModalBottomSheet(
             onDismissRequest = { editHistoryTarget = null },
+            sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
             containerColor = colors.elevatedBar
         ) {
             Column(
