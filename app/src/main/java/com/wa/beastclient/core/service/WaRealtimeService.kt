@@ -3496,7 +3496,8 @@ class WaRealtimeService : Service() {
     private suspend fun handleGroupsSyncBatch(json: JSONObject) {
         val arr = json.optJSONArray("groups") ?: return
         val entities = ArrayList<ChatEntity>(arr.length())
-        val lockUpdates = HashMap<String, Boolean>(arr.length())
+        // A community's announcement group is always admin-only, so those are known up front.
+        val announcementGroups = HashMap<String, Boolean>()
         for (i in 0 until arr.length()) {
             val g = arr.optJSONObject(i) ?: continue
             val jid = g.optString("jid")
@@ -3506,9 +3507,12 @@ class WaRealtimeService : Service() {
             val isCommunityParent = g.optBoolean("isCommunityParent", false)
             val parentGroupJid = g.optString("parentGroupJid")
             val isDefaultSubgroup = g.optBoolean("isDefaultSubgroup", false)
-            if (g.has("onlyAdminsPost")) {
-                lockUpdates[jid] = g.optBoolean("onlyAdminsPost", false)
-            }
+            // No admin-only flag here: WhatsApp's group list doesn't say which groups are
+            // admin-only. Older bridges sent "false" for every group, which wiped the saved
+            // admin-only groups on each sync, so opening one showed the message box for a
+            // moment before the real answer came in. The saved state comes from opening the
+            // group and from live "only admins can send" changes instead.
+            if (isDefaultSubgroup) announcementGroups[jid] = true
             if (name.isNotBlank() && name != jid.substringBefore("@")) {
                 pushnameCache[jid] = name
             }
@@ -3524,8 +3528,8 @@ class WaRealtimeService : Service() {
                 )
             )
         }
-        if (lockUpdates.isNotEmpty()) {
-            updateGroupAnnounceLocks(applicationContext, lockUpdates)
+        if (announcementGroups.isNotEmpty()) {
+            updateGroupAnnounceLocks(applicationContext, announcementGroups)
         }
         if (entities.isNotEmpty()) {
             dao.upsertSyncedGroups(entities)

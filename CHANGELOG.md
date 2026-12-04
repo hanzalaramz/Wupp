@@ -24,6 +24,7 @@
 - The Home wallpaper now covers the top bar, search bar and archived row.
 - The chat keeps your place while Meta AI writes a long answer.
 - The text size slider no longer goes past sizes that do nothing.
+- Admin-only groups no longer show the message box for a moment before switching to "Only admins can send messages".
 - Settings no longer shows its title twice or jumps when you swipe to it.
 - The unread number on the Chats tab now matches the Unread filter.
 - Call filter buttons fade at the edge instead of getting cut off mid-word.

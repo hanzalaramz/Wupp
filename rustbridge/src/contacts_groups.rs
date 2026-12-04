@@ -474,7 +474,8 @@ async fn sync_inner(
                     "isCommunityParent": g.is_parent_group(),
                     "parentGroupJid": g.parent_group_jid().map(|j| canonical_jid_str(&j.to_string())).unwrap_or_default(),
                     "isDefaultSubgroup": g.is_default_sub_group(),
-                    "onlyAdminsPost": false,
+                    // No "onlyAdminsPost": the participating list doesn't carry it, and a
+                    // made-up false wiped the app's saved admin-only groups on every sync.
                 }));
                 avatar_targets.push(g.id);
             }
