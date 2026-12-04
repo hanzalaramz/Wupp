@@ -766,7 +766,6 @@
     <string name="message_info_not_played_yet">لم تُشغّل بعد</string>
     <string name="message_info_not_read_yet">لم تُقرأ بعد</string>
     <string name="message_info_waiting_for_device">بانتظار الجهاز</string>
-    <string name="message_info_deleted_by_sender">حذفها المرسل</string>
     <string name="message_info_disappearing">ذاتية الاختفاء (%1$s)</string>
     <string name="message_info_pinned">مثبتة</string>
     <string name="media_vault_delete_recording">حذف التسجيل</string>

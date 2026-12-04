@@ -21,6 +21,7 @@
 - Playing a voice note right as a chat opens can no longer send a played receipt you turned off.
 - Tapping a reaction (or opening edit history) now shows the whole list right away, no need to drag it up.
 - Voice note waveforms now match WhatsApp instead of showing a repeating fake pattern.
+- Deleted messages now show a small red mark by the time instead of a big label, so they keep their normal size.
 - Scheduled messages people send you now show up at their time instead of going missing.
 - Fewer reconnect loops after being offline for a while (engine update).
 

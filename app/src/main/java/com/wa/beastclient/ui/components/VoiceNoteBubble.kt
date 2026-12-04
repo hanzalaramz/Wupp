@@ -505,6 +505,8 @@ fun VoiceNoteBubble(
                 ),
                 isEdited = msg.isEdited,
                 isEphemeral = msg.isEphemeral,
+                isDeleted = msg.isDeletedBySender,
+                deletedAtMs = msg.deletedAt,
                 isFromMe = msg.isFromMe,
                 deliveryStatus = msg.deliveryStatus
             )

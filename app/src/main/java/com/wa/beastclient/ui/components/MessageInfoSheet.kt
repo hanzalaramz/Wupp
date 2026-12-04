@@ -190,6 +190,8 @@ internal fun MessageInfoSheet(
                         )
                     }
 
+                    val use24HourForDeleted = com.wa.beastclient.ui.theme.LocalWuppUse24Hour.current
+                    val showSecondsForDeleted = com.wa.beastclient.ui.theme.LocalWuppShowSeconds.current
                     val badges = buildList {
                         if (msg.isEdited) add(appString(R.string.ui_chat_peek_popup_edited))
                         if (msg.isPinned) add(appString(R.string.message_info_pinned))
@@ -197,7 +199,17 @@ internal fun MessageInfoSheet(
                         if (msg.isEphemeral && msg.ephemeralDuration > 0) {
                             add(appString(R.string.message_info_disappearing, formatEphemeralDurationShort(msg.ephemeralDuration)))
                         }
-                        if (msg.isDeletedBySender) add(appString(R.string.message_info_deleted_by_sender))
+                        if (msg.isDeletedBySender) {
+                            // The bubble only shows a small mark; the time it was deleted lives here.
+                            add(
+                                formatDeletedLabel(
+                                    deletedAtMs = msg.deletedAt,
+                                    fallbackTimestampMs = 0L,
+                                    includeSeconds = showSecondsForDeleted,
+                                    use24Hour = use24HourForDeleted
+                                )
+                            )
+                        }
                         if (msg.durationSec > 0) {
                             add("Duration ${"%d:%02d".format(msg.durationSec / 60, msg.durationSec % 60)}")
                         }

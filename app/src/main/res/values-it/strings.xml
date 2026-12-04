@@ -791,7 +791,6 @@
     <string name="message_info_not_played_yet">Non ancora ascoltato</string>
     <string name="message_info_not_read_yet">Non ancora letto</string>
     <string name="message_info_waiting_for_device">In attesa del dispositivo</string>
-    <string name="message_info_deleted_by_sender">Eliminato dal mittente</string>
     <string name="message_info_disappearing">Effimero (%1$s)</string>
     <string name="message_info_pinned">Fissato</string>
     <string name="media_vault_delete_recording">Elimina registrazione</string>

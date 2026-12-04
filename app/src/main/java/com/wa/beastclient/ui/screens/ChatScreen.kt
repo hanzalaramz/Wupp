@@ -312,7 +312,6 @@ import com.wa.beastclient.ui.components.AnimatedStickerImage
 import com.wa.beastclient.ui.components.ChatEmojiPickerDock
 import com.wa.beastclient.ui.components.ReactionQuickAddDialog
 import com.wa.beastclient.ui.components.ChatMediaVisibilitySelector
-import com.wa.beastclient.ui.components.DeletedTimestampBadge
 import com.wa.beastclient.ui.components.DocumentMessageCard
 import com.wa.beastclient.ui.components.DoodleBackground
 import com.wa.beastclient.ui.components.ForwardMessageDialog
@@ -7271,18 +7270,6 @@ private fun MessageBubbleRow(
                     }
                 }
 
-                if (msg.isDeletedBySender) {
-                    DeletedTimestampBadge(
-                        deletedAtMs = msg.deletedAt,
-                        fallbackTimestampMs = msg.timestamp,
-                        modifier = Modifier.padding(
-                            start = if (isMediaCard) 4.dp else 0.dp,
-                            end = if (isMediaCard) 4.dp else 0.dp,
-                            bottom = 4.dp
-                        )
-                    )
-                }
-
                 when {
                     // Already opened / stripped View-Once: one slim line, like WhatsApp.
                     isViewOnceOpened -> {
@@ -7409,6 +7396,8 @@ private fun MessageBubbleRow(
                                 timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                 isEdited = msg.isEdited,
                                 isEphemeral = msg.isEphemeral,
+                                isDeleted = msg.isDeletedBySender,
+                                deletedAtMs = msg.deletedAt,
                                 isFromMe = msg.isFromMe,
                                 deliveryStatus = msg.deliveryStatus,
                                 isPinned = msg.isPinned
@@ -7817,6 +7806,8 @@ private fun MessageBubbleRow(
                                         timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                         isEdited = msg.isEdited,
                                         isEphemeral = msg.isEphemeral,
+                                        isDeleted = msg.isDeletedBySender,
+                                        deletedAtMs = msg.deletedAt,
                                         isFromMe = msg.isFromMe,
                                         deliveryStatus = msg.deliveryStatus,
                                         tintOverride = Color.White.copy(alpha = 0.94f),
@@ -7830,7 +7821,6 @@ private fun MessageBubbleRow(
                             Box(modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)) {
                                 InlineTimestampMessage(
                                     msg = msg,
-                                    showDeletedBadge = false,
                                     mentionDisplayResolver = mentionDisplayResolver
                                 )
                             }
@@ -7853,6 +7843,8 @@ private fun MessageBubbleRow(
                                     timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                     isEdited = msg.isEdited,
                                     isEphemeral = msg.isEphemeral,
+                                    isDeleted = msg.isDeletedBySender,
+                                    deletedAtMs = msg.deletedAt,
                                     isFromMe = msg.isFromMe,
                                     deliveryStatus = msg.deliveryStatus,
                                     isPinned = msg.isPinned
@@ -7900,6 +7892,8 @@ private fun MessageBubbleRow(
                                 timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                 isEdited = msg.isEdited,
                                 isEphemeral = msg.isEphemeral,
+                                isDeleted = msg.isDeletedBySender,
+                                deletedAtMs = msg.deletedAt,
                                 isFromMe = msg.isFromMe,
                                 deliveryStatus = msg.deliveryStatus,
                                 isPinned = msg.isPinned
@@ -7949,6 +7943,8 @@ private fun MessageBubbleRow(
                                 timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                 isEdited = msg.isEdited,
                                 isEphemeral = msg.isEphemeral,
+                                isDeleted = msg.isDeletedBySender,
+                                deletedAtMs = msg.deletedAt,
                                 isFromMe = msg.isFromMe,
                                 deliveryStatus = msg.deliveryStatus,
                                 isPinned = msg.isPinned
@@ -7992,6 +7988,8 @@ private fun MessageBubbleRow(
                                 timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                 isEdited = msg.isEdited,
                                 isEphemeral = msg.isEphemeral,
+                                isDeleted = msg.isDeletedBySender,
+                                deletedAtMs = msg.deletedAt,
                                 isFromMe = msg.isFromMe,
                                 deliveryStatus = msg.deliveryStatus,
                                 isPinned = msg.isPinned
@@ -8042,6 +8040,8 @@ private fun MessageBubbleRow(
                                 timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
                                 isEdited = false,
                                 isEphemeral = msg.isEphemeral,
+                                isDeleted = msg.isDeletedBySender,
+                                deletedAtMs = msg.deletedAt,
                                 isFromMe = msg.isFromMe,
                                 deliveryStatus = msg.deliveryStatus,
                                 isPinned = msg.isPinned
@@ -8053,7 +8053,6 @@ private fun MessageBubbleRow(
                     else -> {
                         InlineTimestampMessage(
                             msg = msg,
-                            showDeletedBadge = false,
                             mentionDisplayResolver = mentionDisplayResolver,
                             bareEmoji = isBareJumboEmoji
                         )
@@ -9290,6 +9289,8 @@ internal fun ViewOnceSlimRow(
                 timeText = timeText,
                 isEdited = false,
                 isEphemeral = msg.isEphemeral,
+                isDeleted = msg.isDeletedBySender,
+                deletedAtMs = msg.deletedAt,
                 isFromMe = msg.isFromMe,
                 deliveryStatus = msg.deliveryStatus,
                 isPinned = msg.isPinned
@@ -9525,6 +9526,8 @@ private fun StickerMessageBubbleItem(
                 timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
                 isEdited = msg.isEdited,
                 isEphemeral = msg.isEphemeral,
+                isDeleted = msg.isDeletedBySender,
+                deletedAtMs = msg.deletedAt,
                 isFromMe = msg.isFromMe,
                 deliveryStatus = msg.deliveryStatus,
                 isPinned = msg.isPinned,

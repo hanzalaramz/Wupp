@@ -433,7 +433,6 @@
     <string name="message_info_not_played_yet">Henüz oynatılmadı</string>
     <string name="message_info_not_read_yet">Henüz okunmadı</string>
     <string name="message_info_waiting_for_device">Cihaz bekleniyor</string>
-    <string name="message_info_deleted_by_sender">Gönderen tarafından silindi</string>
     <string name="message_info_disappearing">Süreli (%1$s)</string>
     <string name="message_info_pinned">Sabitlendi</string>
     <string name="media_vault_delete_recording">Kaydı sil</string>
