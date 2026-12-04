@@ -25,12 +25,9 @@ import androidx.compose.runtime.getValue
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.graphics.CompositingStrategy
-import androidx.compose.ui.graphics.BlendMode
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.foundation.Canvas
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.fadeIn
@@ -430,8 +427,7 @@ fun MessageMetaCluster(
                     fallbackTimestampMs = 0L,
                     includeSeconds = showSeconds,
                     use24Hour = use24Hour
-                ),
-                color = colors.antiDeleteRed
+                )
             )
         }
         Text(
@@ -447,25 +443,31 @@ fun MessageMetaCluster(
     }
 }
 
-/** Filled red circle with a see-through slash, sized to sit beside the time. */
+/** Red of the deleted mark, the same in every theme so it always reads as "deleted". */
+private val DeletedMarkRed = Color(0xFFFF344D)
+
+/**
+ * "No" sign beside the time: a thick red ring with a slash from bottom-left to top-right,
+ * see-through between them. Ring and slash are each about a fifth of the width.
+ */
 @Composable
-private fun DeletedMark(description: String, color: Color) {
+private fun DeletedMark(description: String) {
     Canvas(
         modifier = Modifier
-            .size(13.dp)
-            .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
+            .padding(end = 1.5.dp)
+            .size(12.dp)
             .semantics { contentDescription = description }
     ) {
         val r = size.minDimension / 2f
-        drawCircle(color = color, radius = r)
-        val d = r * 0.42f
+        val stroke = r * 0.45f
+        val ringR = r - stroke / 2f
+        drawCircle(color = DeletedMarkRed, radius = ringR, style = Stroke(width = stroke))
+        val d = ringR * 0.7071f
         drawLine(
-            color = Color.Transparent,
+            color = DeletedMarkRed,
             start = Offset(center.x - d, center.y + d),
             end = Offset(center.x + d, center.y - d),
-            strokeWidth = r * 0.52f,
-            cap = StrokeCap.Round,
-            blendMode = BlendMode.Clear
+            strokeWidth = stroke
         )
     }
 }
