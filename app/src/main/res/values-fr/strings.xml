@@ -244,10 +244,22 @@
     <string name="status_composer_text_tab">Texte</string>
     <string name="status_composer_media_tab">Photo / vidéo</string>
     <string name="status_composer_placeholder">Écrivez un statut…</string>
-    <string name="status_composer_share_wa">Publier dans WhatsApp</string>
     <string name="status_composer_pick_media">Choisir une photo ou une vidéo</string>
-    <string name="status_composer_zero_risk_note">Ouvre l’application officielle WhatsApp pour publier proprement dans Mon statut.</string>
     <string name="status_composer_no_wa_fallback">Impossible d’ouvrir WhatsApp directement. Choisissez-le dans le menu de partage.</string>
+    <string name="status_post_button">Publier le statut</string>
+    <string name="status_post_share_instead">Partager via WhatsApp à la place</string>
+    <string name="status_post_audience_note">Visible par les personnes choisies sur votre téléphone dans Paramètres › Confidentialité › Statut.</string>
+    <string name="status_post_too_fast">Attendez quelques secondes avant de republier</string>
+    <string name="status_post_needs_update">Mettez Wupp à jour pour publier des statuts d’ici</string>
+    <string name="status_post_failed">Impossible de publier votre statut. Réessayez.</string>
+    <string name="status_post_audience_unknown">Ouvrez une fois Paramètres › Confidentialité › Statut sur votre téléphone, puis réessayez.</string>
+    <string name="status_post_audience_unsupported">La confidentialité de votre statut est réglée sur Amis proches. Choisissez Mes contacts ou une liste sur votre téléphone, ou partagez via WhatsApp.</string>
+    <string name="status_post_no_recipients">Personne à qui l’envoyer pour l’instant. Vérifiez la confidentialité de votre statut sur le téléphone.</string>
+    <plurals name="status_posted_to">
+        <item quantity="one">Statut publié pour %d personne</item>
+        <item quantity="many">Statut publié pour %d personnes</item>
+        <item quantity="other">Statut publié pour %d personnes</item>
+    </plurals>
 
     <!-- Message Delete & Anti-Delete Device Removal (#37) -->
     <string name="chat_delete_dialog_title">Supprimer le message ?</string>

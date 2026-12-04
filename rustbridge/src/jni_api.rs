@@ -1579,3 +1579,40 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSetOutbo
         },
     );
 }
+
+/// Posts a status from Wupp (#496). Returns {"id", "recipients"} JSON, or throws with an
+/// error code (see `status_post::ERR_*`) the app turns into a plain message.
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePostStatus<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    kind: JString<'a>,
+    text: JString<'a>,
+    background_argb: jint,
+    file_path: JString<'a>,
+    caption: JString<'a>,
+    duration_sec: jint,
+) -> jstring {
+    let kind = jstr(&mut env, &kind);
+    let text = jstr(&mut env, &text);
+    let file_path = jstr(&mut env, &file_path);
+    let caption = jstr(&mut env, &caption);
+    let Some(rt) = get_rt(&mut env) else {
+        return std::ptr::null_mut();
+    };
+    match rt.rt.block_on(crate::status_post::post_status(
+        &rt,
+        &kind,
+        &text,
+        background_argb as u32,
+        &file_path,
+        &caption,
+        duration_sec,
+    )) {
+        Ok(json) => new_jstr(&mut env, &json),
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            std::ptr::null_mut()
+        }
+    }
+}

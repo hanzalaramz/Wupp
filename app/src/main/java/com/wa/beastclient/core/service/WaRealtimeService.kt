@@ -4002,6 +4002,8 @@ class WaRealtimeService : Service() {
         const val ACTION_RECONNECT = "com.wupp.app.action.RECONNECT"
         const val ACTION_DISCONNECT = "com.wupp.app.action.DISCONNECT"
         const val OFFLINE_OUTBOUND_ERROR = "Wupp is in Offline mode — tap Offline to go Live"
+        /** At most one status post from Wupp this often (#496), so a double tap never posts twice. */
+        const val STATUS_POST_COOLDOWN_MS = 15_000L
         const val MAX_FORWARD_RECIPIENTS = 5
         const val META_AI_BOT_JID = "13135550002@bot"
         internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 48, 5)
@@ -6651,6 +6653,85 @@ class WaRealtimeService : Service() {
                 SoundPoolManager.playSend()
                 entity
             }
+        }
+
+        /** When the last status went out from Wupp, for the posting cooldown (#496). */
+        @Volatile
+        private var lastStatusPostAtMs = 0L
+
+        /**
+         * Posts a status straight from Wupp (#496): text when [sourceFile] is null, otherwise
+         * the photo or video. WhatsApp sends it to the people chosen on the phone under
+         * Settings › Privacy › Status; we never pick the audience ourselves. One post per
+         * [STATUS_POST_COOLDOWN_MS] at most. Returns how many people it went to.
+         */
+        suspend fun postStatus(
+            context: Context,
+            text: String,
+            backgroundArgb: Int,
+            sourceFile: File?,
+            mimeType: String,
+            caption: String
+        ): Result<Int> = withContext(Dispatchers.IO) {
+            runCatching {
+                ensureOnlineForOutbound()
+                val now = System.currentTimeMillis()
+                if (now - lastStatusPostAtMs < STATUS_POST_COOLDOWN_MS) {
+                    error(appString(R.string.status_post_too_fast))
+                }
+                var kind = "text"
+                var filePath = ""
+                var outMime = ""
+                var durationSec = 0
+                if (sourceFile != null) {
+                    val prepared = EagerMediaVault.prepareOutboundMedia(context, sourceFile, mimeType, OutboundQualityMode.HD)
+                    outMime = prepared.mimeType
+                    val isVideo = outMime.startsWith("video/", ignoreCase = true)
+                    kind = if (isVideo) "video" else "image"
+                    filePath = prepared.file.absolutePath
+                    if (isVideo) durationSec = probeOutboundVideoDurationSec(prepared.file)
+                    com.wa.beastclient.data.media.OutboundMediaMeta
+                        .build(prepared.file, isVideo = isVideo, cacheDir = context.applicationContext.cacheDir)
+                        ?.let { meta ->
+                            runCatching {
+                                Whatsbridge.setOutboundMediaMeta(filePath, meta.width, meta.height, meta.thumbnail?.absolutePath.orEmpty())
+                            }
+                        }
+                }
+                val raw = try {
+                    Whatsbridge.postStatus(kind, text.trim(), backgroundArgb, filePath, caption.trim(), durationSec)
+                } catch (_: UnsatisfiedLinkError) {
+                    error(appString(R.string.status_post_needs_update))
+                } catch (e: Exception) {
+                    error(statusPostErrorMessage(e.message.orEmpty()))
+                }
+                lastStatusPostAtMs = now
+                val result = JSONObject(raw)
+                val id = result.optString("id").ifBlank { error(appString(R.string.status_post_failed)) }
+                // Show it under My status right away; the phone's copy merges in by id later.
+                WaUiDatabase.getInstance(context).waDao().upsertStatus(
+                    StatusEntity(
+                        id = id,
+                        senderJid = _bridgeStatus.value.ownJid,
+                        caption = if (kind == "text") text.trim() else caption.trim(),
+                        msgType = kind.uppercase(java.util.Locale.ROOT),
+                        mimeType = outMime,
+                        localMediaPath = filePath.ifBlank { null },
+                        timestamp = now,
+                        isViewed = true
+                    )
+                )
+                result.optInt("recipients")
+            }
+        }
+
+        /** Turns the bridge's STATUS_* codes into something a person can act on. */
+        private fun statusPostErrorMessage(raw: String): String = when {
+            raw.contains("STATUS_AUDIENCE_UNKNOWN") -> appString(R.string.status_post_audience_unknown)
+            raw.contains("STATUS_AUDIENCE_UNSUPPORTED") -> appString(R.string.status_post_audience_unsupported)
+            raw.contains("STATUS_NO_RECIPIENTS") -> appString(R.string.status_post_no_recipients)
+            raw.contains("no LID", ignoreCase = true) -> appString(R.string.status_post_audience_unknown)
+            else -> appString(R.string.status_post_failed)
         }
 
         suspend fun sendStatusReaction(

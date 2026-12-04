@@ -9,6 +9,7 @@ mod meta_db;
 mod mobile_companion;
 mod polls;
 mod runtime;
+mod status_post;
 mod voip;
 mod voip_net;
 

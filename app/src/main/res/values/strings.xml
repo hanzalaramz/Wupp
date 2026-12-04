@@ -245,10 +245,21 @@
     <string name="status_composer_text_tab">Text</string>
     <string name="status_composer_media_tab">Photo / Video</string>
     <string name="status_composer_placeholder">Type a status…</string>
-    <string name="status_composer_share_wa">Post in WhatsApp</string>
     <string name="status_composer_pick_media">Choose photo or video</string>
-    <string name="status_composer_zero_risk_note">Opens official WhatsApp to post cleanly to My Status.</string>
     <string name="status_composer_no_wa_fallback">WhatsApp could not be opened directly; choose it from the share sheet.</string>
+    <string name="status_post_button">Post status</string>
+    <string name="status_post_share_instead">Share via WhatsApp instead</string>
+    <string name="status_post_audience_note">Goes to the people you picked on your phone in Settings › Privacy › Status.</string>
+    <string name="status_post_too_fast">Wait a few seconds before posting again</string>
+    <string name="status_post_needs_update">Update Wupp to post statuses from here</string>
+    <string name="status_post_failed">Couldn’t post your status. Try again.</string>
+    <string name="status_post_audience_unknown">Open Settings › Privacy › Status on your phone once, then try again.</string>
+    <string name="status_post_audience_unsupported">Your status privacy is set to Close friends. Pick My contacts or a list on your phone, or share via WhatsApp.</string>
+    <string name="status_post_no_recipients">No one to send it to yet. Check your status privacy on your phone.</string>
+    <plurals name="status_posted_to">
+        <item quantity="one">Status posted to %d person</item>
+        <item quantity="other">Status posted to %d people</item>
+    </plurals>
 
     <!-- Message Delete & Anti-Delete Device Removal (#37) -->
     <string name="chat_delete_dialog_title">Delete message?</string>
