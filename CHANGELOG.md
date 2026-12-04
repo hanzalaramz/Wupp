@@ -2,6 +2,9 @@
 
 ## [1.1.2-pre.1] - 2026-12-04
 
+### ✨ New
+- Type a message and long-press Send to schedule it: pick a day and time, then tap Send.
+
 ### ⚡ Improvements
 - New attach menu: bigger colored icons, four per row, with the quick tools on top.
 

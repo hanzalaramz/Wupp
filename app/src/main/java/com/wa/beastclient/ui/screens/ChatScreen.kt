@@ -358,6 +358,7 @@ import com.wa.beastclient.ui.components.deleteBeforeSelection
 import com.wa.beastclient.ui.components.expressivePressScale
 import com.wa.beastclient.ui.components.resolveMentionsInText
 import com.wa.beastclient.domain.scheduling.ScheduledMessage
+import com.wa.beastclient.ui.components.QuickScheduleSheet
 import com.wa.beastclient.ui.components.ScheduleMessageDialog
 import com.wa.beastclient.ui.components.ScheduledMessagesSheet
 import com.wa.beastclient.ui.components.formatMessageClock
@@ -1362,6 +1363,7 @@ fun ChatScreen(
     var callMessageActionTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var callInfoDialogTarget by remember { mutableStateOf<MessageEntity?>(null) }
     var showScheduleDialog by remember { mutableStateOf(false) }
+    var showQuickSchedule by remember { mutableStateOf(false) }
     var showScheduledSheet by remember { mutableStateOf(false) }
     var editingScheduledMessage by remember { mutableStateOf<ScheduledMessage?>(null) }
     // Multi-selection: keyed by message id so toggling is O(1).
@@ -4561,8 +4563,10 @@ fun ChatScreen(
                                                         }
                                                     },
                                                     onLongClick = {
+                                                        // Typed something: pick a day and time on wheels for it.
                                                         editingScheduledMessage = null
-                                                        showScheduleDialog = true
+                                                        if (draftValue.text.isNotBlank()) showQuickSchedule = true
+                                                        else showScheduleDialog = true
                                                     }
                                                 ),
                                             contentAlignment = Alignment.Center
@@ -5091,6 +5095,49 @@ fun ChatScreen(
                 }
                 showScheduleDialog = false
                 editingScheduledMessage = null
+            }
+        )
+    }
+
+    if (showQuickSchedule) {
+        val resolvedTitle = chat?.name?.takeIf { it.isNotBlank() } ?: chatJid.substringBefore("@")
+        QuickScheduleSheet(
+            colors = colors,
+            onDismiss = { showQuickSchedule = false },
+            onMoreOptions = {
+                showQuickSchedule = false
+                editingScheduledMessage = null
+                showScheduleDialog = true
+            },
+            onSchedule = { epochMs ->
+                val text = draftValue.text.trim()
+                if (text.isNotEmpty()) {
+                    viewModel.scheduleMessage(
+                        com.wa.beastclient.domain.scheduling.ScheduledMessage(
+                            chatJid = chatJid,
+                            chatTitle = resolvedTitle,
+                            text = text,
+                            scheduledEpochMs = epochMs
+                        )
+                    )
+                    draftValue = androidx.compose.ui.text.input.TextFieldValue("")
+                    viewModel.saveChatDraft(chatJid, "")
+                    Toast.makeText(
+                        context,
+                        appString(
+                            R.string.quick_schedule_done,
+                            android.text.format.DateUtils.formatDateTime(
+                                context,
+                                epochMs,
+                                android.text.format.DateUtils.FORMAT_SHOW_DATE or
+                                    android.text.format.DateUtils.FORMAT_SHOW_TIME or
+                                    android.text.format.DateUtils.FORMAT_ABBREV_MONTH
+                            )
+                        ),
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+                showQuickSchedule = false
             }
         )
     }

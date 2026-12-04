@@ -2142,4 +2142,11 @@
     <string name="chat_quality_original_short">Orijinal</string>
     <string name="chat_quality_standard_short">Standart</string>
     <string name="chat_silent_everyone">Sessiz \@everyone</string>
+    <string name="quick_schedule_title">Mesaj planla</string>
+    <string name="quick_schedule_today">Bugün</string>
+    <string name="quick_schedule_send_today">Bugün %1$s saatinde gönder</string>
+    <string name="quick_schedule_send_on">%1$s %2$s saatinde gönder</string>
+    <string name="quick_schedule_pick_future">Şu andan sonraki bir saat seçin</string>
+    <string name="quick_schedule_more_options">Diğer seçenekler</string>
+    <string name="quick_schedule_done">%1$s için planlandı</string>
 </resources>
