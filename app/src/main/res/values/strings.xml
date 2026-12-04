@@ -2248,6 +2248,5 @@
     <string name="quick_schedule_send_today">Send today at %1$s</string>
     <string name="quick_schedule_send_on">Send on %1$s at %2$s</string>
     <string name="quick_schedule_pick_future">Pick a time later than now</string>
-    <string name="quick_schedule_more_options">More options</string>
     <string name="quick_schedule_done">Scheduled for %1$s</string>
 </resources>

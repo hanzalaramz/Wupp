@@ -2147,6 +2147,5 @@
     <string name="quick_schedule_send_today">Bugün %1$s saatinde gönder</string>
     <string name="quick_schedule_send_on">%1$s %2$s saatinde gönder</string>
     <string name="quick_schedule_pick_future">Şu andan sonraki bir saat seçin</string>
-    <string name="quick_schedule_more_options">Diğer seçenekler</string>
     <string name="quick_schedule_done">%1$s için planlandı</string>
 </resources>

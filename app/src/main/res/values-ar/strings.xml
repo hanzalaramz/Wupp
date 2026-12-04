@@ -2138,6 +2138,5 @@
     <string name="quick_schedule_send_today">إرسال اليوم الساعة %1$s</string>
     <string name="quick_schedule_send_on">إرسال يوم %1$s الساعة %2$s</string>
     <string name="quick_schedule_pick_future">اختر وقتًا بعد الآن</string>
-    <string name="quick_schedule_more_options">خيارات أكثر</string>
     <string name="quick_schedule_done">تمت الجدولة في %1$s</string>
 </resources>

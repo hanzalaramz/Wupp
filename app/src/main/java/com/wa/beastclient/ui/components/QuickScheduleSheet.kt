@@ -24,7 +24,6 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -67,14 +66,13 @@ private val WHEEL_ROW_HEIGHT = 44.dp
 
 /**
  * Long-press Send: pick a day and time on wheels and schedule what's typed. Repeats and other
- * recipients stay in the full schedule dialog, behind "More options".
+ * recipients stay in the full schedule dialog in the attach menu.
  */
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun QuickScheduleSheet(
     colors: WaColors,
     onDismiss: () -> Unit,
-    onMoreOptions: () -> Unit,
     onSchedule: (epochMs: Long) -> Unit
 ) {
     val context = LocalContext.current
@@ -152,7 +150,7 @@ fun QuickScheduleSheet(
                 .fillMaxWidth()
                 .navigationBarsPadding()
                 .padding(horizontal = 16.dp)
-                .padding(bottom = 12.dp),
+                .padding(bottom = 16.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
             Text(
@@ -254,13 +252,6 @@ fun QuickScheduleSheet(
                     maxLines = 2,
                     textAlign = TextAlign.Center,
                     overflow = TextOverflow.Ellipsis
-                )
-            }
-            TextButton(onClick = onMoreOptions) {
-                Text(
-                    text = stringResource(R.string.quick_schedule_more_options),
-                    color = colors.textSecondary,
-                    fontSize = WuppTextSize.Body
                 )
             }
         }

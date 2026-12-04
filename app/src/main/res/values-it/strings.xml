@@ -2152,6 +2152,5 @@
     <string name="quick_schedule_send_today">Invia oggi alle %1$s</string>
     <string name="quick_schedule_send_on">Invia %1$s alle %2$s</string>
     <string name="quick_schedule_pick_future">Scegli un orario successivo</string>
-    <string name="quick_schedule_more_options">Altre opzioni</string>
     <string name="quick_schedule_done">Programmato per %1$s</string>
 </resources>
