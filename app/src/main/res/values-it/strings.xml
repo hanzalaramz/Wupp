@@ -2144,4 +2144,7 @@
     <string name="emoji_style_import_other">Importa un altro font</string>
     <string name="emoji_style_remove">Rimuovi font</string>
     <string name="emoji_style_note">Cambia le emoji nei messaggi e nell’elenco chat su questo telefono. I font arrivano dai loro autori, non da WhatsApp. Gli altri continuano a vedere le loro emoji.</string>
+    <string name="chat_quality_original_short">Originale</string>
+    <string name="chat_quality_standard_short">Standard</string>
+    <string name="chat_silent_everyone">\@everyone silenzioso</string>
 </resources>

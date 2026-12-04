@@ -2139,4 +2139,7 @@
     <string name="emoji_style_import_other">Başka bir yazı tipi içe aktar</string>
     <string name="emoji_style_remove">Yazı tipini kaldır</string>
     <string name="emoji_style_note">Bu telefondaki mesajlarda ve sohbet listesinde emojileri değiştirir. Yazı tipleri WhatsApp’tan değil, yapımcılarından gelir. Diğer kişiler kendi emojilerini görmeye devam eder.</string>
+    <string name="chat_quality_original_short">Orijinal</string>
+    <string name="chat_quality_standard_short">Standart</string>
+    <string name="chat_silent_everyone">Sessiz \@everyone</string>
 </resources>

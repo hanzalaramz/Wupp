@@ -2130,4 +2130,7 @@
     <string name="emoji_style_import_other">استيراد خط آخر</string>
     <string name="emoji_style_remove">إزالة الخط</string>
     <string name="emoji_style_note">يغيّر الرموز التعبيرية في الرسائل وقائمة الدردشات على هذا الهاتف. تأتي الخطوط من صانعيها، لا من واتساب. يرى الآخرون رموزهم كما هي.</string>
+    <string name="chat_quality_original_short">الأصلية</string>
+    <string name="chat_quality_standard_short">عادية</string>
+    <string name="chat_silent_everyone">\@everyone صامت</string>
 </resources>

@@ -2144,4 +2144,7 @@
     <string name="emoji_style_import_other">Importer une autre police</string>
     <string name="emoji_style_remove">Supprimer la police</string>
     <string name="emoji_style_note">Change les emojis dans les messages et la liste des discussions sur ce téléphone. Les polices viennent de leurs créateurs, pas de WhatsApp. Les autres voient toujours leurs propres emojis.</string>
+    <string name="chat_quality_original_short">Originale</string>
+    <string name="chat_quality_standard_short">Standard</string>
+    <string name="chat_silent_everyone">\@everyone discret</string>
 </resources>

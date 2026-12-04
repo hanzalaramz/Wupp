@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.1.2-pre.1] - 2026-12-04
+
+### ⚡ Improvements
+- New attach menu: bigger colored icons, four per row, with the quick tools on top.
+
+### 🐛 Fixes
+- The media quality and @everyone buttons in the attach menu are now translated.
+
 ## [1.1.1] - 2026-12-04
 
 Everything from the 1.1.1 test builds, now stable.
