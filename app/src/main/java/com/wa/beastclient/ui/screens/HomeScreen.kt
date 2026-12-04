@@ -65,6 +65,7 @@ import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -359,6 +360,7 @@ import com.wa.beastclient.ui.components.WallpaperPickerDialog
 import com.wa.beastclient.ui.components.WuppGlassCircleButton
 import com.wa.beastclient.ui.components.WuppGlassContainer
 import com.wa.beastclient.ui.components.WuppGlassNavBar
+import com.wa.beastclient.ui.components.horizontalScrollEdgeFade
 import com.wa.beastclient.ui.components.WuppGlassTopBar
 import com.wa.beastclient.ui.components.describeChatWallpaper
 import com.wa.beastclient.ui.components.expressivePressScale
@@ -436,6 +438,68 @@ internal fun resolvePagerIndexForTab(tabOrder: List<Int>, tabId: Int): Int =
 internal fun resolveTabIdForPagerIndex(tabOrder: List<Int>, pageIndex: Int): Int =
     tabOrder.getOrElse(pageIndex) { tabOrder.firstOrNull() ?: 0 }
 
+/**
+ * The page the top bar, the tab pill and the new-chat button show. During a swipe or a tab-tap
+ * slide that's where the pager is heading ([targetPage]), so they change with the page instead of
+ * waiting for it to settle. At rest it's the page on screen.
+ */
+internal fun resolveHomeChromePage(isScrollInProgress: Boolean, currentPage: Int, targetPage: Int): Int =
+    if (isScrollInProgress) targetPage else currentPage
+
+/** What the home top bar and tab pill read from the pager. */
+@androidx.compose.runtime.Stable
+internal class HomePagerChrome(
+    /** The tab the top bar, the pill and the new-chat button show. See [resolveHomeChromePage]. */
+    val chromeTab: androidx.compose.runtime.State<Int>,
+    /** Page + offset while a finger swipe (or its fling) runs, else null. For the pill. */
+    val livePagerPosition: () -> Float?
+)
+
+@Composable
+internal fun rememberHomePagerChrome(
+    pagerState: androidx.compose.foundation.pager.PagerState,
+    tabOrder: List<Int>
+): HomePagerChrome {
+    val latestTabOrder = rememberUpdatedState(tabOrder)
+    val chromeTab = remember(pagerState) {
+        derivedStateOf {
+            resolveTabIdForPagerIndex(
+                latestTabOrder.value,
+                resolveHomeChromePage(
+                    isScrollInProgress = pagerState.isScrollInProgress,
+                    currentPage = pagerState.currentPage,
+                    targetPage = pagerState.targetPage
+                )
+            )
+        }
+    }
+    // Only finger swipes (and the fling after them) move the pill with the page. A tab tap
+    // slides the pager too, but there the pill already springs to the tapped tab on its own.
+    val userSwiping = remember(pagerState) { mutableStateOf(false) }
+    LaunchedEffect(pagerState) {
+        pagerState.interactionSource.interactions.collect { interaction ->
+            if (interaction is androidx.compose.foundation.interaction.DragInteraction.Start) userSwiping.value = true
+        }
+    }
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling) userSwiping.value = false
+        }
+    }
+    return remember(pagerState) {
+        HomePagerChrome(
+            chromeTab = chromeTab,
+            livePagerPosition = {
+                if (userSwiping.value && pagerState.isScrollInProgress) {
+                    pagerState.currentPage + pagerState.currentPageOffsetFraction
+                } else {
+                    null
+                }
+            }
+        )
+    }
+}
+
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun HomeScreen(
@@ -486,7 +550,6 @@ fun HomeScreen(
     val lockedChatsRevealed by viewModel.lockedChatsRevealed.collectAsStateWithLifecycle()
     val hiddenLockedCount by viewModel.hiddenLockedChatsCount.collectAsStateWithLifecycle()
     val hiddenLockedJids by viewModel.hiddenLockedJids.collectAsStateWithLifecycle()
-    val hideLockedCurrently = AppLockManager.shouldHideLockedChats(appLockConfig, lockedChatsRevealed)
     val showSeconds = LocalWuppShowSeconds.current
     val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
     val heartbeat by viewModel.heartbeatStatus.collectAsStateWithLifecycle()
@@ -505,27 +568,10 @@ fun HomeScreen(
     val updateState by viewModel.updateState.collectAsStateWithLifecycle()
     val context = LocalContext.current
 
-    val unreadChatsCount = remember(allChats, stealth.separateGroupsAndChats, hideLockedCurrently) {
-        allChats.count {
-            !it.isCommunityParent &&
-                !it.jid.endsWith("@newsletter") &&
-                !it.isPhantomEmptyDm() &&
-                !(it.name.startsWith("@") && it.lastMessagePreview.isBlank()) &&
-                (!stealth.separateGroupsAndChats || !it.isGroup) &&
-                (!hideLockedCurrently || !it.isLocked) &&
-                it.unreadCount > 0
-        }
-    }
-    val unreadGroupsCount = remember(allChats, stealth.separateGroupsAndChats, hideLockedCurrently) {
-        if (!stealth.separateGroupsAndChats) 0
-        else allChats.count {
-            !it.isCommunityParent &&
-                !it.jid.endsWith("@newsletter") &&
-                it.isGroup &&
-                (!hideLockedCurrently || !it.isLocked) &&
-                it.unreadCount > 0
-        }
-    }
+    // One count for the tab badges and the Unread chips, the same rows the Unread chip lists.
+    val homeUnreadCounts by viewModel.homeUnreadCounts.collectAsStateWithLifecycle()
+    val unreadChatsCount = homeUnreadCounts.chats
+    val unreadGroupsCount = homeUnreadCounts.groups
 
     val showChannelsTab = stealth.separateChannelsTab && !stealth.hideChannels
 
@@ -821,6 +867,14 @@ fun HomeScreen(
     // Settings normally lives on the You tab. When that tab is hidden, the menu opens Settings
     // as its own screen instead of un-hiding the tab (#335).
     var settingsScreenOpen by rememberSaveable { mutableStateOf(false) }
+    // Owned up here so the top bar and the tab pill can follow the swipe live, not just its result.
+    val homePagerState = rememberPagerState(
+        initialPage = resolvePagerIndexForTab(activeTabOrder, currentTab),
+        pageCount = { activeTabOrder.size }
+    )
+    val homePagerChrome = rememberHomePagerChrome(homePagerState, activeTabOrder)
+    val chromeTab by homePagerChrome.chromeTab
+    val livePagerPosition = homePagerChrome.livePagerPosition
     LaunchedEffect(activeTabOrder, settingsScreenOpen) {
         if (settingsScreenOpen && 3 in activeTabOrder) {
             settingsScreenOpen = false
@@ -905,7 +959,7 @@ fun HomeScreen(
         topBar = {
             val motionScheme = MaterialTheme.motionScheme
             Column(modifier = Modifier.background(if (homeWallpaperOn) Color.Transparent else colors.appSurface)) {
-                val selectionTabActive = currentTab in listOf(0, 1, 2, 4, 6)
+                val selectionTabActive = chromeTab in listOf(0, 1, 2, 4, 6)
                 val topBarState = when {
                     settingsScreenOpen -> 4
                     selectionTabActive && chatSelectionState.multiSelectedJids.isNotEmpty() -> 2
@@ -1128,7 +1182,7 @@ fun HomeScreen(
                                         text = { Text(stringResource(R.string.ui_home_select_all)) },
                                         onClick = {
                                             selectionOverflowExpanded = false
-                                            val allVisible = when (currentTab) {
+                                            val allVisible = when (chromeTab) {
                                                 1, 6 -> channels
                                                 4 -> groupsChats
                                                 2 -> allChats.filter { it.isGroup && !it.isCommunityParent }
@@ -1183,8 +1237,6 @@ fun HomeScreen(
                 }
                 else -> {
                 val iosCircleBg = if (colors.isDark) Color(0xFF1F2024) else Color(0xFFEBEBF0)
-                val showCollapsedSettingsTitle = currentTab == 3 &&
-                    (toolsListState.firstVisibleItemIndex > 0 || toolsListState.firstVisibleItemScrollOffset > 120)
                 val showTopBarNewChat = homeAppearance.newChatButtonStyle == HomeNewChatStyle.TOP_BAR_ONLY ||
                     homeAppearance.newChatButtonStyle == HomeNewChatStyle.BOTH
                 Column(
@@ -1205,7 +1257,7 @@ fun HomeScreen(
                     ) {
                         // Left circular control
                         Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                            if (currentTab == 3) {
+                            if (chromeTab == 3) {
                                 Box(
                                     modifier = Modifier
                                         .size(34.dp)
@@ -1282,7 +1334,7 @@ fun HomeScreen(
                                         onClick = {
                                             overflowExpanded = false
                                             viewModel.openArchivedScreen(
-                                                groupFilter = when (currentTab) {
+                                                groupFilter = when (chromeTab) {
                                                     0 -> false
                                                     4 -> true
                                                     else -> null
@@ -1380,16 +1432,6 @@ fun HomeScreen(
                             }
                         }
 
-                        // Centered scrolled title on You / Settings tab
-                        if (showCollapsedSettingsTitle) {
-                            Text(
-                                text = stringResource(R.string.nav_settings),
-                                color = colors.textPrimary,
-                                fontSize = WuppTextSize.TitleLarge,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.align(Alignment.Center)
-                            )
-                        }
 
                         // Right circular controls
                         Row(
@@ -1397,7 +1439,7 @@ fun HomeScreen(
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
-                            when (currentTab) {
+                            when (chromeTab) {
                                 0, 4 -> {
                                     if (!stealth.hideHomeCameraShortcut) {
                                         Box(
@@ -1491,17 +1533,29 @@ fun HomeScreen(
                         }
                     }
 
-                    // Row 2: Section title — large editorial for iOS-inspired, sleek branded bar for Classic, slim for Compact
-                    if (currentTab != 3) {
-                        val titleText = when (currentTab) {
+                    // Row 2: Section title — large editorial for iOS-inspired, sleek branded bar for Classic, slim for Compact.
+                    // Every tab has this row, Settings too, so the bar keeps one height while swiping.
+                    // Settings used to drop it, and the height change shoved the whole page up or down.
+                    Spacer(modifier = Modifier.height(if (homeAppearance.layoutPreset == HomeLayoutPreset.COMPACT) 2.dp else 6.dp))
+                    AnimatedContent(
+                        targetState = chromeTab,
+                        transitionSpec = {
+                            fadeIn(tween(durationMillis = 160, delayMillis = 40)) togetherWith
+                                fadeOut(tween(durationMillis = 110)) using
+                                androidx.compose.animation.SizeTransform(clip = false)
+                        },
+                        contentAlignment = Alignment.CenterStart,
+                        label = "home_tab_title"
+                    ) { titleTab ->
+                        val titleText = when (titleTab) {
                             0 -> if (homeAppearance.layoutPreset == HomeLayoutPreset.CLASSIC) "Wupp" else stringResource(R.string.nav_chats)
                             4 -> stringResource(R.string.nav_groups)
                             1 -> stringResource(R.string.nav_updates)
                             6 -> stringResource(R.string.nav_channels)
                             2 -> stringResource(R.string.nav_communities)
+                            3 -> stringResource(R.string.nav_settings)
                             else -> stringResource(R.string.nav_calls)
                         }
-                        Spacer(modifier = Modifier.height(if (homeAppearance.layoutPreset == HomeLayoutPreset.COMPACT) 2.dp else 6.dp))
                         Row(
                             modifier = Modifier.fillMaxWidth(),
                             verticalAlignment = Alignment.CenterVertically,
@@ -1534,7 +1588,7 @@ fun HomeScreen(
                                 letterSpacing = tightLetterSpacing(titleText, (-0.5).sp),
                                 maxLines = 1
                             )
-                            if (currentTab == 0) {
+                            if (titleTab == 0) {
                                 val badge = resolveTopBarConnectionBadge(
                                     connectionState = bridgeStatus.connectionState,
                                     offlineMode = stealth.offlineMode
@@ -1629,7 +1683,7 @@ fun HomeScreen(
             }
         },
         floatingActionButton = {
-            val showFab = (currentTab == 0 || currentTab == 4) &&
+            val showFab = (chromeTab == 0 || chromeTab == 4) &&
                 !archivedScreenOpen &&
                 !settingsScreenOpen &&
                 !chatSelectionState.hasAnySelection &&
@@ -1688,7 +1742,7 @@ fun HomeScreen(
         },
         bottomBar = {
             if (!archivedScreenOpen && !settingsScreenOpen) WuppGlassNavBar(
-                currentTab = currentTab,
+                currentTab = chromeTab,
                 unreadChatsCount = unreadChatsCount,
                 onSelectTab = onSelectTab,
                 backdropState = backdropState,
@@ -1717,7 +1771,9 @@ fun HomeScreen(
                 channelsLabel = stringResource(R.string.nav_channels),
                 communitiesLabel = stringResource(R.string.nav_communities),
                 callsLabel = stringResource(R.string.nav_calls),
-                youLabel = stringResource(R.string.nav_you)
+                youLabel = stringResource(R.string.nav_you),
+                livePagerPosition = livePagerPosition,
+                pagerTabOrder = activeTabOrder
             )
         }
     ) { innerPadding ->
@@ -1751,7 +1807,13 @@ fun HomeScreen(
             if (chatSelectionState.hasAnySelection) toggleSelection(chat) else quickContactTarget = chat
         }
         val handleChatClick: (ChatEntity) -> Unit = { chat ->
-            if (chatSelectionState.hasAnySelection) toggleSelection(chat) else onOpenChat(chat.jid)
+            if (chatSelectionState.hasAnySelection) {
+                toggleSelection(chat)
+            } else {
+                // Names start loading while the chat slides in, not after it has opened.
+                viewModel.prewarmChatNames(chat.jid)
+                onOpenChat(chat.jid)
+            }
         }
         val revealIfLockedFilter: (HomeFilterChip) -> Unit = { chip ->
             if (chip == HomeFilterChip.LOCKED &&
@@ -1811,10 +1873,7 @@ fun HomeScreen(
                     HomeWallpaperLayer(stealth.homeWallpaperUri, stealth.homeWallpaperDim, stealth.homeWallpaperBlur)
                 }
                 val tabOrder = activeTabOrder
-                val pagerState = rememberPagerState(
-                    initialPage = resolvePagerIndexForTab(tabOrder, currentTab),
-                    pageCount = { tabOrder.size }
-                )
+                val pagerState = homePagerState
                 val latestTabOrder by rememberUpdatedState(tabOrder)
                 val latestCurrentTab by rememberUpdatedState(currentTab)
                 val latestOnSelectTab by rememberUpdatedState(onSelectTab)
@@ -1871,6 +1930,7 @@ fun HomeScreen(
                                     chats = if (isGroupsTab) groupsChats else chats,
                                     allChats = allChats,
                                     selectedChip = if (isGroupsTab) selectedGroupsChip else selectedChip,
+                                    unreadChipCount = if (isGroupsTab) unreadGroupsCount else unreadChatsCount,
                                     ftsHits = ftsHits,
                                     searchQuery = searchQuery,
                                     listState = if (isGroupsTab) groupsListState else chatsListState,
@@ -3142,10 +3202,14 @@ private fun CallsTab(
                         .padding(start = 16.dp, end = 4.dp, top = 6.dp, bottom = 4.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
+                    val callFilterScroll = rememberScrollState()
                     Row(
                         modifier = Modifier
                             .weight(1f)
-                            .horizontalScroll(rememberScrollState()),
+                            // Pills fade out before the dialpad and settings buttons instead of
+                            // being cut mid-word ("Favorit"), so it's clear the row scrolls.
+                            .horizontalScrollEdgeFade(callFilterScroll)
+                            .horizontalScroll(callFilterScroll),
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3590,6 +3654,8 @@ private fun ChatsTabContent(
     chats: List<ChatEntity>,
     allChats: List<ChatEntity>,
     selectedChip: HomeFilterChip,
+    /** Same number as this tab's badge in the bottom bar. */
+    unreadChipCount: Int,
     ftsHits: List<MessageEntity>,
     searchQuery: String,
     listState: LazyListState,
@@ -3770,7 +3836,7 @@ private fun ChatsTabContent(
                                 items(visibleChips) { chip ->
                                     val count = when (chip) {
                                         HomeFilterChip.ALL -> visibleChatsForCounts.size
-                                        HomeFilterChip.UNREAD -> visibleChatsForCounts.count { it.unreadCount > 0 }
+                                        HomeFilterChip.UNREAD -> unreadChipCount
                                         HomeFilterChip.FAVORITES -> visibleChatsForCounts.count { it.isFavorite }
                                         HomeFilterChip.GROUPS -> visibleChatsForCounts.count { it.isGroup }
                                         HomeFilterChip.LOCKED -> nonCommunityChats.count { it.isLocked }
@@ -4556,7 +4622,8 @@ private fun ChatListRow(
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(8.dp))
+                // Room between a long name's "…" and the time, so they never touch.
+                Spacer(modifier = Modifier.width(12.dp))
                 // "28 minutes ago" from the last seen WhatsApp already sent for this contact (#381).
                 // Shown for a day; nothing extra is asked from the server for it.
                 val lastSeenNow = System.currentTimeMillis()
@@ -6525,16 +6592,9 @@ private fun ToolsVaultTab(
                         letterSpacing = tightLetterSpacing(selectedCategory.label, (-0.4).sp)
                     )
                 }
-            } else {
-                val settingsTitle = stringResource(R.string.nav_settings)
-                Text(
-                    text = settingsTitle,
-                    color = colors.textPrimary,
-                    fontSize = WuppTextSize.DisplayLarge,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = tightLetterSpacing(settingsTitle, (-0.6).sp)
-                )
             }
+            // No big "Settings" title here: the home top bar shows it on the You tab, in the same
+            // spot as every other tab's title, and the stand-alone screen has its own title bar.
             val searchShape = CircleShape
             Surface(
                 shape = searchShape,

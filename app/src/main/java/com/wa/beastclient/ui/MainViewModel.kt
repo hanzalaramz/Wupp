@@ -297,6 +297,34 @@ internal fun filterHomeThreads(
     return filtered.sortedWith(compareBy<ChatEntity> { searchNameRank(it.name, it.jid, q) }.then(recency))
 }
 
+/** Unread chats on the Chats tab, and on the Groups tab when groups have their own tab (else 0). */
+data class HomeUnreadCounts(val chats: Int = 0, val groups: Int = 0)
+
+/**
+ * The tab badges and the Unread chip all come from here. Each count is exactly the number of rows
+ * the Unread chip lists (same filter, no search, no list picked), so the badge, the chip and the
+ * list can't disagree. They used to be three copies of the rule that had drifted apart.
+ */
+internal fun computeHomeUnreadCounts(
+    chats: List<ChatEntity>,
+    hideLocked: Boolean,
+    separateGroupsAndChats: Boolean,
+    includeCommunityParents: Boolean
+): HomeUnreadCounts {
+    fun unreadRows(groupFilter: Boolean?): Int = filterHomeThreads(
+        chats = chats,
+        chip = HomeFilterChip.UNREAD,
+        query = "",
+        hideLocked = hideLocked,
+        groupFilter = groupFilter,
+        includeCommunityParents = includeCommunityParents
+    ).size
+    return HomeUnreadCounts(
+        chats = unreadRows(if (separateGroupsAndChats) false else null),
+        groups = if (separateGroupsAndChats) unreadRows(true) else 0
+    )
+}
+
 /** 0 = name starts with the query, 1 = a word starts with it, 2 = name contains it, 3 = number, 4 = message only. */
 internal fun searchNameRank(name: String, jid: String, lowerQuery: String): Int {
     val n = name.lowercase()
@@ -724,6 +752,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             lidToPn = WaRealtimeService.persistedLidToPn
         )
     }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
+
+    val homeUnreadCounts: StateFlow<HomeUnreadCounts> = combine(
+        homeFilterCriteria,
+        stealthConfig,
+        communitiesTabHidden
+    ) { state, stealth, showCommunities ->
+        computeHomeUnreadCounts(
+            chats = state.chats,
+            hideLocked = state.hideLocked,
+            separateGroupsAndChats = stealth.separateGroupsAndChats,
+            includeCommunityParents = showCommunities
+        )
+    }.distinctUntilChanged()
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, HomeUnreadCounts())
 
     val filteredGroups: StateFlow<List<ChatEntity>> = combine(
         homeFilterCriteria,
@@ -1532,7 +1575,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun fetchGroupAdmins(groupJid: String): Set<String> = withContext(Dispatchers.IO) {
         val admins = WaRealtimeService.getGroupAdminJids(groupJid)
-        if (admins.isNotEmpty()) return@withContext admins
+        if (admins.isNotEmpty()) {
+            groupAdminCache[groupJid] = admins
+            return@withContext admins
+        }
         if (groupJid == "120363044556677889@g.us") {
             return@withContext setOf("15550192834@s.whatsapp.net", "15550198811@s.whatsapp.net")
         }
@@ -3215,6 +3261,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     existing.phone.isBlank()
             }
             .distinct()
+            // Skip people already being looked up: a chat now starts its lookup when it's
+            // tapped and again once it opens, and the same person must not be asked twice.
+            .filter { participantLookupsInFlight.add(it) }
             .toList()
         if (missing.isEmpty()) return
         // Large groups have hundreds of members: look them up 80 at a time instead of
@@ -3222,9 +3271,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         // One batch at a time: each batch can ask WhatsApp about up to 40 unknown people, and
         // a dozen of those at once when a big group opens looks like a burst from a bot.
         viewModelScope.launch(Dispatchers.IO) {
-            missing.chunked(80).forEach { resolveParticipantChunk(it) }
+            try {
+                missing.chunked(80).forEach { resolveParticipantChunk(it) }
+            } finally {
+                participantLookupsInFlight.removeAll(missing.toSet())
+            }
         }
     }
+
+    private val participantLookupsInFlight: MutableSet<String> = java.util.concurrent.ConcurrentHashMap.newKeySet()
+
+    /**
+     * Starts looking up the names of a group's recent senders the moment the chat is tapped,
+     * while it slides in. The chat used to start only after its messages loaded, so bubbles and
+     * the header showed "~ Name +92 300..." first and then switched to saved names. Same people
+     * the chat would look up anyway, so no extra requests.
+     */
+    fun prewarmChatNames(chatJid: String) {
+        if (!chatJid.endsWith("@g.us")) return
+        viewModelScope.launch(Dispatchers.IO) {
+            val senders = runCatching { dao.getRecentIncomingTuplesForRead(chatJid, 60) }
+                .getOrDefault(emptyList())
+                .map { it.senderJid }
+                .filter { it.contains("@") }
+            if (senders.isNotEmpty()) resolveParticipantsLocally(senders)
+        }
+    }
+
+    /** Whether only admins can post in this group, from what's already known (no lookup). */
+    fun isGroupAnnounceLockedNow(chatJid: String): Boolean =
+        WaRealtimeService.announceLockedGroups.value.contains(chatJid)
+
+    private val groupAdminCache = java.util.concurrent.ConcurrentHashMap<String, Set<String>>()
+
+    /** This group's admins from the last lookup in this session, or empty. */
+    fun cachedGroupAdmins(groupJid: String): Set<String> = groupAdminCache[groupJid].orEmpty()
 
     private suspend fun resolveParticipantChunk(missing: List<String>) {
         withContext(Dispatchers.IO) {

@@ -12,10 +12,21 @@
 - Optional bubble tail at the top of the first message in a row.
 - Replies under an announcement now show who replied.
 
+### ⚡ Improvements
+- When you swipe between tabs, the title and the tab bar highlight now move with your finger.
+- Chats open fully ready: saved names, the unread line and the admins-only bar are there from the start.
+- Messages fade out under the chat's top bar and message box instead of showing through them.
+- The photo viewer stays dark while it closes, and its top and bottom bars fade in smoothly and are easier to read.
+- The tab bar is easier to read over busy screens.
+
 ### 🐛 Fixes
 - The Home wallpaper now covers the top bar, search bar and archived row.
 - The chat keeps your place while Meta AI writes a long answer.
 - The text size slider no longer goes past sizes that do nothing.
+- Settings no longer shows its title twice or jumps when you swipe to it.
+- The unread number on the Chats tab now matches the Unread filter.
+- Call filter buttons fade at the edge instead of getting cut off mid-word.
+- Long chat names no longer touch the time in the chat list.
 - Messages you send with no internet now show right away with a clock, and go out by themselves when you're back online.
 - A message that still can't be sent gets a "Not sent" mark you can tap to try again.
 - Calls no longer hang up when the internet drops for a moment or you switch between Wi-Fi and mobile data. The call shows "Reconnecting…" and carries on.

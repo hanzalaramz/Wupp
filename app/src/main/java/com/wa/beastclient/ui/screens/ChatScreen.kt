@@ -174,6 +174,8 @@ import com.wa.beastclient.ui.components.typingStatusLabel
 import com.wa.beastclient.ui.motion.LocalScreenSettled
 import com.wa.beastclient.ui.motion.awaitScreenSettled
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -348,6 +350,7 @@ import com.wa.beastclient.ui.components.WuppGlassBottomBar
 import com.wa.beastclient.ui.components.WuppGlassCircleButton
 import com.wa.beastclient.ui.components.WuppGlassContainer
 import com.wa.beastclient.ui.components.WuppGlassTopBar
+import com.wa.beastclient.ui.components.scrollEdgeFade
 import com.wa.beastclient.ui.components.wuppBackdropSource
 import com.wa.beastclient.ui.components.whatsAppClusterInnerShape
 import com.wa.beastclient.ui.components.buildDocumentExportFileName
@@ -465,8 +468,12 @@ fun ChatScreen(
         derivedStateOf { if (chat?.isGroup == true) typingSenderNames[chatJid].orEmpty() else "" }
     }
     val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
-    val isGroupAnnounceLocked by remember(chatJid) { viewModel.isGroupAnnounceLocked(chatJid) }.collectAsStateWithLifecycle(initialValue = false)
-    var groupAdminJids by remember(chatJid) { mutableStateOf<Set<String>>(emptySet()) }
+    // Both start from what's already known, so an admin-only group opens with "Only admins can
+    // send messages" on its first frame. It used to open with a working message bar and swap it
+    // out half a second later.
+    val isGroupAnnounceLocked by remember(chatJid) { viewModel.isGroupAnnounceLocked(chatJid) }
+        .collectAsStateWithLifecycle(initialValue = remember(chatJid) { viewModel.isGroupAnnounceLockedNow(chatJid) })
+    var groupAdminJids by remember(chatJid) { mutableStateOf(viewModel.cachedGroupAdmins(chatJid)) }
     // Ask for this contact's online / last seen while the chat is open (#289).
     LaunchedEffect(chatJid, bridgeStatus.connectionState) {
         if (bridgeStatus.connectionState == "CONNECTED") {
@@ -888,7 +895,17 @@ fun ChatScreen(
         }
     }
     val activeUnreadDivider by viewModel.activeUnreadDivider.collectAsStateWithLifecycle()
-    val chatUnreadDivider = activeUnreadDivider?.takeIf { it.chatJid == chatJid }
+    // The "N unread messages" line. The service works it out with a database query after the
+    // chat opens, which landed a moment after the messages and pushed them down. The first page
+    // of messages already holds the answer (same rule), so it's there on the first frame, and
+    // the service's copy takes over once it arrives.
+    val unreadBeforeOpen = remember(chatJid) { viewModel.cachedChat(chatJid)?.unreadCount ?: 0 }
+    // A plain holder, not state: it's filled while this frame is built and read right after.
+    val localUnreadDivider = remember(chatJid) { arrayOfNulls<com.wa.beastclient.core.service.UnreadDividerState>(1) }
+    if (localUnreadDivider[0] == null && unreadBeforeOpen > 0 && pagedItems.itemCount > 0) {
+        localUnreadDivider[0] = localUnreadDividerFrom(chatJid, unreadBeforeOpen, pagedItems.itemSnapshotList.items)
+    }
+    val chatUnreadDivider = activeUnreadDivider?.takeIf { it.chatJid == chatJid } ?: localUnreadDivider[0]
     var didScrollToUnreadDivider by remember(chatJid) { mutableStateOf(false) }
     LaunchedEffect(chatJid, chatUnreadDivider?.firstUnreadMessageId, pagedItems.itemCount) {
         val divider = chatUnreadDivider ?: return@LaunchedEffect
@@ -2133,16 +2150,26 @@ fun ChatScreen(
                                                 // today at 9:12 AM"): scroll sideways like WhatsApp instead of
                                                 // cutting it off, and keep going (the default stops after 3 passes)
                                                 // with a pause between passes. Short text that fits doesn't move.
+                                                // Soft edges only when it really scrolls, so short text isn't faded.
+                                                var subBoxWidthPx by remember { mutableIntStateOf(0) }
+                                                var subTextWidthPx by remember { mutableIntStateOf(0) }
+                                                val subScrolls = subBoxWidthPx > 0 && subTextWidthPx > subBoxWidthPx
                                                 Text(
                                                     text = sub,
                                                     fontSize = WuppTextSize.BodySmall,
                                                     color = if (chat?.isOnline == true && !isChannel && chat?.isGroup != true) colors.brightGreen else colors.textSecondary,
                                                     maxLines = 1,
-                                                    modifier = Modifier.basicMarquee(
-                                                        iterations = Int.MAX_VALUE,
-                                                        initialDelayMillis = 1_200,
-                                                        repeatDelayMillis = 2_000
-                                                    )
+                                                    onTextLayout = { subTextWidthPx = it.size.width },
+                                                    modifier = Modifier
+                                                        .onSizeChanged { subBoxWidthPx = it.width }
+                                                        .marqueeEdgeFade(enabled = subScrolls)
+                                                        .basicMarquee(
+                                                            iterations = Int.MAX_VALUE,
+                                                            initialDelayMillis = 1_200,
+                                                            repeatDelayMillis = 2_000,
+                                                            // The default gap is a third of the space, which read as a blank hole.
+                                                            spacing = androidx.compose.foundation.MarqueeSpacing(28.dp)
+                                                        )
                                                 )
                                             }
                                         }
@@ -2492,12 +2519,21 @@ fun ChatScreen(
                         modifier = Modifier
                             .fillMaxSize()
                             .imePadding()
-                            .navigationBarsPadding(),
+                            .navigationBarsPadding()
+                            // Messages fade out at the header's bottom edge and at the message
+                            // bar's top edge, so they never run behind the name, the member list,
+                            // the call buttons or the text box, whatever the glass looks like.
+                            .scrollEdgeFade(
+                                topEdge = { topBarInsetDp },
+                                bottomEdge = { bottomOverlayInsetDp },
+                                softEdges = !stealthConfig.classicFlatLook && !com.wa.beastclient.ui.theme.LocalWuppSmoothMode.current
+                            ),
                         reverseLayout = true,
                         contentPadding = PaddingValues(
                             start = 8.dp,
                             end = 8.dp,
-                            top = topBarInsetDp + 6.dp,
+                            // Clear of the fade, so the first message never starts half see-through.
+                            top = topBarInsetDp + 18.dp,
                             bottom = bottomOverlayInsetDp + 8.dp
                         )
                     ) {
@@ -3018,7 +3054,8 @@ fun ChatScreen(
                         exit = fadeOut(tween(250)),
                         modifier = Modifier
                             .align(Alignment.TopCenter)
-                            .padding(top = 2.dp)
+                            // Clear of the header, past the edge where messages fade out.
+                            .padding(top = 10.dp)
                     ) {
                         DateHeaderPill(timestamp = topVisibleTimestamp)
                     }
@@ -8569,6 +8606,75 @@ internal fun initialOpenScrollTarget(
     unreadCount > 1 -> (unreadCount - 1).coerceIn(0, itemCount - 1)
     else -> 0
 }
+
+/**
+ * The unread line worked out from the loaded messages ([newestFirst], as the chat list holds
+ * them), with the same rule as the service's database query. Null when not enough messages are
+ * loaded yet to tell; the service's answer is used then.
+ */
+internal fun localUnreadDividerFrom(
+    chatJid: String,
+    unreadCount: Int,
+    newestFirst: List<MessageEntity>
+): com.wa.beastclient.core.service.UnreadDividerState? {
+    if (unreadCount <= 0) return null
+    val needed = unreadCount.coerceAtMost(500)
+    val ids = newestFirst.asSequence()
+        .filter { countsTowardUnreadDivider(it) }
+        .map { it.id }
+        .distinct()
+        .take(needed)
+        .toList()
+    if (ids.size < needed) return null
+    return WaRealtimeService.resolveUnreadDividerState(chatJid, unreadCount, ids)
+}
+
+/** Mirrors the filter of WaDao.getRecentVisibleIncomingIds. */
+internal fun countsTowardUnreadDivider(m: MessageEntity): Boolean =
+    !m.isFromMe &&
+        m.msgType != "SYSTEM" &&
+        !(m.msgType == "UNKNOWN" &&
+            m.body.isEmpty() &&
+            m.localMediaPath.isNullOrEmpty() &&
+            !m.isViewOnce &&
+            !m.isDeletedBySender)
+
+/**
+ * Soft edges for a sideways-scrolling line: names fade out before the call buttons instead of
+ * being cut off, and fade in from the avatar side. The start fade never goes fully clear, so the
+ * first letter is still readable while the line rests at its start.
+ */
+private fun Modifier.marqueeEdgeFade(enabled: Boolean): Modifier = if (!enabled) this else this
+    .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+    .drawWithContent {
+        drawContent()
+        val rtl = layoutDirection == androidx.compose.ui.unit.LayoutDirection.Rtl
+        val startFade = 10.dp.toPx().coerceAtMost(size.width / 4f)
+        val endFade = 18.dp.toPx().coerceAtMost(size.width / 4f)
+        val leftWidth = if (rtl) endFade else startFade
+        val rightWidth = if (rtl) startFade else endFade
+        val leftFrom = if (rtl) 0f else 0.25f
+        val rightTo = if (rtl) 0.25f else 0f
+        drawRect(
+            brush = Brush.horizontalGradient(
+                listOf(Color.Black.copy(alpha = leftFrom), Color.Black),
+                startX = 0f,
+                endX = leftWidth
+            ),
+            size = androidx.compose.ui.geometry.Size(leftWidth, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+        )
+        drawRect(
+            brush = Brush.horizontalGradient(
+                listOf(Color.Black, Color.Black.copy(alpha = rightTo)),
+                startX = size.width - rightWidth,
+                endX = size.width
+            ),
+            topLeft = androidx.compose.ui.geometry.Offset(size.width - rightWidth, 0f),
+            size = androidx.compose.ui.geometry.Size(rightWidth, size.height),
+            blendMode = androidx.compose.ui.graphics.BlendMode.DstIn
+        )
+    }
 
 /** A group's member line ("Ali, Sara, You"), kept while the app runs so reopening the group shows it at once. */
 internal object GroupSubtitleCache {
