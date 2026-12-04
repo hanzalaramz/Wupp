@@ -184,6 +184,7 @@ pub async fn init_storage(files_dir: &str, shared: &SharedSqlite) -> Result<(), 
             .map_err(|e| StoreError::Database(Box::new(e)))?;
 
             crate::polls::create_tables(conn)?;
+            crate::scheduled::create_tables(conn)?;
 
             // Clear stale miss entries once per upgrade so newly fixed avatar lookups run immediately
             // without wiping the miss cache on every subsequent startup.

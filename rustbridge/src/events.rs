@@ -114,6 +114,11 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
         }
         Event::Connected(conn) => {
             runtime.connected.store(true, Ordering::SeqCst);
+            {
+                // Own scheduled messages whose time passed while offline; local only.
+                let rt = Arc::clone(&runtime);
+                runtime.rt.spawn(async move { crate::scheduled::release_due_and_prune(&rt).await });
+            }
             runtime.terminal_stop.store(false, Ordering::SeqCst);
             runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
             let snap = client.persistence_manager().get_device_snapshot();
@@ -709,6 +714,9 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                     "isFavorite": fav.action.is_favorite.unwrap_or(false),
                 }),
             );
+        }
+        Event::ScheduledMessageRevealed(revealed) => {
+            crate::scheduled::on_revealed(&runtime, revealed).await;
         }
         Event::UndecryptableMessage(und) => {
             let raw_chat = canonical_jid_str(&und.info.source.chat.to_string());

@@ -143,6 +143,12 @@ pub async fn normalize_message(
         }
     }
 
+    // Someone's scheduled message, still locked: keep it hidden until WhatsApp reveals it,
+    // instead of passing on an empty "unknown" message.
+    if crate::scheduled::hold_envelope(runtime, info, raw_msg).await {
+        return NormalizedItem::None;
+    }
+
     if let Some(proto_msg) = base.protocol_message.as_option() {
         let target_id = proto_msg
             .key
@@ -188,6 +194,12 @@ pub async fn normalize_message(
 
         // A member set, changed or removed their group label (#403). This is the message the
         // official app sends, so it is the authoritative update; an empty label means removed.
+        // The sender cancelled a scheduled message: forget the locked copy.
+        if proto_msg.r#type == Some(wa::message::protocol_message::Type::MESSAGE_UNSCHEDULE.into()) {
+            crate::scheduled::drop_unscheduled(runtime, &target_id).await;
+            return NormalizedItem::None;
+        }
+
         if proto_msg.r#type
             == Some(wa::message::protocol_message::Type::GROUP_MEMBER_LABEL_CHANGE.into())
         {
