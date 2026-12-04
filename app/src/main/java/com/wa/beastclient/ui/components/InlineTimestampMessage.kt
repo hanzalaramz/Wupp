@@ -254,6 +254,10 @@ fun InlineTimestampMessage(
             ) { measurables, constraints ->
                 val gapPx = 8.dp.roundToPx()
                 val verticalDropGap = 2.dp.roundToPx()
+                // Like WhatsApp: a little room above the text, and the time a little below the
+                // last line instead of level with it.
+                val topInset = 2.5.dp.roundToPx()
+                val sameLineDrop = 3.dp.roundToPx()
                 val textPlaceable = measurables[0].measure(
                     Constraints(maxWidth = constraints.maxWidth)
                 )
@@ -283,18 +287,15 @@ fun InlineTimestampMessage(
                         0
                     }
                     val tuck = textX + lastLineLeft >= metaPlaceable.width + gapPx
-                    val h = if (tuck) {
-                        max(textPlaceable.height, metaPlaceable.height)
-                    } else {
-                        textPlaceable.height + verticalDropGap + metaPlaceable.height
-                    }
+                    val textBottom = topInset + textPlaceable.height
                     val metaYr = if (tuck) {
-                        (h - metaPlaceable.height).coerceAtLeast(0)
+                        (textBottom - metaPlaceable.height + sameLineDrop).coerceAtLeast(0)
                     } else {
-                        textPlaceable.height + verticalDropGap
+                        textBottom + verticalDropGap
                     }
+                    val h = max(textBottom, metaYr + metaPlaceable.height)
                     return@Layout layout(layoutW, h) {
-                        textPlaceable.place(textX, 0)
+                        textPlaceable.place(textX, topInset)
                         metaPlaceable.place(0, metaYr)
                     }
                 }
@@ -314,19 +315,19 @@ fun InlineTimestampMessage(
                 if (canTuckSameLine) {
                     totalWidth = max(textPlaceable.width, lastLineRight + gapPx + metaPlaceable.width)
                         .coerceAtMost(constraints.maxWidth)
-                    totalHeight = max(textPlaceable.height, metaPlaceable.height)
                     metaX = totalWidth - metaPlaceable.width
-                    metaY = (totalHeight - metaPlaceable.height).coerceAtLeast(0)
+                    metaY = (topInset + textPlaceable.height - metaPlaceable.height + sameLineDrop).coerceAtLeast(0)
+                    totalHeight = max(topInset + textPlaceable.height, metaY + metaPlaceable.height)
                 } else {
                     totalWidth = max(textPlaceable.width, metaPlaceable.width)
                         .coerceAtMost(constraints.maxWidth)
-                    totalHeight = textPlaceable.height + verticalDropGap + metaPlaceable.height
+                    totalHeight = topInset + textPlaceable.height + verticalDropGap + metaPlaceable.height
                     metaX = totalWidth - metaPlaceable.width
-                    metaY = textPlaceable.height + verticalDropGap
+                    metaY = topInset + textPlaceable.height + verticalDropGap
                 }
 
                 layout(totalWidth, totalHeight) {
-                    textPlaceable.placeRelative(0, 0)
+                    textPlaceable.placeRelative(0, topInset)
                     metaPlaceable.placeRelative(metaX, metaY)
                 }
             }
@@ -357,13 +358,13 @@ fun MessageMetaCluster(
     deliveryStatus: String,
     tintOverride: Color? = null,
     isPinned: Boolean = false,
-    /** One size smaller, for the time drawn over photos and videos. */
+    /** Kept for the time drawn over photos and videos; it uses the same size now. */
     compact: Boolean = false
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
     val secondary = tintOverride ?: if (isFromMe && colors.isDark) {
-        Color.White.copy(alpha = 0.78f)
+        Color.White.copy(alpha = 0.66f)
     } else {
         colors.textSecondary
     }
@@ -375,7 +376,7 @@ fun MessageMetaCluster(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp)
+        horizontalArrangement = Arrangement.spacedBy(3.dp)
     ) {
         if (isPinned) {
             Icon(
@@ -395,17 +396,19 @@ fun MessageMetaCluster(
         if (isEdited) {
             Text(
                 text = stringResource(R.string.ui_chat_peek_popup_edited),
-                fontSize = WuppTextSize.Label,
+                fontSize = WuppTextSize.Caption,
+                lineHeight = 13.sp,
                 color = secondary
             )
         }
         Text(
             text = timeText,
-            fontSize = if (compact) WuppTextSize.Caption else WuppTextSize.Label,
+            fontSize = WuppTextSize.Caption,
+            // Own line height, not the 24sp body default, so no empty space under the time.
+            lineHeight = 13.sp,
             color = secondary
         )
         if (isFromMe) {
-            Spacer(modifier = Modifier.width(1.dp))
             DeliveryTickIcon(status = deliveryStatus, mutedColor = tickMuted)
         }
     }
@@ -459,11 +462,15 @@ fun DeliveryTickIcon(
         animationSpec = tween(TICK_COLOR_FADE_MS),
         label = "tick_tint"
     )
+    // The tick glyphs fill the middle of a square icon. Cropping the empty top and bottom keeps
+    // their real shape at WhatsApp's size instead of squashing them flat.
     Image(
         painter = painterResource(resId),
         contentDescription = status,
         colorFilter = ColorFilter.tint(animatedTint),
-        modifier = modifier.size(width = 17.dp, height = 11.5.dp)
+        contentScale = if (resId == R.drawable.ic_msg_pending) androidx.compose.ui.layout.ContentScale.Fit
+        else androidx.compose.ui.layout.ContentScale.Crop,
+        modifier = modifier.size(width = 18.dp, height = 12.dp)
     )
 }
 

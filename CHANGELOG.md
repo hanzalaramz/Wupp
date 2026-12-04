@@ -6,6 +6,7 @@
 - Type a message and long-press Send to schedule it: pick a day and time, then tap Send.
 
 ### ⚡ Improvements
+- Message times now sit like WhatsApp: a little below the text, with bigger ticks right next to them.
 - New attach menu: bigger colored icons, four per row, with the quick tools on top.
 
 ### 🐛 Fixes
