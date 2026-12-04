@@ -252,8 +252,17 @@ object MessageOutbox {
                 createdAt = System.currentTimeMillis()
             )
         )
-        flush(context)
+        flushDetached(context)
         return dao.getMessage(pending.id) ?: pending
+    }
+
+    /**
+     * Sends on the outbox's own scope and waits for it. Leaving the chat cancels the caller, not
+     * the send, so a message that went out is always marked sent.
+     */
+    private suspend fun flushDetached(context: Context) {
+        val appCtx = context.applicationContext
+        scope.launch { flush(appCtx) }.join()
     }
 
     /** Sends what's waiting, in the background. Safe to call often. */
@@ -268,7 +277,7 @@ object MessageOutbox {
         val row = dao.getOutboxRow(messageId) ?: return
         dao.updateOutboxAttempt(messageId, attempts = 0, lastError = "")
         dao.markUnsent(row.messageId, OutboxStatus.PENDING)
-        flush(context)
+        flushDetached(context)
     }
 
     /** True when [messageId] hasn't gone out yet (so there is nothing to revoke or edit remotely). */
