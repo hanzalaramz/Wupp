@@ -149,6 +149,8 @@ struct ActiveCall {
     video_clock_start: Instant,
     last_video_ts_90k: Mutex<Option<u32>>,
     upgrade_token: Mutex<Option<VideoUpgradeToken>>,
+    /// Our camera's send rate, set from the peer's reports (see `video_rate`).
+    video_rate: Arc<crate::video_rate::RateShare>,
 }
 
 impl ActiveCall {
@@ -537,6 +539,7 @@ impl VoipRegistry {
             video_clock_start: Instant::now(),
             last_video_ts_90k: Mutex::new(None),
             upgrade_token: Mutex::new(None),
+            video_rate: Arc::new(crate::video_rate::RateShare::default()),
         });
 
         self.active_calls
@@ -609,6 +612,7 @@ impl VoipRegistry {
             video_clock_start: Instant::now(),
             last_video_ts_90k: Mutex::new(None),
             upgrade_token: Mutex::new(None),
+            video_rate: Arc::new(crate::video_rate::RateShare::default()),
         });
 
         self.active_calls
@@ -844,19 +848,20 @@ impl VoipRegistry {
         }
     }
 
-    /// Returns `[peer_keyframe_requests, audio_frames_concealed, audio_frames_delivered]`
-    /// for live adaptive video bitrate control.
-    pub fn get_media_stats_snapshot(&self, call_id: &str) -> Option<[i32; 3]> {
-        let call = self.get_active_call(call_id)?;
+    /// The bitrate the app's video encoder should run at right now, in bits per second, from the
+    /// peer's reports (see `video_rate`). `encoder_max_bps` is the top rate the encoder was opened
+    /// with, so the rate never goes past it. `-1` when there is no such call.
+    pub fn video_target_bitrate(&self, call_id: &str, encoder_max_bps: u32) -> i32 {
+        let Some(call) = self.get_active_call(call_id) else {
+            return -1;
+        };
         if call.ended.load(Ordering::Relaxed) {
-            return None;
+            return -1;
         }
-        let stats = call.handle.media_stats();
-        Some([
-            stats.peer_keyframe_requests.min(i32::MAX as u32) as i32,
-            stats.audio_frames_concealed.min(i32::MAX as u32) as i32,
-            stats.audio_frames_delivered.min(i32::MAX as u32) as i32,
-        ])
+        if encoder_max_bps > 0 {
+            call.video_rate.set_encoder_max(encoder_max_bps);
+        }
+        call.video_rate.encoder_bitrate().min(i32::MAX as u32) as i32
     }
 
     pub fn push_audio_capture(&self, call_id: &str, pcm: &[i16]) -> i32 {
@@ -932,12 +937,21 @@ impl VoipRegistry {
             *guard = Some(next);
             next
         };
+        let bytes = data.len();
         let frame = TimedVideoFrame::builder()
             .data(data)
             .timestamp(monotonic_ts)
             .build();
         match tx.try_send(frame) {
-            Ok(()) => 1,
+            Ok(()) => {
+                call.video_rate.note_sent(bytes);
+                1
+            }
+            Err(async_channel::TrySendError::Full(_)) => {
+                // The engine is behind: the path carries less than we send.
+                call.video_rate.note_queue_drop();
+                0
+            }
             Err(_) => 0,
         }
     }
@@ -1040,6 +1054,35 @@ fn sync_call_handle_state(runtime: &BridgeRuntime, call: &ActiveCall) {
     }
 }
 
+/// Every call tick: FEC's share of our video, and camera frames the engine could not take.
+fn tend_video_rate(call: &ActiveCall, rate: &mut crate::video_rate::RateControl) {
+    if !call.is_video.load(Ordering::Relaxed) {
+        return;
+    }
+    rate.on_fec_sent(call.handle.media_stats().video_fec_bytes_sent);
+    // Taken every tick, but only counted once the call is up: while the phone rings nothing
+    // drains the queue yet, and what overflows then says nothing about the path.
+    if call.video_rate.take_queue_drops() > 0
+        && call.connected_emitted.load(Ordering::Relaxed)
+        && let Some(change) = rate.on_capture_drops(Instant::now())
+    {
+        log_video_rate(&call.call_id, change);
+    }
+}
+
+/// Logs a cut in our camera's rate (to logcat only). Rises come about once a second on a clean
+/// call and are left out.
+fn log_video_rate(call_id: &str, change: crate::video_rate::Change) {
+    if change.to < change.from {
+        log::info!(
+            "[WuppRust] call {call_id} video rate {} -> {} kbps ({:?})",
+            change.from / 1000,
+            change.to / 1000,
+            change.reason
+        );
+    }
+}
+
 fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
     let mut events_opt = call.handle.take_events();
     let rt_clone = Arc::clone(&runtime);
@@ -1057,6 +1100,8 @@ fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
         tick.set_missed_tick_behavior(tokio::time::MissedTickBehavior::Skip);
 
         sync_call_handle_state(&rt_clone, &call_clone);
+        let mut video_rate =
+            crate::video_rate::RateControl::new(Arc::clone(&call_clone.video_rate));
 
         loop {
             let recv_fut = async {
@@ -1073,6 +1118,7 @@ fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
                 }
                 _ = tick.tick() => {
                     sync_call_handle_state(&rt_clone, &call_clone);
+                    tend_video_rate(&call_clone, &mut video_rate);
                 }
                 maybe_ev = recv_fut => {
                     let Some(ev) = maybe_ev else {
@@ -1125,6 +1171,33 @@ fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
                                 }),
                             );
                         }
+                        // The peer's reports on what it received: what our camera's rate follows.
+                        CallEvent::RtcpReceived {
+                            reports_audio,
+                            reports_video,
+                            report_blocks,
+                            feedback,
+                            ..
+                        } => {
+                            if let Some(change) = crate::video_rate::on_rtcp_event(
+                                &mut video_rate,
+                                reports_audio,
+                                reports_video,
+                                &report_blocks,
+                                &feedback,
+                                Instant::now(),
+                            ) {
+                                log_video_rate(&call_clone.call_id, change);
+                            }
+                        }
+                        // The engine's send queue could not take all our video.
+                        CallEvent::OutboundMediaDropped {
+                            video_access_units, ..
+                        } if video_access_units > 0 => {
+                            if let Some(change) = video_rate.on_send_drops(Instant::now()) {
+                                log_video_rate(&call_clone.call_id, change);
+                            }
+                        }
                         CallEvent::MediaSetupFailed(reason) => {
                             rt_clone.emit_log(format!("Call setup failed ({}): {reason}", call_clone.call_id));
                         }
@@ -1143,7 +1216,7 @@ fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
         let media_connected = call_clone.handle.media_connected();
         let dur_sec = started_at.elapsed().as_secs();
         rt_clone.emit_log(format!(
-            "[DIAG] CALL_STATS mode={} dir={} video={} group={} dur={}s mediaConnected={} rtpRx={} decoded={} delivered={} concealed={} srtpFail={} sframeFail={}",
+            "[DIAG] CALL_STATS mode={} dir={} video={} group={} dur={}s mediaConnected={} rtpRx={} decoded={} delivered={} concealed={} srtpFail={} sframeFail={} videoKbps={} rttMs={}/{}",
             if rt_clone.is_android_companion() { "android" } else { "web" },
             if call_clone.is_outgoing { "out" } else { "in" },
             call_clone.is_video.load(Ordering::Relaxed),
@@ -1156,6 +1229,9 @@ fn spawn_call_monitor(runtime: Arc<BridgeRuntime>, call: Arc<ActiveCall>) {
             stats.audio_frames_concealed,
             stats.srtp_unprotect_failed,
             stats.sframe_decrypt_failed,
+            video_rate.bitrate() / 1000,
+            video_rate.round_trips().0.map_or(-1, |d| d.as_millis() as i64),
+            video_rate.round_trips().1.map_or(-1, |d| d.as_millis() as i64),
         ));
         call_clone.ended.store(true, Ordering::SeqCst);
         rt_clone

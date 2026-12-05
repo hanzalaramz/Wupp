@@ -30,7 +30,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -198,6 +197,27 @@ internal fun computeSmartVideoDisplayScale(
     }
 }
 
+/** The lowest bitrate the call encoder is ever set to. Matches the bridge's floor. */
+internal const val MIN_ENCODER_BITRATE_BPS = 200_000
+
+/**
+ * The bitrate to give the encoder next, or null to leave it as it is.
+ *
+ * [target] is the bridge's rate for the encoder (-1 when the call is gone). It is kept between
+ * [MIN_ENCODER_BITRATE_BPS] and [maxBps] and rounded to 10 kbit/s. A move smaller than 3% (at
+ * least 20 kbit/s) is skipped, so the encoder isn't nudged every half second.
+ */
+internal fun nextEncoderBitrate(current: Int, target: Int, maxBps: Int): Int? {
+    if (target <= 0 || maxBps <= 0) return null
+    val floor = MIN_ENCODER_BITRATE_BPS.coerceAtMost(maxBps)
+    val rounded = (((target.toLong() + 5_000L) / 10_000L) * 10_000L)
+        .coerceIn(floor.toLong(), maxBps.toLong())
+        .toInt()
+    if (current <= 0) return rounded
+    val minStep = maxOf(20_000, current / 100 * 3)
+    return if (kotlin.math.abs(rounded - current) >= minStep) rounded else null
+}
+
 internal data class DecoderBootstrapPlan(
     val csd0: ByteArray?,
     val bootstrapIdrFrame: ByteArray?,
@@ -272,6 +292,8 @@ class NativeVoipVideoPipeline(
         private const val FPS = 24
         private const val I_FRAME_INTERVAL_SEC = 2
         private const val MAX_CAMERA_OPEN_RETRIES = 3
+        /** How often the encoder asks the bridge for the rate to send at. */
+        private const val ENCODER_BITRATE_CHECK_MS = 500L
     }
 
     private val running = AtomicBoolean(false)
@@ -306,8 +328,9 @@ class NativeVoipVideoPipeline(
     @Volatile
     private var codecConfigAnnexB: ByteArray? = null
     @Volatile
-    private var adaptiveBitrate: AdaptiveVideoBitrateController? = null
-    private val pendingVideoDrops = AtomicInteger(0)
+    /** The top bitrate the current encoder was opened with; the bridge never asks for more. */
+    @Volatile
+    private var encoderMaxBitrate: Int = 0
     private val cameraLock = Any()
     private val decoderSurfaceLock = Any()
     private var activeDecoder: MediaCodec? = null
@@ -694,8 +717,7 @@ class NativeVoipVideoPipeline(
                 encoder = enc
                 encoderInputSurface = inputSurf
                 codecConfigAnnexB = null
-                adaptiveBitrate = AdaptiveVideoBitrateController(maxBitrateBps = encPreset.bitrate)
-                pendingVideoDrops.set(0)
+                encoderMaxBitrate = encPreset.bitrate
 
                 val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val isFront = useFrontCamera.get()
@@ -1183,7 +1205,8 @@ class NativeVoipVideoPipeline(
         var sentAcceptedIdr = false
         var lastPushAccepted = false
         var lastKeyframeNudgeMs = 0L
-        var lastBitrateEvalMs = 0L
+        var lastBitrateCheckMs = 0L
+        var appliedBitrate = encoderMaxBitrate
         while (shouldContinueEncoderDrain(running.get(), sendEnabled.get(), myEncGen, encoderGeneration.get())) {
             val outIdx = runCatching { enc.dequeueOutputBuffer(info, 25_000) }.getOrElse { break }
             if (outIdx < 0) continue
@@ -1216,9 +1239,6 @@ class NativeVoipVideoPipeline(
                         val pushResult = runCatching { Whatsbridge.pushVoipVideoAu(callId, au, ts90k) }
                             .getOrDefault(-1)
                         val accepted = pushResult > 0
-                        if (pushResult == 0) {
-                            pendingVideoDrops.incrementAndGet()
-                        }
                         val nowMs = System.currentTimeMillis()
                         if (accepted && isIdr) {
                             sentAcceptedIdr = true
@@ -1233,27 +1253,21 @@ class NativeVoipVideoPipeline(
                         }
                         lastPushAccepted = accepted
 
-                        val controller = adaptiveBitrate
-                        if (controller != null && nowMs - lastBitrateEvalMs >= AdaptiveVideoBitrateController.EVAL_INTERVAL_MS) {
-                            lastBitrateEvalMs = nowMs
-                            val stats = runCatching { Whatsbridge.getVoipMediaStats(callId) }.getOrNull()
-                            val drops = pendingVideoDrops.getAndSet(0)
-                            if (stats != null && stats.size >= 3) {
-                                val nextBps = controller.evaluate(
-                                    nowMs = nowMs,
-                                    peerKeyframeRequests = stats[0],
-                                    audioConcealed = stats[1],
-                                    audioDelivered = stats[2],
-                                    videoDropsSinceLast = drops
-                                )
-                                if (nextBps != null) {
-                                    runCatching {
-                                        val params = Bundle().apply {
-                                            putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, nextBps)
-                                        }
-                                        enc.setParameters(params)
-                                        Log.i(TAG, "Adaptive video bitrate -> ${nextBps / 1000} kbps")
-                                    }
+                        // The bridge sets the rate from what the other side reports (lost video, round
+                        // trip, its own estimate); the encoder just follows it.
+                        if (nowMs - lastBitrateCheckMs >= ENCODER_BITRATE_CHECK_MS) {
+                            lastBitrateCheckMs = nowMs
+                            val maxBps = encoderMaxBitrate
+                            val target = runCatching { Whatsbridge.voipVideoTargetBitrate(callId, maxBps) }
+                                .getOrDefault(-1)
+                            val next = nextEncoderBitrate(appliedBitrate, target, maxBps)
+                            if (next != null) {
+                                runCatching {
+                                    enc.setParameters(
+                                        Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, next) }
+                                    )
+                                    appliedBitrate = next
+                                    Log.i(TAG, "Video bitrate -> ${next / 1000} kbps")
                                 }
                             }
                         }

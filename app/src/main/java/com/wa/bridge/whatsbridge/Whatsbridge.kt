@@ -518,8 +518,13 @@ object Whatsbridge {
     @JvmStatic
     fun pullVoipVideoFrame(callId: String): ByteArray? = nativePullVoipVideoFrame(callId)
 
+    /**
+     * The bitrate the call's video encoder should run at now, from what the other side reports.
+     * [encoderMaxBps] is the top rate the encoder was opened with. -1 when the call is gone.
+     */
     @JvmStatic
-    fun getVoipMediaStats(callId: String): IntArray? = nativeGetVoipMediaStats(callId)
+    fun voipVideoTargetBitrate(callId: String, encoderMaxBps: Int): Int =
+        nativeVoipVideoTargetBitrate(callId, encoderMaxBps)
 
     private external fun nativeInitClient(filesDir: String, callback: NativeBridgeCallback)
     private external fun nativeSetGhostPresence(enabled: Boolean)
@@ -714,5 +719,5 @@ object Whatsbridge {
         timestamp90k: Long
     ): Int
     private external fun nativePullVoipVideoFrame(callId: String): ByteArray?
-    private external fun nativeGetVoipMediaStats(callId: String): IntArray?
+    private external fun nativeVoipVideoTargetBitrate(callId: String, encoderMaxBps: Int): Int
 }

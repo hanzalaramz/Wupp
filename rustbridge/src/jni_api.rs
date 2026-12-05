@@ -1438,26 +1438,19 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePushVoip
     rt.voip.push_video_au(&cid, bytes, timestamp_90k as u32)
 }
 
+/// The bitrate the call's video encoder should run at now, from the peer's reports. The app passes
+/// the top rate its encoder was opened with. `-1` when there is no such call.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGetVoipMediaStats<'a>(
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeVoipVideoTargetBitrate<'a>(
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,
     call_id: JString<'a>,
-) -> jni::sys::jintArray {
+    encoder_max_bps: jint,
+) -> jint {
     let cid = jstr(&mut env, &call_id);
-    let Some(rt) = BridgeRuntime::get() else {
-        return std::ptr::null_mut();
-    };
-    let Some(snapshot) = rt.voip.get_media_stats_snapshot(&cid) else {
-        return std::ptr::null_mut();
-    };
-    let Ok(arr) = env.new_int_array(3) else {
-        return std::ptr::null_mut();
-    };
-    if env.set_int_array_region(&arr, 0, &snapshot).is_err() {
-        return std::ptr::null_mut();
-    }
-    arr.into_raw()
+    let Some(rt) = BridgeRuntime::get() else { return -1 };
+    rt.voip
+        .video_target_bitrate(&cid, u32::try_from(encoder_max_bps).unwrap_or(0))
 }
 
 #[unsafe(no_mangle)]
