@@ -388,6 +388,9 @@ private const val DB_LIST_THROTTLE_MS = 250L
 /** Give up pre-loading a pressed chat after this long (the chat screen loads it anyway). */
 private const val PREWARM_TIMEOUT_MS = 2_000L
 
+/** How many chats from the top of Home get their newest messages loaded while Home is idle. */
+internal const val TOP_CHAT_PREWARM_COUNT = 4
+
 @OptIn(ExperimentalCoroutinesApi::class)
 class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val appContext = application.applicationContext
@@ -1099,7 +1102,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             Pager(
                 config = PagingConfig(
                     pageSize = 60,
-                    initialLoadSize = 120,
+                    // One page, not two: a smaller first read is ready before the chat slides in.
+                    // Chats with more unread messages load the rest through the unread-line search.
+                    initialLoadSize = 60,
                     prefetchDistance = 20,
                     enablePlaceholders = false
                 ),
@@ -1108,23 +1113,40 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    private var lastPrewarmJid: String? = null
+    private val prewarmJobs = java.util.concurrent.ConcurrentHashMap<String, kotlinx.coroutines.Job>()
 
     /**
      * Starts loading a chat's newest messages from the local database while the finger is still on
-     * its row, so the chat opens with them ready. Reuses the same cached pages the chat screen
-     * reads. Local only: nothing goes to WhatsApp.
+     * its row, so the chat opens with them on its first frame. Reuses the same cached pages the
+     * chat screen reads. Local only: nothing goes to WhatsApp.
      */
     fun prewarmChat(chatJid: String) {
         val jid = chatJid.trim()
-        if (jid.isEmpty() || jid == lastPrewarmJid) return
-        lastPrewarmJid = jid
-        viewModelScope.launch {
-            runCatching {
-                kotlinx.coroutines.withTimeoutOrNull(PREWARM_TIMEOUT_MS) {
-                    pagedMessages(jid).first()
-                }
-            }
+        if (jid.isEmpty() || prewarmJobs[jid]?.isActive == true) return
+        val job = viewModelScope.launch { warmChatPages(jid) }
+        prewarmJobs[jid] = job
+        job.invokeOnCompletion { prewarmJobs.remove(jid, job) }
+    }
+
+    /**
+     * Loads the newest messages of the first few chats on Home, one at a time, so tapping any of
+     * them opens smoothly. Call it once Home has been quiet for a moment; a chat that is still
+     * warm costs nothing. Local only: nothing goes to WhatsApp.
+     */
+    suspend fun prewarmTopChats(chatJids: List<String>) {
+        for (jid in chatJids.asSequence().map { it.trim() }.filter { it.isNotEmpty() }.distinct().take(TOP_CHAT_PREWARM_COUNT)) {
+            if (prewarmJobs[jid]?.isActive == true) continue
+            warmChatPages(jid)
+        }
+    }
+
+    private suspend fun warmChatPages(jid: String) {
+        try {
+            com.wa.beastclient.core.perf.PagingWarmUp.loadFirstPage(pagedMessages(jid), PREWARM_TIMEOUT_MS)
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            // The chat screen loads the messages itself if this didn't work.
         }
     }
 

@@ -358,6 +358,7 @@ import com.wa.beastclient.ui.components.AccountSwitcherSheet
 import com.wa.beastclient.ui.components.GitHubFeedbackDialog
 import com.wa.beastclient.ui.components.GitHubFeedbackType
 import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.TOP_CHAT_PREWARM_COUNT
 import com.wa.beastclient.ui.archivedThreadsFor
 import com.wa.beastclient.ui.components.ChatLongPressBehavior
 import com.wa.beastclient.ui.components.ChatPeekPopupOverlay
@@ -400,6 +401,7 @@ import com.wa.beastclient.ui.theme.WuppClockFormat
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -578,6 +580,22 @@ fun HomeScreen(
     val callLogs by viewModel.callLogs.collectAsStateWithLifecycle()
     val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsStateWithLifecycle()
     val failedMediaIds by viewModel.failedMediaIds.collectAsStateWithLifecycle()
+    // Once Home has been quiet for a moment, load the newest messages of the top few chats so
+    // they open without a stutter. Every list change restarts the wait, so this never runs during
+    // a sync burst, and it stops while the app is in the background. Local database only.
+    val homeLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+    LaunchedEffect(chats, hiddenLockedJids, homeLifecycle) {
+        val topJids = chats.asSequence()
+            .map { it.jid }
+            .filter { it !in hiddenLockedJids }
+            .take(TOP_CHAT_PREWARM_COUNT)
+            .toList()
+        if (topJids.isEmpty()) return@LaunchedEffect
+        homeLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            delay(HOME_IDLE_PREWARM_DELAY_MS)
+            viewModel.prewarmTopChats(topJids)
+        }
+    }
     val voVault by viewModel.viewOnceVault.collectAsStateWithLifecycle()
     val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
     val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
@@ -3031,6 +3049,9 @@ private fun rememberFabClickWithLongPress(
 
 /** How solid the search field and small circles stay over a Home wallpaper (#461). */
 private const val HOME_WALLPAPER_SURFACE_ALPHA = 0.55f
+
+/** How long Home must sit without list changes before the top chats are pre-loaded. */
+private const val HOME_IDLE_PREWARM_DELAY_MS = 1_500L
 
 @Composable
 private fun IosInlineSearchBar(
