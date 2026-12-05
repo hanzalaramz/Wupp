@@ -353,6 +353,114 @@ pub async fn handle_vote(runtime: &Arc<BridgeRuntime>, info: &MessageInfo, updat
         .await;
 }
 
+/// Votes that came with a poll in history sync (cast before this device was linked, or while
+/// it was away). WhatsApp sends them already readable, so nothing needs decrypting and nothing
+/// is sent. `own_jid` stands in for votes the account itself cast.
+pub fn apply_history_votes(
+    runtime: &BridgeRuntime,
+    chat_jid: &str,
+    poll_id: &str,
+    def: &PollDefinition,
+    updates: &[wa::PollUpdate],
+) {
+    for update in updates {
+        let Some(vote) = update.vote.as_option() else { continue };
+        let Some(key) = update.poll_update_message_key.as_option() else { continue };
+        let from_me = key.from_me.unwrap_or(false);
+        let voter = if from_me {
+            String::new()
+        } else {
+            history_voter(chat_jid, key.participant.as_deref(), key.remote_jid.as_deref())
+        };
+        if !from_me && voter.is_empty() {
+            continue;
+        }
+        let picked = options_from_hashes(&def.options, &vote.selected_options);
+        let ts_ms = update
+            .sender_timestamp_ms
+            .or(update.server_timestamp_ms)
+            .filter(|t| *t > 0)
+            .unwrap_or(0);
+        emit_vote(runtime, chat_jid, poll_id, &voter, "", from_me, &picked, ts_ms);
+    }
+}
+
+/// Who cast a vote kept in history: the participant in a group, the other person in a chat.
+fn history_voter(chat_jid: &str, participant: Option<&str>, remote_jid: Option<&str>) -> String {
+    let participant = participant.map(str::trim).filter(|p| !p.is_empty());
+    if let Some(p) = participant {
+        return canonical_jid_str(p);
+    }
+    if chat_jid.ends_with("@g.us") {
+        return String::new();
+    }
+    remote_jid
+        .map(str::trim)
+        .filter(|r| !r.is_empty())
+        .map(canonical_jid_str)
+        .unwrap_or_else(|| canonical_jid_str(chat_jid))
+}
+
+/// Someone added an option to a poll that allows it. Keeps the option, so votes for it can be
+/// read, and tells the app the poll's full option list. Nothing is sent.
+pub async fn handle_add_option(runtime: &Arc<BridgeRuntime>, add: &wa::message::PollAddOptionMessage) {
+    let Some(poll_id) = add
+        .poll_creation_message_key
+        .as_option()
+        .and_then(|k| k.id.clone())
+        .filter(|id| !id.is_empty())
+    else {
+        return;
+    };
+    let Some(name) = add
+        .add_option
+        .as_option()
+        .and_then(|o| o.option_name.clone())
+        .map(|n| n.trim().to_string())
+        .filter(|n| !n.is_empty() && n.chars().count() <= MAX_TEXT_CHARS)
+    else {
+        return;
+    };
+    let Some(shared) = runtime.shared_db_arc() else { return };
+    let Some(meta) = load_meta(&shared, &poll_id).await else { return };
+    let mut options: Vec<String> = serde_json::from_str(&meta.options_json).unwrap_or_default();
+    if options.iter().any(|o| *o == name) {
+        return;
+    }
+    options.push(name);
+    let options_json = Value::from(options.clone()).to_string();
+    let (id, oj) = (poll_id.clone(), options_json);
+    let saved = shared
+        .run(move |conn| {
+            diesel::sql_query("UPDATE wa_poll_meta SET options_json = ?1 WHERE poll_id = ?2")
+                .bind::<Text, _>(oj)
+                .bind::<Text, _>(id)
+                .execute(conn)
+                .map_err(|e| StoreError::Database(Box::new(e)))?;
+            Ok(())
+        })
+        .await;
+    if saved.is_err() {
+        return;
+    }
+    runtime.emit_json(
+        "POLL_OPTIONS",
+        json!({
+            "pollId": poll_id,
+            "chatJid": canonical_jid_str(&meta.chat_jid),
+            "options": options,
+        }),
+    );
+}
+
+/// The poll's options as this device knows them, which can include options added after the
+/// poll was sent. None when the poll is unknown.
+pub async fn known_options(runtime: &BridgeRuntime, poll_id: &str) -> Option<Vec<String>> {
+    let shared = runtime.shared_db_arc()?;
+    let meta = load_meta(&shared, poll_id).await?;
+    serde_json::from_str(&meta.options_json).ok()
+}
+
 /// Checks a poll the user wrote before anything is sent. Returns cleaned options.
 pub fn validate_new_poll(question: &str, options: &[String]) -> Result<(String, Vec<String>), String> {
     let q = question.trim();
@@ -458,6 +566,14 @@ mod tests {
         let hashes = vec![compute_option_hash("Maybe").to_vec(), compute_option_hash("Yes").to_vec()];
         assert_eq!(options_from_hashes(&options, &hashes), vec!["Yes".to_string(), "Maybe".to_string()]);
         assert!(options_from_hashes(&options, &[]).is_empty());
+    }
+
+    #[test]
+    fn history_voter_is_participant_or_chat() {
+        assert_eq!(history_voter("1@g.us", Some("5@lid"), Some("1@g.us")), "5@lid");
+        assert_eq!(history_voter("1@g.us", None, Some("1@g.us")), "");
+        assert_eq!(history_voter("7@s.whatsapp.net", None, Some("7@s.whatsapp.net")), "7@s.whatsapp.net");
+        assert_eq!(history_voter("7@s.whatsapp.net", Some(" "), None), "7@s.whatsapp.net");
     }
 
     #[test]

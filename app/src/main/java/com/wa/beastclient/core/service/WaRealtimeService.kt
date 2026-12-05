@@ -1772,6 +1772,7 @@ class WaRealtimeService : Service() {
             "MESSAGE_EDIT" -> handleMessageEdit(json)
             "MESSAGE_REACTION" -> handleReaction(json)
             "POLL_VOTE" -> handlePollVote(json)
+            "POLL_OPTIONS" -> handlePollOptions(json)
             "USERNAMES_UPDATE" -> handleUsernamesUpdate(json)
             "MESSAGE_PIN_IN_CHAT" -> handleMessagePinInChat(json)
             "VIEW_ONCE_STRIPPED" -> handleViewOnceStripped(json)
@@ -2870,12 +2871,35 @@ class WaRealtimeService : Service() {
         val id = json.optString("id").ifBlank { return }
         val names = (0 until options.length()).mapNotNull { options.optString(it).takeIf(String::isNotBlank) }
         if (names.isEmpty()) return
+        // Keep options people added later, whichever arrived first.
+        val merged = mergePollOptions(names, dao.getPoll(id)?.optionsJson)
         dao.upsertPoll(
             PollEntity(
                 messageId = id,
                 chatJid = chatJid,
-                optionsJson = JSONArray(names).toString(),
-                selectableCount = json.optInt("pollSelectable", 1).coerceIn(1, names.size)
+                optionsJson = JSONArray(merged).toString(),
+                selectableCount = json.optInt("pollSelectable", 1).coerceIn(1, merged.size)
+            )
+        )
+    }
+
+    /** Someone added an option to a poll; the bridge sends the full list. */
+    private suspend fun handlePollOptions(json: JSONObject) {
+        val pollId = json.optString("pollId").ifBlank { return }
+        val options = json.optJSONArray("options") ?: return
+        val names = (0 until options.length()).mapNotNull { options.optString(it).takeIf(String::isNotBlank) }
+        if (names.isEmpty()) return
+        val existing = dao.getPoll(pollId)
+        val merged = mergePollOptions(names, existing?.optionsJson)
+        dao.upsertPoll(
+            PollEntity(
+                messageId = pollId,
+                chatJid = existing?.chatJid ?: json.optString("chatJid"),
+                optionsJson = JSONArray(merged).toString(),
+                selectableCount = (existing?.selectableCount ?: 1).let { sel ->
+                    // "Several answers" polls let you pick every option, the new one included.
+                    if (existing != null && sel >= mergePollOptions(emptyList(), existing.optionsJson).size) merged.size else sel
+                }.coerceIn(1, merged.size)
             )
         )
     }
@@ -8376,6 +8400,18 @@ data class WuppStorageStats(
     val vaultBytes: Long = 0L,
     val tempCacheBytes: Long = 0L
 )
+
+/**
+ * A poll's options: [incoming] in order, then any option only the stored copy has (one someone
+ * added later). The list never shrinks, whichever copy arrives first.
+ */
+internal fun mergePollOptions(incoming: List<String>, storedJson: String?): List<String> {
+    val stored = runCatching {
+        val arr = JSONArray(storedJson ?: return incoming)
+        (0 until arr.length()).mapNotNull { arr.optString(it).takeIf(String::isNotBlank) }
+    }.getOrDefault(emptyList())
+    return (incoming + stored).distinct()
+}
 
 internal fun shouldAllowMediaDownloadRequest(
     isAlreadyDownloading: Boolean,

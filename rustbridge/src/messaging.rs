@@ -315,6 +315,11 @@ pub async fn normalize_message(
         crate::polls::handle_vote(runtime, info, update).await;
         return NormalizedItem::None;
     }
+    // Someone added an option to a poll that allows it. Never a chat bubble either.
+    if let Some(add) = base.poll_add_option_message.as_option() {
+        crate::polls::handle_add_option(runtime, add).await;
+        return NormalizedItem::None;
+    }
 
     let ContextFields {
         quoted_id,
@@ -548,7 +553,12 @@ pub async fn normalize_message(
         "linkPreview": link_preview,
     });
     if let Some(def) = poll_def {
-        payload["pollOptions"] = json!(def.options);
+        // Options people added after the poll was sent are kept by the bridge; show them too.
+        let options = match crate::polls::known_options(runtime, &msg_id).await {
+            Some(known) if def.options.iter().all(|o| known.contains(o)) && known.len() > def.options.len() => known,
+            _ => def.options.clone(),
+        };
+        payload["pollOptions"] = json!(options);
         payload["pollSelectable"] = json!(def.selectable);
     }
     // Business message (buttons, list, cards): the text and buttons the app draws.

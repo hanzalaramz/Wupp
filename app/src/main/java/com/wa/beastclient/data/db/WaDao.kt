@@ -272,6 +272,9 @@ interface WaDao {
     @Query("SELECT * FROM polls WHERE message_id = :messageId LIMIT 1")
     fun observePoll(messageId: String): Flow<PollEntity?>
 
+    @Query("SELECT * FROM polls WHERE message_id = :messageId LIMIT 1")
+    suspend fun getPoll(messageId: String): PollEntity?
+
     @Query("SELECT * FROM poll_votes WHERE poll_id = :pollId")
     fun observePollVotes(pollId: String): Flow<List<PollVoteEntity>>
 
