@@ -667,6 +667,7 @@
     <string name="chat_text_direction_rtl">De droite à gauche</string>
     <string name="chat_text_direction_ltr">De gauche à droite</string>
     <string name="chat_open_link_action">Ouvrir le lien : %1$s</string>
+    <string name="chat_read_more">Lire la suite</string>
     <string name="chat_paste_image">Coller l’image</string>
     <!-- BEGIN generated: new -->
     <string name="telegram_community_unable_to_open_link_visit">Impossible d’ouvrir le lien. Rendez-vous sur %1$s</string>

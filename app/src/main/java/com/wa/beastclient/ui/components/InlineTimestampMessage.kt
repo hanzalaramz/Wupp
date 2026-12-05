@@ -139,6 +139,39 @@ fun DeletedTimestampBadge(
  * to tuck the timestamp, Edited label, and vector delivery ticks cleanly into the final line.
  * Messages kept by anti-delete show their original content with a small red mark by the time.
  */
+/**
+ * Collapsing of long texts with "Read more" (#473). Given only inside the chat list; elsewhere
+ * (message info, previews) texts show whole.
+ */
+@androidx.compose.runtime.Stable
+class ReadMoreState(
+    val isExpanded: (messageId: String) -> Boolean,
+    val expand: (messageId: String) -> Unit,
+    val canCollapse: (MessageEntity) -> Boolean
+)
+
+val LocalReadMore = androidx.compose.runtime.staticCompositionLocalOf<ReadMoreState?> { null }
+
+/** Texts longer than this show their start and "Read more", like WhatsApp. */
+internal const val READ_MORE_CHARS = 700
+
+/** Only collapse when it hides a real amount of text. */
+private const val READ_MORE_MIN_HIDDEN = 120
+
+/** Marks the "Read more" span among a message's links. */
+internal const val READ_MORE_LINK = "wupp:read_more"
+
+/**
+ * The start of [text] to show before "Read more", cut at a space near [limit] and never inside
+ * an emoji, or null when the text is short enough to show whole.
+ */
+internal fun readMoreCut(text: String, limit: Int = READ_MORE_CHARS): String? {
+    if (text.length <= limit + READ_MORE_MIN_HIDDEN) return null
+    var cut = (limit downTo (limit - 80).coerceAtLeast(1)).firstOrNull { text[it].isWhitespace() } ?: limit
+    if (Character.isHighSurrogate(text[cut - 1])) cut -= 1
+    return text.substring(0, cut).trimEnd()
+}
+
 @Composable
 fun InlineTimestampMessage(
     msg: MessageEntity,
@@ -167,13 +200,32 @@ fun InlineTimestampMessage(
     val codeBg = colors.elevatedBar.copy(alpha = 0.65f)
     // #497: the emoji style picked in Settings, applied to just the emoji.
     val emojiFamily = LocalWuppEmojiFontFamily.current
-    val styledText = androidx.compose.runtime.remember(displayText, msg.mentionsCsv, linkColor, codeBg, emojiFamily) {
-        formatWhatsAppBody(
-            text = displayText,
+    // Long texts in the chat show their start and "Read more", like WhatsApp.
+    val readMore = LocalReadMore.current
+    val shortText = if (readMore != null && readMore.canCollapse(msg) && !readMore.isExpanded(msg.id)) {
+        readMoreCut(displayText)
+    } else {
+        null
+    }
+    val readMoreLabel = stringResource(R.string.chat_read_more)
+    val styledText = androidx.compose.runtime.remember(displayText, shortText, msg.mentionsCsv, linkColor, codeBg, emojiFamily, readMoreLabel) {
+        val body = formatWhatsAppBody(
+            text = shortText ?: displayText,
             linkColor = linkColor,
             codeBg = codeBg,
             highlightMentions = msg.mentionsCsv.isNotBlank()
-        ).withEmojiFont(emojiFamily)
+        )
+        if (shortText == null) {
+            body.withEmojiFont(emojiFamily)
+        } else {
+            buildAnnotatedString {
+                append(body)
+                append("… ")
+                pushStringAnnotation(MESSAGE_URL_TAG, READ_MORE_LINK)
+                withStyle(SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold)) { append(readMoreLabel) }
+                pop()
+            }.withEmojiFont(emojiFamily)
+        }
     }
 
     // A text of one to three emoji and nothing else is drawn big, like WhatsApp.
@@ -244,7 +296,8 @@ fun InlineTimestampMessage(
                         },
                         modifier = Modifier.messageLinks(
                             text = styledText,
-                            layout = { linkLayout[0] }
+                            layout = { linkLayout[0] },
+                            onReadMore = readMore?.let { r -> { r.expand(msg.id) } }
                         )
                     )
                     MessageMetaCluster(

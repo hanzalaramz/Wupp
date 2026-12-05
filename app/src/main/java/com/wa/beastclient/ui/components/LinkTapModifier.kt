@@ -71,32 +71,46 @@ internal fun urlAt(text: AnnotatedString, layout: TextLayoutResult?, position: O
 @Composable
 internal fun Modifier.messageLinks(
     text: AnnotatedString,
-    layout: () -> TextLayoutResult?
+    layout: () -> TextLayoutResult?,
+    /** Tap on "Read more" at the end of a long text. */
+    onReadMore: (() -> Unit)? = null
 ): Modifier {
     val uriHandler = LocalUriHandler.current
     val context = androidx.compose.ui.platform.LocalContext.current
     val urls = remember(text) {
         text.getStringAnnotations(MESSAGE_URL_TAG, 0, text.length).map { it.item }.distinct()
+            .filter { it != READ_MORE_LINK }
     }
+    val readMoreLabel = stringResource(R.string.chat_read_more)
     val labels = urls.map { url ->
         stringResource(R.string.chat_open_link_action, url.removePrefix(MESSAGE_PHONE_PREFIX).let { if (url.startsWith(MESSAGE_PHONE_PREFIX)) "+$it" else it })
     }
     val open: (String) -> Unit = { url ->
-        if (url.startsWith(MESSAGE_PHONE_PREFIX)) {
+        if (url == READ_MORE_LINK) {
+            onReadMore?.invoke()
+        } else if (url.startsWith(MESSAGE_PHONE_PREFIX)) {
             showPhoneNumberActions(context, url.removePrefix(MESSAGE_PHONE_PREFIX))
         } else {
             openLinkInWuppFirst(context, uriHandler, url)
         }
     }
     val withTaps = this.messageLinkTaps(text = text, layout = layout, onOpenUrl = open)
-    if (urls.isEmpty()) return withTaps
+    val readMoreAction = onReadMore?.takeIf { text.getStringAnnotations(MESSAGE_URL_TAG, 0, text.length).any { it.item == READ_MORE_LINK } }
+    if (urls.isEmpty() && readMoreAction == null) return withTaps
     return withTaps.semantics {
         customActions = urls.mapIndexed { i, url ->
             CustomAccessibilityAction(labels[i]) {
                 open(url)
                 true
             }
-        }
+        } + listOfNotNull(
+            readMoreAction?.let { action ->
+                CustomAccessibilityAction(readMoreLabel) {
+                    action()
+                    true
+                }
+            }
+        )
     }
 }
 

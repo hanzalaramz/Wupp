@@ -34,6 +34,17 @@ pub enum NormalizedItem {
 }
 
 /// Normalizes an inbound or history message into Wupp's exact JSON shape, caching contact and media metadata.
+/// The `<bot edit="…">` step of a streamed Meta AI answer, or "" for an ordinary message.
+fn bot_edit_kind(info: &MessageInfo) -> &'static str {
+    use whatsapp_rust::types::message::BotEditType;
+    match info.bot_info.as_ref().and_then(|b| b.edit_type) {
+        Some(BotEditType::First) => "first",
+        Some(BotEditType::Inner) => "inner",
+        Some(BotEditType::Last) => "last",
+        None => "",
+    }
+}
+
 pub async fn normalize_message(
     runtime: &Arc<BridgeRuntime>,
     info: &MessageInfo,
@@ -167,6 +178,9 @@ pub async fn normalize_message(
                         "targetMessageId": target_id,
                         "newBody": new_body,
                         "editedAt": ts_ms,
+                        // Meta AI writes its answer as a run of edits ("first", "inner",
+                        // "last"). Those are one answer being typed, not a person's edit.
+                        "botEdit": bot_edit_kind(info),
                     }),
                 );
             }

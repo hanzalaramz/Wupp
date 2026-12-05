@@ -2774,18 +2774,37 @@ class WaRealtimeService : Service() {
         }
     }
 
+    /** Meta AI's answer while it is typed: saved in batches, without an "Edited" mark. */
+    private val botAnswerStream by lazy {
+        BotAnswerStream(
+            scope = serviceScope,
+            now = { android.os.SystemClock.uptimeMillis() },
+            save = { id, text -> dao.applyBotStreamText(id, text) }
+        )
+    }
+
     private suspend fun handleMessageEdit(json: JSONObject) {
         val targetId = json.optString("targetMessageId")
         val newBody = json.optString("newBody")
         val editedAt = json.optLong("editedAt", System.currentTimeMillis())
         if (targetId.isNotBlank()) {
-            val chatJid = dao.getMessage(targetId)?.chatJid.orEmpty()
+            val target = dao.getMessage(targetId)
+            // Meta AI writes its answer as a run of edits. Show it growing, not as "Edited".
+            val botStep = json.optString("botEdit")
+            if (target != null && !target.isFromMe && (botStep.isNotEmpty() || isBotChatJid(target.chatJid))) {
+                botAnswerStream.offer(targetId, newBody, final = botStep == "last")
+                return
+            }
+            val chatJid = target?.chatJid.orEmpty()
             dao.applyMessageEdit(
                 targetId, newBody, editedAt,
                 keepHistory = chatJid.isBlank() || StealthMatrixManager.config.value.keepsHistoryFor(chatJid)
             )
         }
     }
+
+    private fun isBotChatJid(jid: String): Boolean =
+        jid.endsWith("@bot", ignoreCase = true) || MetaAiJids.isLegacy(jid)
 
     /** Saves a poll's options when a poll message arrives (#443). */
     private suspend fun rememberPollDefinition(json: JSONObject, chatJid: String) {

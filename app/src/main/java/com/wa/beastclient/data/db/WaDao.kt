@@ -2047,6 +2047,24 @@ interface WaDao {
         deleteMessagePermanentlyFromDb(messageId)
     }
 
+    @Query("UPDATE messages SET body = :text WHERE id = :messageId AND body != :text")
+    suspend fun setStreamedBody(messageId: String, text: String): Int
+
+    @Query("UPDATE chats SET last_message_preview = :text WHERE jid = :chatJid AND last_message_id = :messageId")
+    suspend fun setStreamedPreview(chatJid: String, messageId: String, text: String)
+
+    /**
+     * Meta AI typing its answer: the text grows a step at a time. This is one answer being
+     * written, not a person editing a message, so there is no "Edited" mark and no edit history.
+     * A plain update, so the row isn't deleted and inserted again for every step.
+     */
+    @Transaction
+    suspend fun applyBotStreamText(messageId: String, text: String) {
+        if (setStreamedBody(messageId, text) == 0) return
+        val chatJid = getMessage(messageId)?.chatJid ?: return
+        setStreamedPreview(chatJid, messageId, text)
+    }
+
     @Transaction
     suspend fun applyMessageEdit(targetId: String, newText: String, editedAt: Long, keepHistory: Boolean = true) {
         val msg = getMessage(targetId) ?: return

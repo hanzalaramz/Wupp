@@ -148,6 +148,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.Wallpaper
@@ -200,6 +201,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateMapOf
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -265,8 +267,6 @@ import androidx.paging.LoadState
 import androidx.paging.compose.LazyPagingItems
 import androidx.paging.compose.collectAsLazyPagingItems
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.currentCoroutineContext
-import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
@@ -318,6 +318,8 @@ import com.wa.beastclient.ui.components.ForwardMessageDialog
 import com.wa.beastclient.ui.components.FullScreenMediaViewer
 import com.wa.beastclient.ui.components.InAppPdfViewerDialog
 import com.wa.beastclient.ui.components.InlineTimestampMessage
+import com.wa.beastclient.ui.components.LocalReadMore
+import com.wa.beastclient.ui.components.ReadMoreState
 import com.wa.beastclient.ui.components.jumboEmojiCount
 import com.wa.beastclient.ui.components.LocationMessageCard
 import com.wa.beastclient.ui.components.MessageHistorySheet
@@ -1008,52 +1010,48 @@ fun ChatScreen(
             }
             scrollToBottomPending = false
         } else if (newest.id != prevId) {
-            val nearBottom = listState.firstVisibleItemIndex <= 3
+            // Near the newest messages, and not reading inside a long one: someone who scrolled
+            // up into a long Meta AI answer isn't pulled back down when another message lands.
+            val nearBottom = isNearNewestMessages(
+                firstIndex = listState.firstVisibleItemIndex,
+                firstOffset = listState.firstVisibleItemScrollOffset,
+                viewportHeight = listState.layoutInfo.viewportSize.height
+            )
             if (scrollToBottomPending || newest.isFromMe || nearBottom) {
                 scrollToBottomPending = false
                 listState.animateScrollToItem(0)
             }
         }
     }
-    // Keep the reading position while the bottom message changes height, e.g. Meta AI typing a
-    // long answer (#415, #473). The list is bottom-anchored, so a taller message pushes what
-    // you're reading upward. The correction now runs both ways: correcting only growth let
-    // every small shrink-then-grow while the answer re-rendered add up, and the chat crept
-    // back toward older messages. See readingPositionCorrection for the WhatsApp-style follow.
-    // Purely local scrolling.
-    LaunchedEffect(listState) {
-        var lastKey: Any? = null
-        var lastSize = 0
-        snapshotFlow {
-            val info = listState.layoutInfo
-            val anchorIndex = listState.firstVisibleItemIndex
-            val anchor = info.visibleItemsInfo.firstOrNull { it.index == anchorIndex }
-            ReadingAnchor(
-                key = anchor?.key,
-                size = anchor?.size ?: 0,
-                offset = listState.firstVisibleItemScrollOffset,
-                visibleHeight = info.viewportSize.height - info.beforeContentPadding - info.afterContentPadding
-            )
-        }.collect { anchor ->
-            val previousSize = if (anchor.key != null && anchor.key == lastKey) lastSize else anchor.size
-            lastKey = anchor.key
-            lastSize = anchor.size
-            if (previousSize == anchor.size || listState.isScrollInProgress) return@collect
-            val correction = readingPositionCorrection(
-                previousSize = previousSize,
-                newSize = anchor.size,
-                offset = anchor.offset,
-                visibleHeight = anchor.visibleHeight
-            )
-            if (correction != 0) {
-                try {
-                    listState.scrollBy(correction.toFloat())
-                } catch (e: CancellationException) {
-                    // The user grabbed the list mid-correction; their scroll wins. Keep watching.
-                    currentCoroutineContext().ensureActive()
-                }
-            }
+    // Keep the reading position while a message changes height, e.g. Meta AI typing a long
+    // answer (#415, #473). At the newest line the list follows the answer; scrolled up even a
+    // little, what you're reading stays still. Rows report their height while being measured
+    // and the correction is drawn in that same frame, then scrolled here. Purely local.
+    val isBotChat = remember(chatJid) {
+        chatJid.endsWith("@bot", ignoreCase = true) || com.wa.beastclient.core.service.MetaAiJids.isLegacy(chatJid)
+    }
+    val isMetaAiChat = isBotChat || com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chatJid, chat?.name)
+    val readingPinnedSlopPx = with(LocalDensity.current) { 4.dp.roundToPx() }
+    val readingKeeper = remember(listState, readingPinnedSlopPx) {
+        ReadingPositionKeeper(listState, pinnedSlopPx = readingPinnedSlopPx)
+    }
+    LaunchedEffect(readingKeeper) {
+        snapshotFlow { readingKeeper.shiftPx }.collect { shift ->
+            if (shift != 0f) readingKeeper.settle()
         }
+    }
+    // Long texts open in place with "Read more"; the message's top stays where you were
+    // reading. Meta AI's own answers show whole, like WhatsApp, so you can read them as typed.
+    val expandedLongTexts = remember(chatJid) { mutableStateMapOf<String, Boolean>() }
+    val readMore = remember(readingKeeper, isBotChat, expandedLongTexts) {
+        ReadMoreState(
+            isExpanded = { id -> expandedLongTexts[id] == true },
+            expand = { id ->
+                readingKeeper.keepTopOf(id)
+                expandedLongTexts[id] = true
+            },
+            canCollapse = { m -> !(isBotChat && !m.isFromMe) }
+        )
     }
     val allChats by viewModel.allChats.collectAsStateWithLifecycle()
     val unreadChatsCount = remember(allChats, stealthConfig.separateGroupsAndChats, chatJid) {
@@ -2009,14 +2007,28 @@ fun ChatScreen(
                                             hideNames = stealthConfig.hidesNamesIn(chatJid)
                                         )
                                     }
-                                    Text(
-                                        text = displayChatTitle,
-                                        color = colors.textPrimary,
-                                        fontSize = WuppTextSize.Title,
-                                        fontWeight = FontWeight.SemiBold,
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        Text(
+                                            text = displayChatTitle,
+                                            color = colors.textPrimary,
+                                            fontSize = WuppTextSize.Title,
+                                            fontWeight = FontWeight.SemiBold,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                            modifier = Modifier.weight(1f, fill = false)
+                                        )
+                                        // Same small verified mark as on Home (Wupp's own Material icon).
+                                        if (isMetaAiChat) {
+                                            Icon(
+                                                imageVector = Icons.Rounded.Verified,
+                                                contentDescription = appString(R.string.home_verified_badge),
+                                                tint = colors.blueTick,
+                                                modifier = Modifier
+                                                    .padding(start = 4.dp)
+                                                    .size(16.dp)
+                                            )
+                                        }
+                                    }
                                     val effectiveAbout = remember(chat?.aboutText, contact?.aboutText) {
                                         chat?.aboutText?.takeIf { it.isNotBlank() } ?: contact?.aboutText.orEmpty()
                                     }
@@ -2216,7 +2228,8 @@ fun ChatScreen(
                                         modifier = Modifier.size(22.dp)
                                     )
                                 }
-                            } else {
+                            } else if (!isBotChat) {
+                                // Bots like Meta AI can't take WhatsApp calls, so no call buttons.
                                 val videoInteraction = remember { MutableInteractionSource() }
                                 Box(
                                     modifier = Modifier
@@ -2516,6 +2529,7 @@ fun ChatScreen(
                             }
                         )
                 ) {
+                    CompositionLocalProvider(LocalReadMore provides readMore) {
                     LazyColumn(
                         state = listState,
                         modifier = Modifier
@@ -2529,7 +2543,8 @@ fun ChatScreen(
                                 topEdge = { topBarInsetDp },
                                 bottomEdge = { bottomOverlayInsetDp },
                                 softEdges = !stealthConfig.classicFlatLook && !com.wa.beastclient.ui.theme.LocalWuppSmoothMode.current
-                            ),
+                            )
+                            .drawReadingShift(readingKeeper),
                         reverseLayout = true,
                         contentPadding = PaddingValues(
                             start = 8.dp,
@@ -2544,7 +2559,14 @@ fun ChatScreen(
                         key = { index -> pagedMessageKey(pagedItems, index) },
                         contentType = { index -> messageRowContentType(pagedItems.peek(index)) }
                     ) { index ->
-                        val msg = pagedItems[index] ?: return@items
+                        val pagedMsg = pagedItems[index] ?: return@items
+                        // Meta AI types its answer as a run of edits; that isn't an "Edited"
+                        // message. Answers saved before this fix still carry the flag.
+                        val msg = if (isBotChat && pagedMsg.isEdited && !pagedMsg.isFromMe) {
+                            pagedMsg.copy(isEdited = false)
+                        } else {
+                            pagedMsg
+                        }
                         if (isRepeatOfEarlierPagedItem(pagedItems, index, msg.id) ||
                             isHiddenPlaceholderMessage(msg) || isAnnouncementReply(msg)
                         ) {
@@ -2618,6 +2640,7 @@ fun ChatScreen(
 
                         Column(
                             modifier = Modifier
+                                .reportRowHeight(readingKeeper, msg.id, index)
                                 // New messages fade in instead of popping in.
                                 .animateItem(
                                     fadeInSpec = tween(durationMillis = MESSAGE_FADE_IN_MS),
@@ -2976,6 +2999,7 @@ fun ChatScreen(
                         }
                     }
                 }
+                    }
                 }
                 }
 
@@ -3020,7 +3044,13 @@ fun ChatScreen(
                     }
 
                     val showScrollToBottom by remember(listState) {
-                        derivedStateOf { listState.firstVisibleItemIndex > 2 }
+                        derivedStateOf {
+                            isFarFromNewestMessages(
+                                firstIndex = listState.firstVisibleItemIndex,
+                                firstOffset = listState.firstVisibleItemScrollOffset,
+                                viewportHeight = listState.layoutInfo.viewportSize.height
+                            )
+                        }
                     }
                     Box(
                         modifier = Modifier

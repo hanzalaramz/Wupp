@@ -2,8 +2,15 @@
 
 ## [1.1.2-pre.2] - 2026-12-05
 
+### ⚡ Improvements
+- Long messages show "Read more", like WhatsApp.
+- The Meta AI chat shows its verified mark and no call buttons.
+
 ### 🐛 Fixes
 - "Ringing…" on outgoing calls is now translated.
+- The chat no longer jumps while Meta AI types a long answer: at the bottom it follows the answer, scrolled up it stays still.
+- Meta AI answers no longer show "Edited".
+- The scroll-down button now shows inside a long Meta AI answer too.
 
 ## [1.1.2-pre.1] - 2026-12-04
 
