@@ -2145,4 +2145,6 @@
     <string name="interactive_pick_on_phone">اختر خيارًا من هاتفك</string>
     <string name="interactive_code_copied">تم نسخ الرمز</string>
     <string name="interactive_download_picture">تنزيل الصورة</string>
+    <string name="call_message">رسالة</string>
+    <string name="call_slide_to_accept">اسحب للرد</string>
 </resources>

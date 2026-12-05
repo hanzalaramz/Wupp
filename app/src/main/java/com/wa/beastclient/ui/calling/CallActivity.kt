@@ -160,6 +160,55 @@ class CallActivity : ComponentActivity() {
 
     private var inPipModeState by mutableStateOf(false)
 
+    /** True while the phone is locked: an incoming call then shows the lock-screen layout. */
+    private var keyguardLockedState by mutableStateOf(false)
+
+    private fun refreshKeyguardState() {
+        val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        keyguardLockedState = km?.isKeyguardLocked == true
+    }
+
+    /**
+     * "Message" on the locked ringing screen: unlock, then decline and open the chat. If the
+     * unlock is cancelled, the call keeps ringing on screen (only the ringtone stops).
+     */
+    private fun declineAndOpenChat(chatJid: String) {
+        CallStateManager.silenceIncomingRing()
+        val openChat = {
+            CallStateManager.declineOrEndCall()
+            if (chatJid.isNotBlank()) {
+                startActivity(
+                    android.content.Intent(this, com.wa.beastclient.MainActivity::class.java).apply {
+                        flags = android.content.Intent.FLAG_ACTIVITY_SINGLE_TOP or
+                            android.content.Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                            android.content.Intent.FLAG_ACTIVITY_NEW_TASK
+                        putExtra("open_chat_jid", chatJid)
+                    }
+                )
+            }
+        }
+        val km = getSystemService(android.content.Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        if (km == null || !km.isKeyguardLocked) {
+            openChat()
+            return
+        }
+        km.requestDismissKeyguard(this, object : android.app.KeyguardManager.KeyguardDismissCallback() {
+            override fun onDismissSucceeded() {
+                openChat()
+            }
+        })
+    }
+
+    override fun onResume() {
+        super.onResume()
+        refreshKeyguardState()
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        refreshKeyguardState()
+    }
+
     override fun attachBaseContext(newBase: android.content.Context) {
         super.attachBaseContext(LocaleHelper.wrapContext(newBase))
     }
@@ -180,6 +229,7 @@ class CallActivity : ComponentActivity() {
         }
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         CallStateManager.init(this)
+        refreshKeyguardState()
 
         setContent {
             val stealth by StealthMatrixManager.config.collectAsStateWithLifecycle()
@@ -313,6 +363,16 @@ class CallActivity : ComponentActivity() {
                 bubbleStyle = stealth.bubbleStyle,
                 assetManager = assets
             ) {
+                if (callState.phase == CallPhase.INCOMING_RINGING && keyguardLockedState && !inPipModeState) {
+                    LockScreenIncomingCall(
+                        state = callState,
+                        onAnswer = { audioOnly -> requestPermsAndAnswer(audioOnly, callState.isVideo && !audioOnly) },
+                        onDecline = { CallStateManager.declineOrEndCall() },
+                        onOpenOfficialWa = { CallStateManager.openOfficialWhatsAppFallback() },
+                        onMessage = { declineAndOpenChat(callState.peerJid) }
+                    )
+                    return@WuppTheme
+                }
                 CallScreenContent(
                     state = callState,
                     isInPip = inPipModeState,

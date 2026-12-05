@@ -2159,4 +2159,6 @@
     <string name="interactive_pick_on_phone">Scegli un’opzione dal telefono</string>
     <string name="interactive_code_copied">Codice copiato</string>
     <string name="interactive_download_picture">Scarica immagine</string>
+    <string name="call_message">Messaggio</string>
+    <string name="call_slide_to_accept">Scorri per rispondere</string>
 </resources>

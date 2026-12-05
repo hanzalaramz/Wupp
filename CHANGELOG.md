@@ -6,6 +6,7 @@
 - Business messages with buttons (banks, shops, deliveries) now show up, with working link, copy-code and call buttons.
 
 ### ⚡ Improvements
+- Calls that come in while the phone is locked get a full call screen: slide right to answer, left to decline, or tap Message to reply instead.
 - Long messages show "Read more", like WhatsApp.
 - The Meta AI chat shows its verified mark and no call buttons.
 - Chats open smoothly the first time too: messages load the moment you touch a chat, and your top chats are ready ahead of time.
