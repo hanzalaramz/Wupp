@@ -361,6 +361,7 @@ import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.TOP_CHAT_PREWARM_COUNT
 import com.wa.beastclient.ui.archivedThreadsFor
 import com.wa.beastclient.ui.components.ChatLongPressBehavior
+import com.wa.beastclient.ui.components.StatusPreview
 import com.wa.beastclient.ui.components.ChatPeekPopupOverlay
 import com.wa.beastclient.ui.components.resolveChatLongPressBehavior
 import com.wa.beastclient.ui.components.ChatSelectionState
@@ -5608,12 +5609,7 @@ private fun AddStatusStoryCard(
     onAddStatus: () -> Unit
 ) {
     val colors = LocalWaColors.current
-    val ownMediaBmp = remember(latestOwnStatus?.localMediaPath) {
-        latestOwnStatus?.localMediaPath?.let { path ->
-            File(path).takeIf { it.exists() && it.length() > 0 }
-                ?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }.getOrNull() }
-        }
-    }
+    val ownCardImage = rememberStatusCardImage(latestOwnStatus)
     Box(
         modifier = Modifier
             .width(100.dp)
@@ -5629,9 +5625,9 @@ private fun AddStatusStoryCard(
                 if (latestOwnStatus != null) onOpenOwnStatus() else onAddStatus()
             }
     ) {
-        if (ownMediaBmp != null) {
-            Image(
-                bitmap = ownMediaBmp,
+        if (ownCardImage != null) {
+            coil3.compose.AsyncImage(
+                model = ownCardImage,
                 contentDescription = stringResource(R.string.status_my_status),
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -5855,6 +5851,27 @@ internal fun resolveStatusDisplayName(
     }
 }
 
+/**
+ * The picture for a status card: the downloaded photo, else the small preview WhatsApp sent with
+ * the status. Looked up off the main thread; Coil then loads it at card size.
+ */
+@Composable
+private fun rememberStatusCardImage(status: StatusEntity?): File? {
+    val context = LocalContext.current
+    val id = status?.id.orEmpty()
+    val path = status?.localMediaPath
+    val isVideo = status != null && StatusPreview.isVideo(status.msgType, status.mimeType)
+    return androidx.compose.runtime.produceState<File?>(initialValue = null, id, path, isVideo) {
+        value = if (id.isBlank()) {
+            null
+        } else {
+            withContext(Dispatchers.IO) {
+                StatusPreview.cardImageFile(path, isVideo, com.wa.beastclient.data.media.MediaThumbs.file(context, id))
+            }
+        }
+    }.value
+}
+
 @Composable
 private fun StatusStoryCard(
     status: StatusEntity,
@@ -5867,14 +5884,14 @@ private fun StatusStoryCard(
 ) {
     val colors = LocalWaColors.current
     val context = LocalContext.current
-    val mediaBmp = remember(status.localMediaPath) {
-        status.localMediaPath?.let { path ->
-            File(path).takeIf { it.exists() && it.length() > 0 }
-                ?.let { runCatching { BitmapFactory.decodeFile(it.absolutePath)?.asImageBitmap() }.getOrNull() }
+    // The downloaded photo, else the small preview that came with the status (always for videos).
+    val cardImage = rememberStatusCardImage(status)
+    LaunchedEffect(status.id, status.localMediaPath) {
+        if (!status.msgType.equals("IMAGE", ignoreCase = true)) return@LaunchedEffect
+        val downloaded = withContext(Dispatchers.IO) {
+            status.localMediaPath?.takeIf { it.isNotBlank() }?.let { File(it) }?.let { it.isFile && it.length() > 0L } == true
         }
-    }
-    LaunchedEffect(status.id, mediaBmp == null) {
-        if (mediaBmp == null && status.msgType.equals("IMAGE", ignoreCase = true)) {
+        if (!downloaded) {
             WaRealtimeService.requestStatusMediaDownload(context, status, userInitiated = false)
         }
     }
@@ -5894,9 +5911,9 @@ private fun StatusStoryCard(
             .background(Color(0xFF1A3438))
             .clickable(onClick = onClick)
     ) {
-        if (mediaBmp != null) {
-            Image(
-                bitmap = mediaBmp,
+        if (cardImage != null) {
+            coil3.compose.AsyncImage(
+                model = cardImage,
                 contentDescription = displayName,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()

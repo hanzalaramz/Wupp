@@ -42,6 +42,14 @@ internal object MediaThumbs {
     fun stickerFile(context: Context, messageId: String): File =
         File(AccountManager.dataDir(context), "media/sticker_thumbs/${safeName(messageId)}.png")
 
+    /** Deletes a message's or status's saved preview, e.g. once a status has expired. Touches the disk. */
+    fun delete(context: Context, messageId: String) {
+        if (messageId.isBlank()) return
+        runCatching { file(context, messageId).delete() }
+        blurredCache.remove(messageId)
+        sharpCache.remove(messageId)
+    }
+
     /** Already-loaded blurred preview, without touching the disk. */
     fun cachedBlurred(messageId: String): ImageBitmap? = blurredCache.get(messageId)
 

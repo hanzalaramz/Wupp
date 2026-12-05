@@ -450,6 +450,22 @@ private fun StatusGroupPage(
     val isDownloading = downloadingStatusIds.contains(current.id)
     val failedReason = failedStatusIds[current.id]
     val isMediaPending = isMediaStatus && ((isVideo && mediaFile == null) || (!isVideo && bitmap == null))
+    // The small preview that came with the status, softly blurred, behind the spinner while the
+    // status downloads (like WhatsApp). Read from the phone only.
+    val viewerContext = LocalContext.current
+    val pendingPreview by androidx.compose.runtime.produceState(
+        initialValue = com.wa.beastclient.data.media.MediaThumbs.cachedBlurred(current.id),
+        current.id,
+        isMediaPending
+    ) {
+        value = if (!isMediaPending) {
+            null
+        } else {
+            kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                com.wa.beastclient.data.media.MediaThumbs.loadBlurred(viewerContext, current.id)
+            }
+        }
+    }
 
     var markedViewedLocally by remember(current.id) { mutableStateOf(current.isViewed) }
     LaunchedEffect(current.isViewed) {
@@ -548,6 +564,20 @@ private fun StatusGroupPage(
                         .background(Color(0xFF0C1317)),
                     contentAlignment = Alignment.Center
                 ) {
+                    pendingPreview?.let { preview ->
+                        Image(
+                            bitmap = preview,
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        // Keeps the spinner and its text readable on a bright picture.
+                        Box(
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .background(Color.Black.copy(alpha = 0.35f))
+                        )
+                    }
                     Column(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp),

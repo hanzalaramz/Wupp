@@ -3,10 +3,12 @@ package com.wa.beastclient.data.media
 import android.app.Application
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
+import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 
 /** #481: the preview pictures saved by the bridge. */
@@ -59,5 +61,19 @@ class MediaThumbsTest {
         assertEquals(1, MediaThumbs.sampleSizeFor(60, 60, 40))
         assertEquals(4, MediaThumbs.sampleSizeFor(200, 100, 40))
         assertEquals(1, MediaThumbs.sampleSizeFor(10, 10, 40))
+    }
+
+    @Test
+    fun deleteRemovesAnExpiredStatusPreview() {
+        val context = RuntimeEnvironment.getApplication()
+        val f = MediaThumbs.file(context, "status-1")
+        f.parentFile?.mkdirs()
+        f.writeBytes(byteArrayOf(1, 2, 3))
+        assertTrue(f.isFile)
+        MediaThumbs.delete(context, "status-1")
+        assertFalse(f.exists())
+        // Nothing to delete is fine too.
+        MediaThumbs.delete(context, "status-1")
+        MediaThumbs.delete(context, "")
     }
 }

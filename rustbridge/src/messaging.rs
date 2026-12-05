@@ -448,12 +448,12 @@ pub async fn normalize_message(
 
     // The small preview pictures that came inside the message (#481): this photo or video's own
     // (shown blurred until it's downloaded), and the one of the photo or video this replies to
-    // (shown in the reply bar). Nothing is fetched: both arrived with the message. View-once
-    // media keeps no preview, and statuses have their own viewer.
+    // (shown in the reply bar). Statuses keep theirs too, for the Updates cards and the viewer
+    // while the status downloads. Nothing is fetched: both arrived with the message. View-once
+    // media keeps no preview.
     {
         let dir = runtime.files_dir_string();
         if !is_view_once
-            && !is_status
             && (msg_type == "IMAGE" || msg_type == "VIDEO" || msg_type == "GIF")
             && let Some(jpeg) = media_jpeg_thumbnail(base)
         {

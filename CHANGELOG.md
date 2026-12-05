@@ -11,6 +11,7 @@
 - "Ringing…" on outgoing calls is now translated.
 - The chat no longer jumps while Meta AI types a long answer: at the bottom it follows the answer, scrolled up it stays still.
 - Meta AI answers no longer show "Edited".
+- Photo and video statuses now show a preview on the Updates tab and while they load, instead of a blank card.
 - The scroll-down button now shows inside a long Meta AI answer too.
 
 ## [1.1.2-pre.1] - 2026-12-04

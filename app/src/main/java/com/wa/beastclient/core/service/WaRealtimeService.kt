@@ -698,6 +698,7 @@ class WaRealtimeService : Service() {
                 val statusCutoff = System.currentTimeMillis() - 86_400_000L
                 val expiredStatuses = dao.getExpiredStatuses(statusCutoff)
                 expiredStatuses.forEach { old ->
+                    com.wa.beastclient.data.media.MediaThumbs.delete(applicationContext, old.id)
                     old.localMediaPath?.let { path ->
                         runCatching {
                             val f = File(path)
@@ -2725,6 +2726,7 @@ class WaRealtimeService : Service() {
         val expiredList = dao.getExpiredStatuses(sweepCutoff)
         if (expiredList.isNotEmpty()) {
             expiredList.forEach { old ->
+                com.wa.beastclient.data.media.MediaThumbs.delete(applicationContext, old.id)
                 old.localMediaPath?.let { path ->
                     runCatching {
                         val f = File(path)

@@ -833,6 +833,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             val expired = dao.getExpiredStatuses(cutoff)
             if (expired.isNotEmpty()) {
                 expired.forEach { old ->
+                    com.wa.beastclient.data.media.MediaThumbs.delete(appContext, old.id)
                     old.localMediaPath?.let { path ->
                         val f = File(path)
                         if (f.exists() && f.absolutePath.contains("status")) {
