@@ -150,7 +150,13 @@ object Whatsbridge {
     @JvmStatic
     fun generateMessageId(): String = nativeGenerateMessageId().orEmpty()
 
-    /** [messageId] empty lets the engine pick one; set it to send a queued message under its id. */
+    /** Pass as `forwardingScore` for a message that isn't a forward. */
+    const val NOT_FORWARDED = -1
+
+    /**
+     * [messageId] empty lets the engine pick one; set it to send a queued message under its id.
+     * [forwardingScore] 0 or more marks the message as forwarded with that count, like WhatsApp.
+     */
     @JvmStatic
     fun sendTextMessage(
         chatJid: String,
@@ -161,7 +167,8 @@ object Whatsbridge {
         mentionsCsv: String,
         ghostTyping: Boolean,
         linkPreviewJson: String = "",
-        messageId: String = ""
+        messageId: String = "",
+        forwardingScore: Int = NOT_FORWARDED
     ): String = nativeSendTextMessage(
         chatJid,
         text,
@@ -171,7 +178,8 @@ object Whatsbridge {
         mentionsCsv,
         ghostTyping,
         linkPreviewJson,
-        messageId
+        messageId,
+        forwardingScore
     ).orEmpty()
 
     /** Sends a poll (#443). [optionsJson] is a JSON array of option names. Returns the message id. */
@@ -195,7 +203,8 @@ object Whatsbridge {
         quotedId: String = "",
         quotedSender: String = "",
         quotedBody: String = "",
-        messageId: String = ""
+        messageId: String = "",
+        forwardingScore: Int = NOT_FORWARDED
     ): String = nativeSendContactMessage(
         chatJid,
         displayName,
@@ -203,7 +212,8 @@ object Whatsbridge {
         quotedId,
         quotedSender,
         quotedBody,
-        messageId
+        messageId,
+        forwardingScore
     ).orEmpty()
 
     @JvmStatic
@@ -217,7 +227,8 @@ object Whatsbridge {
         quotedId: String = "",
         quotedSender: String = "",
         quotedBody: String = "",
-        messageId: String = ""
+        messageId: String = "",
+        forwardingScore: Int = NOT_FORWARDED
     ): String = nativeSendLocationMessage(
         chatJid,
         latitude,
@@ -228,9 +239,15 @@ object Whatsbridge {
         quotedId,
         quotedSender,
         quotedBody,
-        messageId
+        messageId,
+        forwardingScore
     ).orEmpty()
 
+    /**
+     * [reuseMediaFromId]: for a forward, the message whose copy on WhatsApp's servers can be sent
+     * again instead of uploading [filePath]. The bridge still uploads when that copy is gone or
+     * about to expire.
+     */
     @JvmStatic
     fun sendMediaMessage(
         chatJid: String,
@@ -244,7 +261,9 @@ object Whatsbridge {
         quotedId: String = "",
         quotedSender: String = "",
         quotedBody: String = "",
-        messageId: String = ""
+        messageId: String = "",
+        forwardingScore: Int = NOT_FORWARDED,
+        reuseMediaFromId: String = ""
     ): String = nativeSendMediaMessage(
         chatJid,
         filePath,
@@ -257,7 +276,9 @@ object Whatsbridge {
         quotedId,
         quotedSender,
         quotedBody,
-        messageId
+        messageId,
+        forwardingScore,
+        reuseMediaFromId
     ).orEmpty()
 
     @JvmStatic
@@ -518,8 +539,13 @@ object Whatsbridge {
     @JvmStatic
     fun pullVoipVideoFrame(callId: String): ByteArray? = nativePullVoipVideoFrame(callId)
 
+    /**
+     * The bitrate the call's video encoder should run at now, from what the other side reports.
+     * [encoderMaxBps] is the top rate the encoder was opened with. -1 when the call is gone.
+     */
     @JvmStatic
-    fun getVoipMediaStats(callId: String): IntArray? = nativeGetVoipMediaStats(callId)
+    fun voipVideoTargetBitrate(callId: String, encoderMaxBps: Int): Int =
+        nativeVoipVideoTargetBitrate(callId, encoderMaxBps)
 
     private external fun nativeInitClient(filesDir: String, callback: NativeBridgeCallback)
     private external fun nativeSetGhostPresence(enabled: Boolean)
@@ -544,7 +570,8 @@ object Whatsbridge {
         mentionsCsv: String,
         ghostTyping: Boolean,
         linkPreviewJson: String,
-        messageId: String
+        messageId: String,
+        forwardingScore: Int
     ): String?
     private external fun nativeSendPoll(chatJid: String, question: String, optionsJson: String, multipleAnswers: Boolean): String?
     private external fun nativeVotePoll(pollId: String, optionsJson: String): String?
@@ -557,7 +584,8 @@ object Whatsbridge {
         quotedId: String,
         quotedSender: String,
         quotedBody: String,
-        messageId: String
+        messageId: String,
+        forwardingScore: Int
     ): String?
 
     private external fun nativeSendLocationMessage(
@@ -570,7 +598,8 @@ object Whatsbridge {
         quotedId: String,
         quotedSender: String,
         quotedBody: String,
-        messageId: String
+        messageId: String,
+        forwardingScore: Int
     ): String?
     private external fun nativeSendMediaMessage(
         chatJid: String,
@@ -584,7 +613,9 @@ object Whatsbridge {
         quotedId: String,
         quotedSender: String,
         quotedBody: String,
-        messageId: String
+        messageId: String,
+        forwardingScore: Int,
+        reuseMediaFromId: String
     ): String?
     private external fun nativeSendGifMessage(
         chatJid: String,
@@ -714,5 +745,5 @@ object Whatsbridge {
         timestamp90k: Long
     ): Int
     private external fun nativePullVoipVideoFrame(callId: String): ByteArray?
-    private external fun nativeGetVoipMediaStats(callId: String): IntArray?
+    private external fun nativeVoipVideoTargetBitrate(callId: String, encoderMaxBps: Int): Int
 }

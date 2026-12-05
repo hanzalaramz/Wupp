@@ -2154,6 +2154,12 @@
     <string name="interactive_pick_on_phone">Telefonunuzdan bir seçenek seçin</string>
     <string name="interactive_code_copied">Kod kopyalandı</string>
     <string name="interactive_download_picture">Görseli indir</string>
+    <string name="call_group_participant">Katılımcı</string>
+    <string name="chat_forwarded">İletildi</string>
+    <string name="chat_forwarded_many_times">Birçok kez iletildi</string>
+    <string name="forward_many_times_one_chat">Birçok kez iletildi, bu yüzden aynı anda yalnızca bir sohbete gönderilebilir.</string>
+    <string name="home_hide_forwarded_flag">İletildi etiketini gizle</string>
+    <string name="home_hide_forwarded_flag_info">Açıkken, Wupp\'tan ilettiğin mesajlar yeni mesaj olarak gönderilir ve alıcılar \"İletildi\" etiketini görmez. Kapalıyken WhatsApp\'taki gibi \"İletildi\" görünür.</string>
     <string name="call_message">Mesaj</string>
     <string name="call_slide_to_accept">Yanıtlamak için kaydırın</string>
 </resources>

@@ -617,36 +617,21 @@ class CallingEnginePolicyTest {
     }
 
     @Test
-    fun adaptiveVideoBitrateControllerStepsDownOnCongestionAndRecoversSmoothly() {
-        val abr = AdaptiveVideoBitrateController(maxBitrateBps = 1_000_000, minBitrateBps = 200_000)
-
-        // Baseline sample initializes deltas without changing bitrate
-        assertEquals(null, abr.evaluate(nowMs = 1_000L, peerKeyframeRequests = 0, audioConcealed = 0, audioDelivered = 100, videoDropsSinceLast = 0))
-        assertEquals(1_000_000, abr.currentBitrateBps)
-
-        // Severe congestion (3 peer keyframe requests) -> ~30% multiplicative step-down to 700 kbps
-        val afterSevere = abr.evaluate(nowMs = 3_500L, peerKeyframeRequests = 3, audioConcealed = 2, audioDelivered = 200, videoDropsSinceLast = 0)
-        assertEquals(700_000, afterSevere)
-
-        // Moderate congestion (high audio PLC loss >= 8%) -> ~22% step-down to ~550 kbps
-        val afterLoss = abr.evaluate(nowMs = 6_500L, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 300, videoDropsSinceLast = 0)
-        assertEquals(550_000, afterLoss)
-
-        // Repeated drops floor cleanly at 200 kbps (never dies)
-        var t = 9_500L
-        repeat(8) {
-            abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 400, videoDropsSinceLast = 4)
-            t += 2_500L
-        }
-        assertEquals(200_000, abr.currentBitrateBps)
-
-        // Clean windows: holds for first 4s, then climbs smoothly after 6s+ clean streak
-        assertEquals(null, abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 500, videoDropsSinceLast = 0))
-        t += 2_000L
-        assertEquals(null, abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 600, videoDropsSinceLast = 0))
-        t += 2_500L
-        val recovered = abr.evaluate(nowMs = t, peerKeyframeRequests = 3, audioConcealed = 14, audioDelivered = 700, videoDropsSinceLast = 0)
-        assertEquals(280_000, recovered)
+    fun encoderFollowsTheBridgeRateWithoutNudgingOnEverySmallMove() {
+        // First check after the encoder opened at 1 Mbit/s: the bridge starts lower.
+        assertEquals(620_000, nextEncoderBitrate(current = 1_000_000, target = 622_222, maxBps = 1_000_000))
+        // A small rise (under 3% / 20 kbit/s) is left alone.
+        assertEquals(null, nextEncoderBitrate(current = 620_000, target = 634_000, maxBps = 1_000_000))
+        // A real move is applied, rounded to 10 kbit/s.
+        assertEquals(670_000, nextEncoderBitrate(current = 620_000, target = 669_600, maxBps = 1_000_000))
+        // Never past the encoder's top, never under the floor.
+        assertEquals(1_000_000, nextEncoderBitrate(current = 700_000, target = 1_400_000, maxBps = 1_000_000))
+        assertEquals(MIN_ENCODER_BITRATE_BPS, nextEncoderBitrate(current = 400_000, target = 50_000, maxBps = 1_000_000))
+        // A small encoder's own top is below the usual floor.
+        assertEquals(150_000, nextEncoderBitrate(current = 0, target = 600_000, maxBps = 150_000))
+        // The call is gone, or no encoder yet: nothing to do.
+        assertEquals(null, nextEncoderBitrate(current = 700_000, target = -1, maxBps = 1_000_000))
+        assertEquals(null, nextEncoderBitrate(current = 700_000, target = 500_000, maxBps = 0))
     }
 
     @Test

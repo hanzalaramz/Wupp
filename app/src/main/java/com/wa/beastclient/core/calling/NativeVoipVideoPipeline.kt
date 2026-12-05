@@ -30,7 +30,6 @@ import java.util.concurrent.Executors
 import java.util.concurrent.ScheduledExecutorService
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicBoolean
-import java.util.concurrent.atomic.AtomicInteger
 import java.util.concurrent.atomic.AtomicLong
 import java.util.concurrent.atomic.AtomicReference
 import kotlin.math.abs
@@ -198,6 +197,41 @@ internal fun computeSmartVideoDisplayScale(
     }
 }
 
+/**
+ * Reads a pulled video packet's header: who sent it (a group member's JID; "" on a 1:1 call) and
+ * where its H.264 data starts. Header: flags, orientation, sender length (u16 little-endian),
+ * timestamp (u32 little-endian), then the sender. Null for a packet with no picture in it.
+ */
+internal fun videoPacketSender(packet: ByteArray): Pair<String, Int>? {
+    if (packet.size <= 8) return null
+    val senderLen = (packet[2].toInt() and 0xFF) or ((packet[3].toInt() and 0xFF) shl 8)
+    val payloadStart = 8 + senderLen
+    if (packet.size <= payloadStart) return null
+    val sender = if (senderLen > 0) String(packet, 8, senderLen, Charsets.UTF_8) else ""
+    return sender to payloadStart
+}
+
+/** The lowest bitrate the call encoder is ever set to. Matches the bridge's floor. */
+internal const val MIN_ENCODER_BITRATE_BPS = 200_000
+
+/**
+ * The bitrate to give the encoder next, or null to leave it as it is.
+ *
+ * [target] is the bridge's rate for the encoder (-1 when the call is gone). It is kept between
+ * [MIN_ENCODER_BITRATE_BPS] and [maxBps] and rounded to 10 kbit/s. A move smaller than 3% (at
+ * least 20 kbit/s) is skipped, so the encoder isn't nudged every half second.
+ */
+internal fun nextEncoderBitrate(current: Int, target: Int, maxBps: Int): Int? {
+    if (target <= 0 || maxBps <= 0) return null
+    val floor = MIN_ENCODER_BITRATE_BPS.coerceAtMost(maxBps)
+    val rounded = (((target.toLong() + 5_000L) / 10_000L) * 10_000L)
+        .coerceIn(floor.toLong(), maxBps.toLong())
+        .toInt()
+    if (current <= 0) return rounded
+    val minStep = maxOf(20_000, current / 100 * 3)
+    return if (kotlin.math.abs(rounded - current) >= minStep) rounded else null
+}
+
 internal data class DecoderBootstrapPlan(
     val csd0: ByteArray?,
     val bootstrapIdrFrame: ByteArray?,
@@ -259,7 +293,9 @@ class NativeVoipVideoPipeline(
      * gate and asks the peer for keyframes. Group calls multiplex several senders into one channel
      * without a sender id, so interleaved streams would look like constant loss: disabled there.
      */
-    private val lossRecoveryEnabled: Boolean = true
+    private val lossRecoveryEnabled: Boolean = true,
+    /** Group calls: the people sending video changed, or one tile's picture size or first frame. */
+    private val onGroupVideoTilesChanged: (List<GroupVideoTile>) -> Unit = {}
 ) {
     companion object {
         private const val TAG = "NativeVoipVideo"
@@ -272,6 +308,8 @@ class NativeVoipVideoPipeline(
         private const val FPS = 24
         private const val I_FRAME_INTERVAL_SEC = 2
         private const val MAX_CAMERA_OPEN_RETRIES = 3
+        /** How often the encoder asks the bridge for the rate to send at. */
+        private const val ENCODER_BITRATE_CHECK_MS = 500L
     }
 
     private val running = AtomicBoolean(false)
@@ -305,13 +343,22 @@ class NativeVoipVideoPipeline(
 
     @Volatile
     private var codecConfigAnnexB: ByteArray? = null
+    /** The top bitrate the current encoder was opened with; the bridge never asks for more. */
     @Volatile
-    private var adaptiveBitrate: AdaptiveVideoBitrateController? = null
-    private val pendingVideoDrops = AtomicInteger(0)
+    private var encoderMaxBitrate: Int = 0
     private val cameraLock = Any()
     private val decoderSurfaceLock = Any()
     private var activeDecoder: MediaCodec? = null
     private var configuredRemoteSurface: Surface? = null
+
+    /** Group calls: one decoder and tile per person sending video. */
+    private val groupVideo = GroupVideoDecoders(
+        buildFormat = this::buildDecoderFormat,
+        openDecoder = this::openConfiguredAvcDecoder,
+        parameterSets = this::extractParameterSetsAnnexB,
+        requestKeyframe = { Whatsbridge.requestPeerKeyframe(callId) },
+        onTilesChanged = { tiles -> onGroupVideoTilesChanged(tiles) }
+    )
 
     private val cameraGeneration = AtomicLong(0L)
     private val sessionGeneration = AtomicLong(0L)
@@ -436,6 +483,23 @@ class NativeVoipVideoPipeline(
                 }
                 onPreviousDetached?.invoke()
             }
+        }
+    }
+
+    /** A group call tile for [senderJid] has [surface] ready to draw into. */
+    fun attachGroupTileSurface(senderJid: String, surface: Surface) {
+        groupVideo.attachSurface(senderJid, surface)
+    }
+
+    /**
+     * The group call tile for [senderJid] is letting go of [surface]. [onDetached] runs once no
+     * decoder draws into it any more, so the tile can free it safely.
+     */
+    fun detachGroupTileSurface(senderJid: String, surface: Surface, onDetached: (() -> Unit)? = null) {
+        groupVideo.detachSurface(senderJid, surface)
+        submitControl(onRejected = onDetached) {
+            groupVideo.releaseDetached(senderJid)
+            onDetached?.invoke()
         }
     }
 
@@ -694,8 +758,7 @@ class NativeVoipVideoPipeline(
                 encoder = enc
                 encoderInputSurface = inputSurf
                 codecConfigAnnexB = null
-                adaptiveBitrate = AdaptiveVideoBitrateController(maxBitrateBps = encPreset.bitrate)
-                pendingVideoDrops.set(0)
+                encoderMaxBitrate = encPreset.bitrate
 
                 val cm = context.getSystemService(Context.CAMERA_SERVICE) as CameraManager
                 val isFront = useFrontCamera.get()
@@ -1183,7 +1246,8 @@ class NativeVoipVideoPipeline(
         var sentAcceptedIdr = false
         var lastPushAccepted = false
         var lastKeyframeNudgeMs = 0L
-        var lastBitrateEvalMs = 0L
+        var lastBitrateCheckMs = 0L
+        var appliedBitrate = encoderMaxBitrate
         while (shouldContinueEncoderDrain(running.get(), sendEnabled.get(), myEncGen, encoderGeneration.get())) {
             val outIdx = runCatching { enc.dequeueOutputBuffer(info, 25_000) }.getOrElse { break }
             if (outIdx < 0) continue
@@ -1216,9 +1280,6 @@ class NativeVoipVideoPipeline(
                         val pushResult = runCatching { Whatsbridge.pushVoipVideoAu(callId, au, ts90k) }
                             .getOrDefault(-1)
                         val accepted = pushResult > 0
-                        if (pushResult == 0) {
-                            pendingVideoDrops.incrementAndGet()
-                        }
                         val nowMs = System.currentTimeMillis()
                         if (accepted && isIdr) {
                             sentAcceptedIdr = true
@@ -1233,27 +1294,21 @@ class NativeVoipVideoPipeline(
                         }
                         lastPushAccepted = accepted
 
-                        val controller = adaptiveBitrate
-                        if (controller != null && nowMs - lastBitrateEvalMs >= AdaptiveVideoBitrateController.EVAL_INTERVAL_MS) {
-                            lastBitrateEvalMs = nowMs
-                            val stats = runCatching { Whatsbridge.getVoipMediaStats(callId) }.getOrNull()
-                            val drops = pendingVideoDrops.getAndSet(0)
-                            if (stats != null && stats.size >= 3) {
-                                val nextBps = controller.evaluate(
-                                    nowMs = nowMs,
-                                    peerKeyframeRequests = stats[0],
-                                    audioConcealed = stats[1],
-                                    audioDelivered = stats[2],
-                                    videoDropsSinceLast = drops
-                                )
-                                if (nextBps != null) {
-                                    runCatching {
-                                        val params = Bundle().apply {
-                                            putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, nextBps)
-                                        }
-                                        enc.setParameters(params)
-                                        Log.i(TAG, "Adaptive video bitrate -> ${nextBps / 1000} kbps")
-                                    }
+                        // The bridge sets the rate from what the other side reports (lost video, round
+                        // trip, its own estimate); the encoder just follows it.
+                        if (nowMs - lastBitrateCheckMs >= ENCODER_BITRATE_CHECK_MS) {
+                            lastBitrateCheckMs = nowMs
+                            val maxBps = encoderMaxBitrate
+                            val target = runCatching { Whatsbridge.voipVideoTargetBitrate(callId, maxBps) }
+                                .getOrDefault(-1)
+                            val next = nextEncoderBitrate(appliedBitrate, target, maxBps)
+                            if (next != null) {
+                                runCatching {
+                                    enc.setParameters(
+                                        Bundle().apply { putInt(MediaCodec.PARAMETER_KEY_VIDEO_BITRATE, next) }
+                                    )
+                                    appliedBitrate = next
+                                    Log.i(TAG, "Video bitrate -> ${next / 1000} kbps")
                                 }
                             }
                         }
@@ -1358,6 +1413,7 @@ class NativeVoipVideoPipeline(
                         }
                     }
                 }
+                groupVideo.tick(System.currentTimeMillis())
                 val pullStartNs = System.nanoTime()
                 val packet = runCatching { Whatsbridge.pullVoipVideoFrame(callId) }.getOrNull()
                 if (packet == null) {
@@ -1403,13 +1459,32 @@ class NativeVoipVideoPipeline(
                     }
                     continue
                 }
-                if (packet.size <= 8) continue
+                val (sender, payloadStart) = videoPacketSender(packet) ?: continue
 
                 // The header keyframe bit is also set for SPS/PPS-only access units, which must
                 // never be treated as a resume point: only a real IDR slice (NAL 5) counts.
                 val rawOrientation = packet[1].toInt() and 0x03
-                val payload = packet.copyOfRange(8, packet.size)
+                val payload = packet.copyOfRange(payloadStart, packet.size)
                 val isKey = annexBContainsNalType(payload, 5)
+                if (sender.isNotEmpty()) {
+                    // A group call: this person's picture goes to their own decoder and tile.
+                    val senderTs90k = ByteBuffer.wrap(packet, 4, 4)
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                        .int.toLong() and 0xFFFF_FFFFL
+                    if (!remotePacketReported) {
+                        remotePacketReported = true
+                        onRemoteVideoPacketReceived()
+                    }
+                    groupVideo.onPacket(
+                        senderJid = sender,
+                        payload = payload,
+                        ts90k = senderTs90k,
+                        isKey = isKey,
+                        orientationQuarterTurns = rawOrientation,
+                        nowMs = System.currentTimeMillis()
+                    )
+                    continue
+                }
                 if (isKey) deltasSinceIdr = 0 else deltasSinceIdr++
                 if (isKey && payload.isNotEmpty()) {
                     cachedIdrFrame = payload.copyOf()
@@ -1554,6 +1629,7 @@ class NativeVoipVideoPipeline(
             synchronized(decoderSurfaceLock) {
                 releaseActiveDecoderLocked()
             }
+            groupVideo.releaseAll()
         }
     }
 

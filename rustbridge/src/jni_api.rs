@@ -251,6 +251,11 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGenerate
     new_jstr(&mut env, &messaging::generate_message_id(&rt))
 }
 
+/// The app passes a negative forward count for a message that isn't a forward.
+fn forward_score(value: jint) -> Option<u32> {
+    u32::try_from(value).ok()
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendTextMessage<'a>(
     mut env: JNIEnv<'a>,
@@ -264,6 +269,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
     ghost_typing: jboolean,
     link_preview_json: JString<'a>,
     message_id: JString<'a>,
+    forwarding_score: jint,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let t = jstr(&mut env, &text);
@@ -287,6 +293,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendText
         ghost_typing != JNI_FALSE,
         &lp,
         &mid,
+        forward_score(forwarding_score),
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -373,6 +380,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendCont
     quoted_sender: JString<'a>,
     quoted_body: JString<'a>,
     message_id: JString<'a>,
+    forwarding_score: jint,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let dn = jstr(&mut env, &display_name);
@@ -393,6 +401,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendCont
         &qs,
         &qb,
         &mid,
+        forward_score(forwarding_score),
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -416,6 +425,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendLoca
     quoted_sender: JString<'a>,
     quoted_body: JString<'a>,
     message_id: JString<'a>,
+    forwarding_score: jint,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let nm = jstr(&mut env, &name);
@@ -440,6 +450,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendLoca
         &qs,
         &qb,
         &mid,
+        forward_score(forwarding_score),
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -465,6 +476,8 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
     quoted_sender: JString<'a>,
     quoted_body: JString<'a>,
     message_id: JString<'a>,
+    forwarding_score: jint,
+    reuse_media_id: JString<'a>,
 ) -> jstring {
     let c = jstr(&mut env, &chat_jid);
     let fp = jstr(&mut env, &file_path);
@@ -476,6 +489,7 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
     let qs = jstr(&mut env, &quoted_sender);
     let qb = jstr(&mut env, &quoted_body);
     let mid = jstr(&mut env, &message_id);
+    let reuse = jstr(&mut env, &reuse_media_id);
     let Some(rt) = get_rt(&mut env) else {
         return std::ptr::null_mut();
     };
@@ -494,6 +508,8 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendMedi
         &qs,
         &qb,
         &mid,
+        forward_score(forwarding_score),
+        &reuse,
     )) {
         Ok(id) => new_jstr(&mut env, &id),
         Err(e) => {
@@ -532,6 +548,8 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSendGifM
         "",
         "",
         "",
+        "",
+        None,
         "",
     )) {
         Ok(id) => new_jstr(&mut env, &id),
@@ -1438,26 +1456,19 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePushVoip
     rt.voip.push_video_au(&cid, bytes, timestamp_90k as u32)
 }
 
+/// The bitrate the call's video encoder should run at now, from the peer's reports. The app passes
+/// the top rate its encoder was opened with. `-1` when there is no such call.
 #[unsafe(no_mangle)]
-pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGetVoipMediaStats<'a>(
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeVoipVideoTargetBitrate<'a>(
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,
     call_id: JString<'a>,
-) -> jni::sys::jintArray {
+    encoder_max_bps: jint,
+) -> jint {
     let cid = jstr(&mut env, &call_id);
-    let Some(rt) = BridgeRuntime::get() else {
-        return std::ptr::null_mut();
-    };
-    let Some(snapshot) = rt.voip.get_media_stats_snapshot(&cid) else {
-        return std::ptr::null_mut();
-    };
-    let Ok(arr) = env.new_int_array(3) else {
-        return std::ptr::null_mut();
-    };
-    if env.set_int_array_region(&arr, 0, &snapshot).is_err() {
-        return std::ptr::null_mut();
-    }
-    arr.into_raw()
+    let Some(rt) = BridgeRuntime::get() else { return -1 };
+    rt.voip
+        .video_target_bitrate(&cid, u32::try_from(encoder_max_bps).unwrap_or(0))
 }
 
 #[unsafe(no_mangle)]

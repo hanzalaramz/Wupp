@@ -2159,6 +2159,12 @@
     <string name="interactive_pick_on_phone">Elige una opción en tu teléfono</string>
     <string name="interactive_code_copied">Código copiado</string>
     <string name="interactive_download_picture">Descargar imagen</string>
+    <string name="call_group_participant">Participante</string>
+    <string name="chat_forwarded">Reenviado</string>
+    <string name="chat_forwarded_many_times">Reenviado muchas veces</string>
+    <string name="forward_many_times_one_chat">Reenviado muchas veces: solo se puede enviar a un chat a la vez.</string>
+    <string name="home_hide_forwarded_flag">Ocultar etiqueta de reenviado</string>
+    <string name="home_hide_forwarded_flag_info">Si está activado, los mensajes que reenvías desde Wupp se envían como mensajes nuevos y quienes los reciben no ven \"Reenviado\". Si está desactivado, muestran \"Reenviado\", como en WhatsApp.</string>
     <string name="call_message">Mensaje</string>
     <string name="call_slide_to_accept">Desliza para responder</string>
 </resources>

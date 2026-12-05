@@ -77,11 +77,30 @@ data class CallUiState(
     /** Ringtone and vibration stopped for this incoming call; it can still be answered (#421). */
     val ringSilenced: Boolean = false,
     /** The call's network is down for now; the call stays up while it tries to come back. */
-    val isReconnecting: Boolean = false
+    val isReconnecting: Boolean = false,
+    /** In a group video call: one tile per person sending video, in the order they started. */
+    val groupVideoTiles: List<GroupVideoTile> = emptyList()
 ) {
     val isInProgress: Boolean
         get() = phase != CallPhase.IDLE
 }
+
+/**
+ * One person's video in a group call, shown as its own tile.
+ *
+ * [orientationDegrees] is what their phone signals with each picture, [codecRotationDegrees] what
+ * the decoder already applies; [hasFrame] turns true once their first picture is on screen.
+ */
+data class GroupVideoTile(
+    val senderJid: String,
+    val name: String = "",
+    val avatarPath: String? = null,
+    val videoWidth: Int = 0,
+    val videoHeight: Int = 0,
+    val orientationDegrees: Int = 0,
+    val codecRotationDegrees: Int = 0,
+    val hasFrame: Boolean = false
+)
 
 /**
  * Converts WhatsApp `<video device_orientation="0..3">` quarter turns to clockwise UI rotation
@@ -215,6 +234,29 @@ fun isMetaAiCallBlocked(peerJid: String): Boolean {
  * Shows the local camera feed as a floating mini PiP only when remote peer video is active and
  * views are not swapped; otherwise shows local camera full-screen like WhatsApp/MBWhatsApp.
  */
+/**
+ * The name on a group call tile: the name the phone knows for them, else their number, else ""
+ * (the tile then says "Participant").
+ */
+internal fun groupTileDisplayName(jid: String, resolvedName: String, resolvedPhone: String): String {
+    resolvedName.trim().takeIf { it.isNotEmpty() }?.let { return it }
+    val digits = resolvedPhone.filter(Char::isDigit).ifEmpty {
+        if (jid.endsWith("@s.whatsapp.net")) jid.substringBefore('@').filter(Char::isDigit) else ""
+    }
+    return if (digits.isNotEmpty()) "+$digits" else ""
+}
+
+/**
+ * How a group call's video tiles sit on screen: rows of up to two, top to bottom. One or two
+ * people get full-width tiles stacked; three or more go two per row, with an odd last one taking
+ * the whole row.
+ */
+internal fun groupVideoTileRows(count: Int): List<Int> {
+    if (count <= 0) return emptyList()
+    if (count <= 2) return List(count) { 1 }
+    return List((count + 1) / 2) { row -> if (row * 2 + 1 < count) 2 else 1 }
+}
+
 internal fun shouldShowLocalPreviewAsPip(
     hasRemoteVideo: Boolean,
     effectiveSwapped: Boolean

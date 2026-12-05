@@ -4076,7 +4076,9 @@ class WaRealtimeService : Service() {
             mentionsCsv = json.optString("mentionsCsv"),
             reactionSummary = json.optString("reactionSummary"),
             // A business message's buttons, list and cards (msgType INTERACTIVE).
-            interactiveJson = json.optJSONObject("interactive")?.toString().orEmpty()
+            interactiveJson = json.optJSONObject("interactive")?.toString().orEmpty(),
+            isForwarded = json.optBoolean("isForwarded", false),
+            forwardingScore = json.optInt("forwardingScore", 0).coerceAtLeast(0)
         ).withLinkPreview(
             applicationContext,
             LinkPreviewStore.fromBridgeJson(json.optJSONObject("linkPreview"))
@@ -6383,7 +6385,9 @@ class WaRealtimeService : Service() {
             requireLinkedSession: Boolean = false,
             allowUnsavedColdStart: Boolean = false,
             explicitMentionsCsv: String = "",
-            linkPreview: LinkPreviewData? = null
+            linkPreview: LinkPreviewData? = null,
+            /** Forward count, or [Whatsbridge.NOT_FORWARDED] for a new message. */
+            forwardingScore: Int = Whatsbridge.NOT_FORWARDED
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 val dao = WaUiDatabase.getInstance(context).waDao()
@@ -6438,7 +6442,9 @@ class WaRealtimeService : Service() {
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
                     quotedType = quoted?.msgType.orEmpty(),
-                    mentionsCsv = mentionsCsv
+                    mentionsCsv = mentionsCsv,
+                    isForwarded = forwardingScore >= 0,
+                    forwardingScore = forwardingScore.coerceAtLeast(0)
                 ).withLinkPreview(context, linkPreview)
                 SoundPoolManager.playSend()
                 MessageOutbox.submit(
@@ -6452,7 +6458,8 @@ class WaRealtimeService : Service() {
                         quotedBody = quoted?.body.orEmpty(),
                         mentionsCsv = mentionsCsv,
                         ghostTyping = !privacy.sendChatPresence,
-                        linkPreviewJson = linkPreview?.toBridgeJson().orEmpty()
+                        linkPreviewJson = linkPreview?.toBridgeJson().orEmpty(),
+                        forwardingScore = forwardingScore
                     )
                 )
             }
@@ -6568,7 +6575,9 @@ class WaRealtimeService : Service() {
             vcard: String,
             quoted: MessageEntity? = null,
             requireLinkedSession: Boolean = false,
-            allowUnsavedColdStart: Boolean = false
+            allowUnsavedColdStart: Boolean = false,
+            /** Forward count, or [Whatsbridge.NOT_FORWARDED] for a new message. */
+            forwardingScore: Int = Whatsbridge.NOT_FORWARDED
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 val dao = WaUiDatabase.getInstance(context).waDao()
@@ -6601,7 +6610,9 @@ class WaRealtimeService : Service() {
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
-                    quotedType = quoted?.msgType.orEmpty()
+                    quotedType = quoted?.msgType.orEmpty(),
+                    isForwarded = forwardingScore >= 0,
+                    forwardingScore = forwardingScore.coerceAtLeast(0)
                 )
                 SoundPoolManager.playSend()
                 MessageOutbox.submit(
@@ -6613,7 +6624,8 @@ class WaRealtimeService : Service() {
                         vcard = vcard,
                         quotedId = quoted?.id.orEmpty(),
                         quotedSender = quoted?.senderJid.orEmpty(),
-                        quotedBody = quoted?.body.orEmpty()
+                        quotedBody = quoted?.body.orEmpty(),
+                        forwardingScore = forwardingScore
                     )
                 )
             }
@@ -6629,7 +6641,9 @@ class WaRealtimeService : Service() {
             url: String = "",
             quoted: MessageEntity? = null,
             requireLinkedSession: Boolean = false,
-            allowUnsavedColdStart: Boolean = false
+            allowUnsavedColdStart: Boolean = false,
+            /** Forward count, or [Whatsbridge.NOT_FORWARDED] for a new message. */
+            forwardingScore: Int = Whatsbridge.NOT_FORWARDED
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 val dao = WaUiDatabase.getInstance(context).waDao()
@@ -6669,7 +6683,9 @@ class WaRealtimeService : Service() {
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
-                    quotedType = quoted?.msgType.orEmpty()
+                    quotedType = quoted?.msgType.orEmpty(),
+                    isForwarded = forwardingScore >= 0,
+                    forwardingScore = forwardingScore.coerceAtLeast(0)
                 )
                 SoundPoolManager.playSend()
                 MessageOutbox.submit(
@@ -6684,7 +6700,8 @@ class WaRealtimeService : Service() {
                         url = url.trim(),
                         quotedId = quoted?.id.orEmpty(),
                         quotedSender = quoted?.senderJid.orEmpty(),
-                        quotedBody = quoted?.body.orEmpty()
+                        quotedBody = quoted?.body.orEmpty(),
+                        forwardingScore = forwardingScore
                     )
                 )
             }
@@ -6800,6 +6817,38 @@ class WaRealtimeService : Service() {
             }
         }
 
+        /** From this forward count on, WhatsApp shows "Forwarded many times". */
+        const val FREQUENTLY_FORWARDED_SCORE = 5
+
+        /** What WhatsApp Web sends once a message has been forwarded many times. */
+        private const val FREQUENTLY_FORWARDED_SENTINEL = 127
+
+        /**
+         * The forward count a copy of [msg] gets, worked out like WhatsApp Web: a first forward
+         * counts 0, each forward of a forward adds one, and from 5 on it jumps to 127. Your own
+         * message that you wrote yourself goes out as a new message ([Whatsbridge.NOT_FORWARDED]),
+         * so it has no label, like on WhatsApp.
+         */
+        internal fun nextForwardingScore(msg: MessageEntity): Int = when {
+            msg.isForwarded -> {
+                val next = msg.forwardingScore.coerceAtLeast(0) + 1
+                if (next >= FREQUENTLY_FORWARDED_SCORE) FREQUENTLY_FORWARDED_SENTINEL else next
+            }
+            msg.isFromMe -> Whatsbridge.NOT_FORWARDED
+            else -> 0
+        }
+
+        /** Shows "Forwarded many times". */
+        fun isFrequentlyForwarded(msg: MessageEntity): Boolean =
+            msg.isForwarded && msg.forwardingScore >= FREQUENTLY_FORWARDED_SCORE
+
+        /**
+         * How many chats [msgs] can go to at once. Like WhatsApp: 5, or 1 when one of them was
+         * already forwarded many times.
+         */
+        fun forwardRecipientLimit(msgs: Collection<MessageEntity>): Int =
+            if (msgs.any { isFrequentlyForwarded(it) }) 1 else MAX_FORWARD_RECIPIENTS
+
         suspend fun forwardMessageToChats(
             context: Context,
             msg: MessageEntity,
@@ -6810,6 +6859,9 @@ class WaRealtimeService : Service() {
                 require(isForwardableMessageType(msg)) { "This message type cannot be forwarded" }
                 val targets = normalizeForwardTargetJids(targetChatJids)
                 require(targets.isNotEmpty()) { "Select at least one chat to forward to" }
+                require(targets.size <= forwardRecipientLimit(listOf(msg))) {
+                    appString(R.string.forward_many_times_one_chat)
+                }
 
                 val upper = msg.msgType.uppercase()
                 val sourceFile = if (upper != "TEXT" && upper != "CONTACT" && upper != "LOCATION") {
@@ -6832,6 +6884,13 @@ class WaRealtimeService : Service() {
                     sourceFile
                 }
 
+                // Like WhatsApp: someone else's message (or one already forwarded) goes out with the
+                // Forwarded label. "Hide Forwarded Flag" sends it as a new message instead.
+                val forwardingScore = if (StealthMatrixManager.config.value.hideForwardedFlag) {
+                    Whatsbridge.NOT_FORWARDED
+                } else {
+                    nextForwardingScore(msg)
+                }
                 var forwardedCount = 0
                 var firstErr: Throwable? = null
                 targets.forEachIndexed { idx, targetJid ->
@@ -6842,7 +6901,8 @@ class WaRealtimeService : Service() {
                             chatJid = targetJid,
                             text = msg.body.trim(),
                             quoted = null,
-                            ghostMentionEveryone = false
+                            ghostMentionEveryone = false,
+                            forwardingScore = forwardingScore
                         ).map { Unit }
                         "CONTACT" -> {
                             val bodyLines = msg.body.trim().lines()
@@ -6855,7 +6915,8 @@ class WaRealtimeService : Service() {
                                 displayName = name,
                                 phoneNumber = phone,
                                 vcard = vcard,
-                                quoted = null
+                                quoted = null,
+                                forwardingScore = forwardingScore
                             ).map { Unit }
                         }
                         "LOCATION" -> {
@@ -6868,7 +6929,8 @@ class WaRealtimeService : Service() {
                                     longitude = parsedLoc.longitude,
                                     name = parsedLoc.title,
                                     address = parsedLoc.address,
-                                    quoted = null
+                                    quoted = null,
+                                    forwardingScore = forwardingScore
                                 ).map { Unit }
                             } else {
                                 sendTextMessage(
@@ -6876,7 +6938,8 @@ class WaRealtimeService : Service() {
                                     chatJid = targetJid,
                                     text = msg.body.trim(),
                                     quoted = null,
-                                    ghostMentionEveryone = false
+                                    ghostMentionEveryone = false,
+                                    forwardingScore = forwardingScore
                                 ).map { Unit }
                             }
                         }
@@ -6888,7 +6951,9 @@ class WaRealtimeService : Service() {
                             caption = "",
                             qualityMode = OutboundQualityMode.STICKER,
                             isVoiceNote = false,
-                            durationSec = 0
+                            durationSec = 0,
+                            forwardingScore = forwardingScore,
+                            reuseMediaFromId = msg.id
                         ).map { Unit }
                         "PTT", "AUDIO" -> sendMediaMessage(
                             context = context,
@@ -6896,9 +6961,13 @@ class WaRealtimeService : Service() {
                             sourceFile = preparedFile!!,
                             mimeType = msg.mimeType.ifBlank { "audio/ogg" },
                             caption = "",
-                            qualityMode = OutboundQualityMode.ORIGINAL,
+                            // Standard keeps a music file an audio message; Original would send it as a file.
+                            qualityMode = if (upper == "PTT") OutboundQualityMode.ORIGINAL else OutboundQualityMode.STANDARD,
                             isVoiceNote = (upper == "PTT"),
-                            durationSec = msg.durationSec
+                            durationSec = msg.durationSec,
+                            waveformCsvOverride = if (upper == "PTT") msg.waveformCsv else "",
+                            forwardingScore = forwardingScore,
+                            reuseMediaFromId = msg.id
                         ).map { Unit }
                         "IMAGE" -> sendMediaMessage(
                             context = context,
@@ -6906,9 +6975,13 @@ class WaRealtimeService : Service() {
                             sourceFile = preparedFile!!,
                             mimeType = msg.mimeType.ifBlank { "image/jpeg" },
                             caption = msg.body,
-                            qualityMode = OutboundQualityMode.STANDARD,
+                            // The same photo, not squeezed again: like WhatsApp, and it lets the copy on
+                            // WhatsApp's servers be reused.
+                            qualityMode = OutboundQualityMode.ORIGINAL,
                             isVoiceNote = false,
-                            durationSec = 0
+                            durationSec = 0,
+                            forwardingScore = forwardingScore,
+                            reuseMediaFromId = msg.id
                         ).map { Unit }
                         "VIDEO" -> sendMediaMessage(
                             context = context,
@@ -6918,7 +6991,9 @@ class WaRealtimeService : Service() {
                             caption = msg.body,
                             qualityMode = OutboundQualityMode.STANDARD,
                             isVoiceNote = false,
-                            durationSec = msg.durationSec
+                            durationSec = msg.durationSec,
+                            forwardingScore = forwardingScore,
+                            reuseMediaFromId = msg.id
                         ).map { Unit }
                         else -> sendMediaMessage(
                             context = context,
@@ -6928,7 +7003,9 @@ class WaRealtimeService : Service() {
                             caption = com.wa.beastclient.ui.components.resolveDocumentCaptionLine(msg.body),
                             qualityMode = OutboundQualityMode.ORIGINAL,
                             isVoiceNote = false,
-                            durationSec = 0
+                            durationSec = 0,
+                            forwardingScore = forwardingScore,
+                            reuseMediaFromId = msg.id
                         ).map { Unit }
                     }
                     res.onSuccess { forwardedCount++ }
@@ -6955,7 +7032,11 @@ class WaRealtimeService : Service() {
             waveformCsvOverride: String = "",
             allowUnsavedColdStart: Boolean = false,
             forceDocument: Boolean = false,
-            quoted: MessageEntity? = null
+            quoted: MessageEntity? = null,
+            /** Forward count, or [Whatsbridge.NOT_FORWARDED] for a new message. */
+            forwardingScore: Int = Whatsbridge.NOT_FORWARDED,
+            /** For a forward: the source message, whose copy on WhatsApp's servers is sent again. */
+            reuseMediaFromId: String = ""
         ): Result<MessageEntity> = withContext(Dispatchers.IO) {
             runCatching {
                 val dao = WaUiDatabase.getInstance(context).waDao()
@@ -7041,7 +7122,9 @@ class WaRealtimeService : Service() {
                     quotedId = quoted?.id,
                     quotedSender = quoted?.senderName ?: quoted?.senderJid,
                     quotedBody = quoted?.body?.ifBlank { WaDao.previewTextFor(quoted) },
-                    quotedType = quoted?.msgType.orEmpty()
+                    quotedType = quoted?.msgType.orEmpty(),
+                    isForwarded = forwardingScore >= 0,
+                    forwardingScore = forwardingScore.coerceAtLeast(0)
                 )
                 if (isVoiceNote) SoundPoolManager.playPttSent() else SoundPoolManager.playSend()
                 val stored = MessageOutbox.submit(
@@ -7061,7 +7144,9 @@ class WaRealtimeService : Service() {
                         quotedBody = quoted?.body.orEmpty(),
                         width = outMeta?.width ?: 0,
                         height = outMeta?.height ?: 0,
-                        thumbnailPath = outMeta?.thumbnail?.absolutePath.orEmpty()
+                        thumbnailPath = outMeta?.thumbnail?.absolutePath.orEmpty(),
+                        forwardingScore = forwardingScore,
+                        reuseMediaFromId = if (voActive) "" else reuseMediaFromId
                     )
                 )
                 if (isVoiceNote) {
