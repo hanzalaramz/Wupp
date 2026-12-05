@@ -2151,4 +2151,12 @@
     <string name="message_info_played_by">Riprodotto da</string>
     <string name="message_info_read_by">Letto da</string>
     <string name="message_info_delivered_to">Consegnato a</string>
+    <string name="interactive_message_label">Messaggio aziendale</string>
+    <string name="interactive_view_options">Vedi opzioni</string>
+    <string name="interactive_reply_on_phone">Rispondi con questo pulsante dal telefono</string>
+    <string name="interactive_button_on_phone">Questo pulsante funziona solo sul telefono</string>
+    <string name="interactive_open_on_phone_note">Apri questo messaggio sul telefono per vederlo tutto</string>
+    <string name="interactive_pick_on_phone">Scegli un’opzione dal telefono</string>
+    <string name="interactive_code_copied">Codice copiato</string>
+    <string name="interactive_download_picture">Scarica immagine</string>
 </resources>

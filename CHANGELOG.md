@@ -2,6 +2,9 @@
 
 ## [1.1.2-pre.2] - 2026-12-05
 
+### ✨ New
+- Business messages with buttons (banks, shops, deliveries) now show up, with working link, copy-code and call buttons.
+
 ### ⚡ Improvements
 - Long messages show "Read more", like WhatsApp.
 - The Meta AI chat shows its verified mark and no call buttons.

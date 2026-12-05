@@ -2137,4 +2137,12 @@
     <string name="message_info_played_by">شغّلها</string>
     <string name="message_info_read_by">قرأها</string>
     <string name="message_info_delivered_to">وصلت إلى</string>
+    <string name="interactive_message_label">رسالة من نشاط تجاري</string>
+    <string name="interactive_view_options">عرض الخيارات</string>
+    <string name="interactive_reply_on_phone">رد بهذا الزر من هاتفك</string>
+    <string name="interactive_button_on_phone">هذا الزر يعمل على هاتفك فقط</string>
+    <string name="interactive_open_on_phone_note">افتح هذه الرسالة على هاتفك لرؤيتها كاملة</string>
+    <string name="interactive_pick_on_phone">اختر خيارًا من هاتفك</string>
+    <string name="interactive_code_copied">تم نسخ الرمز</string>
+    <string name="interactive_download_picture">تنزيل الصورة</string>
 </resources>

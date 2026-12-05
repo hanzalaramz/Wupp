@@ -27,7 +27,7 @@ import java.io.File
         ContactUsernameEntity::class,
         OutboxEntity::class
     ],
-    version = 15,
+    version = 16,
     exportSchema = true
 )
 abstract class WaUiDatabase : RoomDatabase() {
@@ -197,6 +197,13 @@ abstract class WaUiDatabase : RoomDatabase() {
             }
         }
 
+        /** Business messages with buttons, lists and cards keep what they show here. */
+        internal val MIGRATION_15_16 = object : Migration(15, 16) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                db.execSQL("ALTER TABLE messages ADD COLUMN interactive_json TEXT NOT NULL DEFAULT ''")
+            }
+        }
+
         fun getInstance(context: Context): WaUiDatabase {
             AccountManager.init(context)
             return INSTANCE ?: synchronized(this) {
@@ -219,7 +226,8 @@ abstract class WaUiDatabase : RoomDatabase() {
                         MIGRATION_11_12,
                         MIGRATION_12_13,
                         MIGRATION_13_14,
-                        MIGRATION_14_15
+                        MIGRATION_14_15,
+                        MIGRATION_15_16
                     )
                     .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
                     .addCallback(object : Callback() {

@@ -2247,4 +2247,13 @@
     <string name="message_info_played_by">Played by</string>
     <string name="message_info_read_by">Read by</string>
     <string name="message_info_delivered_to">Delivered to</string>
+    <!-- Business messages with buttons, lists and cards -->
+    <string name="interactive_message_label">Business message</string>
+    <string name="interactive_view_options">View options</string>
+    <string name="interactive_reply_on_phone">Reply with this button on your phone</string>
+    <string name="interactive_button_on_phone">This button only works on your phone</string>
+    <string name="interactive_open_on_phone_note">Open this message on your phone to see all of it</string>
+    <string name="interactive_pick_on_phone">Pick an option on your phone</string>
+    <string name="interactive_code_copied">Code copied</string>
+    <string name="interactive_download_picture">Download picture</string>
 </resources>

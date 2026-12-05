@@ -188,7 +188,13 @@ data class MessageEntity(
      * even when the quoted message isn't stored here (#481).
      */
     @ColumnInfo(name = "quoted_type", defaultValue = "")
-    val quotedType: String = ""
+    val quotedType: String = "",
+    /**
+     * A business message's buttons, list and cards, as the bridge read them (msgType INTERACTIVE).
+     * JSON; empty for every other message. See [com.wa.beastclient.ui.components.parseInteractiveCard].
+     */
+    @ColumnInfo(name = "interactive_json", defaultValue = "")
+    val interactiveJson: String = ""
 )
 
 @Fts4(contentEntity = MessageEntity::class)

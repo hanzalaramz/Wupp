@@ -2661,6 +2661,7 @@ class WaRealtimeService : Service() {
             msg.msgType == "PTT" || msg.msgType == "AUDIO" -> appString(R.string.full_screen_media_viewer_voice_message)
             msg.msgType == "DOCUMENT" -> appString(R.string.contact_info_document)
             msg.msgType == "STICKER" -> appString(R.string.ui_chat_sticker)
+            msg.msgType == "INTERACTIVE" -> appString(R.string.interactive_message_label)
             else -> appString(R.string.wa_realtime_new_message)
         }
 
@@ -3218,7 +3219,8 @@ class WaRealtimeService : Service() {
                 durationSec = msg.durationSec,
                 existingWaveformCsv = waveformCsv.ifBlank { msg.waveformCsv }
             )
-        } else if (msg != null) {
+        } else if (msg != null && msg.msgType != "INTERACTIVE") {
+            // A business message's top picture (ads, receipts) stays out of the gallery.
             exportIncomingMediaToGalleryIfEligible(
                 context = applicationContext,
                 msg = msg,
@@ -4072,7 +4074,9 @@ class WaRealtimeService : Service() {
             quotedBody = json.optString("quotedBody").ifBlank { null },
             quotedType = json.optString("quotedType").trim().uppercase(),
             mentionsCsv = json.optString("mentionsCsv"),
-            reactionSummary = json.optString("reactionSummary")
+            reactionSummary = json.optString("reactionSummary"),
+            // A business message's buttons, list and cards (msgType INTERACTIVE).
+            interactiveJson = json.optJSONObject("interactive")?.toString().orEmpty()
         ).withLinkPreview(
             applicationContext,
             LinkPreviewStore.fromBridgeJson(json.optJSONObject("linkPreview"))

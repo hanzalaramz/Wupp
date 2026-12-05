@@ -6999,7 +6999,9 @@ private fun MessageBubbleRow(
                             msg.isEdited -> onClickEditBadge()
                             msg.isViewOnce || msg.msgType == "VIEW_ONCE_STRIPPED" || msg.viewOnceState == "STRIPPED" -> handleViewOnceTap()
                         isDocCard -> if (hasVaultFile) onOpenDocument() else onRequestDownload()
-                        !msg.localMediaPath.isNullOrBlank() && msg.msgType != "PTT" && msg.msgType != "AUDIO" -> onOpenMedia()
+                        // A business message opens its picture only from the picture itself.
+                        !msg.localMediaPath.isNullOrBlank() && msg.msgType != "PTT" && msg.msgType != "AUDIO" &&
+                            msg.msgType != "INTERACTIVE" -> onOpenMedia()
                         msg.msgType == "IMAGE" || msg.msgType == "VIDEO" || msg.msgType == "GIF" -> onRequestDownload()
                     }
                 },
@@ -7959,6 +7961,38 @@ private fun MessageBubbleRow(
                                 isPinned = msg.isPinned
                             )
                         }
+                    }
+
+                    // Business message with buttons, a list or cards (banks, shops, deliveries).
+                    msg.msgType == "INTERACTIVE" && !msg.isDeletedBySender -> {
+                        val card = remember(msg.interactiveJson, msg.body) {
+                            com.wa.beastclient.ui.components.parseInteractiveCard(msg.interactiveJson)
+                                ?: com.wa.beastclient.ui.components.InteractiveCard(body = msg.body)
+                        }
+                        com.wa.beastclient.ui.components.InteractiveMessageCard(
+                            msg = msg,
+                            card = card,
+                            isSelectionMode = isSelectionMode,
+                            isDownloading = isDownloadingMedia,
+                            downloadError = mediaDownloadError,
+                            onRequestDownload = onRequestDownload,
+                            onAutoRequestDownload = onAutoRequestDownload,
+                            onOpenPicture = onOpenMedia,
+                            onToggleSelect = onToggleSelect,
+                            onLongClick = onLongPress,
+                            metaCluster = {
+                                MessageMetaCluster(
+                                    timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
+                                    isEdited = msg.isEdited,
+                                    isEphemeral = msg.isEphemeral,
+                                    isDeleted = msg.isDeletedBySender,
+                                    deletedAtMs = msg.deletedAt,
+                                    isFromMe = msg.isFromMe,
+                                    deliveryStatus = msg.deliveryStatus,
+                                    isPinned = msg.isPinned
+                                )
+                            }
+                        )
                     }
 
                     // Contact card (vCard attachment)

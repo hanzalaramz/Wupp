@@ -332,7 +332,9 @@ pub async fn normalize_message(
         raw_quoted_sender
     };
     let is_ephemeral = raw_msg.is_ephemeral() || eph_sec > 0;
-    let is_view_once = raw_msg.is_view_once();
+    // Businesses often send button messages inside a view-once wrapper so they show on every
+    // device. Those are normal messages, not view-once photos.
+    let is_view_once = raw_msg.is_view_once() && !crate::interactive::is_interactive(base);
     if !from_history && eph_sec > 0 && !is_status {
         runtime.set_chat_ephemeral(&chat_jid, eph_sec as u32);
     }
@@ -459,6 +461,13 @@ pub async fn normalize_message(
         {
             save_media_thumb(&dir, &msg_id, jpeg);
         }
+        // The picture at the top of a business message, shown blurred until it's downloaded.
+        if msg_type == "INTERACTIVE"
+            && let Some(jpeg) = crate::interactive::header_thumbnail(base)
+                .filter(|b| !b.is_empty() && b.len() <= MAX_MEDIA_THUMB_BYTES)
+        {
+            save_media_thumb(&dir, &msg_id, jpeg);
+        }
         if let Some(jpeg) = quoted_thumb.as_deref() {
             save_media_thumb(&dir, &quoted_id, jpeg);
         }
@@ -539,6 +548,12 @@ pub async fn normalize_message(
         payload["pollOptions"] = json!(def.options);
         payload["pollSelectable"] = json!(def.selectable);
     }
+    // Business message (buttons, list, cards): the text and buttons the app draws.
+    if msg_type == "INTERACTIVE"
+        && let Some(card) = crate::interactive::extract(base)
+    {
+        payload["interactive"] = card.to_json();
+    }
 
     if !from_history {
         if is_status {
@@ -578,6 +593,8 @@ fn extract_media_dimensions(base: &wa::Message) -> (u32, u32) {
         (img.width.unwrap_or(0), img.height.unwrap_or(0))
     } else if let Some(vid) = base.video_message.as_option() {
         (vid.width.unwrap_or(0), vid.height.unwrap_or(0))
+    } else if let Some(img) = crate::interactive::header_image(base) {
+        (img.width.unwrap_or(0), img.height.unwrap_or(0))
     } else {
         (0, 0)
     };
@@ -667,7 +684,17 @@ fn extract_context_fields(msg: &wa::Message, ephemeral_opt: Option<u32>, chat_ji
         .map(canonical_jid_str)
         .unwrap_or_default();
     let quoted = ctx.quoted_message.as_option();
-    let quoted_body = quoted.map(extract_text_or_caption).unwrap_or_default();
+    let quoted_body = quoted
+        .map(|qm| {
+            let text = extract_text_or_caption(qm);
+            if text.is_empty() {
+                // A reply to a business message with buttons, or to a button answer.
+                crate::interactive::quote_text(qm.get_base_message())
+            } else {
+                text
+            }
+        })
+        .unwrap_or_default();
     let quoted_type = quoted.map(quoted_media_type).unwrap_or("");
     let quoted_thumb = quoted
         .filter(|qm| !quoted_id.is_empty() && !qm.is_view_once())
@@ -761,6 +788,34 @@ fn pick_direct_path(dp: Option<&String>, static_url: Option<&String>, url: Optio
         .or_else(|| url.map(String::as_str).filter(|s| !s.trim().is_empty()))
         .unwrap_or("")
         .to_string()
+}
+
+/// Download details for a photo: a photo message, or the picture at the top of a business message.
+fn image_meta_row(
+    img: &wa::message::ImageMessage,
+    msg_id: &str,
+    chat_jid: &str,
+    sender_jid: &str,
+    is_from_me: bool,
+) -> MediaMetaRow {
+    MediaMetaRow {
+        message_id: msg_id.into(),
+        chat_jid: chat_jid.into(),
+        sender_jid: sender_jid.into(),
+        msg_type: "IMAGE".into(),
+        direct_path: pick_direct_path(
+            img.direct_path.as_ref(),
+            img.static_url.as_ref(),
+            img.url.as_ref(),
+        ),
+        media_key: img.media_key.clone().unwrap_or_default(),
+        file_enc_sha256: img.file_enc_sha256.clone().unwrap_or_default(),
+        file_sha256: img.file_sha256.clone().unwrap_or_default(),
+        file_length: img.file_length.unwrap_or(0) as i64,
+        mime_type: img.mimetype.clone().unwrap_or_else(|| "image/jpeg".into()),
+        file_name: String::new(),
+        is_from_me: i32::from(is_from_me),
+    }
 }
 
 fn extract_phone_from_vcard_str(vcard: &str) -> String {
@@ -941,31 +996,13 @@ fn classify_message(
     }
     if let Some(img) = base.image_message.as_option() {
         let cap = img.caption.clone().unwrap_or_default();
-        let mime = img.mimetype.clone().unwrap_or_else(|| "image/jpeg".into());
+        let meta = image_meta_row(img, msg_id, chat_jid, sender_jid, is_from_me);
         let len = img.file_length.unwrap_or(0);
-        let meta = MediaMetaRow {
-            message_id: msg_id.into(),
-            chat_jid: chat_jid.into(),
-            sender_jid: sender_jid.into(),
-            msg_type: "IMAGE".into(),
-            direct_path: pick_direct_path(
-                img.direct_path.as_ref(),
-                img.static_url.as_ref(),
-                img.url.as_ref(),
-            ),
-            media_key: img.media_key.clone().unwrap_or_default(),
-            file_enc_sha256: img.file_enc_sha256.clone().unwrap_or_default(),
-            file_sha256: img.file_sha256.clone().unwrap_or_default(),
-            file_length: len as i64,
-            mime_type: mime.clone(),
-            file_name: String::new(),
-            is_from_me: i32::from(is_from_me),
-        };
         return (
             "IMAGE".into(),
             cap.clone(),
             cap,
-            mime,
+            meta.mime_type.clone(),
             String::new(),
             0,
             len,
@@ -1208,6 +1245,41 @@ fn classify_message(
             0,
             String::new(),
             None,
+        );
+    }
+    // A choice someone picked from a business's buttons or list: shown as plain text.
+    if let Some(answer) = crate::interactive::response_text(base) {
+        return (
+            "TEXT".into(),
+            answer,
+            String::new(),
+            String::new(),
+            String::new(),
+            0,
+            0,
+            String::new(),
+            None,
+        );
+    }
+    // A business message with buttons, a list or cards. Its picture at the top, if any,
+    // downloads like a normal photo.
+    if let Some(card) = crate::interactive::extract(base) {
+        let meta = crate::interactive::header_image(base)
+            .map(|img| image_meta_row(img, msg_id, chat_jid, sender_jid, is_from_me));
+        let (mime, len) = meta
+            .as_ref()
+            .map(|m| (m.mime_type.clone(), m.file_length.max(0) as u64))
+            .unwrap_or_default();
+        return (
+            "INTERACTIVE".into(),
+            card.summary(),
+            String::new(),
+            mime,
+            String::new(),
+            0,
+            len,
+            String::new(),
+            meta,
         );
     }
     if let Some(call_log) = base.call_log_messsage.as_option() {

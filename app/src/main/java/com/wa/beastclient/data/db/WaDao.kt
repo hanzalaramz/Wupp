@@ -2209,6 +2209,9 @@ interface WaDao {
                 }
                 msg.msgType == "STICKER" -> "💟 Sticker"
                 msg.msgType == "POLL" -> "📊 ${msg.body.ifBlank { "Poll" }}"
+                msg.msgType == "INTERACTIVE" -> msg.body.ifBlank {
+                    com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.interactive_message_label)
+                }
                 msg.msgType == "UNDECRYPTABLE" -> if (msg.body.startsWith("Couldn't open")) msg.body else "⏳ Waiting for this message"
                 else -> msg.body
             }
