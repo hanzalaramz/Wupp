@@ -7,6 +7,7 @@
 - The Meta AI chat shows its verified mark and no call buttons.
 - Chats open smoothly the first time too: messages load the moment you touch a chat, and your top chats are ready ahead of time.
 - Video statuses on the Updates tab play on their cards, muted and looping, while they're on screen.
+- Opening a group no longer asks WhatsApp for its info every time.
 
 ### 🐛 Fixes
 - "Ringing…" on outgoing calls is now translated.
@@ -14,6 +15,7 @@
 - Meta AI answers no longer show "Edited".
 - Photo and video statuses now show a preview on the Updates tab and while they load, instead of a blank card.
 - The scroll-down button now shows inside a long Meta AI answer too.
+- After switching between Wi-Fi and mobile data, Wupp reconnects right away.
 
 ## [1.1.2-pre.1] - 2026-12-04
 
