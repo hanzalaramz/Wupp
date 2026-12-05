@@ -41,7 +41,7 @@ class OutboxMigrationTest {
 
         // Room runs the migration, then checks every table against what the app expects.
         val room = Room.databaseBuilder(context, WaUiDatabase::class.java, dbFile.absolutePath)
-            .addMigrations(WaUiDatabase.MIGRATION_14_15, WaUiDatabase.MIGRATION_15_16)
+            .addMigrations(WaUiDatabase.MIGRATION_14_15, WaUiDatabase.MIGRATION_15_16, WaUiDatabase.MIGRATION_16_17)
             .allowMainThreadQueries()
             .build()
         try {
