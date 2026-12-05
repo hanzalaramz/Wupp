@@ -984,6 +984,16 @@ impl VoipRegistry {
         Some(packet)
     }
 
+    /// True while a call is set up or running. Used to leave the main connection alone during a
+    /// call, since its signalling runs over that connection.
+    pub fn has_active_call(&self) -> bool {
+        !self
+            .active_calls
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .is_empty()
+    }
+
     fn get_active_call(&self, call_id: &str) -> Option<Arc<ActiveCall>> {
         self.active_calls
             .lock()

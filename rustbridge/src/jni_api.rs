@@ -184,6 +184,15 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeResetSoc
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeReconnectAfterNetworkSwitch<'a>(
+    _env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+) -> jboolean {
+    let Some(rt) = BridgeRuntime::get() else { return JNI_FALSE };
+    if rt.rt.block_on(client::reconnect_after_network_switch(&rt)) { JNI_TRUE } else { JNI_FALSE }
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeIsLoggedIn<'a>(
     _env: JNIEnv<'a>,
     _cls: JClass<'a>,
@@ -934,7 +943,9 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeFetchGro
     let gj = jstr(&mut env, &group_jid);
     let Some(rt) = get_rt(&mut env) else { return JNI_FALSE };
     match rt.rt.block_on(contacts_groups::fetch_group_lock_state(&rt, &gj)) {
-        Ok(locked) => if locked { JNI_TRUE } else { JNI_FALSE },
+        Ok(Some(true)) => JNI_TRUE,
+        // Not locked, or the check was skipped (cooldown or rate limit): the stored state stands.
+        Ok(_) => JNI_FALSE,
         Err(e) => {
             throw_rt(&mut env, &e);
             JNI_FALSE

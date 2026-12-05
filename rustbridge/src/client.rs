@@ -596,6 +596,68 @@ pub async fn reset_socket(runtime: &BridgeRuntime) {
     }
 }
 
+/// Shortest gap between two network-switch reconnects, so a flapping Wi-Fi or VPN can never turn
+/// into a reconnect storm.
+const NETWORK_SWITCH_RECONNECT_GAP_MS: i64 = 20_000;
+
+/// Whether a network-switch reconnect may run now. Pure, so the guards can be tested without a
+/// client.
+pub(crate) fn may_reconnect_after_network_switch(
+    now_ms: i64,
+    last_switch_ms: i64,
+    last_init_ms: i64,
+    socket_connected: bool,
+    call_active: bool,
+) -> bool {
+    socket_connected
+        && !call_active
+        && now_ms.saturating_sub(last_init_ms) >= 4_000
+        && (last_switch_ms <= 0 || now_ms.saturating_sub(last_switch_ms) >= NETWORK_SWITCH_RECONNECT_GAP_MS)
+}
+
+/// The phone moved its default network (Wi-Fi to mobile data, or back, or a VPN came up). A socket
+/// opened on the old network can stay "connected" while nothing reaches it, until the engine's
+/// keepalive gives up on it, which can take up to about a minute. Reconnect on the new network now,
+/// as the official app does. The old socket would have died anyway, so this doesn't add
+/// reconnects, it only makes the one that was coming happen sooner.
+///
+/// Only acts on a live socket: a socket that is already down is [`reset_socket`]'s job. Never runs
+/// during a call (its signalling uses this connection), while rate limited, right after init, or
+/// within [`NETWORK_SWITCH_RECONNECT_GAP_MS`] of the last one. Returns whether it reconnected.
+pub async fn reconnect_after_network_switch(runtime: &BridgeRuntime) -> bool {
+    if runtime.terminal_stop.load(Ordering::Acquire)
+        || !runtime.is_authenticated_now()
+        || runtime.is_rate_limited()
+    {
+        return false;
+    }
+    let Some(client) = runtime.client_arc() else {
+        return false;
+    };
+    let now = now_millis();
+    let last = runtime.last_network_switch_ms.load(Ordering::Acquire);
+    if !may_reconnect_after_network_switch(
+        now,
+        last,
+        runtime.last_init_ms.load(Ordering::Acquire),
+        client.is_socket_connected(),
+        runtime.voip.has_active_call(),
+    ) {
+        return false;
+    }
+    // Claim the slot, so two callbacks for the same switch can't both reconnect.
+    if runtime
+        .last_network_switch_ms
+        .compare_exchange(last, now, Ordering::AcqRel, Ordering::Acquire)
+        .is_err()
+    {
+        return false;
+    }
+    runtime.emit_log("[DIAG] default network changed while connected, reconnecting on the new network");
+    client.reconnect_immediately().await;
+    true
+}
+
 pub async fn set_ghost_presence(runtime: &BridgeRuntime, enabled: bool) {
     runtime.ghost_presence.store(enabled, Ordering::SeqCst);
     if !runtime.is_authenticated_now() {
@@ -666,4 +728,51 @@ pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Res
         .pair_with_code(opts)
         .await
         .map_err(|e| format!("pair_with_code failed: {e}"))
+}
+
+#[cfg(test)]
+mod network_switch_tests {
+    use super::{may_reconnect_after_network_switch, NETWORK_SWITCH_RECONNECT_GAP_MS};
+
+    const NOW: i64 = 1_000_000_000;
+    const LONG_AGO: i64 = NOW - 600_000;
+
+    #[test]
+    fn reconnects_a_live_socket_after_a_switch() {
+        assert!(may_reconnect_after_network_switch(NOW, 0, LONG_AGO, true, false));
+        assert!(may_reconnect_after_network_switch(
+            NOW,
+            NOW - NETWORK_SWITCH_RECONNECT_GAP_MS,
+            LONG_AGO,
+            true,
+            false
+        ));
+    }
+
+    #[test]
+    fn leaves_a_socket_that_is_already_down_to_the_reset_path() {
+        assert!(!may_reconnect_after_network_switch(NOW, 0, LONG_AGO, false, false));
+    }
+
+    #[test]
+    fn never_touches_the_connection_during_a_call() {
+        assert!(!may_reconnect_after_network_switch(NOW, 0, LONG_AGO, true, true));
+    }
+
+    #[test]
+    fn waits_out_the_gap_between_two_switches() {
+        assert!(!may_reconnect_after_network_switch(NOW, NOW - 1_000, LONG_AGO, true, false));
+        assert!(!may_reconnect_after_network_switch(
+            NOW,
+            NOW - NETWORK_SWITCH_RECONNECT_GAP_MS + 1,
+            LONG_AGO,
+            true,
+            false
+        ));
+    }
+
+    #[test]
+    fn waits_after_a_fresh_init() {
+        assert!(!may_reconnect_after_network_switch(NOW, 0, NOW - 3_999, true, false));
+    }
 }

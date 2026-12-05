@@ -1184,16 +1184,42 @@ pub async fn get_group_info_json(runtime: &BridgeRuntime, group_jid_str: &str) -
     .to_string())
 }
 
-pub async fn fetch_group_lock_state(runtime: &BridgeRuntime, group_jid_str: &str) -> Result<bool, String> {
+/// How long one group's "only admins can send" state is trusted before opening the group asks
+/// WhatsApp again. Changes in between still arrive live through group notifications
+/// (`GROUP_ANNOUNCE` from [`crate::events`]), so this only limits the check made on open.
+const GROUP_LOCK_STATE_COOLDOWN_MS: i64 = 10 * 60 * 1000;
+
+/// Asks WhatsApp whether only admins can send in a group, at most once per group every
+/// [`GROUP_LOCK_STATE_COOLDOWN_MS`]. The engine's `fetch_metadata` has no cache in front of it, so
+/// without this every group open was one more server query, and flipping through groups was a
+/// burst of them. Returns `Ok(None)` when the check was skipped (cooldown, rate limit, not ready).
+pub async fn fetch_group_lock_state(
+    runtime: &BridgeRuntime,
+    group_jid_str: &str,
+) -> Result<Option<bool>, String> {
+    if runtime.is_rate_limited() || !runtime.is_authenticated_now() {
+        return Ok(None);
+    }
     let client = runtime
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
     let gjid = parse_jid_flexible(group_jid_str)?;
-    let meta = client
-        .groups()
-        .fetch_metadata(&gjid)
-        .await
-        .map_err(|e| format!("fetch group metadata failed: {e}"))?;
+    let key = format!("grp_lock:{}", canonical_jid_str(&gjid.to_string()));
+    if runtime.should_throttle_peer_media_req(&key, now_millis(), GROUP_LOCK_STATE_COOLDOWN_MS) {
+        return Ok(None);
+    }
+    let meta = match client.groups().fetch_metadata(&gjid).await {
+        Ok(meta) => meta,
+        Err(e) => {
+            let msg = e.to_string();
+            if looks_like_rate_limit_error(&msg) {
+                runtime.trip_rate_limit(60);
+            }
+            // A failed check may be retried on the next open instead of after the cooldown.
+            runtime.clear_peer_media_req(&key);
+            return Err(format!("fetch group metadata failed: {msg}"));
+        }
+    };
     let locked = meta.is_announcement;
     runtime.emit_json(
         "CHAT_META_UPDATE",
@@ -1203,7 +1229,7 @@ pub async fn fetch_group_lock_state(runtime: &BridgeRuntime, group_jid_str: &str
             "locked": locked,
         }),
     );
-    Ok(locked)
+    Ok(Some(locked))
 }
 
 pub async fn fetch_newsletter_messages(runtime: Arc<BridgeRuntime>, nl_jid_str: &str) {

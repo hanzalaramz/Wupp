@@ -123,6 +123,14 @@ object Whatsbridge {
     @JvmStatic
     fun resetSocket() = nativeResetSocket()
 
+    /**
+     * Reconnects a live socket after the phone's default network changed (Wi-Fi to mobile data,
+     * or back). Returns whether it reconnected; the bridge skips it during a call, while rate
+     * limited, and within 20 s of the last one.
+     */
+    @JvmStatic
+    fun reconnectAfterNetworkSwitch(): Boolean = nativeReconnectAfterNetworkSwitch()
+
     @JvmStatic
     fun isLoggedIn(): Boolean = nativeIsLoggedIn()
 
@@ -521,6 +529,7 @@ object Whatsbridge {
     private external fun nativeLogoutClient()
     private external fun nativeLogoutSessionAtDir(sessionDir: String): Boolean
     private external fun nativeResetSocket()
+    private external fun nativeReconnectAfterNetworkSwitch(): Boolean
     private external fun nativeIsLoggedIn(): Boolean
     private external fun nativeIsConnected(): Boolean
     private external fun nativeGetOwnJID(): String?

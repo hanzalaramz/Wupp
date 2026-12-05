@@ -196,6 +196,16 @@ internal enum class RealtimeEventRoute {
     REALTIME
 }
 
+/** What the WhatsApp link needs when the phone's default network becomes available. */
+internal enum class NetworkReaction {
+    /** Nothing: the link is fine, or a reaction ran moments ago. */
+    NONE,
+    /** The link is down: reset the socket so it reconnects now. */
+    RESET_SOCKET,
+    /** The link is up on a network the phone just left: reconnect on the new one. */
+    RECONNECT_ON_NEW_NETWORK
+}
+
 /**
  * Holds events that must wait for a staged View Once link to finish, without blocking the
  * consumer that owns them.
@@ -297,7 +307,12 @@ class WaRealtimeService : Service() {
     private lateinit var dao: WaDao
     private var wakeLock: PowerManager.WakeLock? = null
     private var networkCallback: ConnectivityManager.NetworkCallback? = null
-    private var hasSeenInitialNetwork = false
+    private var defaultNetworkCallback: ConnectivityManager.NetworkCallback? = null
+    /**
+     * The default network last reported, kept across a loss so the next one can be compared with
+     * it. Only touched on the connectivity callback thread.
+     */
+    private var lastDefaultNetwork: Network? = null
     @Volatile
     private var lastNetworkResetMs: Long = 0L
     private val pushnameCache = ConcurrentHashMap<String, String>()
@@ -1261,23 +1276,6 @@ class WaRealtimeService : Service() {
         val cb = object : ConnectivityManager.NetworkCallback() {
             override fun onAvailable(network: Network) {
                 syncAutoDownloadPolicy(applicationContext)
-                if (!hasSeenInitialNetwork) {
-                    hasSeenInitialNetwork = true
-                    return
-                }
-                if (shouldSkipBackgroundReconnect()) return
-                val elapsed = SystemClock.elapsedRealtime()
-                if (elapsed - lastNetworkResetMs < 10_000L) return
-                if (runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) return
-                lastNetworkResetMs = elapsed
-                Log.d(TAG, "Network changed while disconnected -> resetting Rust socket")
-                serviceScope.launch {
-                    if (!shouldSkipBackgroundReconnect() &&
-                        runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
-                    ) {
-                        runCatching { Whatsbridge.resetSocket() }
-                    }
-                }
             }
 
             override fun onCapabilitiesChanged(network: Network, networkCapabilities: NetworkCapabilities) {
@@ -1294,12 +1292,68 @@ class WaRealtimeService : Service() {
         }
         networkCallback = cb
         runCatching { cm.registerNetworkCallback(req, cb) }
+        registerDefaultNetworkWatcher(cm)
+    }
+
+    /**
+     * Follows the phone's default network (the one new connections use) and decides what the
+     * WhatsApp link needs when it changes. A switch from Wi-Fi to mobile data (or back, or onto a
+     * VPN) strands a socket on the old network that can still look connected; it's reconnected
+     * on the new network right away instead of waiting about a minute for the keepalive to give up.
+     * A network coming back while the link is down resets the socket, as before.
+     */
+    private fun registerDefaultNetworkWatcher(cm: ConnectivityManager) {
+        val cb = object : ConnectivityManager.NetworkCallback() {
+            override fun onAvailable(network: Network) {
+                val previous = lastDefaultNetwork
+                lastDefaultNetwork = network
+                // The first report after registering is the network the service started on.
+                if (previous == null) return
+                onDefaultNetworkAvailable(switched = previous != network)
+            }
+        }
+        defaultNetworkCallback = cb
+        runCatching { cm.registerDefaultNetworkCallback(cb) }
+    }
+
+    private fun onDefaultNetworkAvailable(switched: Boolean) {
+        val elapsed = SystemClock.elapsedRealtime()
+        val connected = runCatching { Whatsbridge.isConnected() }.getOrDefault(false)
+        val reaction = decideNetworkReaction(
+            switched = switched,
+            connected = connected,
+            skipBackgroundReconnect = shouldSkipBackgroundReconnect(),
+            sinceLastReactionMs = elapsed - lastNetworkResetMs
+        )
+        if (reaction == NetworkReaction.NONE) return
+        lastNetworkResetMs = elapsed
+        serviceScope.launch {
+            if (shouldSkipBackgroundReconnect() ||
+                !runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)
+            ) {
+                return@launch
+            }
+            when (reaction) {
+                NetworkReaction.RECONNECT_ON_NEW_NETWORK -> {
+                    val reconnected = runCatching { Whatsbridge.reconnectAfterNetworkSwitch() }.getOrDefault(false)
+                    Log.d(TAG, "Default network changed while connected -> reconnect on the new network: $reconnected")
+                }
+                NetworkReaction.RESET_SOCKET -> {
+                    Log.d(TAG, "Network changed while disconnected -> resetting Rust socket")
+                    runCatching { Whatsbridge.resetSocket() }
+                }
+                NetworkReaction.NONE -> Unit
+            }
+        }
     }
 
     private fun unregisterNetworkWatcher() {
         val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager ?: return
         networkCallback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
         networkCallback = null
+        defaultNetworkCallback?.let { runCatching { cm.unregisterNetworkCallback(it) } }
+        defaultNetworkCallback = null
+        lastDefaultNetwork = null
     }
 
     private fun initializeGoBridge() {
@@ -5124,6 +5178,27 @@ class WaRealtimeService : Service() {
             skipBackgroundReconnect -> 180_000L
             connectionState == "CONNECTED" -> if (isInteractive) 60_000L else 180_000L
             else -> 45_000L
+        }
+
+        /** Shortest gap between two reactions to network changes, so a flapping network can't loop. */
+        internal const val NETWORK_REACTION_GAP_MS = 10_000L
+
+        /**
+         * What the link needs when the default network becomes available. [switched] is true when
+         * it's a different network from the last one (Wi-Fi to mobile data, or back), false when the
+         * same network came back. A live link on the same network is left alone.
+         */
+        internal fun decideNetworkReaction(
+            switched: Boolean,
+            connected: Boolean,
+            skipBackgroundReconnect: Boolean,
+            sinceLastReactionMs: Long
+        ): NetworkReaction = when {
+            skipBackgroundReconnect -> NetworkReaction.NONE
+            sinceLastReactionMs < NETWORK_REACTION_GAP_MS -> NetworkReaction.NONE
+            !connected -> NetworkReaction.RESET_SOCKET
+            switched -> NetworkReaction.RECONNECT_ON_NEW_NETWORK
+            else -> NetworkReaction.NONE
         }
 
         internal fun isForwardableMessageType(msg: MessageEntity): Boolean {

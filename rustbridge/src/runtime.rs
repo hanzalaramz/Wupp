@@ -38,6 +38,8 @@ pub struct BridgeRuntime {
     pub session_gen: AtomicU64,
     pub runner_alive: AtomicBool,
     pub last_init_ms: AtomicI64,
+    /// When the last network-switch reconnect ran (unix ms), for its cooldown.
+    pub last_network_switch_ms: AtomicI64,
     pub connected: AtomicBool,
     pub logged_in: AtomicBool,
     pub terminal_stop: AtomicBool,
@@ -103,6 +105,7 @@ impl BridgeRuntime {
             session_gen: AtomicU64::new(1),
             runner_alive: AtomicBool::new(false),
             last_init_ms: AtomicI64::new(0),
+            last_network_switch_ms: AtomicI64::new(0),
             connected: AtomicBool::new(false),
             logged_in: AtomicBool::new(false),
             terminal_stop: AtomicBool::new(false),
@@ -471,6 +474,15 @@ impl BridgeRuntime {
         }
         guard.insert(key.to_string(), now_ms);
         false
+    }
+
+    /// Forgets a cooldown entry, so the next request for `key` isn't throttled. Used when the
+    /// request that started the cooldown failed.
+    pub fn clear_peer_media_req(&self, key: &str) {
+        self.peer_media_req_ms
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .remove(key);
     }
 
     pub fn is_rate_limited(&self) -> bool {
