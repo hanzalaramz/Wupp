@@ -3180,6 +3180,11 @@ class WaRealtimeService : Service() {
                 downloadingStartedAtMs.remove(messageId)
                 _downloadingMediaIds.value = _downloadingMediaIds.value - messageId
                 _failedMediaIds.value = _failedMediaIds.value + (messageId to reason.ifBlank { "Tap to retry" })
+                // So an exported log says why a photo or sticker wouldn't load.
+                val mediaType = json.optString("mediaType").ifBlank { "media" }
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "WARN", TAG, "Media download failed ($mediaType) $messageId: ${reason.ifBlank { "no reason" }}"
+                )
             }
         }
     }
@@ -6275,6 +6280,18 @@ class WaRealtimeService : Service() {
                         triggerMediaDownloadWithAnchor(dao, msg)
                         delay(30_000L)
                     }
+                    // The bridge may still be on it: a failed download asks the sender's phone to
+                    // upload it again, which can take a minute. Keep the spinner while it works,
+                    // instead of showing a Retry that can't do anything yet.
+                    val giveUpAtMs = nowMs + MEDIA_DOWNLOAD_MAX_WAIT_MS
+                    while (System.currentTimeMillis() < giveUpAtMs &&
+                        _downloadingMediaIds.value.contains(msg.id) &&
+                        downloadingStartedAtMs[msg.id] == nowMs &&
+                        dao.getMessage(msg.id)?.localMediaPath.isNullOrBlank() &&
+                        runCatching { Whatsbridge.isMediaDownloadInFlight(msg.id) }.getOrDefault(false)
+                    ) {
+                        delay(2_000L)
+                    }
                     val refreshed = dao.getMessage(msg.id)
                     if (refreshed?.localMediaPath.isNullOrBlank() &&
                         _downloadingMediaIds.value.contains(msg.id) &&
@@ -6290,6 +6307,9 @@ class WaRealtimeService : Service() {
                                 "Tap to retry"
                             }
                             _failedMediaIds.value = _failedMediaIds.value + (msg.id to failMsg)
+                            com.wa.beastclient.core.logging.AppLogManager.log(
+                                "WARN", TAG, "Media download timed out (${msg.msgType}) ${msg.id}"
+                            )
                         }
                     }
                 }.onFailure {
@@ -8412,6 +8432,9 @@ internal fun mergePollOptions(incoming: List<String>, storedJson: String?): List
     }.getOrDefault(emptyList())
     return (incoming + stored).distinct()
 }
+
+/** Longest the app keeps a download spinning while the bridge still reports it in progress. */
+internal const val MEDIA_DOWNLOAD_MAX_WAIT_MS = 90_000L
 
 internal fun shouldAllowMediaDownloadRequest(
     isAlreadyDownloading: Boolean,

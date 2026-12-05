@@ -1572,6 +1572,7 @@ fn spawn_auto_download(
                         "messageId": meta.message_id,
                         "status": "FAILED",
                         "reason": e,
+                        "mediaType": meta.msg_type,
                     }),
                 );
             }

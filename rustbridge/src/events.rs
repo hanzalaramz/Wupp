@@ -1597,7 +1597,7 @@ async fn process_history_sync(runtime: Arc<BridgeRuntime>, lazy: LazyHistorySync
             };
 
             let mut info = whatsapp_rust::types::message::MessageInfo::default();
-            info.id = msg_id.into();
+            info.id = msg_id.clone().into();
             info.source.chat = parsed_chat_jid.clone();
             if !alt_chat_jid.is_empty() {
                 info.source.recipient_alt = alt_chat_jid.parse().ok();

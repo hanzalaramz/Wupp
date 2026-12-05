@@ -361,6 +361,10 @@ object Whatsbridge {
     @JvmStatic
     fun hasCachedMediaMeta(messageId: String): Boolean = nativeHasCachedMediaMeta(messageId)
 
+    /** True while the bridge is still downloading this item, or waiting for its turn. */
+    @JvmStatic
+    fun isMediaDownloadInFlight(messageId: String): Boolean = nativeIsMediaDownloadInFlight(messageId)
+
     @JvmStatic
     fun requestMediaDownload(
         chatJid: String,
@@ -658,6 +662,7 @@ object Whatsbridge {
     private external fun nativeGetGroupParticipantsJson(groupJid: String): String?
     private external fun nativeGetCachedGroupParticipantsJson(groupJid: String): String?
     private external fun nativeHasCachedMediaMeta(messageId: String): Boolean
+    private external fun nativeIsMediaDownloadInFlight(messageId: String): Boolean
     private external fun nativeRequestMediaDownload(
         chatJid: String,
         senderJid: String,
