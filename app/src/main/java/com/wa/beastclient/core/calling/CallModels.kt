@@ -80,7 +80,10 @@ data class CallUiState(
     val isReconnecting: Boolean = false,
     /** In a group video call: one tile per person sending video, in the order they started. */
     val groupVideoTiles: List<GroupVideoTile> = emptyList()
-)
+) {
+    val isInProgress: Boolean
+        get() = phase != CallPhase.IDLE
+}
 
 /**
  * One person's video in a group call, shown as its own tile.
@@ -97,10 +100,7 @@ data class GroupVideoTile(
     val orientationDegrees: Int = 0,
     val codecRotationDegrees: Int = 0,
     val hasFrame: Boolean = false
-) {
-    val isInProgress: Boolean
-        get() = phase != CallPhase.IDLE
-}
+)
 
 /**
  * Converts WhatsApp `<video device_orientation="0..3">` quarter turns to clockwise UI rotation

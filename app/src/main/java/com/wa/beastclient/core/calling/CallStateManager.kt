@@ -1000,7 +1000,7 @@ object CallStateManager {
             _uiState.update { cur -> cur.copy(groupVideoTiles = tiles.map(::withGroupTileName)) }
         }
         val missing = tiles.map { it.senderJid }
-            .filter { it !in groupTileNames && groupTileNameLookups.add(it) }
+            .filter { !groupTileNames.containsKey(it) && groupTileNameLookups.add(it) }
         if (missing.isEmpty()) return
         ioScope.launch {
             val json = runCatching {

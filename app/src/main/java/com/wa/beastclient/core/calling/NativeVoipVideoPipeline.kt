@@ -343,7 +343,6 @@ class NativeVoipVideoPipeline(
 
     @Volatile
     private var codecConfigAnnexB: ByteArray? = null
-    @Volatile
     /** The top bitrate the current encoder was opened with; the bridge never asks for more. */
     @Volatile
     private var encoderMaxBitrate: Int = 0
