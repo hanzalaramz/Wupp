@@ -81,6 +81,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Verified
+import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Headphones
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -362,6 +363,7 @@ import com.wa.beastclient.ui.TOP_CHAT_PREWARM_COUNT
 import com.wa.beastclient.ui.archivedThreadsFor
 import com.wa.beastclient.ui.components.ChatLongPressBehavior
 import com.wa.beastclient.ui.components.StatusPreview
+import com.wa.beastclient.ui.components.StatusCardVideo
 import com.wa.beastclient.ui.components.ChatPeekPopupOverlay
 import com.wa.beastclient.ui.components.resolveChatLongPressBehavior
 import com.wa.beastclient.ui.components.ChatSelectionState
@@ -2049,7 +2051,15 @@ fun HomeScreen(
                                 onSearchChange = { viewModel.updateHomeSearch(it) },
                                 onOpenStatus = { activeStatusViewer = it },
                                 onAddStatus = { mode -> statusComposerInitialMode = mode },
-                                onOpenChannel = handleChatClick
+                                onOpenChannel = handleChatClick,
+                                cardVideosAllowed = pagerState.currentPage == pageIndex &&
+                                    !pagerState.isScrollInProgress &&
+                                    activeStatusViewer == null &&
+                                    statusComposerInitialMode == null &&
+                                    peekChat == null &&
+                                    !archivedScreenOpen &&
+                                    !settingsScreenOpen &&
+                                    !isReducedMotion
                             )
 
                             6 -> ChannelsTabContent(
@@ -5228,7 +5238,9 @@ private fun UpdatesStatusTab(
     onSearchChange: (String) -> Unit = {},
     onOpenStatus: (StatusEntity) -> Unit,
     onAddStatus: (StatusComposerMode) -> Unit,
-    onOpenChannel: (ChatEntity) -> Unit
+    onOpenChannel: (ChatEntity) -> Unit,
+    /** True while this tab is the one on screen with nothing covering it. */
+    cardVideosAllowed: Boolean = false
 ) {
     val colors = LocalWaColors.current
     val (chatsByJid, chatsByUser) = remember(allChats) { buildStatusChatLookup(allChats) }
@@ -5532,7 +5544,47 @@ private fun UpdatesStatusTab(
             }
         } else {
             item(key = "updates_status_cards_row") {
+                val rowState = rememberLazyListState()
+                // Every downloaded video card that's on screen plays, muted and looping (up to
+                // four at once). Off in Smooth mode, Battery Saver, reduced motion and in the
+                // background; paused on its current frame while either list scrolls.
+                val cardContext = LocalContext.current
+                val smoothMode = com.wa.beastclient.ui.theme.LocalWuppSmoothMode.current
+                val rowLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
+                val lifecycleState by rowLifecycle.currentStateFlow.collectAsStateWithLifecycle()
+                val resumed = lifecycleState.isAtLeast(Lifecycle.State.RESUMED)
+                val powerSave = remember(resumed) {
+                    cardContext.getSystemService(android.os.PowerManager::class.java)?.isPowerSaveMode == true
+                }
+                val videosOn = cardVideosAllowed && resumed && !smoothMode && !powerSave
+                val videoCardKeys = remember(groupedStatuses, latestOwnStatus) {
+                    buildSet<Any> {
+                        if (latestOwnStatus != null && StatusPreview.isVideo(latestOwnStatus.msgType, latestOwnStatus.mimeType)) {
+                            add("add_status_card")
+                        }
+                        groupedStatuses.forEach { summary ->
+                            val st = summary.representativeStatus
+                            if (StatusPreview.isVideo(st.msgType, st.mimeType)) add("status_card_${summary.senderKey}")
+                        }
+                    }
+                }
+                val currentVideoCardKeys by rememberUpdatedState(videoCardKeys)
+                val playingCardKeys by remember(rowState) {
+                    derivedStateOf {
+                        val info = rowState.layoutInfo
+                        StatusPreview.playingCardKeys(
+                            StatusPreview.cardsInView(
+                                info.visibleItemsInfo.map { StatusPreview.CardSlot(it.key, it.offset, it.size) },
+                                info.viewportStartOffset,
+                                info.viewportEndOffset
+                            ),
+                            currentVideoCardKeys
+                        )
+                    }
+                }
+                val cardVideosRunning = !rowState.isScrollInProgress && !listState.isScrollInProgress
                 LazyRow(
+                    state = rowState,
                     contentPadding = PaddingValues(horizontal = 16.dp),
                     horizontalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
@@ -5542,7 +5594,9 @@ private fun UpdatesStatusTab(
                             ownJid = ownJid,
                             ownAvatarPath = ownAvatarPath,
                             onOpenOwnStatus = { latestOwnStatus?.let(onOpenStatus) },
-                            onAddStatus = { onAddStatus(StatusComposerMode.MEDIA) }
+                            onAddStatus = { onAddStatus(StatusComposerMode.MEDIA) },
+                            playVideo = videosOn && "add_status_card" in playingCardKeys,
+                            videoRunning = cardVideosRunning
                         )
                     }
                     items(groupedStatuses, key = { "status_card_${it.senderKey}" }) { summary ->
@@ -5557,7 +5611,9 @@ private fun UpdatesStatusTab(
                             preferPhonebookNames = preferPhonebookNames,
                             hasUnviewed = summary.hasUnviewed,
                             hasRevoked = summary.hasRevoked,
-                            onClick = { onOpenStatus(st) }
+                            onClick = { onOpenStatus(st) },
+                            playVideo = videosOn && "status_card_${summary.senderKey}" in playingCardKeys,
+                            videoRunning = cardVideosRunning
                         )
                     }
                 }
@@ -5606,10 +5662,14 @@ private fun AddStatusStoryCard(
     ownJid: String,
     ownAvatarPath: String?,
     onOpenOwnStatus: () -> Unit,
-    onAddStatus: () -> Unit
+    onAddStatus: () -> Unit,
+    playVideo: Boolean = false,
+    videoRunning: Boolean = true
 ) {
     val colors = LocalWaColors.current
     val ownCardImage = rememberStatusCardImage(latestOwnStatus)
+    val ownVideoFile = rememberStatusVideoFile(latestOwnStatus)
+    val showOwnVideo = playVideo && ownVideoFile != null
     Box(
         modifier = Modifier
             .width(100.dp)
@@ -5625,13 +5685,18 @@ private fun AddStatusStoryCard(
                 if (latestOwnStatus != null) onOpenOwnStatus() else onAddStatus()
             }
     ) {
-        if (ownCardImage != null) {
-            coil3.compose.AsyncImage(
-                model = ownCardImage,
-                contentDescription = stringResource(R.string.status_my_status),
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
+        if (ownCardImage != null || showOwnVideo) {
+            if (ownCardImage != null) {
+                coil3.compose.AsyncImage(
+                    model = ownCardImage,
+                    contentDescription = stringResource(R.string.status_my_status),
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+            }
+            if (showOwnVideo && ownVideoFile != null) {
+                StatusCardVideo(file = ownVideoFile, running = videoRunning, modifier = Modifier.fillMaxSize())
+            }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -5851,6 +5916,35 @@ internal fun resolveStatusDisplayName(
     }
 }
 
+/** The status's downloaded video, or null for a photo, text or a video not downloaded yet. */
+@Composable
+private fun rememberStatusVideoFile(status: StatusEntity?): File? {
+    val isVideo = status != null && StatusPreview.isVideo(status.msgType, status.mimeType)
+    val path = status?.localMediaPath
+    return androidx.compose.runtime.produceState<File?>(initialValue = null, path, isVideo) {
+        value = if (!isVideo) null else withContext(Dispatchers.IO) { StatusPreview.downloadedVideoFile(path) }
+    }.value
+}
+
+/** Small play mark on a video card that isn't playing (not downloaded yet, or playback is off). */
+@Composable
+private fun StatusVideoBadge(modifier: Modifier = Modifier) {
+    Box(
+        modifier = modifier
+            .size(22.dp)
+            .clip(CircleShape)
+            .background(Color.Black.copy(alpha = 0.45f)),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = Icons.Rounded.PlayArrow,
+            contentDescription = null,
+            tint = Color.White,
+            modifier = Modifier.size(15.dp)
+        )
+    }
+}
+
 /**
  * The picture for a status card: the downloaded photo, else the small preview WhatsApp sent with
  * the status. Looked up off the main thread; Coil then loads it at card size.
@@ -5880,12 +5974,17 @@ private fun StatusStoryCard(
     preferPhonebookNames: Boolean = false,
     hasUnviewed: Boolean,
     hasRevoked: Boolean,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    playVideo: Boolean = false,
+    videoRunning: Boolean = true
 ) {
     val colors = LocalWaColors.current
     val context = LocalContext.current
     // The downloaded photo, else the small preview that came with the status (always for videos).
     val cardImage = rememberStatusCardImage(status)
+    val isVideo = StatusPreview.isVideo(status.msgType, status.mimeType)
+    val videoFile = rememberStatusVideoFile(status)
+    val showVideo = playVideo && videoFile != null
     LaunchedEffect(status.id, status.localMediaPath) {
         if (!status.msgType.equals("IMAGE", ignoreCase = true)) return@LaunchedEffect
         val downloaded = withContext(Dispatchers.IO) {
@@ -5918,7 +6017,7 @@ private fun StatusStoryCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
             )
-        } else if (status.caption.isNotBlank()) {
+        } else if (status.caption.isNotBlank() && !showVideo) {
             Box(
                 modifier = Modifier
                     .fillMaxSize()
@@ -5933,6 +6032,9 @@ private fun StatusStoryCard(
                     overflow = TextOverflow.Ellipsis
                 )
             }
+        }
+        if (showVideo && videoFile != null) {
+            StatusCardVideo(file = videoFile, running = videoRunning, modifier = Modifier.fillMaxSize())
         }
 
         Box(
@@ -5972,6 +6074,10 @@ private fun StatusStoryCard(
                 isGroup = false,
                 size = 34.dp
             )
+        }
+
+        if (isVideo && !showVideo) {
+            StatusVideoBadge(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp))
         }
 
         Column(

@@ -6,6 +6,7 @@
 - Long messages show "Read more", like WhatsApp.
 - The Meta AI chat shows its verified mark and no call buttons.
 - Chats open smoothly the first time too: messages load the moment you touch a chat, and your top chats are ready ahead of time.
+- Video statuses on the Updates tab play on their cards, muted and looping, while they're on screen.
 
 ### 🐛 Fixes
 - "Ringing…" on outgoing calls is now translated.

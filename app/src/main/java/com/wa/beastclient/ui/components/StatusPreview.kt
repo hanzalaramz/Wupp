@@ -25,4 +25,38 @@ internal object StatusPreview {
         }
         return thumb.takeIf { it.isFile && it.length() > 0L }
     }
+
+    /** The downloaded video file, or null if it isn't on the phone. Checks the disk. */
+    fun downloadedVideoFile(localMediaPath: String?): File? =
+        localMediaPath?.takeIf { it.isNotBlank() }
+            ?.let(::File)
+            ?.takeIf { it.isFile && it.length() > 0L }
+
+    /**
+     * Most card videos that play at once. Phones have only a few hardware video decoders, and the
+     * open chat or a call may need one too.
+     */
+    const val MAX_PLAYING_CARD_VIDEOS = 4
+
+    /** How much of a card has to be on screen for its video to play. */
+    const val CARD_IN_VIEW_FRACTION = 0.6f
+
+    /** One card of the status row, as the list laid it out: start offset and width in px. */
+    data class CardSlot(val key: Any, val offset: Int, val size: Int)
+
+    /** Keys of the cards that are at least [minFraction] inside the row's viewport, in order. */
+    fun cardsInView(
+        slots: List<CardSlot>,
+        viewportStart: Int,
+        viewportEnd: Int,
+        minFraction: Float = CARD_IN_VIEW_FRACTION
+    ): List<Any> = slots.filter { slot ->
+        if (slot.size <= 0) return@filter false
+        val shown = minOf(slot.offset + slot.size, viewportEnd) - maxOf(slot.offset, viewportStart)
+        shown > 0 && shown >= slot.size * minFraction
+    }.map { it.key }
+
+    /** The video cards in view that may play, left to right, at most [max] of them. */
+    fun playingCardKeys(inView: List<Any>, videoKeys: Set<Any>, max: Int = MAX_PLAYING_CARD_VIDEOS): Set<Any> =
+        inView.asSequence().filter { it in videoKeys }.take(max).toSet()
 }
