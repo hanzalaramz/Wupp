@@ -63,6 +63,8 @@ data class CallUiState(
     val availableRoutes: Set<CallAudioRoute> = setOf(CallAudioRoute.EARPIECE, CallAudioRoute.SPEAKER),
     val canAnswerInApp: Boolean = false,
     val peerAccepted: Boolean = false,
+    /** The other phone is ringing for our outgoing call (shown as "Ringing…", plays the ringback). */
+    val peerRinging: Boolean = false,
     val connectedAtEpochMs: Long = 0L,
     val durationSec: Int = 0,
     val statusText: String = "",
@@ -273,7 +275,8 @@ internal fun resolveNativeCallStateUpdate(
                 CallStateUpdateDecision.SyncState(
                     current.copy(
                         callId = effectiveId,
-                        statusText = "Ringing…"
+                        peerRinging = true,
+                        statusText = appString(R.string.call_ringing)
                     )
                 )
             } else {
@@ -354,11 +357,11 @@ internal fun resolveOutgoingOfferReceiptToRinging(
 ): CallUiState? {
     if (current.direction != CallDirection.OUTGOING) return null
     if (current.phase != CallPhase.DIALING || current.peerAccepted) return null
-    if (current.statusText == "Ringing…") return null
+    if (current.peerRinging) return null
     val target = normalizeCallPeerJid(current.peerJid)
     if (target.isEmpty()) return null
     val matchesPeer = receiptPeerCandidates.any { candidate ->
         normalizeCallPeerJid(candidate) == target
     }
-    return if (matchesPeer) current.copy(statusText = "Ringing…") else null
+    return if (matchesPeer) current.copy(peerRinging = true, statusText = appString(R.string.call_ringing)) else null
 }

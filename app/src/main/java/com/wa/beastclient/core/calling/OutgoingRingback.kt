@@ -9,7 +9,7 @@ internal fun shouldPlayOutgoingRingback(state: CallUiState): Boolean =
     state.direction == CallDirection.OUTGOING &&
         state.phase == CallPhase.DIALING &&
         !state.peerAccepted &&
-        state.statusText == "Ringing…"
+        state.peerRinging
 
 /**
  * Plays the standard ringback tone ("ring… ring…") from the phone's own tone generator, so

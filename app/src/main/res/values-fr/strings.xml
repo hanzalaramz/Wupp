@@ -1008,6 +1008,7 @@
     <string name="link_device_view_once_mode_scan_qr_to">Mode Vue unique · Scannez le QR pour associer en tant qu’Android</string>
     <string name="call_close_audio_emojis">Fermer les émojis audio</string>
     <string name="call_calling">Appel en cours…</string>
+    <string name="call_ringing">Sonnerie…</string>
     <string name="call_started_by">Lancé par %1$s</string>
     <string name="call_incoming_call">Appel entrant</string>
     <string name="call_end_call">Raccrocher</string>

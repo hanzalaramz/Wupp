@@ -192,6 +192,7 @@ class CallingEnginePolicyTest {
         assertEquals(CallPhase.DIALING, ringingState.phase)
         assertEquals("call-out-1", ringingState.callId)
         assertEquals("Ringing…", ringingState.statusText)
+        assertTrue(ringingState.peerRinging)
         assertEquals(0L, ringingState.connectedAtEpochMs)
         assertEquals(0, ringingState.durationSec)
         assertFalse(ringingState.peerAccepted)
@@ -689,6 +690,9 @@ class CallingEnginePolicyTest {
             listOf("923356389511:0@s.whatsapp.net")
         )
         assertEquals("Ringing…", ringing?.statusText)
+        assertEquals(true, ringing?.peerRinging)
+        // Already ringing: nothing more to change.
+        assertEquals(null, ringing?.let { resolveOutgoingOfferReceiptToRinging(it, listOf("923356389511@s.whatsapp.net")) })
         assertEquals(CallPhase.DIALING, ringing?.phase)
         // Already accepted/connected call must never revert back to Ringing….
         assertEquals(

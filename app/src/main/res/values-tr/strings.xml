@@ -652,6 +652,7 @@
     <string name="link_device_view_once_mode_scan_qr_to">Tek Seferlik modu · Android olarak bağlamak için QR\'ı tarayın</string>
     <string name="call_close_audio_emojis">Sesli emojileri kapat</string>
     <string name="call_calling">Aranıyor…</string>
+    <string name="call_ringing">Çalıyor…</string>
     <string name="call_started_by">Başlatan: %1$s</string>
     <string name="call_incoming_call">Gelen arama</string>
     <string name="call_end_call">Aramayı bitir</string>

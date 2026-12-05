@@ -245,7 +245,8 @@ object CallStateManager {
                 }
                 mainScope.launch {
                     _uiState.update { cur ->
-                        if (cur.phase == CallPhase.DIALING && cur.peerJid == peerJid) {
+                        // Don't step back to "Calling…" if the other phone already rings.
+                        if (cur.phase == CallPhase.DIALING && cur.peerJid == peerJid && !cur.peerRinging) {
                             cur.copy(statusText = if (isVideo) appString(R.string.call_state_video_calling) else appString(R.string.call_calling))
                         } else cur
                     }

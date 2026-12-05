@@ -115,9 +115,9 @@ class IssueSweep3Test {
 
     @Test
     fun ringbackOnlyWhileTheOtherPhoneRings() {
-        val ringing = CallUiState(phase = CallPhase.DIALING, direction = CallDirection.OUTGOING, statusText = "Ringing…")
+        val ringing = CallUiState(phase = CallPhase.DIALING, direction = CallDirection.OUTGOING, peerRinging = true, statusText = "Ringing…")
         assertTrue(shouldPlayOutgoingRingback(ringing))
-        assertFalse(shouldPlayOutgoingRingback(ringing.copy(statusText = "Calling…")))
+        assertFalse(shouldPlayOutgoingRingback(ringing.copy(peerRinging = false, statusText = "Calling…")))
         assertFalse(shouldPlayOutgoingRingback(ringing.copy(peerAccepted = true)))
         assertFalse(shouldPlayOutgoingRingback(ringing.copy(phase = CallPhase.ACTIVE)))
         assertFalse(shouldPlayOutgoingRingback(ringing.copy(direction = CallDirection.INCOMING)))

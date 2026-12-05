@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.2-pre.2] - 2026-12-05
+
+### 🐛 Fixes
+- "Ringing…" on outgoing calls is now translated.
+
 ## [1.1.2-pre.1] - 2026-12-04
 
 ### ✨ New

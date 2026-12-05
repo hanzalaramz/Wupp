@@ -1060,6 +1060,7 @@
     <!-- Moved out of CallActivity.kt -->
     <string name="call_close_audio_emojis">Close audio emojis</string>
     <string name="call_calling">Calling…</string>
+    <string name="call_ringing">Ringing…</string>
     <string name="call_started_by">Started by %1$s</string>
     <string name="call_incoming_call">Incoming Call</string>
     <string name="call_end_call">End call</string>
