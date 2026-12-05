@@ -57,6 +57,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBars
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -95,6 +97,7 @@ import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.key
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -113,11 +116,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.Layout
+import androidx.compose.ui.layout.Placeable
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
@@ -134,6 +140,8 @@ import com.wa.beastclient.core.calling.CallAudioRoute
 import com.wa.beastclient.core.calling.CallPhase
 import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.calling.CallUiState
+import com.wa.beastclient.core.calling.GroupVideoTile
+import com.wa.beastclient.core.calling.groupVideoTileRows
 import com.wa.beastclient.core.calling.findCallAudioEmoji
 import com.wa.beastclient.core.calling.shouldShowCallAudioEmojiControls
 import com.wa.beastclient.core.calling.computeSmartVideoDisplayScale
@@ -411,11 +419,14 @@ private fun CallScreenContent(
     val mono = LocalWaMonoFamily.current
     val waColors = com.wa.beastclient.ui.theme.LocalWaColors.current
     val accentGreen = waColors.brightGreen
+    // A group video call shows one tile per person sending video instead of one big picture.
+    val groupTiles = if (state.isGroup) state.groupVideoTiles else emptyList()
+    val showGroupGrid = groupTiles.isNotEmpty()
     val showVideoFeed = state.isVideo && (
         state.phase == CallPhase.ACTIVE ||
             state.phase == CallPhase.CONNECTING ||
             state.phase == CallPhase.DIALING
-        ) && (!state.isCameraOff || state.hasRemoteVideo)
+        ) && (!state.isCameraOff || state.hasRemoteVideo || showGroupGrid)
     var showChrome by remember { mutableStateOf(true) }
     var showRouteMenu by remember { mutableStateOf(false) }
     var showMoreMenu by remember { mutableStateOf(false) }
@@ -430,10 +441,10 @@ private fun CallScreenContent(
     var manualRemoteRotationOffset by rememberSaveable(state.callId) { mutableIntStateOf(0) }
     var isRemoteVideoFitMode by rememberSaveable(state.callId) { mutableStateOf(false) }
 
-    val canSwapViews = showVideoFeed && !state.isCameraOff && state.hasRemoteVideo
+    val canSwapViews = showVideoFeed && !state.isCameraOff && state.hasRemoteVideo && !showGroupGrid
     val effectiveSwapped = isLayoutSwapped && canSwapViews
     val showLocalAsPip = shouldShowLocalPreviewAsPip(
-        hasRemoteVideo = state.hasRemoteVideo,
+        hasRemoteVideo = state.hasRemoteVideo || showGroupGrid,
         effectiveSwapped = effectiveSwapped
     )
 
@@ -659,8 +670,17 @@ private fun CallScreenContent(
                 }
             }
 
+            // Group video call: everyone sending video gets their own tile.
+            if (showGroupGrid) {
+                GroupVideoGrid(
+                    tiles = groupTiles,
+                    compact = isInPip,
+                    modifier = Modifier.fillMaxSize().zIndex(0f)
+                )
+            }
+
             // Remote video feed (either Full-Screen main view or Mini PiP when swapped)
-            if (state.hasRemoteVideo) {
+            if (state.hasRemoteVideo && !showGroupGrid) {
                 Box(
                     modifier = when {
                         !effectiveSwapped -> Modifier.fillMaxSize().zIndex(0f)
@@ -1667,6 +1687,177 @@ private fun CallCircleControl(
             tint = if (active) activeContent else Color.White,
             modifier = Modifier.size(if (size < 48.dp) 21.dp else 23.dp)
         )
+    }
+}
+
+/**
+ * A group video call's tiles: up to two per row, filling the screen. Each tile keeps its place in
+ * one layout, keyed by person, so a tile's video isn't restarted when someone else joins or leaves.
+ */
+@Composable
+private fun GroupVideoGrid(
+    tiles: List<GroupVideoTile>,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
+    val gap = if (compact) 2.dp else 4.dp
+    Layout(
+        content = {
+            tiles.forEach { tile ->
+                key(tile.senderJid) {
+                    GroupVideoTileView(tile = tile, compact = compact)
+                }
+            }
+        },
+        modifier = modifier
+            .then(if (compact) Modifier else Modifier.windowInsetsPadding(WindowInsets.systemBars))
+            .padding(gap)
+    ) { measurables, constraints ->
+        val rows = groupVideoTileRows(measurables.size)
+        val width = constraints.maxWidth
+        val height = constraints.maxHeight
+        if (rows.isEmpty() || width == Constraints.Infinity || height == Constraints.Infinity) {
+            return@Layout layout(0, 0) {}
+        }
+        val gapPx = gap.roundToPx()
+        val rowHeight = ((height - gapPx * (rows.size - 1)) / rows.size).coerceAtLeast(0)
+        val placed = ArrayList<Triple<Placeable, Int, Int>>(measurables.size)
+        var index = 0
+        rows.forEachIndexed { rowIndex, perRow ->
+            val tileWidth = ((width - gapPx * (perRow - 1)) / perRow).coerceAtLeast(0)
+            val y = rowIndex * (rowHeight + gapPx)
+            repeat(perRow) { column ->
+                val placeable = measurables[index++].measure(Constraints.fixed(tileWidth, rowHeight))
+                placed += Triple(placeable, column * (tileWidth + gapPx), y)
+            }
+        }
+        layout(width, height) {
+            placed.forEach { (placeable, x, y) -> placeable.placeRelative(x, y) }
+        }
+    }
+}
+
+/** One person's video in a group call, with their name. Their picture shows until video starts. */
+@Composable
+private fun GroupVideoTileView(tile: GroupVideoTile, compact: Boolean) {
+    val senderJid = tile.senderJid
+    val rotation = resolveEffectiveRemoteDisplayRotation(
+        videoWidth = tile.videoWidth,
+        videoHeight = tile.videoHeight,
+        wireOrientationDegrees = tile.orientationDegrees,
+        codecRotationDegrees = tile.codecRotationDegrees
+    )
+    val widthState by rememberUpdatedState(tile.videoWidth)
+    val heightState by rememberUpdatedState(tile.videoHeight)
+    val rotationState by rememberUpdatedState(rotation)
+    val name = tile.name.ifBlank { stringResource(R.string.call_group_participant) }
+    val tileShape = RoundedCornerShape(if (compact) 6.dp else 14.dp)
+    Box(
+        modifier = Modifier
+            .clip(tileShape)
+            .background(Color(0xFF1A2A31))
+    ) {
+        AndroidView(
+            factory = { ctx ->
+                TextureView(ctx).apply {
+                    isOpaque = false
+                    var boundSurface: Surface? = null
+                    surfaceTextureListener = object : TextureView.SurfaceTextureListener {
+                        override fun onSurfaceTextureAvailable(st: SurfaceTexture, w: Int, h: Int) {
+                            applyVideoTextureTransform(
+                                textureView = this@apply,
+                                viewWidth = w,
+                                viewHeight = h,
+                                videoWidth = widthState,
+                                videoHeight = heightState,
+                                cwRotationDeg = rotationState,
+                                fillCrop = true,
+                                maxCropFraction = 0.99f
+                            )
+                            val s = Surface(st)
+                            boundSurface = s
+                            CallStateManager.attachGroupTileSurface(senderJid, s)
+                        }
+                        override fun onSurfaceTextureSizeChanged(st: SurfaceTexture, w: Int, h: Int) {
+                            applyVideoTextureTransform(
+                                textureView = this@apply,
+                                viewWidth = w,
+                                viewHeight = h,
+                                videoWidth = widthState,
+                                videoHeight = heightState,
+                                cwRotationDeg = rotationState,
+                                fillCrop = true,
+                                maxCropFraction = 0.99f
+                            )
+                        }
+                        override fun onSurfaceTextureUpdated(st: SurfaceTexture) = Unit
+                        override fun onSurfaceTextureDestroyed(st: SurfaceTexture): Boolean {
+                            val staleSurface = boundSurface ?: return true
+                            boundSurface = null
+                            // Freed only once no decoder draws into it any more.
+                            CallStateManager.detachGroupTileSurface(senderJid, staleSurface) {
+                                runCatching { staleSurface.release() }
+                                runCatching { st.release() }
+                            }
+                            return false
+                        }
+                    }
+                }
+            },
+            update = { tv ->
+                if (tv.width > 0 && tv.height > 0) {
+                    applyVideoTextureTransform(
+                        textureView = tv,
+                        viewWidth = tv.width,
+                        viewHeight = tv.height,
+                        videoWidth = tile.videoWidth,
+                        videoHeight = tile.videoHeight,
+                        cwRotationDeg = rotation,
+                        fillCrop = true,
+                        maxCropFraction = 0.99f
+                    )
+                }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+        AnimatedVisibility(
+            visible = !tile.hasFrame,
+            enter = fadeIn(),
+            exit = fadeOut(),
+            modifier = Modifier.fillMaxSize()
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(Color(0xFF1A2A31)),
+                contentAlignment = Alignment.Center
+            ) {
+                // Only a picture the phone already has: no profile photo is fetched for this.
+                ContactAvatar(
+                    jid = senderJid,
+                    avatarPath = tile.avatarPath,
+                    isGroup = false,
+                    size = if (compact) 28.dp else 64.dp,
+                    initialChar = name.firstOrNull()?.uppercase(),
+                    hideAvatar = tile.avatarPath == null
+                )
+            }
+        }
+        if (!compact) {
+            Text(
+                text = name,
+                color = Color.White,
+                fontSize = WuppTextSize.Caption,
+                fontWeight = FontWeight.Medium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .background(Color(0x73000000), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            )
+        }
     }
 }
 

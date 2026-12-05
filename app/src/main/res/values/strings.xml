@@ -2256,4 +2256,6 @@
     <string name="interactive_pick_on_phone">Pick an option on your phone</string>
     <string name="interactive_code_copied">Code copied</string>
     <string name="interactive_download_picture">Download picture</string>
+    <!-- Group video call: the name on a tile when the person's name isn't known -->
+    <string name="call_group_participant">Participant</string>
 </resources>

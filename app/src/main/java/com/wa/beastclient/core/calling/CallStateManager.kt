@@ -37,6 +37,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
+import org.json.JSONObject
 
 /**
  * Coordinates native Rust (`whatsapp-rust`) VoIP signaling, Android full-duplex audio/video
@@ -57,6 +58,11 @@ object CallStateManager {
     private var appContext: Context? = null
 
     private val loggedCallIds = ConcurrentHashMap.newKeySet<String>()
+
+    /** Group video tiles: each sender's name and picture, looked up once per call. */
+    private data class GroupTileName(val name: String, val avatarPath: String?)
+    private val groupTileNames = ConcurrentHashMap<String, GroupTileName>()
+    private val groupTileNameLookups = ConcurrentHashMap.newKeySet<String>()
 
     @Volatile
     private var initialized = false
@@ -970,6 +976,60 @@ object CallStateManager {
         }
     }
 
+    /** A group call tile for [senderJid] has [surface] ready to show their video. */
+    fun attachGroupTileSurface(senderJid: String, surface: Surface) {
+        videoPipeline?.attachGroupTileSurface(senderJid, surface)
+    }
+
+    /** The tile is letting go of [surface]; [onDetached] runs once nothing draws into it. */
+    fun detachGroupTileSurface(senderJid: String, surface: Surface, onDetached: (() -> Unit)? = null) {
+        val pipeline = videoPipeline
+        if (pipeline != null) {
+            pipeline.detachGroupTileSurface(senderJid, surface, onDetached)
+        } else {
+            onDetached?.invoke()
+        }
+    }
+
+    /**
+     * The people sending video in a group call changed. Their names and pictures come from what
+     * the phone already knows (saved name, push name, number), once per person per call.
+     */
+    private fun onGroupVideoTilesChanged(tiles: List<GroupVideoTile>) {
+        mainScope.launch {
+            _uiState.update { cur -> cur.copy(groupVideoTiles = tiles.map(::withGroupTileName)) }
+        }
+        val missing = tiles.map { it.senderJid }
+            .filter { it !in groupTileNames && groupTileNameLookups.add(it) }
+        if (missing.isEmpty()) return
+        ioScope.launch {
+            val json = runCatching {
+                JSONObject(WaRealtimeService.resolveParticipantNamesJson(missing.joinToString(",")))
+            }.getOrNull()
+            for (jid in missing) {
+                val entry = json?.optJSONObject(jid)
+                groupTileNames[jid] = GroupTileName(
+                    name = groupTileDisplayName(
+                        jid = jid,
+                        resolvedName = entry?.optString("name").orEmpty(),
+                        resolvedPhone = entry?.optString("phone").orEmpty()
+                    ),
+                    avatarPath = entry?.optString("avatarPath")?.takeIf { it.isNotBlank() }
+                )
+            }
+            mainScope.launch {
+                _uiState.update { cur ->
+                    cur.copy(groupVideoTiles = cur.groupVideoTiles.map(::withGroupTileName))
+                }
+            }
+        }
+    }
+
+    private fun withGroupTileName(tile: GroupVideoTile): GroupVideoTile {
+        val known = groupTileNames[tile.senderJid] ?: return tile
+        return tile.copy(name = known.name, avatarPath = known.avatarPath)
+    }
+
     fun dismissFailedScreen() {
         failedDismissJob?.cancel()
         if (_uiState.value.phase == CallPhase.FAILED) {
@@ -1154,7 +1214,8 @@ object CallStateManager {
                                 if (cur.hasRemoteVideo) cur else cur.copy(hasRemoteVideo = true, isVideo = true)
                             }
                         }
-                    }
+                    },
+                    onGroupVideoTilesChanged = { tiles -> onGroupVideoTilesChanged(tiles) }
                 ).apply {
                     setLocalPreviewSurface(localPreviewSurface)
                     setRemoteSurface(remoteVideoSurface)
@@ -1173,6 +1234,8 @@ object CallStateManager {
         runCatching { videoPipeline?.stop() }
         videoPipeline = null
         lastCaptureBuffer = null
+        groupTileNames.clear()
+        groupTileNameLookups.clear()
     }
 
     private fun callPrefs(ctx: Context) = AccountManager.getScopedPreferences(ctx, CALL_PREFS_NAME)

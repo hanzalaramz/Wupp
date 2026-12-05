@@ -6,6 +6,8 @@
 - Business messages with buttons (banks, shops, deliveries) now show up, with working link, copy-code and call buttons.
 
 ### ⚡ Improvements
+- Video calls now set their quality from what the other phone reports, so the picture freezes less on a weak connection.
+- Group video calls show each person in their own tile, with their name, instead of one mixed-up picture.
 - Long messages show "Read more", like WhatsApp.
 - The Meta AI chat shows its verified mark and no call buttons.
 - Chats open smoothly the first time too: messages load the moment you touch a chat, and your top chats are ready ahead of time.

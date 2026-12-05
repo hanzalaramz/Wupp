@@ -956,7 +956,12 @@ impl VoipRegistry {
         }
     }
 
-    /// Returns encoded header (8B) + Annex-B H.264 payload or `None` when timed out/unavailable.
+    /// Returns one received picture as an 8-byte header, the sender, then the Annex-B H.264 access
+    /// unit, or `None` when timed out/unavailable.
+    ///
+    /// Header: `[flags (bit 0 = keyframe), orientation, sender length (u16 LE), timestamp (u32 LE)]`.
+    /// The sender is the group member's JID in UTF-8 (no device part), so the app can give each
+    /// person their own decoder and tile. A 1:1 call has no sender: length 0.
     pub fn pull_video_frame(&self, runtime: &BridgeRuntime, call_id: &str) -> Option<Vec<u8>> {
         let call = self.get_active_call(call_id)?;
         if call.ended.load(Ordering::Relaxed) {
@@ -986,14 +991,15 @@ impl VoipRegistry {
             }
         };
 
-        let mut packet = Vec::with_capacity(8 + frame.data.len());
+        let sender = video_frame_sender(&frame);
+        let mut packet = Vec::with_capacity(8 + sender.len() + frame.data.len());
         let flags: u8 = if frame.keyframe { 1 } else { 0 };
         let orientation: u8 = frame.orientation;
         packet.push(flags);
         packet.push(orientation);
-        packet.push(0);
-        packet.push(0);
+        packet.extend_from_slice(&(sender.len() as u16).to_le_bytes());
         packet.extend_from_slice(&frame.timestamp.to_le_bytes());
+        packet.extend_from_slice(sender.as_bytes());
         packet.extend_from_slice(&frame.data);
         Some(packet)
     }
@@ -1015,6 +1021,17 @@ impl VoipRegistry {
             .get(call_id)
             .cloned()
     }
+}
+
+/// The group member a received picture came from, as `user@server` with no device part. Empty on
+/// a 1:1 call, and for a JID too long to be real (the header gives it two bytes).
+fn video_frame_sender(frame: &VideoFrame) -> String {
+    let sender = frame
+        .sender
+        .as_ref()
+        .map(|jid| jid.to_non_ad_string())
+        .unwrap_or_default();
+    if sender.len() > 255 { String::new() } else { sender }
 }
 
 fn new_video_channels() -> (

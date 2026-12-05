@@ -197,6 +197,20 @@ internal fun computeSmartVideoDisplayScale(
     }
 }
 
+/**
+ * Reads a pulled video packet's header: who sent it (a group member's JID; "" on a 1:1 call) and
+ * where its H.264 data starts. Header: flags, orientation, sender length (u16 little-endian),
+ * timestamp (u32 little-endian), then the sender. Null for a packet with no picture in it.
+ */
+internal fun videoPacketSender(packet: ByteArray): Pair<String, Int>? {
+    if (packet.size <= 8) return null
+    val senderLen = (packet[2].toInt() and 0xFF) or ((packet[3].toInt() and 0xFF) shl 8)
+    val payloadStart = 8 + senderLen
+    if (packet.size <= payloadStart) return null
+    val sender = if (senderLen > 0) String(packet, 8, senderLen, Charsets.UTF_8) else ""
+    return sender to payloadStart
+}
+
 /** The lowest bitrate the call encoder is ever set to. Matches the bridge's floor. */
 internal const val MIN_ENCODER_BITRATE_BPS = 200_000
 
@@ -279,7 +293,9 @@ class NativeVoipVideoPipeline(
      * gate and asks the peer for keyframes. Group calls multiplex several senders into one channel
      * without a sender id, so interleaved streams would look like constant loss: disabled there.
      */
-    private val lossRecoveryEnabled: Boolean = true
+    private val lossRecoveryEnabled: Boolean = true,
+    /** Group calls: the people sending video changed, or one tile's picture size or first frame. */
+    private val onGroupVideoTilesChanged: (List<GroupVideoTile>) -> Unit = {}
 ) {
     companion object {
         private const val TAG = "NativeVoipVideo"
@@ -335,6 +351,15 @@ class NativeVoipVideoPipeline(
     private val decoderSurfaceLock = Any()
     private var activeDecoder: MediaCodec? = null
     private var configuredRemoteSurface: Surface? = null
+
+    /** Group calls: one decoder and tile per person sending video. */
+    private val groupVideo = GroupVideoDecoders(
+        buildFormat = this::buildDecoderFormat,
+        openDecoder = this::openConfiguredAvcDecoder,
+        parameterSets = this::extractParameterSetsAnnexB,
+        requestKeyframe = { Whatsbridge.requestPeerKeyframe(callId) },
+        onTilesChanged = { tiles -> onGroupVideoTilesChanged(tiles) }
+    )
 
     private val cameraGeneration = AtomicLong(0L)
     private val sessionGeneration = AtomicLong(0L)
@@ -459,6 +484,23 @@ class NativeVoipVideoPipeline(
                 }
                 onPreviousDetached?.invoke()
             }
+        }
+    }
+
+    /** A group call tile for [senderJid] has [surface] ready to draw into. */
+    fun attachGroupTileSurface(senderJid: String, surface: Surface) {
+        groupVideo.attachSurface(senderJid, surface)
+    }
+
+    /**
+     * The group call tile for [senderJid] is letting go of [surface]. [onDetached] runs once no
+     * decoder draws into it any more, so the tile can free it safely.
+     */
+    fun detachGroupTileSurface(senderJid: String, surface: Surface, onDetached: (() -> Unit)? = null) {
+        groupVideo.detachSurface(senderJid, surface)
+        submitControl(onRejected = onDetached) {
+            groupVideo.releaseDetached(senderJid)
+            onDetached?.invoke()
         }
     }
 
@@ -1372,6 +1414,7 @@ class NativeVoipVideoPipeline(
                         }
                     }
                 }
+                groupVideo.tick(System.currentTimeMillis())
                 val pullStartNs = System.nanoTime()
                 val packet = runCatching { Whatsbridge.pullVoipVideoFrame(callId) }.getOrNull()
                 if (packet == null) {
@@ -1417,13 +1460,32 @@ class NativeVoipVideoPipeline(
                     }
                     continue
                 }
-                if (packet.size <= 8) continue
+                val (sender, payloadStart) = videoPacketSender(packet) ?: continue
 
                 // The header keyframe bit is also set for SPS/PPS-only access units, which must
                 // never be treated as a resume point: only a real IDR slice (NAL 5) counts.
                 val rawOrientation = packet[1].toInt() and 0x03
-                val payload = packet.copyOfRange(8, packet.size)
+                val payload = packet.copyOfRange(payloadStart, packet.size)
                 val isKey = annexBContainsNalType(payload, 5)
+                if (sender.isNotEmpty()) {
+                    // A group call: this person's picture goes to their own decoder and tile.
+                    val senderTs90k = ByteBuffer.wrap(packet, 4, 4)
+                        .order(ByteOrder.LITTLE_ENDIAN)
+                        .int.toLong() and 0xFFFF_FFFFL
+                    if (!remotePacketReported) {
+                        remotePacketReported = true
+                        onRemoteVideoPacketReceived()
+                    }
+                    groupVideo.onPacket(
+                        senderJid = sender,
+                        payload = payload,
+                        ts90k = senderTs90k,
+                        isKey = isKey,
+                        orientationQuarterTurns = rawOrientation,
+                        nowMs = System.currentTimeMillis()
+                    )
+                    continue
+                }
                 if (isKey) deltasSinceIdr = 0 else deltasSinceIdr++
                 if (isKey && payload.isNotEmpty()) {
                     cachedIdrFrame = payload.copyOf()
@@ -1568,6 +1630,7 @@ class NativeVoipVideoPipeline(
             synchronized(decoderSurfaceLock) {
                 releaseActiveDecoderLocked()
             }
+            groupVideo.releaseAll()
         }
     }
 

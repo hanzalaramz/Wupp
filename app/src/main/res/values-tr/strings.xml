@@ -2154,4 +2154,5 @@
     <string name="interactive_pick_on_phone">Telefonunuzdan bir seçenek seçin</string>
     <string name="interactive_code_copied">Kod kopyalandı</string>
     <string name="interactive_download_picture">Görseli indir</string>
+    <string name="call_group_participant">Katılımcı</string>
 </resources>
