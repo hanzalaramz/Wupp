@@ -1,5 +1,11 @@
 # Changelog
 
+## [1.1.3-pre.1] - 2026-12-05
+
+### ⚡ Improvements
+- If WhatsApp is also on your phone, Wupp now helps you turn off its message and call alerts too, so you don't get everything twice.
+- The lock-screen call permission prompt no longer opens on top of other prompts.
+
 ## [1.1.2] - 2026-12-05
 
 Everything from the 1.1.2 test builds, now stable.

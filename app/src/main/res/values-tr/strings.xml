@@ -688,10 +688,10 @@
     <string name="call_peer">Karşı taraf</string>
     <string name="calling_setup_let_official_ring">Resmi uygulama çalsın</string>
     <string name="calling_setup_official_rings">✓ Resmi uygulama çalıyor</string>
-    <string name="calling_setup_i_muted_official">Resmi uygulamayı sessize aldım</string>
-    <string name="calling_setup_official_muted">✓ Resmi uygulama sessizde</string>
+    <string name="calling_setup_i_muted_official">Kapattım</string>
+    <string name="calling_setup_official_muted">✓ Kapatıldı</string>
     <string name="calling_setup_open_notifications">%1$s bildirimlerini aç</string>
-    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s da yüklü, bu yüzden gelen aramalar iki uygulamada da çalıyor.</string>
+    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s bu telefonda da yüklü, bu yüzden her mesaj ve arama iki kez bildirim veriyor.</string>
     <string name="calling_setup_handing_off_calls_to_official_whatsapp">Aramalar resmi WhatsApp\'a devrediliyor</string>
     <string name="calling_setup_calls_ready_one_linked_device">Aramalar hazır · Tek bağlı cihaz</string>
     <string name="contact_info_chat_cleared">Sohbet temizlendi</string>
@@ -1493,9 +1493,9 @@
     <string name="ui_calling_setup_mic_camera_access">Mikrofon ve kamera erişimi</string>
     <string name="ui_calling_setup_allow">İzin ver</string>
     <string name="ui_calling_setup_open_official_whatsapp_app">Resmi WhatsApp uygulamasını aç</string>
-    <string name="ui_calling_setup_avoid_double_call_ringing">Çift zil çalmasını önle</string>
-    <string name="ui_calling_setup_to_let_wupp_ring_alone">Yalnızca Wupp\'ın çalması için: aşağıya dokunun → Arama bildirimleri → Sesi Sessiz yapın ve Ekranda açılır pencereyi kapatın. (Android, Wupp\'ın WhatsApp kanalını otomatik denetlemesine izin vermez.)</string>
-    <string name="ui_calling_setup_call_ringing_setup">Arama zili ayarı</string>
+    <string name="ui_calling_setup_avoid_double_call_ringing">Bildirimleri yalnızca Wupp\'tan al</string>
+    <string name="ui_calling_setup_to_let_wupp_ring_alone">Aşağıya dokunun ve bildirimlerini kapatın. Aramaları hâlâ çalıyorsa uygulamayı açın ve Ayarlar → Bildirimler → Aramalar → Zil sesini Sessiz yapın. (Android, Wupp\'ın başka bir uygulamanın ayarlarını değiştirmesine izin vermez.)</string>
+    <string name="ui_calling_setup_call_ringing_setup">Çift bildirimleri durdur</string>
     <string name="ui_calling_setup_later">Daha sonra</string>
     <string name="ui_account_switcher_whatsapp_accounts">WhatsApp hesapları</string>
     <string name="ui_account_switcher_one_active_session_runs_at">Aynı anda tek bir oturum çalışır. Sohbetler, medya ve ayarlar ayrı tutulur.</string>

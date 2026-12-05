@@ -271,9 +271,9 @@
     <string name="ui_calling_setup_mic_camera_access">الوصول إلى الميكروفون والكاميرا</string>
     <string name="ui_calling_setup_allow">سماح</string>
     <string name="ui_calling_setup_open_official_whatsapp_app">فتح تطبيق واتساب الرسمي</string>
-    <string name="ui_calling_setup_avoid_double_call_ringing">تجنب رنين المكالمة مرتين</string>
-    <string name="ui_calling_setup_to_let_wupp_ring_alone">ليرن Wupp وحده: انقر بالأسفل ← إشعارات المكالمات ← اجعل الصوت صامتًا وأوقف الظهور على الشاشة. (أندرويد لا يسمح لـ Wupp بفحص قناة واتساب تلقائيًا.)</string>
-    <string name="ui_calling_setup_call_ringing_setup">إعداد رنين المكالمات</string>
+    <string name="ui_calling_setup_avoid_double_call_ringing">استلم التنبيهات من Wupp فقط</string>
+    <string name="ui_calling_setup_to_let_wupp_ring_alone">انقر بالأسفل وأوقف إشعاراته. إذا ظلت مكالماته ترن، افتحه واضبط الإعدادات ← الإشعارات ← المكالمات ← نغمة الرنين على صامت. (أندرويد لا يسمح لـ Wupp بتغيير إعدادات تطبيق آخر.)</string>
+    <string name="ui_calling_setup_call_ringing_setup">إيقاف التنبيهات المكررة</string>
     <string name="ui_calling_setup_later">لاحقًا</string>
     <string name="ui_account_switcher_whatsapp_accounts">حسابات واتساب</string>
     <string name="ui_account_switcher_one_active_session_runs_at">تعمل جلسة واحدة نشطة في كل مرة. تبقى الدردشات والوسائط والإعدادات منفصلة.</string>
@@ -1019,10 +1019,10 @@
     <string name="call_peer">الطرف الآخر</string>
     <string name="calling_setup_let_official_ring">دع الرسمي يرن</string>
     <string name="calling_setup_official_rings">✓ الرسمي يرن</string>
-    <string name="calling_setup_i_muted_official">كتمت الرسمي</string>
-    <string name="calling_setup_official_muted">✓ الرسمي مكتوم</string>
+    <string name="calling_setup_i_muted_official">أوقفتها</string>
+    <string name="calling_setup_official_muted">✓ تم الإيقاف</string>
     <string name="calling_setup_open_notifications">فتح إشعارات %1$s</string>
-    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s مثبت أيضًا، لذلك تنبّه المكالمات الواردة في التطبيقين.</string>
+    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s مثبت أيضًا على هذا الهاتف، لذلك تصلك كل رسالة ومكالمة مرتين.</string>
     <string name="calling_setup_handing_off_calls_to_official_whatsapp">تحويل المكالمات إلى واتساب الرسمي</string>
     <string name="calling_setup_calls_ready_one_linked_device">المكالمات جاهزة · جهاز مرتبط واحد</string>
     <string name="contact_info_chat_cleared">تم مسح الدردشة</string>

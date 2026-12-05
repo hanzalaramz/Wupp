@@ -301,9 +301,9 @@
     <string name="ui_calling_setup_mic_camera_access">Mic &amp; Camera Access</string>
     <string name="ui_calling_setup_allow">Allow</string>
     <string name="ui_calling_setup_open_official_whatsapp_app">Open Official WhatsApp App</string>
-    <string name="ui_calling_setup_avoid_double_call_ringing">Avoid Double Call Ringing</string>
-    <string name="ui_calling_setup_to_let_wupp_ring_alone">To let Wupp ring alone: tap below → Call notifications → set Sound to Silent and turn Pop on screen Off. (Android doesn\'t allow Wupp to check WhatsApp\'s channel automatically.)</string>
-    <string name="ui_calling_setup_call_ringing_setup">Call Ringing Setup</string>
+    <string name="ui_calling_setup_avoid_double_call_ringing">Get alerts only from Wupp</string>
+    <string name="ui_calling_setup_to_let_wupp_ring_alone">Tap below and turn off its notifications. If its calls still ring, open it and set Settings → Notifications → Calls → Ringtone to Silent. (Android doesn\'t let Wupp change another app\'s settings.)</string>
+    <string name="ui_calling_setup_call_ringing_setup">Stop double alerts</string>
     <string name="ui_calling_setup_later">Later</string>
     <string name="ui_account_switcher_whatsapp_accounts">WhatsApp Accounts</string>
     <string name="ui_account_switcher_one_active_session_runs_at">One active session runs at a time. Chats, media, and settings stay separated.</string>
@@ -1097,10 +1097,10 @@
     <!-- Moved out of CallingSetupSheet.kt -->
     <string name="calling_setup_let_official_ring">Let Official Ring</string>
     <string name="calling_setup_official_rings">✓ Official Rings</string>
-    <string name="calling_setup_i_muted_official">I Muted Official</string>
-    <string name="calling_setup_official_muted">✓ Official Muted</string>
+    <string name="calling_setup_i_muted_official">I turned them off</string>
+    <string name="calling_setup_official_muted">✓ Turned off</string>
     <string name="calling_setup_open_notifications">Open %1$s Notifications</string>
-    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s is also installed, so incoming calls alert both apps.</string>
+    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s is also on this phone, so every message and call alerts you twice.</string>
     <string name="calling_setup_handing_off_calls_to_official_whatsapp">Handing off calls to Official WhatsApp</string>
     <string name="calling_setup_calls_ready_one_linked_device">Calls ready · One linked device</string>
     <!-- Moved out of ContactInfoScreen.kt -->

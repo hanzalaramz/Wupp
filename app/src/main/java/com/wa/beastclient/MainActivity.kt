@@ -323,7 +323,7 @@ open class MainActivity : FragmentActivity() {
             val requestedChatAccountId by pendingOpenChatAccountId.collectAsStateWithLifecycle()
             val requestedShortcutAction by pendingShortcutAction.collectAsStateWithLifecycle()
             var officialCoexistenceDismissed by remember {
-                mutableStateOf(setupPrefs.getBoolean("official_call_coexistence_prompted_v1", false))
+                mutableStateOf(setupPrefs.getBoolean(PREF_OFFICIAL_COEXISTENCE_PROMPTED, false))
             }
             val installedOfficialPkg = remember(setupDone, bridgeStatus.isLoggedIn) {
                 OfficialWhatsAppHelper.findInstalledPackage(this@MainActivity)
@@ -334,9 +334,26 @@ open class MainActivity : FragmentActivity() {
                 isAppLocked = isAppLocked,
                 alreadyPrompted = officialCoexistenceDismissed,
                 officialAppInstalled = installedOfficialPkg != null,
-                officialMuteConfirmed = stealth.officialCallMuteConfirmed,
+                // The old "muted" choice only covered calls; the prompt now covers messages too,
+                // so it shows once more whatever was picked before (any choice marks it as seen).
+                officialMuteConfirmed = false,
                 suppressWhenOfficialInstalled = stealth.suppressIncomingRingWhenOfficialInstalled
             )
+            // Ask for the lock-screen call permission only when Wupp rings for calls itself, and
+            // never on top of the WhatsApp-on-this-phone or update prompts.
+            val wuppRingsForCalls = stealth.callBackendMode != CallBackendMode.OFF &&
+                !(stealth.suppressIncomingRingWhenOfficialInstalled && installedOfficialPkg != null)
+            var fullScreenCallsPromptClosed by remember { mutableStateOf(false) }
+            val fullScreenCallsPromptWanted = remember(wuppRingsForCalls, fullScreenCallsPromptClosed) {
+                com.wa.beastclient.core.calling.shouldAskForFullScreenCalls(
+                    callingEnabled = wuppRingsForCalls,
+                    allowed = com.wa.beastclient.core.calling.FullScreenCallAccess.isAllowed(this@MainActivity),
+                    dismissed = fullScreenCallsPromptClosed ||
+                        com.wa.beastclient.core.calling.FullScreenCallAccess.isPromptDismissed(this@MainActivity)
+                )
+            }
+            val showFullScreenCallsPrompt = fullScreenCallsPromptWanted && setupDone && bridgeStatus.isLoggedIn &&
+                !isAppLocked && !showOfficialCoexistenceDialog && !showUpdatePrompt
             var telegramCommunityDismissed by remember {
                 mutableStateOf(setupPrefs.getBoolean(PREF_TELEGRAM_COMMUNITY_PROMPTED, false))
             }
@@ -355,7 +372,7 @@ open class MainActivity : FragmentActivity() {
                 alreadyPrompted = telegramCommunityDismissed,
                 hasActiveChatOpen = WuppBackStackOps.hasActiveConversationRoute(backStack),
                 isCallActive = callUiState.phase != CallPhase.IDLE,
-                hasHigherPriorityDialog = showOfficialCoexistenceDialog || showUpdatePrompt
+                hasHigherPriorityDialog = showOfficialCoexistenceDialog || showUpdatePrompt || showFullScreenCallsPrompt
             )
             var telegramPromptReady by remember { mutableStateOf(false) }
             LaunchedEffect(canShowTelegramCommunity) {
@@ -546,7 +563,9 @@ open class MainActivity : FragmentActivity() {
                         onRemoveAccount = { vm.removeInactiveAccount(it) }
                     )
                 } else {
-                    FullScreenCallsPrompt(callingEnabled = stealth.callBackendMode != CallBackendMode.OFF)
+                    if (showFullScreenCallsPrompt) {
+                        FullScreenCallsPrompt(onClose = { fullScreenCallsPromptClosed = true })
+                    }
                     key(activeAccountId, accountGeneration) {
                         var homeTab by rememberSaveable { mutableIntStateOf(0) }
                         val chatsListState = rememberLazyListState()
@@ -650,7 +669,7 @@ open class MainActivity : FragmentActivity() {
                         officialPkg = installedOfficialPkg,
                         stealth = stealth,
                         onDismiss = {
-                            setupPrefs.edit().putBoolean("official_call_coexistence_prompted_v1", true).apply()
+                            setupPrefs.edit().putBoolean(PREF_OFFICIAL_COEXISTENCE_PROMPTED, true).apply()
                             officialCoexistenceDismissed = true
                         }
                     )
@@ -809,22 +828,12 @@ open class MainActivity : FragmentActivity() {
  * incoming call while the phone is locked only shows a notification.
  */
 @Composable
-private fun FullScreenCallsPrompt(callingEnabled: Boolean) {
+private fun FullScreenCallsPrompt(onClose: () -> Unit) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val colors = LocalWaColors.current
-    var show by remember(callingEnabled) {
-        mutableStateOf(
-            com.wa.beastclient.core.calling.shouldAskForFullScreenCalls(
-                callingEnabled = callingEnabled,
-                allowed = com.wa.beastclient.core.calling.FullScreenCallAccess.isAllowed(context),
-                dismissed = com.wa.beastclient.core.calling.FullScreenCallAccess.isPromptDismissed(context)
-            )
-        )
-    }
-    if (!show) return
     val close = {
         com.wa.beastclient.core.calling.FullScreenCallAccess.dismissPrompt(context)
-        show = false
+        onClose()
     }
     AlertDialog(
         onDismissRequest = close,
@@ -862,3 +871,6 @@ private fun FullScreenCallsPrompt(callingEnabled: Boolean) {
         }
     )
 }
+
+/** Seen-flag for the "WhatsApp is on this phone too" prompt. v2 added message notifications. */
+private const val PREF_OFFICIAL_COEXISTENCE_PROMPTED = "official_call_coexistence_prompted_v2"

@@ -300,9 +300,9 @@
     <string name="ui_calling_setup_mic_camera_access">Accès au micro et à la caméra</string>
     <string name="ui_calling_setup_allow">Autoriser</string>
     <string name="ui_calling_setup_open_official_whatsapp_app">Ouvrir l’application officielle WhatsApp</string>
-    <string name="ui_calling_setup_avoid_double_call_ringing">Éviter la double sonnerie</string>
-    <string name="ui_calling_setup_to_let_wupp_ring_alone">Pour que seul Wupp sonne : touchez ci-dessous → Notifications d’appel → réglez le son sur Silencieux et désactivez l’affichage à l’écran. (Android ne permet pas à Wupp de vérifier automatiquement le canal de WhatsApp.)</string>
-    <string name="ui_calling_setup_call_ringing_setup">Réglage de la sonnerie</string>
+    <string name="ui_calling_setup_avoid_double_call_ringing">Alertes uniquement de Wupp</string>
+    <string name="ui_calling_setup_to_let_wupp_ring_alone">Touchez ci-dessous et désactivez ses notifications. Si ses appels sonnent encore, ouvrez-la et réglez Paramètres → Notifications → Appels → Sonnerie sur Silencieux. (Android ne permet pas à Wupp de modifier les réglages d’une autre app.)</string>
+    <string name="ui_calling_setup_call_ringing_setup">Éviter les alertes en double</string>
     <string name="ui_calling_setup_later">Plus tard</string>
     <string name="ui_account_switcher_whatsapp_accounts">Comptes WhatsApp</string>
     <string name="ui_account_switcher_one_active_session_runs_at">Une seule session est active à la fois. Les discussions, médias et paramètres restent séparés.</string>
@@ -1044,10 +1044,10 @@
     <string name="call_peer">Correspondant</string>
     <string name="calling_setup_let_official_ring">Laisser sonner l’officielle</string>
     <string name="calling_setup_official_rings">✓ L’officielle sonne</string>
-    <string name="calling_setup_i_muted_official">J’ai coupé l’officielle</string>
-    <string name="calling_setup_official_muted">✓ Officielle coupée</string>
+    <string name="calling_setup_i_muted_official">Je les ai désactivées</string>
+    <string name="calling_setup_official_muted">✓ Désactivées</string>
     <string name="calling_setup_open_notifications">Ouvrir les notifications de %1$s</string>
-    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s est aussi installé, donc les appels entrants sonnent dans les deux apps.</string>
+    <string name="calling_setup_is_also_installed_so_incoming_calls">%1$s est aussi sur ce téléphone, donc chaque message et appel vous alerte deux fois.</string>
     <string name="calling_setup_handing_off_calls_to_official_whatsapp">Les appels passent par l’application officielle WhatsApp</string>
     <string name="calling_setup_calls_ready_one_linked_device">Appels prêts · Un appareil associé</string>
     <string name="contact_info_chat_cleared">Discussion effacée</string>
