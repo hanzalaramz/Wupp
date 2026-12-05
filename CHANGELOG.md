@@ -1,11 +1,35 @@
 # Changelog
 
+## [1.1.2] - 2026-12-05
+
+Everything from the 1.1.2 test builds, now stable.
+
+### ✨ New
+- Schedule a message: type it, long-press Send, and pick a day and time.
+- Business messages with buttons (banks, shops, deliveries) now show up, with working buttons.
+- Forwarded messages show "Forwarded" or "Forwarded many times", like WhatsApp. Thanks to Mo7amed178.
+- Calls that come in while the phone is locked get a full call screen.
+- Video statuses play on their cards in the Updates tab, muted, while they're on screen.
+
+### ⚡ Improvements
+- Chats open smoothly the first time, not only after you've opened them once.
+- Forwarding photos, videos and files is instant, with no new upload.
+- Video calls freeze less on a weak connection, and group video calls show each person in their own tile.
+- Chat list, message info, message times and the attach menu look more like WhatsApp.
+- Voice note waveforms now match WhatsApp.
+
+### 🐛 Fixes
+- Photo and video statuses show a preview instead of a blank card.
+- Stickers load faster and no longer get stuck on "Retry".
+- Older polls can be voted on, and show earlier votes and options people added.
+- Scheduled messages people send you now show up at their time.
+- Wupp reconnects right away after switching between Wi-Fi and mobile data, with fewer reconnect loops.
+
 ## [1.1.2-pre.3] - 2026-12-05
 
 ### 🐛 Fixes
 - On Android 14 and newer, Wupp now asks for the permission it needs to show calls full screen on the lock screen, instead of only a notification.
 - Stickers load faster and no longer get stuck on "Retry" while they're still downloading.
-- Older polls can be voted on again, and show the votes cast before you linked Wupp and any options people added.
 - Older polls can be voted on again, and show the votes cast before you linked Wupp and any options people added.
 
 ## [1.1.2-pre.2] - 2026-12-05
