@@ -9,6 +9,7 @@ import kotlinx.coroutines.async
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.coroutines.CoroutineContext
@@ -35,7 +36,7 @@ internal object PagingWarmUp {
         timeoutMs: Long,
         mainContext: CoroutineContext = Dispatchers.Main
     ): Boolean {
-        val data = withTimeoutOrNull(timeoutMs) { pages.first() } ?: return false
+        val data = withTimeoutOrNull(timeoutMs) { pages.firstOrNull() } ?: return false
         val presenter = object : PagingDataPresenter<T>(mainContext) {
             override suspend fun presentPagingDataEvent(event: PagingDataEvent<T>) = Unit
         }
