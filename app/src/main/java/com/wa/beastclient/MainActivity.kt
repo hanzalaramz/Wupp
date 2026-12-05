@@ -29,6 +29,7 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -545,6 +546,7 @@ open class MainActivity : FragmentActivity() {
                         onRemoveAccount = { vm.removeInactiveAccount(it) }
                     )
                 } else {
+                    FullScreenCallsPrompt(callingEnabled = stealth.callBackendMode != CallBackendMode.OFF)
                     key(activeAccountId, accountGeneration) {
                         var homeTab by rememberSaveable { mutableIntStateOf(0) }
                         val chatsListState = rememberLazyListState()
@@ -800,4 +802,63 @@ open class MainActivity : FragmentActivity() {
         WuppUpdater.onAppBackgrounded()
         com.wa.beastclient.domain.stealth.HistorySessionCleaner.markUiStopped(this)
     }
+}
+
+/**
+ * Asks once to allow the call screen over the lock screen. Android 14+ can block it, and then an
+ * incoming call while the phone is locked only shows a notification.
+ */
+@Composable
+private fun FullScreenCallsPrompt(callingEnabled: Boolean) {
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val colors = LocalWaColors.current
+    var show by remember(callingEnabled) {
+        mutableStateOf(
+            com.wa.beastclient.core.calling.shouldAskForFullScreenCalls(
+                callingEnabled = callingEnabled,
+                allowed = com.wa.beastclient.core.calling.FullScreenCallAccess.isAllowed(context),
+                dismissed = com.wa.beastclient.core.calling.FullScreenCallAccess.isPromptDismissed(context)
+            )
+        )
+    }
+    if (!show) return
+    val close = {
+        com.wa.beastclient.core.calling.FullScreenCallAccess.dismissPrompt(context)
+        show = false
+    }
+    AlertDialog(
+        onDismissRequest = close,
+        containerColor = colors.elevatedBar,
+        title = {
+            Text(
+                androidx.compose.ui.res.stringResource(R.string.call_full_screen_prompt_title),
+                color = colors.textPrimary
+            )
+        },
+        text = {
+            Text(
+                androidx.compose.ui.res.stringResource(R.string.call_full_screen_prompt_body),
+                color = colors.textSecondary
+            )
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                close()
+                com.wa.beastclient.core.calling.FullScreenCallAccess.openSettings(context)
+            }) {
+                Text(
+                    androidx.compose.ui.res.stringResource(R.string.call_full_screen_allow),
+                    color = colors.accentGreen
+                )
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = close) {
+                Text(
+                    androidx.compose.ui.res.stringResource(R.string.call_full_screen_not_now),
+                    color = colors.textSecondary
+                )
+            }
+        }
+    )
 }

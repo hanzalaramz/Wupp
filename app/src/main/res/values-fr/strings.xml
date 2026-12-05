@@ -2167,4 +2167,12 @@
     <string name="home_hide_forwarded_flag_info">Activé, les messages que vous transférez depuis Wupp sont envoyés comme de nouveaux messages : leurs destinataires ne voient pas \"Transféré\". Désactivé, ils affichent \"Transféré\", comme sur WhatsApp.</string>
     <string name="call_message">Message</string>
     <string name="call_slide_to_accept">Glissez pour répondre</string>
+    <string name="call_full_screen_title">Appels sur l\'écran de verrouillage</string>
+    <string name="call_full_screen_on">Autorisé. Les appels s\'ouvrent en plein écran quand le téléphone est verrouillé.</string>
+    <string name="call_full_screen_off">Désactivé. Android n\'affiche qu\'une notification pour les appels quand le téléphone est verrouillé. Touchez pour autoriser.</string>
+    <string name="call_full_screen_prompt_title">Afficher les appels sur l\'écran de verrouillage ?</string>
+    <string name="call_full_screen_prompt_body">Android bloque l\'écran d\'appel de Wupp : quand le téléphone est verrouillé, vous ne voyez qu\'une notification. Activez les notifications plein écran pour Wupp pour corriger ça.</string>
+    <string name="call_full_screen_allow">Autoriser</string>
+    <string name="call_full_screen_not_now">Pas maintenant</string>
+    <string name="call_full_screen_badge_on">Activé</string>
 </resources>

@@ -6916,6 +6916,9 @@ private fun ToolsVaultTab(
     var isBatteryUnrestricted by remember {
         mutableStateOf(WaRealtimeService.isIgnoringBatteryOptimizations(context))
     }
+    var isFullScreenCallsAllowed by remember {
+        mutableStateOf(com.wa.beastclient.core.calling.FullScreenCallAccess.isAllowed(context))
+    }
     var hasContactsPermission by remember {
         mutableStateOf(DeviceContactFallbackResolver.hasReadContactsPermission(context))
     }
@@ -6945,6 +6948,7 @@ private fun ToolsVaultTab(
             if (event == Lifecycle.Event.ON_RESUME) {
                 isSyncNotifHidden = WaRealtimeService.isRealtimeStatusNotificationHidden(context)
                 isBatteryUnrestricted = WaRealtimeService.isIgnoringBatteryOptimizations(context)
+                isFullScreenCallsAllowed = com.wa.beastclient.core.calling.FullScreenCallAccess.isAllowed(context)
                 hasContactsPermission = DeviceContactFallbackResolver.hasReadContactsPermission(context)
             }
         }
@@ -7113,7 +7117,7 @@ private fun ToolsVaultTab(
                 matchesSearch("privacy mode", "hide contact names", "hide profile pictures", "dp", "avatar", "names")
             )
         val showCallingSection = showCategory(SettingsCategory.CALLS) && (
-            matchesSearch("calling", "voip", "voice", "video", "always ready", "smart warm", "official", "ring", "silence", "unknown", "unsaved", "callers", "anti-call", "record", "pip", "swap", "flip", "preview", "layout")
+            matchesSearch("calling", "lock screen", "full screen", "voip", "voice", "video", "always ready", "smart warm", "official", "ring", "silence", "unknown", "unsaved", "callers", "anti-call", "record", "pip", "swap", "flip", "preview", "layout")
             )
         val showVaultsSection = showCategory(SettingsCategory.MEDIA) && (
             matchesSearch("deleted", "edited", "history", "vault", "call recordings", "view once", "sticker studio")
@@ -7689,6 +7693,21 @@ private fun ToolsVaultTab(
                             position = ExpressiveSegmentPosition.TOP,
                             onClick = { showCallingSetupDialog = true }
                         )
+                        // Android 14+ can block the call screen over the lock screen; older versions always allow it.
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
+                            ExpressiveSegmentedActionRow(
+                                icon = WuppGlyphs.Padlock,
+                                title = stringResource(R.string.call_full_screen_title),
+                                subtitle = stringResource(
+                                    if (isFullScreenCallsAllowed) R.string.call_full_screen_on else R.string.call_full_screen_off
+                                ),
+                                badgeText = stringResource(
+                                    if (isFullScreenCallsAllowed) R.string.call_full_screen_badge_on else R.string.call_full_screen_allow
+                                ),
+                                position = ExpressiveSegmentPosition.MIDDLE,
+                                onClick = { com.wa.beastclient.core.calling.FullScreenCallAccess.openSettings(context) }
+                            )
+                        }
                         val orderedModes = listOf(CallBackendMode.ALWAYS_READY, CallBackendMode.SMART_WARM, CallBackendMode.OFF)
                         orderedModes.forEach { mode ->
                             val selected = stealth.callBackendMode == mode

@@ -2153,4 +2153,12 @@
     <string name="home_hide_forwarded_flag_info">عند التشغيل، تُرسل الرسائل التي تعيد توجيهها من Wupp كرسائل جديدة، فلا يرى المستلمون علامة \"معاد توجيهها\". عند الإيقاف، تظهر العلامة مثل واتساب.</string>
     <string name="call_message">رسالة</string>
     <string name="call_slide_to_accept">اسحب للرد</string>
+    <string name="call_full_screen_title">المكالمات على شاشة القفل</string>
+    <string name="call_full_screen_on">مسموح. تظهر المكالمات بملء الشاشة عندما يكون هاتفك مقفلاً.</string>
+    <string name="call_full_screen_off">متوقف. يعرض Android إشعارًا فقط للمكالمات أثناء القفل. اضغط للسماح.</string>
+    <string name="call_full_screen_prompt_title">إظهار المكالمات على شاشة القفل؟</string>
+    <string name="call_full_screen_prompt_body">يمنع Android شاشة المكالمات في Wupp، لذلك تظهر المكالمات كإشعار فقط عندما يكون هاتفك مقفلاً. فعّل إشعارات ملء الشاشة لـ Wupp لحل ذلك.</string>
+    <string name="call_full_screen_allow">سماح</string>
+    <string name="call_full_screen_not_now">ليس الآن</string>
+    <string name="call_full_screen_badge_on">مفعّل</string>
 </resources>

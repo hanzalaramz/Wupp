@@ -20,6 +20,7 @@
 - Opening a group no longer asks WhatsApp for its info every time.
 
 ### 🐛 Fixes
+- On Android 14 and newer, Wupp now asks for the permission it needs to show calls full screen on the lock screen, instead of only a notification.
 - "Ringing…" on outgoing calls is now translated.
 - The chat no longer jumps while Meta AI types a long answer: at the bottom it follows the answer, scrolled up it stays still.
 - Meta AI answers no longer show "Edited".

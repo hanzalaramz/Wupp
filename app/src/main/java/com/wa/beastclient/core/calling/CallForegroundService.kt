@@ -29,6 +29,22 @@ class CallForegroundService : Service() {
 
     override fun onBind(intent: Intent?): IBinder? = null
 
+    private var lastRingLoggedCallId: String? = null
+
+    /** One line per incoming call: why the call screen may not open over the lock screen. */
+    private fun logRingDiagnostics() {
+        val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+        val importance = mgr?.getNotificationChannel(CHANNEL_ID)?.importance
+        val keyguard = getSystemService(Context.KEYGUARD_SERVICE) as? android.app.KeyguardManager
+        com.wa.beastclient.core.logging.AppLogManager.log(
+            "INFO",
+            "CallForegroundService",
+            "incoming ring: fullScreenAllowed=${FullScreenCallAccess.isAllowed(this)} " +
+                "channelImportance=$importance locked=${keyguard?.isKeyguardLocked} " +
+                "notificationsEnabled=${mgr?.areNotificationsEnabled()}"
+        )
+    }
+
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         val action = intent?.action
         when (action) {
@@ -69,6 +85,10 @@ class CallForegroundService : Service() {
             return START_NOT_STICKY
         }
 
+        if (state.phase == CallPhase.INCOMING_RINGING && state.callId != lastRingLoggedCallId) {
+            lastRingLoggedCallId = state.callId
+            logRingDiagnostics()
+        }
         val notification = buildCallNotification(state)
         val fgsType = computeForegroundServiceType(state)
         if (!startForegroundSafely(notification, desiredMask = fgsType)) {

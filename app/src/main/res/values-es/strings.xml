@@ -2167,4 +2167,12 @@
     <string name="home_hide_forwarded_flag_info">Si está activado, los mensajes que reenvías desde Wupp se envían como mensajes nuevos y quienes los reciben no ven \"Reenviado\". Si está desactivado, muestran \"Reenviado\", como en WhatsApp.</string>
     <string name="call_message">Mensaje</string>
     <string name="call_slide_to_accept">Desliza para responder</string>
+    <string name="call_full_screen_title">Llamadas en la pantalla de bloqueo</string>
+    <string name="call_full_screen_on">Permitido. Las llamadas se abren a pantalla completa con el teléfono bloqueado.</string>
+    <string name="call_full_screen_off">Desactivado. Android solo muestra una notificación de las llamadas con el teléfono bloqueado. Toca para permitir.</string>
+    <string name="call_full_screen_prompt_title">¿Mostrar llamadas en la pantalla de bloqueo?</string>
+    <string name="call_full_screen_prompt_body">Android está bloqueando la pantalla de llamadas de Wupp, así que con el teléfono bloqueado solo ves una notificación. Activa las notificaciones a pantalla completa para Wupp para arreglarlo.</string>
+    <string name="call_full_screen_allow">Permitir</string>
+    <string name="call_full_screen_not_now">Ahora no</string>
+    <string name="call_full_screen_badge_on">Activo</string>
 </resources>

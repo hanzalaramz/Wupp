@@ -2162,4 +2162,12 @@
     <string name="home_hide_forwarded_flag_info">Açıkken, Wupp\'tan ilettiğin mesajlar yeni mesaj olarak gönderilir ve alıcılar \"İletildi\" etiketini görmez. Kapalıyken WhatsApp\'taki gibi \"İletildi\" görünür.</string>
     <string name="call_message">Mesaj</string>
     <string name="call_slide_to_accept">Yanıtlamak için kaydırın</string>
+    <string name="call_full_screen_title">Kilit ekranında aramalar</string>
+    <string name="call_full_screen_on">İzin verildi. Telefon kilitliyken aramalar tam ekran açılır.</string>
+    <string name="call_full_screen_off">Kapalı. Telefon kilitliyken Android aramalar için yalnızca bildirim gösteriyor. İzin vermek için dokunun.</string>
+    <string name="call_full_screen_prompt_title">Aramalar kilit ekranında gösterilsin mi?</string>
+    <string name="call_full_screen_prompt_body">Android, Wupp\'un arama ekranını engelliyor, bu yüzden telefon kilitliyken aramalar yalnızca bildirim olarak görünüyor. Düzeltmek için Wupp\'a tam ekran bildirim izni verin.</string>
+    <string name="call_full_screen_allow">İzin ver</string>
+    <string name="call_full_screen_not_now">Şimdi değil</string>
+    <string name="call_full_screen_badge_on">Açık</string>
 </resources>

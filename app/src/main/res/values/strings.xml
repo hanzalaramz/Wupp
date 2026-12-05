@@ -2265,4 +2265,12 @@
     <string name="home_hide_forwarded_flag_info">When on, messages you forward from Wupp are sent as new messages, so the people who get them don\'t see \"Forwarded\". When off, they show \"Forwarded\", like WhatsApp.</string>
     <string name="call_message">Message</string>
     <string name="call_slide_to_accept">Slide to accept</string>
+    <string name="call_full_screen_title">Calls on lock screen</string>
+    <string name="call_full_screen_on">Allowed. Calls open full screen when your phone is locked.</string>
+    <string name="call_full_screen_off">Off. Android only shows a notification for calls while locked. Tap to allow.</string>
+    <string name="call_full_screen_prompt_title">Show calls on the lock screen?</string>
+    <string name="call_full_screen_prompt_body">Android is blocking Wupp\'s call screen, so calls only show a notification while your phone is locked. Turn on full screen notifications for Wupp to fix it.</string>
+    <string name="call_full_screen_allow">Allow</string>
+    <string name="call_full_screen_not_now">Not now</string>
+    <string name="call_full_screen_badge_on">On</string>
 </resources>

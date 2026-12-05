@@ -2167,4 +2167,12 @@
     <string name="home_hide_forwarded_flag_info">Se attivo, i messaggi che inoltri da Wupp vengono inviati come nuovi messaggi e chi li riceve non vede \"Inoltrato\". Se disattivo, mostrano \"Inoltrato\", come su WhatsApp.</string>
     <string name="call_message">Messaggio</string>
     <string name="call_slide_to_accept">Scorri per rispondere</string>
+    <string name="call_full_screen_title">Chiamate sulla schermata di blocco</string>
+    <string name="call_full_screen_on">Consentito. Le chiamate si aprono a schermo intero quando il telefono è bloccato.</string>
+    <string name="call_full_screen_off">Disattivato. Con il telefono bloccato Android mostra solo una notifica per le chiamate. Tocca per consentire.</string>
+    <string name="call_full_screen_prompt_title">Mostrare le chiamate sulla schermata di blocco?</string>
+    <string name="call_full_screen_prompt_body">Android sta bloccando la schermata di chiamata di Wupp, quindi con il telefono bloccato vedi solo una notifica. Attiva le notifiche a schermo intero per Wupp per risolvere.</string>
+    <string name="call_full_screen_allow">Consenti</string>
+    <string name="call_full_screen_not_now">Non ora</string>
+    <string name="call_full_screen_badge_on">Attivo</string>
 </resources>
