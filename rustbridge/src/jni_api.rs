@@ -807,6 +807,18 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGetCache
     new_jstr(&mut env, &out)
 }
 
+/// Whether the bridge is still working on this download (including waiting for its turn).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeIsMediaDownloadInFlight<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    msg_id: JString<'a>,
+) -> jboolean {
+    let mid = jstr(&mut env, &msg_id);
+    let Some(rt) = BridgeRuntime::get() else { return JNI_FALSE };
+    if rt.is_download_in_flight(&mid) { JNI_TRUE } else { JNI_FALSE }
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeHasCachedMediaMeta<'a>(
     mut env: JNIEnv<'a>,

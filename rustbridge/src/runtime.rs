@@ -420,6 +420,14 @@ impl BridgeRuntime {
         guard.insert(message_id.to_string())
     }
 
+    /// Whether a download of this item is still running (or waiting for its turn).
+    pub fn is_download_in_flight(&self, message_id: &str) -> bool {
+        self.download_inflight
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .contains(message_id)
+    }
+
     pub fn finish_download(&self, message_id: &str) {
         let mut guard = self
             .download_inflight
@@ -503,7 +511,9 @@ pub fn is_express_media_download(msg_type: &str, is_historical: bool, user_expre
     !is_historical
         && (user_express
             || msg_type.eq_ignore_ascii_case("PTT")
-            || msg_type.eq_ignore_ascii_case("AUDIO"))
+            || msg_type.eq_ignore_ascii_case("AUDIO")
+            // Stickers are a few KB; they should never wait behind big photos and videos.
+            || msg_type.eq_ignore_ascii_case("STICKER"))
 }
 
 pub fn jitter_ms(min_ms: u64, max_ms: u64) -> Duration {
@@ -600,5 +610,7 @@ mod tests {
         assert!(is_express_media_download("IMAGE", false, true));
         assert!(!is_express_media_download("IMAGE", false, false));
         assert!(!is_express_media_download("PTT", true, false));
+        assert!(is_express_media_download("STICKER", false, false));
+        assert!(!is_express_media_download("STICKER", true, false));
     }
 }
