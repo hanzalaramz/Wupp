@@ -89,6 +89,7 @@
     <string name="chat_sticker_empty_title">لا توجد ملصقات بعد</string>
     <string name="chat_sticker_empty_desc">ستظهر هنا تلقائيًا الملصقات التي تستلمها أو ترسلها في دردشات واتساب.</string>
     <string name="chat_sticker_favorites_title">المفضلة</string>
+    <string name="chat_sticker_favorites_empty">لا توجد ملصقات مفضلة بعد. اضغط مطولاً على ملصق لإضافته. الملصقات التي تضيفها إلى المفضلة على هاتفك تظهر هنا أيضاً.</string>
     <string name="chat_sticker_recent_title">الأخيرة</string>
     <string name="chat_sticker_create_title">إنشاء ملصق</string>
     <string name="chat_sticker_empty_favorites">لا توجد ملصقات مفضلة بعد.\nاضغط مطولًا على أي ملصق لإضافته إلى المفضلة.</string>
@@ -2225,4 +2226,5 @@
     <string name="settings_meta_ai_place_off">إيقاف</string>
     <string name="applock_notif_content_title">عرض الرسائل في الإشعارات أثناء القفل</string>
     <string name="applock_notif_content_subtitle">تظهر الأسماء ونص الرسائل في التنبيهات حتى عندما يكون Wupp مقفلًا. تبقى الدردشات المقفلة مخفية.</string>
+    <string name="share_nothing_readable">تعذّر على Wupp قراءة ما تمت مشاركته. حاول مشاركته مرة أخرى.</string>
 </resources>

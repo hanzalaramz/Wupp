@@ -95,6 +95,7 @@
     <string name="chat_sticker_empty_title">No stickers yet</string>
     <string name="chat_sticker_empty_desc">Stickers received or sent in WhatsApp chats will appear here automatically.</string>
     <string name="chat_sticker_favorites_title">Favorites</string>
+    <string name="chat_sticker_favorites_empty">No favorite stickers yet. Long-press a sticker to add it. Stickers you star on your phone show up here too.</string>
     <string name="chat_sticker_recent_title">Recent</string>
     <string name="chat_sticker_create_title">Create sticker</string>
     <string name="chat_sticker_empty_favorites">No favorite stickers yet.\nLong-press any sticker to add to favorites.</string>
@@ -2322,4 +2323,5 @@
     <string name="settings_meta_ai_place_off">Off</string>
     <string name="applock_notif_content_title">Show messages in notifications while locked</string>
     <string name="applock_notif_content_subtitle">Names and message text appear in alerts even when Wupp is locked. Locked chats stay hidden.</string>
+    <string name="share_nothing_readable">Wupp couldn\'t read what was shared. Try sharing it again.</string>
 </resources>

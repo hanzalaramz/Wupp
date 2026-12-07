@@ -3,10 +3,16 @@
 ## [1.1.3-pre.2] - 2026-12-07
 
 ### ✨ New
+- Stickers you star on your phone now show up in your sticker favorites.
 - Show names and messages in notifications while Wupp is locked, if you want (App Lock settings).
 - The Meta AI button now always opens your Meta AI chat. Put it above New chat, in the top bar, or turn it off.
 
 ### 🐛 Fixes
+- The star in the sticker panel now always opens your favorites, with a hint when there are none yet.
+- Replying to a status no longer sends the person's number as an extra message first.
+- Stickers with sound keep their sound when you send them from recents, favorites or forward them.
+- Sharing a PDF or any other file into Wupp from other apps now works.
+- Files you send keep their real name instead of a random one.
 - Calls to some contacts no longer fail with a "cannot derive media keys" error.
 
 ## [1.1.3-pre.1] - 2026-12-05
