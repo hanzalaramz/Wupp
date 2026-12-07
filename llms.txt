@@ -28,6 +28,10 @@ Main features:
 - [Contributing](https://github.com/hanzalaramz/Wupp/blob/main/CONTRIBUTING.md): how to build and send changes
 - [Security](https://github.com/hanzalaramz/Wupp/blob/main/SECURITY.md): reporting vulnerabilities and local data handling
 
+## Official source
+
+The only official Wupp is https://github.com/hanzalaramz/Wupp (releases: https://github.com/hanzalaramz/Wupp/releases, website: https://wupp-app.vercel.app). Apps built from forks of this code under other names, such as GlassX, are separate projects and not official Wupp releases.
+
 ## Links
 
 - [Website](https://wupp-app.vercel.app)

@@ -260,6 +260,17 @@ Before opening a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md). Release 
 
 ---
 
+## Official source and forks
+
+The only official Wupp is the one in this repository, [`hanzalaramz/Wupp`](https://github.com/hanzalaramz/Wupp), with releases on its [Releases page](https://github.com/hanzalaramz/Wupp/releases) and the website [wupp-app.vercel.app](https://wupp-app.vercel.app). Official APKs are signed with the same key every time, and each release lists their checksums in `SHA256SUMS.txt`.
+
+Forks are welcome; that's what the MIT License is for. If you publish your own build:
+
+- **Keep the license.** Leave the `LICENSE` file and its copyright notice in place.
+- **Use your own name and icon.** The MIT License covers the code, not the Wupp name or logo. Please don't call your app "Wupp" or use the Wupp logo, so people can tell your build from the official one.
+- **Say where it comes from.** A line like "based on [Wupp](https://github.com/hanzalaramz/Wupp)" in your README is enough.
+- **Point updates and bug reports at your own repo**, not at Wupp's releases or issues.
+
 ## Disclaimer
 
 Wupp is an independent open-source project. It isn't affiliated with, endorsed by or connected to WhatsApp LLC or Meta Platforms, Inc. "WhatsApp" is a trademark of its owner and is used here only to describe what Wupp works with. Use Wupp at your own risk.
