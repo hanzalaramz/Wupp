@@ -442,6 +442,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     val autoUpdateEnabled: StateFlow<Boolean> = WuppUpdater.autoCheckEnabled
     val includePreReleases: StateFlow<Boolean> = WuppUpdater.includePreReleases
     val showUpdatePrompt: StateFlow<Boolean> = WuppUpdater.showPromptDialog
+    val updatePopupEnabled: StateFlow<Boolean> = WuppUpdater.promptEnabled
 
     val lockedChatsRevealed: StateFlow<Boolean> = AppLockManager.lockedChatsRevealed
 
@@ -3363,6 +3364,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun dismissUpdatePrompt(skipVersion: Boolean = false) {
         WuppUpdater.dismissPromptDialog(appContext, skipVersion = skipVersion)
+    }
+
+    fun setUpdatePopupEnabled(enabled: Boolean) {
+        WuppUpdater.setPromptEnabled(appContext, enabled)
     }
 
     fun setAutoUpdateEnabled(enabled: Boolean) {

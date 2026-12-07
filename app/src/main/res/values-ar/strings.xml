@@ -1265,6 +1265,8 @@
     <string name="home_open_a_pre_filled_bug_report">افتح تقرير خطأ معبأ مسبقًا على GitHub</string>
     <string name="home_report_a_bug_issue">الإبلاغ عن خطأ / مشكلة</string>
     <string name="home_tester_channel_fetches_github_pre_releases">قناة المختبرين — تجلب الإصدارات التجريبية من GitHub قبل الإطلاق العام.</string>
+    <string name="settings_update_popup_title">نافذة التحديث</string>
+    <string name="settings_update_popup_subtitle">إظهار نافذة عند صدور إصدار جديد. عند الإيقاف، تظهر الإصدارات الجديدة هنا فقط.</string>
     <string name="home_receive_pre_release_updates">استلام التحديثات التجريبية</string>
     <string name="home_check_for_updates">البحث عن تحديثات</string>
     <string name="home_updates_amp_github_support">التحديثات ودعم GitHub</string>
