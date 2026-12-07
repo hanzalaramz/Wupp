@@ -148,7 +148,7 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), and [SECUR
 
 ## Disclaimer
 
-Wupp is an independent open-source app and is not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc. Using unofficial companion clients may violate WhatsApp's Terms of Service and can risk account restrictions. Use it at your own risk.
+Wupp is an independent source-available app and is not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc. Using unofficial companion clients may violate WhatsApp's Terms of Service and can risk account restrictions. Use it at your own risk.
 
 ## Credits & License
 
