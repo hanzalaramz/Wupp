@@ -3669,6 +3669,7 @@ class WaRealtimeService : Service() {
     private suspend fun handleNewslettersSyncBatch(json: JSONObject) {
         val arr = json.optJSONArray("channels") ?: return
         val entities = ArrayList<ChatEntity>(arr.length())
+        val postable = LinkedHashSet<String>()
         for (i in 0 until arr.length()) {
             val c = arr.optJSONObject(i) ?: continue
             val jid = c.optString("jid")
@@ -3676,6 +3677,7 @@ class WaRealtimeService : Service() {
             val name = c.optString("name").ifBlank { jid.substringBefore("@") }
             val desc = c.optString("description")
             val isMuted = c.optBoolean("isMuted", false)
+            if (c.optBoolean("canPost", false)) postable.add(jid)
             val avatarPath = c.optString("avatarPath").ifBlank { null }
             if (name.isNotBlank() && name != jid.substringBefore("@")) {
                 pushnameCache[jid] = name
@@ -3695,6 +3697,8 @@ class WaRealtimeService : Service() {
         if (entities.isNotEmpty()) {
             dao.upsertSyncedNewsletters(entities)
         }
+        // The batch is the full list of channels you follow, so it replaces what was known.
+        rememberChannelsYouPostIn(applicationContext, postable)
     }
 
     /** Writes a pin record to the chat row (and its alias), if the chat exists yet. */
@@ -4430,6 +4434,8 @@ class WaRealtimeService : Service() {
             StickerFavoritesStore.getInstance(appCtx).reloadForActiveAccount()
             com.wa.beastclient.domain.scheduling.ScheduledMessageManager.reloadForActiveAccount(appCtx)
             resetAliasesForAccountSwitch(appCtx)
+            // The next channel sync fills this in again for the new account.
+            rememberChannelsYouPostIn(appCtx, emptySet())
             reloadGroupLocks(appCtx)
         }
 
@@ -4834,6 +4840,34 @@ class WaRealtimeService : Service() {
             return if (user == "13135550002") META_AI_BOT_JID else rawJid
         }
         private const val ALIAS_PREFS_NAME = "wupp_jid_aliases"
+
+        private const val CHANNEL_PREFS_NAME = "wupp_channels"
+        private const val KEY_CHANNELS_YOU_POST_IN = "can_post"
+        private val _channelsYouPostIn = MutableStateFlow<Set<String>>(emptySet())
+        @Volatile
+        private var channelsYouPostInLoaded = false
+
+        /** Channels you own or admin, where Wupp shows a message box for text posts and polls. */
+        fun channelsYouPostIn(context: Context): StateFlow<Set<String>> {
+            if (!channelsYouPostInLoaded) {
+                channelsYouPostInLoaded = true
+                _channelsYouPostIn.value = context.applicationContext
+                    .getSharedPreferences(CHANNEL_PREFS_NAME, Context.MODE_PRIVATE)
+                    .getStringSet(KEY_CHANNELS_YOU_POST_IN, emptySet())
+                    ?.toSet()
+                    .orEmpty()
+            }
+            return _channelsYouPostIn.asStateFlow()
+        }
+
+        internal fun rememberChannelsYouPostIn(context: Context, jids: Set<String>) {
+            channelsYouPostInLoaded = true
+            _channelsYouPostIn.value = jids
+            context.applicationContext.getSharedPreferences(CHANNEL_PREFS_NAME, Context.MODE_PRIVATE)
+                .edit()
+                .putStringSet(KEY_CHANNELS_YOU_POST_IN, jids)
+                .apply()
+        }
         internal val persistedLidToPn = ConcurrentHashMap<String, String>()
 
         /** Your own number and LID, so a link between someone else and you is never kept. */

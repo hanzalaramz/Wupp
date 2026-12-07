@@ -467,6 +467,11 @@ fun ChatScreen(
     val pinnedMessages by remember(chatJid) { viewModel.observePinnedMessages(chatJid) }.collectAsStateWithLifecycle(initialValue = emptyList())
     var pinDurationDialogTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
     val isChannel = chatJid.endsWith("@newsletter")
+    // Channels you own or admin get a message box for text posts and polls. Photos, videos,
+    // voice notes and stickers can't be posted to a channel from Wupp yet.
+    val channelsYouPostIn by remember { WaRealtimeService.channelsYouPostIn(context.applicationContext) }
+        .collectAsStateWithLifecycle()
+    val canPostInChannel = isChannel && chatJid in channelsYouPostIn
     // Who's typing here: the bubble under the newest message and the header line both use it.
     val typingSenderNames by WaRealtimeService.typingSenderNames.collectAsStateWithLifecycle()
     val typingKindState = remember(chatJid) { derivedStateOf { typingKindOf(chat?.chatPresence) } }
@@ -3854,7 +3859,7 @@ fun ChatScreen(
                             )
                         }
                     }
-                } else if (!isChannel) {
+                } else if (!isChannel || canPostInChannel) {
 
                 // Live Voice Recording Elapsed Timer (ticks cleanly while active & not paused)
                 var recordingElapsedSec by remember(chatJid) { mutableIntStateOf(0) }
@@ -4274,7 +4279,10 @@ fun ChatScreen(
                                                 interactionSource = attachInteraction,
                                                 indication = null
                                             ) {
-                                                if (showAttachTray) {
+                                                if (isChannel) {
+                                                    // A poll is the only thing besides text a channel post can be here.
+                                                    showCreatePollDialog = true
+                                                } else if (showAttachTray) {
                                                     showAttachTray = false
                                                     draftFocusRequester.requestFocus()
                                                     keyboardController?.show()
@@ -4289,7 +4297,11 @@ fun ChatScreen(
                                     ) {
                                         Icon(
                                             imageVector = if (showAttachTray) Icons.Rounded.Keyboard else Icons.Rounded.Add,
-                                            contentDescription = if (showAttachTray) appString(R.string.chat_show_keyboard) else appString(R.string.chat_attach),
+                                            contentDescription = when {
+                                                isChannel -> appString(R.string.poll_label)
+                                                showAttachTray -> appString(R.string.chat_show_keyboard)
+                                                else -> appString(R.string.chat_attach)
+                                            },
                                             tint = colors.textPrimary,
                                             modifier = Modifier.size(if (showAttachTray) idleIconSize - 4.dp else idleIconSize)
                                         )
@@ -4322,6 +4334,7 @@ fun ChatScreen(
 
                                 // Far left: (+) by default, the camera when swapped, nothing when (+) is inside the field.
                                 when {
+                                    isChannel -> attachButton(Modifier.padding(bottom = 1.dp), 38.dp, 28.dp)
                                     swapCameraAndAttach -> cameraButton(Modifier.padding(bottom = 1.dp))
                                     !attachInsideField -> attachButton(Modifier.padding(bottom = 1.dp), 38.dp, 28.dp)
                                 }
@@ -4522,7 +4535,7 @@ fun ChatScreen(
                                                     }
                                                 }
                                                 KeyboardImageReceiver(
-                                                    enabled = canSendOutbound,
+                                                    enabled = canSendOutbound && !isChannel,
                                                     onImage = { uri, mime, release -> handleKeyboardImage(uri, mime, release) }
                                                 ) {
                                                     BasicTextField(
@@ -4570,10 +4583,11 @@ fun ChatScreen(
                                                     )
                                                 }
                                             }
-                                            if (attachInsideField) {
+                                            if (attachInsideField && !isChannel) {
                                                 attachButton(Modifier, 34.dp, 22.dp)
                                             }
-                                            IconButton(
+                                            // Stickers and GIFs can't go to a channel; the keyboard's emoji still can.
+                                            if (!isChannel) IconButton(
                                                 enabled = canSendOutbound,
                                                 onClick = {
                                                     if (showEmojiPicker) {
@@ -4670,9 +4684,12 @@ fun ChatScreen(
                                                     },
                                                     onLongClick = {
                                                         // Typed something: pick a day and time on wheels for it.
-                                                        editingScheduledMessage = null
-                                                        if (draftValue.text.isNotBlank()) showQuickSchedule = true
-                                                        else showScheduleDialog = true
+                                                        // Channel posts can't be scheduled from Wupp.
+                                                        if (!isChannel) {
+                                                            editingScheduledMessage = null
+                                                            if (draftValue.text.isNotBlank()) showQuickSchedule = true
+                                                            else showScheduleDialog = true
+                                                        }
                                                     }
                                                 ),
                                             contentAlignment = Alignment.Center
@@ -4684,7 +4701,7 @@ fun ChatScreen(
                                                 modifier = Modifier.size(18.dp)
                                             )
                                         }
-                                    } else {
+                                    } else if (!isChannel) {
                                         Row(
                                             verticalAlignment = Alignment.CenterVertically,
                                             horizontalArrangement = Arrangement.spacedBy(2.dp),

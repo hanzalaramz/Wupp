@@ -2130,7 +2130,9 @@ pub async fn send_text_message(
         .map(|s| canonical_jid_str(&s))
         .collect::<Vec<_>>();
 
-    if !ghost_typing && !runtime.ghost_presence.load(std::sync::atomic::Ordering::Relaxed) {
+    // Channels have no typing state; a post is just the message.
+    let is_channel = to.is_newsletter();
+    if !is_channel && !ghost_typing && !runtime.ghost_presence.load(std::sync::atomic::Ordering::Relaxed) {
         let _ = client.chatstate().send_paused(&to).await;
     }
 
@@ -2145,7 +2147,7 @@ pub async fn send_text_message(
     mark_forwarded(&mut message, forward);
 
     let canonical_to = canonical_jid_str(&to.to_string());
-    let eph_secs = runtime.chat_ephemeral_secs(&canonical_to);
+    let eph_secs = if is_channel { 0 } else { runtime.chat_ephemeral_secs(&canonical_to) };
     let mut opts = with_chosen_message_id(SendOptions::default(), message_id)?;
     if eph_secs > 0 {
         opts = opts.with_ephemeral_expiration(eph_secs);

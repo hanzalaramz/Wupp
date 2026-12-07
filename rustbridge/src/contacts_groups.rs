@@ -503,8 +503,11 @@ async fn sync_inner(
                         local_avatar = out_path.to_string_lossy().into_owned();
                     }
                 }
+                // Owners and admins can post; followers only read.
+                let can_post = matches!(nl.role, Some(NewsletterRole::Owner) | Some(NewsletterRole::Admin));
                 ch_batch.push(json!({
                     "jid": nl_jid,
+                    "canPost": can_post,
                     "name": nl.name,
                     "description": nl.description.unwrap_or_default(),
                     "isMuted": nl.muted.unwrap_or(false),

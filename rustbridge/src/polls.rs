@@ -505,6 +505,16 @@ pub async fn send_poll(
     let raw_options: Vec<String> = serde_json::from_str(options_json).map_err(|e| format!("bad poll options: {e}"))?;
     let (q, options) = validate_new_poll(question, &raw_options)?;
     let to: Jid = parse_jid_flexible(chat_jid_str)?;
+    if to.is_newsletter() {
+        // A channel poll is a plain post with no vote key. 0 means "pick any number".
+        let selectable = if multiple_answers { 0 } else { 1 };
+        let sent = client
+            .newsletter()
+            .send_poll(&to, &q, &options, selectable)
+            .await
+            .map_err(|e| format!("send channel poll failed: {e}"))?;
+        return Ok(sent.message_id.to_string());
+    }
     let selectable = if multiple_answers { options.len() as u32 } else { 1 };
     if !runtime.ghost_presence.load(std::sync::atomic::Ordering::Relaxed) {
         let _ = client.chatstate().send_paused(&to).await;
