@@ -23,6 +23,15 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.material3.ripple
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.unit.Dp
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -68,21 +77,18 @@ enum class ExpressiveSegmentPosition {
     BOTTOM
 }
 
+/** Outer corners of a settings group and inner corners between its rows. */
+val SettingsGroupRadius = 22.dp
+val SettingsRowRadius = 6.dp
+
+/**
+ * Rows inside a group all get small corners. The group clips itself to [SettingsGroupRadius],
+ * so its first and last rows get the big outer corners on their own, whatever their position
+ * says. That lets rows move between groups or hide without breaking the shape.
+ */
 fun expressiveSegmentShape(position: ExpressiveSegmentPosition): RoundedCornerShape = when (position) {
-    ExpressiveSegmentPosition.SINGLE -> RoundedCornerShape(WuppRadius.Large)
-    ExpressiveSegmentPosition.TOP -> RoundedCornerShape(
-        topStart = WuppRadius.Large,
-        topEnd = WuppRadius.Large,
-        bottomStart = 0.dp,
-        bottomEnd = 0.dp
-    )
-    ExpressiveSegmentPosition.MIDDLE -> RoundedCornerShape(0.dp)
-    ExpressiveSegmentPosition.BOTTOM -> RoundedCornerShape(
-        topStart = 0.dp,
-        topEnd = 0.dp,
-        bottomStart = WuppRadius.Large,
-        bottomEnd = WuppRadius.Large
-    )
+    ExpressiveSegmentPosition.SINGLE -> RoundedCornerShape(SettingsGroupRadius)
+    else -> RoundedCornerShape(SettingsRowRadius)
 }
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -103,6 +109,10 @@ fun Modifier.expressivePressScale(
     }
 }
 
+/**
+ * A titled block of settings rows. Rows sit 2dp apart as separate tiles, with no lines between
+ * them. A blank [title] leaves the header out.
+ */
 @Composable
 fun ExpressiveSegmentedGroup(
     title: String,
@@ -111,17 +121,64 @@ fun ExpressiveSegmentedGroup(
 ) {
     val colors = LocalWaColors.current
     Column(modifier = modifier.fillMaxWidth()) {
-        Text(
-            text = title,
-            color = colors.textSecondary,
-            fontSize = WuppTextSize.BodySmall,
-            fontWeight = FontWeight.Medium,
-            modifier = Modifier.padding(start = 16.dp, bottom = 6.dp)
-        )
+        if (title.isNotBlank()) {
+            Text(
+                text = title,
+                color = colors.accentGreen,
+                fontSize = WuppTextSize.Body,
+                fontWeight = FontWeight.SemiBold,
+                modifier = Modifier
+                    .padding(start = 12.dp, end = 12.dp, bottom = 8.dp)
+                    .semantics { heading() }
+            )
+        }
         Column(
-            modifier = Modifier.fillMaxWidth(),
-            verticalArrangement = Arrangement.spacedBy(0.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(SettingsGroupRadius)),
+            verticalArrangement = Arrangement.spacedBy(2.dp),
             content = content
+        )
+    }
+}
+
+/** Soft accent circle behind a settings icon. Grey when the setting is off. */
+@Composable
+fun SettingsIconDisc(
+    icon: ImageVector,
+    active: Boolean = true,
+    modifier: Modifier = Modifier,
+    size: Dp = 40.dp,
+    tint: Color? = null
+) {
+    val colors = LocalWaColors.current
+    val accent = tint ?: colors.accentGreen
+    val background by animateColorAsState(
+        targetValue = if (active) {
+            accent.copy(alpha = if (colors.isDark) 0.16f else 0.12f)
+        } else {
+            colors.textSecondary.copy(alpha = if (colors.isDark) 0.14f else 0.10f)
+        },
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "settings_disc_bg"
+    )
+    val iconTint by animateColorAsState(
+        targetValue = if (active) accent else colors.textSecondary,
+        animationSpec = MaterialTheme.motionScheme.fastEffectsSpec(),
+        label = "settings_disc_tint"
+    )
+    Box(
+        modifier = modifier
+            .size(size)
+            .clip(CircleShape)
+            .background(background),
+        contentAlignment = Alignment.Center
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = iconTint,
+            modifier = Modifier.size(size * 0.55f)
         )
     }
 }
@@ -214,6 +271,34 @@ fun ExpressiveSwitch(
     }
 }
 
+/** The standard Material switch, in the app's accent color. */
+@Composable
+fun SettingsSwitch(
+    checked: Boolean,
+    onCheckedChange: ((Boolean) -> Unit)?,
+    enabled: Boolean = true
+) {
+    val colors = LocalWaColors.current
+    Switch(
+        checked = checked,
+        onCheckedChange = onCheckedChange,
+        enabled = enabled,
+        colors = SwitchDefaults.colors(
+            checkedThumbColor = colors.accentGreen.contrastingContentColor(),
+            checkedTrackColor = colors.accentGreen,
+            checkedBorderColor = Color.Transparent,
+            uncheckedThumbColor = colors.textSecondary,
+            uncheckedTrackColor = if (colors.isDark) Color.White.copy(alpha = 0.06f) else Color.Black.copy(alpha = 0.04f),
+            uncheckedBorderColor = colors.textSecondary.copy(alpha = 0.7f),
+            disabledCheckedTrackColor = colors.accentGreen.copy(alpha = 0.4f),
+            disabledCheckedThumbColor = colors.accentGreen.contrastingContentColor().copy(alpha = 0.8f),
+            disabledUncheckedThumbColor = colors.textSecondary.copy(alpha = 0.5f),
+            disabledUncheckedTrackColor = Color.Transparent,
+            disabledUncheckedBorderColor = colors.textSecondary.copy(alpha = 0.35f)
+        )
+    )
+}
+
 @Composable
 fun ExpressiveSegmentedContainer(
     position: ExpressiveSegmentPosition,
@@ -224,46 +309,67 @@ fun ExpressiveSegmentedContainer(
     val colors = LocalWaColors.current
     val shape = expressiveSegmentShape(position)
     val containerColor = if (highlighted) {
-        colors.pillActiveBg.copy(alpha = if (colors.isDark) 0.56f else 0.74f)
+        colors.accentGreen.copy(alpha = if (colors.isDark) 0.16f else 0.12f)
     } else {
-        colors.elevatedBar.copy(alpha = if (colors.isDark) 0.96f else 0.99f)
+        colors.elevatedBar
     }
-    val borderColor = if (highlighted) {
-        colors.accentGreen.copy(alpha = 0.28f)
-    } else if (colors.isDark) {
-        Color.White.copy(alpha = 0.06f)
-    } else {
-        colors.divider.copy(alpha = 0.85f)
-    }
-    val showBottomSeparator = position == ExpressiveSegmentPosition.TOP || position == ExpressiveSegmentPosition.MIDDLE
-
     Surface(
         shape = shape,
         color = containerColor,
-        modifier = modifier
-            .fillMaxWidth()
-            .then(
-                if (position == ExpressiveSegmentPosition.SINGLE) {
-                    Modifier.border(0.6.dp, borderColor, shape)
-                } else {
-                    Modifier
-                }
-            )
+        modifier = modifier.fillMaxWidth()
     ) {
         Column(modifier = Modifier.fillMaxWidth()) {
             content()
-            if (showBottomSeparator) {
+        }
+    }
+}
+
+@Composable
+private fun SettingsRowText(
+    title: String,
+    subtitle: String,
+    onInfoClick: (() -> Unit)?,
+    modifier: Modifier = Modifier
+) {
+    val colors = LocalWaColors.current
+    Column(modifier = modifier) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = title,
+                color = colors.textPrimary,
+                fontSize = WuppTextSize.Title,
+                fontWeight = FontWeight.Medium,
+                lineHeight = 21.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f, fill = false)
+            )
+            if (onInfoClick != null) {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = 54.dp)
-                        .height(0.5.dp)
-                        .background(
-                            if (colors.isDark) Color.White.copy(alpha = 0.08f)
-                            else colors.divider
-                        )
-                )
+                        .size(32.dp)
+                        .clip(CircleShape)
+                        .clickable(role = Role.Button, onClick = onInfoClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        imageVector = Icons.Rounded.Info,
+                        contentDescription = appString(R.string.expressive_kit_info_about, title),
+                        tint = colors.textSecondary.copy(alpha = 0.55f),
+                        modifier = Modifier.size(17.dp)
+                    )
+                }
             }
+        }
+        if (subtitle.isNotBlank()) {
+            Text(
+                text = subtitle,
+                color = colors.textSecondary,
+                fontSize = WuppTextSize.Body,
+                lineHeight = 18.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis
+            )
         }
     }
 }
@@ -280,84 +386,40 @@ fun ExpressiveSegmentedSwitchRow(
     enabled: Boolean = true,
     onInfoClick: (() -> Unit)? = null
 ) {
-    val colors = LocalWaColors.current
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = expressiveSegmentShape(position)
 
     ExpressiveSegmentedContainer(
         position = position,
-        highlighted = false,
         modifier = Modifier
             .then(if (enabled) Modifier.expressivePressScale(interactionSource) else Modifier)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.46f }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
-                .clickable(
+                .heightIn(min = 64.dp)
+                .toggleable(
+                    value = checked,
                     enabled = enabled,
+                    role = Role.Switch,
                     interactionSource = interactionSource,
-                    indication = null,
-                    onClick = { onCheckedChange(!checked) }
+                    indication = ripple(),
+                    onValueChange = onCheckedChange
                 )
-                .padding(horizontal = 16.dp, vertical = if (subtitle.isBlank()) 10.dp else 9.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ExpressiveIconBadge(
-                icon = icon,
-                contentDescription = null,
-                active = checked && enabled
+            SettingsIconDisc(icon = icon, active = checked && enabled)
+            Spacer(modifier = Modifier.width(16.dp))
+            SettingsRowText(
+                title = title,
+                subtitle = subtitle,
+                onInfoClick = onInfoClick,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = title,
-                        color = colors.textPrimary,
-                        fontSize = WuppTextSize.BodyLarge,
-                        fontWeight = FontWeight.Normal,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (onInfoClick != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .clickable(role = Role.Button, onClick = onInfoClick),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = appString(R.string.expressive_kit_info_about, title),
-                                tint = colors.textSecondary.copy(alpha = 0.72f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-                if (subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(1.dp))
-                    Text(
-                        text = subtitle,
-                        color = colors.textSecondary,
-                        fontSize = WuppTextSize.Label,
-                        lineHeight = 15.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
-            Spacer(modifier = Modifier.width(10.dp))
-            ExpressiveSwitch(
-                checked = checked,
-                onCheckedChange = { if (enabled) onCheckedChange(it) }
-            )
+            Spacer(modifier = Modifier.width(12.dp))
+            // The whole row toggles, so the switch itself only shows the state.
+            SettingsSwitch(checked = checked, onCheckedChange = null, enabled = enabled)
         }
     }
 }
@@ -372,35 +434,27 @@ fun ExpressiveSegmentedActionRow(
     position: ExpressiveSegmentPosition = ExpressiveSegmentPosition.MIDDLE,
     enabled: Boolean = true,
     flashHighlightAlpha: Float = 0f,
+    showDot: Boolean = false,
     onInfoClick: (() -> Unit)? = null,
     onClick: () -> Unit
 ) {
     val colors = LocalWaColors.current
-    val highlighted = !badgeText.isNullOrBlank() && enabled
     val interactionSource = remember { MutableInteractionSource() }
-    val shape = expressiveSegmentShape(position)
     val clampedFlash = flashHighlightAlpha.coerceIn(0f, 1f)
 
     ExpressiveSegmentedContainer(
         position = position,
-        highlighted = false,
         modifier = Modifier
             .then(if (enabled) Modifier.expressivePressScale(interactionSource) else Modifier)
-            .graphicsLayer { alpha = if (enabled) 1f else 0.46f }
+            .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
+                .heightIn(min = 64.dp)
                 .then(
                     if (clampedFlash > 0.005f) {
-                        Modifier
-                            .background(colors.accentGreen.copy(alpha = 0.24f * clampedFlash))
-                            .border(
-                                width = 1.5.dp,
-                                color = colors.accentGreen.copy(alpha = 0.9f * clampedFlash),
-                                shape = shape
-                            )
+                        Modifier.background(colors.accentGreen.copy(alpha = 0.26f * clampedFlash))
                     } else {
                         Modifier
                     }
@@ -408,87 +462,48 @@ fun ExpressiveSegmentedActionRow(
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = ripple(),
+                    role = Role.Button,
                     onClick = onClick
                 )
-                .padding(horizontal = 16.dp, vertical = if (subtitle.isBlank()) 10.dp else 9.dp),
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            ExpressiveIconBadge(
-                icon = icon,
-                contentDescription = null,
-                active = highlighted
+            SettingsIconDisc(icon = icon, active = enabled)
+            Spacer(modifier = Modifier.width(16.dp))
+            SettingsRowText(
+                title = title,
+                subtitle = subtitle,
+                onInfoClick = onInfoClick,
+                modifier = Modifier.weight(1f)
             )
-            Spacer(modifier = Modifier.width(14.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Text(
-                        text = title,
-                        color = colors.textPrimary,
-                        fontSize = WuppTextSize.BodyLarge,
-                        fontWeight = FontWeight.Normal,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
-                    )
-                    if (onInfoClick != null) {
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .clickable(role = Role.Button, onClick = onInfoClick),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.Info,
-                                contentDescription = appString(R.string.expressive_kit_info_about, title),
-                                tint = colors.textSecondary.copy(alpha = 0.72f),
-                                modifier = Modifier.size(16.dp)
-                            )
-                        }
-                    }
-                }
-                if (subtitle.isNotBlank()) {
-                    Spacer(modifier = Modifier.height(1.dp))
-                    Text(
-                        text = subtitle,
-                        color = colors.textSecondary,
-                        fontSize = WuppTextSize.Label,
-                        lineHeight = 15.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-            }
+            // A short value on the end, like "Native VoIP" or a count. Plain text, no pill.
             if (!badgeText.isNullOrBlank()) {
-                Spacer(modifier = Modifier.width(8.dp))
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = badgeText,
+                    color = colors.textSecondary,
+                    fontSize = WuppTextSize.Body,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.widthIn(max = 112.dp)
+                )
+            }
+            if (showDot) {
+                Spacer(modifier = Modifier.width(12.dp))
                 Box(
                     modifier = Modifier
+                        .size(10.dp)
                         .clip(CircleShape)
-                        .background(colors.accentGreen.copy(alpha = if (colors.isDark) 0.22f else 0.14f))
-                        .padding(horizontal = 9.dp, vertical = 3.dp)
-                ) {
-                    Text(
-                        text = badgeText,
-                        color = colors.accentGreen,
-                        fontSize = WuppTextSize.Caption,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
+                        .background(SettingsAttentionDot)
+                )
             }
-            Spacer(modifier = Modifier.width(4.dp))
-            Icon(
-                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                contentDescription = null,
-                tint = colors.textSecondary.copy(alpha = 0.48f),
-                modifier = Modifier.size(19.dp)
-            )
         }
     }
 }
+
+/** Marks something that wants a tap, like a new version or a missing permission. */
+val SettingsAttentionDot = Color(0xFFEF4444)
 
 @Composable
 fun ExpressiveSegmentedSliderRow(
@@ -503,41 +518,37 @@ fun ExpressiveSegmentedSliderRow(
     onClick: (() -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
-    val shape = expressiveSegmentShape(position)
     ExpressiveSegmentedContainer(position = position) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .clip(shape)
                 .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier)
-                .padding(horizontal = 16.dp, vertical = 10.dp)
+                .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth(),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                ExpressiveIconBadge(
-                    icon = icon,
-                    contentDescription = title,
-                    active = true
+                SettingsIconDisc(icon = icon)
+                Spacer(modifier = Modifier.width(16.dp))
+                Text(
+                    text = title,
+                    color = colors.textPrimary,
+                    fontSize = WuppTextSize.Title,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f)
                 )
-                Spacer(modifier = Modifier.width(14.dp))
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = title,
-                        color = colors.textPrimary,
-                        fontSize = WuppTextSize.BodyLarge,
-                        fontWeight = FontWeight.Normal
-                    )
-                    Text(
-                        text = valueLabel,
-                        color = colors.accentGreen,
-                        fontSize = WuppTextSize.Label,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = valueLabel,
+                    color = colors.accentGreen,
+                    fontSize = WuppTextSize.Body,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
             }
-            Spacer(modifier = Modifier.height(4.dp))
             androidx.compose.material3.Slider(
                 value = value,
                 onValueChange = onValueChange,
@@ -550,7 +561,7 @@ fun ExpressiveSegmentedSliderRow(
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(start = 38.dp)
+                    .padding(start = 56.dp)
             )
         }
     }

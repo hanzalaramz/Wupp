@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.3-pre.3] - 2026-12-08
+
+### ✨ New
+- A cleaner, simpler Settings: your profile and shortcuts on top, and every option on a clear page like Privacy, Stealth, Chats and Notifications.
+
 ## [1.1.3-pre.2] - 2026-12-07
 
 ### ✨ New
