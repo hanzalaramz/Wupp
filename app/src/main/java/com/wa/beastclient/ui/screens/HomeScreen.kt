@@ -2390,6 +2390,7 @@ fun HomeScreen(
     if (showQuickContactPicker) {
         NewChatPickerDialog(
             ownJid = bridgeStatus.ownJid,
+            ownName = ownPushName,
             chats = allChats,
             contacts = allContacts,
             onDismiss = { showQuickContactPicker = false },
@@ -9577,6 +9578,7 @@ private fun ToolsVaultTab(
 @Composable
 private fun NewChatPickerDialog(
     ownJid: String = "",
+    ownName: String = "",
     chats: List<ChatEntity>,
     contacts: List<ContactEntity>,
     onDismiss: () -> Unit,
@@ -9589,12 +9591,15 @@ private fun NewChatPickerDialog(
     val pickerContext = LocalContext.current
     var query by remember { mutableStateOf("") }
     val selfChatJid = remember(ownJid) { StealthMatrixManager.canonicalSelfChatJid(ownJid) }
-    val selfChatEntry = remember(selfChatJid, ownJid, chats, contacts) {
+    val selfChatEntry = remember(selfChatJid, ownJid, ownName, chats, contacts) {
         if (selfChatJid.isBlank()) null
         else {
             val existingChat = chats.firstOrNull { StealthMatrixManager.isSelfChatJid(it.jid, ownJid) }
             val existingContact = contacts.firstOrNull { StealthMatrixManager.isSelfChatJid(it.jid, ownJid) }
-            val resolvedName = existingChat?.name?.takeIf { it.isNotBlank() }
+            // Your own WhatsApp name first, like the Home list, so a name that wrongly landed on
+            // your chat or contact row never shows as "you".
+            val resolvedName = ownName.trim().takeIf { it.isNotBlank() }
+                ?: existingChat?.name?.takeIf { it.isNotBlank() }
                 ?: existingContact?.name?.takeIf { it.isNotBlank() }
                 ?: "+${selfChatJid.substringBefore("@")}"
             val formattedTitle = if (resolvedName.contains("(You)", ignoreCase = true)) {

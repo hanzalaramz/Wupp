@@ -85,7 +85,10 @@ pub async fn normalize_message(
     {
         (raw_chat_jid, rec_alt_hint)
     } else {
-        resolve_dm_chat_pair_local(runtime, &raw_chat_jid, &[&rec_alt_hint, &alt_sender_hint]).await
+        // The sender's alt names the chat only when they sent it. On your own message the
+        // sender is you, and only `recipient_alt` says who the chat is with.
+        let chat_sender_hint = if info.source.is_from_me { "" } else { alt_sender_hint.as_str() };
+        resolve_dm_chat_pair_local(runtime, &raw_chat_jid, &[rec_alt_hint.as_str(), chat_sender_hint]).await
     };
     let raw_sender = canonical_jid_str(&info.source.sender.to_string());
     let initial_sender = if (info.source.is_group || info.source.chat.is_group())

@@ -16,6 +16,7 @@
 - Calls to some contacts no longer fail with a "cannot derive media keys" error.
 - The volume keys no longer stop working after a call, for example one you answered on your phone.
 - Pressing volume or power while a call rings now silences it, even on the lock screen or in another app.
+- Chats with people who only use a username no longer show up as your own "(You)" chat.
 
 ## [1.1.3-pre.1] - 2026-12-05
 
