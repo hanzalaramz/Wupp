@@ -736,6 +736,8 @@ class WaRealtimeService : Service() {
                     healPrefs.edit().putBoolean("newsletter_unread_healed_v1", true).apply()
                 }
                 dao.cleanupEmptyProtocolChats()
+                // Broadcast list messages from older builds were saved under the hidden list chat.
+                dao.moveBroadcastListMessagesToSenders()
                 dao.clearStaleUnpinnedPinOrders()
                 dao.clearAllOnline()
                 dao.clearGroupJidSendersOnMessages()
@@ -4126,7 +4128,8 @@ class WaRealtimeService : Service() {
             interactiveJson = json.optJSONObject("interactive")?.toString().orEmpty(),
             isForwarded = json.optBoolean("isForwarded", false),
             forwardingScore = json.optInt("forwardingScore", 0).coerceAtLeast(0),
-            albumParentId = json.optString("albumParentId").trim()
+            albumParentId = json.optString("albumParentId").trim(),
+            isBroadcast = json.optBoolean("isBroadcast", false)
         ).withLinkPreview(
             applicationContext,
             LinkPreviewStore.fromBridgeJson(json.optJSONObject("linkPreview"))

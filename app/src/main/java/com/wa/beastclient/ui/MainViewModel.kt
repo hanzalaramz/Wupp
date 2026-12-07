@@ -661,6 +661,59 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flowOn(Dispatchers.IO)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
 
+    /**
+     * Saved or not, per chat, as the bridge's own contact store says (the saved names synced from
+     * your phone). It survives a fresh app database, when the contacts table is still empty.
+     * Per account; a contact you save later shows up through the contacts table instead.
+     */
+    private val bridgeSavedByJid = java.util.concurrent.ConcurrentHashMap<String, Boolean>()
+    private var bridgeSavedAccount: Any? = null
+
+    /** Jids from [jids] that the bridge knows under a saved name; null when it can't tell. */
+    private fun bridgeSavedJids(jids: List<String>, account: Any): Set<String>? {
+        if (bridgeSavedAccount !== account) {
+            bridgeSavedByJid.clear()
+            bridgeSavedAccount = account
+        }
+        val unknown = jids.filter { !bridgeSavedByJid.containsKey(it) }
+        for (chunk in unknown.chunked(80)) {
+            val raw = runCatching { WaRealtimeService.resolveParticipantNamesJson(chunk.joinToString(",")) }.getOrNull()
+            val obj = raw?.let { runCatching { JSONObject(it) }.getOrNull() }
+            // No answer (bridge not ready): don't guess, or every chat would get a "~".
+            if (obj == null || obj.length() == 0) return null
+            for (jid in chunk) {
+                val item = obj.optJSONObject(jid)
+                if (item != null) bridgeSavedByJid[jid] = item.optString("savedName").isNotBlank()
+            }
+        }
+        return jids.filterTo(HashSet()) { bridgeSavedByJid[it] == true }
+    }
+
+    /**
+     * Private chats with someone you haven't saved, so the chat list can show "~ Name" like
+     * WhatsApp does for unsaved people. Saved means saved in the contacts table (as for
+     * [groupsWithUnsavedLastSender]) or under a saved name in the bridge's contact store.
+     */
+    val unsavedPrivateChats: StateFlow<Set<String>> = activeDaoFlow
+        .flatMapLatest { d ->
+            combine(d.observeChats(true), d.observeContacts()) { chats, contacts -> Triple(d, chats, contacts) }
+        }
+        .throttleLatest(DB_LIST_THROTTLE_MS)
+        .map { (account, chats, contacts) ->
+            val saved = contacts.asSequence().filter { it.isSaved }.map { normalizeSenderJid(it.jid) }.toHashSet()
+            val people = chats.filter { isPersonChatJid(it.jid) && !it.isGroup }.map { normalizeSenderJid(it.jid) }
+            val aliases = runCatching {
+                WaRealtimeService.findKnownAliasesForBatch(appContext, people.filter { it !in saved })
+            }.getOrDefault(emptyMap())
+            val candidates = people.filter { it !in saved && aliases[it]?.let { a -> normalizeSenderJid(a) in saved } != true }
+            if (candidates.isEmpty()) return@map emptySet()
+            val fromBridge = bridgeSavedJids(candidates, account) ?: return@map emptySet()
+            unsavedPersonChats(people, saved + fromBridge, aliases)
+        }
+        .distinctUntilChanged()
+        .flowOn(Dispatchers.IO)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
+
     val callLogs: StateFlow<List<MessageEntity>> = activeDaoFlow
         .flatMapLatest { it.observeCallLogs() }
         .throttleLatest(DB_LIST_THROTTLE_MS)
@@ -3993,6 +4046,22 @@ internal fun normalizeSenderJid(jid: String): String {
     val clean = jid.trim()
     if (!clean.contains("@")) return clean
     return clean.substringBefore("@").substringBefore(":") + "@" + clean.substringAfter("@")
+}
+
+/** A one-to-one chat with a person (not a group, channel, broadcast or status). */
+internal fun isPersonChatJid(jid: String): Boolean =
+    jid.endsWith("@s.whatsapp.net", ignoreCase = true) || jid.endsWith("@lid", ignoreCase = true)
+
+/** Person chats that are neither saved nor known under a saved alias (lid ↔ phone). */
+internal fun unsavedPersonChats(
+    chatJids: List<String>,
+    savedJids: Set<String>,
+    aliases: Map<String, String>
+): Set<String> {
+    return chatJids.asSequence()
+        .map { normalizeSenderJid(it) }
+        .filter { jid -> jid !in savedJids && aliases[jid]?.let { normalizeSenderJid(it) in savedJids } != true }
+        .toSet()
 }
 
 /** Group jids whose last sender is neither saved nor known under a saved alias (lid ↔ phone). */
