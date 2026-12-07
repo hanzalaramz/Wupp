@@ -573,7 +573,8 @@ open class MainActivity : FragmentActivity() {
                             // Plain side slide, like a stock Android app (see WuppMotion).
                             transitionSpec = { WuppMotion.push(isRtlLayout, reducedMotionNav) },
                             popTransitionSpec = { WuppMotion.pop(isRtlLayout, reducedMotionNav) },
-                            predictivePopTransitionSpec = { WuppMotion.pop(isRtlLayout, reducedMotionNav) },
+                            // Follows the finger evenly, so a chat never looks gone before you let go (#573).
+                            predictivePopTransitionSpec = { WuppMotion.predictivePop(isRtlLayout, reducedMotionNav) },
                             entryProvider = entryProvider {
                                 entry<WuppRoute.Home> {
                                     androidx.compose.runtime.CompositionLocalProvider(

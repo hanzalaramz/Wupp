@@ -20,6 +20,7 @@
 - Smooth mode now turns on by itself on more budget phones, and on any phone where scrolling stays slow.
 - New chat is now a full Select contact page that lists all your contacts, not just the first 60.
 - Voice notes play through the earpiece again when you hold the phone to your ear.
+- Swiping back from a chat now follows your finger, so the chat no longer looks gone before you let go.
 
 ## [1.1.3-pre.1] - 2026-12-05
 
