@@ -259,7 +259,7 @@ class StickerFavoritesStore private constructor(context: Context) {
 
     /** Applies stickers starred or unstarred in the official app. */
     @Synchronized
-    fun applySynced(changes: List<SyncedFavoriteSticker>) {
+    internal fun applySynced(changes: List<SyncedFavoriteSticker>) {
         if (changes.isEmpty()) return
         val current = _records.value
         val (next, removedShas) = applySyncedFavorites(current, changes, System.currentTimeMillis())
