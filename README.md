@@ -2,11 +2,11 @@
 
 <br/>
 
-<img src="app/src/main/res/drawable/wupp_logo.png" alt="Wupp logo" width="112" />
+<img src="app/src/main/res/drawable/wupp_logo.png" alt="Wupp app icon" width="112" />
 
-# Wupp
+# Wupp: open-source Android companion app for WhatsApp
 
-**A clean WhatsApp companion app for Android, with privacy switches, an AMOLED design and in-app calls.**
+**Free, ad-free Android client that links to your WhatsApp account as a second device. Ghost mode, hidden read receipts, kept deleted messages, an AMOLED design and in-app calls.**
 
 <br/>
 
@@ -21,9 +21,13 @@
 
 <br/>
 
-[**Download**](#download) · [**Screenshots**](#screenshots) · [**Features**](#features) · [**FAQ**](#faq) · [**Build**](#for-developers) · [**Community**](https://t.me/+Y_63UGK8tgxjMjE0)
+[**Website**](https://wupp-app.vercel.app) · [**Download**](#download) · [**Screenshots**](#screenshots) · [**Features**](#features) · [**FAQ**](#faq) · [**Build**](#for-developers) · [**Community**](https://t.me/+Y_63UGK8tgxjMjE0)
 
 </div>
+
+## What is Wupp?
+
+Wupp is a free, open-source (MIT) Android app that connects to your existing WhatsApp account as a linked companion device, the same way WhatsApp Web does. You keep the official app on your phone, and Wupp adds privacy controls (ghost mode, hidden blue ticks, hidden typing, kept deleted and edited messages), a customizable AMOLED interface and encrypted in-app voice and video calls. It runs on Android 8.0 and newer, has no ads or tracking, and is built on the open-source [`whatsapp-rust`](https://github.com/oxidezap/whatsapp-rust) engine. Wupp is an independent project, not made by WhatsApp or Meta.
 
 > [!IMPORTANT]
 > **Keep official WhatsApp installed.**
@@ -37,7 +41,7 @@
 
 <b>Chats</b>
 
-<img src="assets/screenshots/chats_dark.png" alt="Chat list in the dark theme" width="24%" />
+<img src="assets/screenshots/chats_dark.png" alt="Wupp chat list in the AMOLED dark theme" width="24%" />
 <img src="assets/screenshots/chat_dark.png" alt="A chat showing an edited message, a kept deleted message, a reply and a reaction" width="24%" />
 <img src="assets/screenshots/chats_light.png" alt="Chat list in the light theme" width="24%" />
 <img src="assets/screenshots/chat_light.png" alt="A chat in the light theme" width="24%" />
@@ -46,7 +50,7 @@
 
 <b>Settings</b>
 
-<img src="assets/screenshots/settings_privacy.png" alt="Privacy, stealth and security settings" width="24%" />
+<img src="assets/screenshots/settings_privacy.png" alt="Wupp privacy settings: ghost mode, hidden read receipts and anti-delete" width="24%" />
 <img src="assets/screenshots/settings_calls.png" alt="Call settings" width="24%" />
 <img src="assets/screenshots/settings_appearance.png" alt="Appearance settings with sticker size, emoji style and message bar options" width="24%" />
 <img src="assets/screenshots/settings_updates.png" alt="Updates, backup and GitHub support settings" width="24%" />
@@ -143,6 +147,48 @@ Wupp has **no ads, no analytics and no tracking**. Your chats, media and keys st
 ---
 
 ## <a id="faq"></a>FAQ
+
+<details>
+<summary><b>Is Wupp free?</b></summary>
+<br/>
+Yes. Wupp is free and open source under the MIT License, with no ads, no subscriptions and no tracking.
+</details>
+
+<details>
+<summary><b>How is Wupp different from WhatsApp Web?</b></summary>
+<br/>
+Both link to your account as a companion device. Wupp is a native Android app instead of a browser page, so it adds things WhatsApp Web doesn't have on a phone: ghost mode, hidden read and played receipts, kept deleted messages and edit history, in-app calls, chat locks and a fully customizable look.
+</details>
+
+<details>
+<summary><b>Does Wupp need root, Xposed or a modded WhatsApp?</b></summary>
+<br/>
+No. Wupp is a normal app you install from an APK. It doesn't patch or modify the official WhatsApp app, and it doesn't need root, Xposed or LSPosed.
+</details>
+
+<details>
+<summary><b>Can I read messages without sending blue ticks?</b></summary>
+<br/>
+Yes. Turn on <b>Hide read receipts</b> in <b>Settings › Privacy</b>, for all chats or per chat. "Blue ticks after reply" sends them only once you answer. Played ticks for voice notes and the "typing…" indicator can be hidden the same way.
+</details>
+
+<details>
+<summary><b>Can I see deleted messages?</b></summary>
+<br/>
+Yes, for messages that reached Wupp before they were deleted. With <b>Anti-delete</b> on, deleted messages and statuses stay on your phone with a small mark, and edited messages keep their earlier versions in Message history.
+</details>
+
+<details>
+<summary><b>Does Wupp work on Android 8, 9 or 10?</b></summary>
+<br/>
+Wupp needs Android 8.0 (Oreo) or newer. Pick the <code>arm64-v8a</code> APK for most phones, or <code>universal</code> for older 32-bit or x86 devices.
+</details>
+
+<details>
+<summary><b>Can my WhatsApp account get banned for using Wupp?</b></summary>
+<br/>
+It's possible. Wupp is an unofficial client, and WhatsApp can restrict accounts that use one. Wupp spaces out what it sends, backs off when WhatsApp asks it to, and warns you before messaging a new number, which lowers the risk but can't remove it.
+</details>
 
 <details>
 <summary><b>Can I uninstall official WhatsApp after linking?</b></summary>

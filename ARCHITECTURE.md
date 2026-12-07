@@ -1,4 +1,4 @@
-# Connection, Rate-Limit & Protocol Architecture
+# Wupp architecture: connection, rate limits and protocol safeguards
 
 This page breaks down every safeguard Wupp uses across the Kotlin app (`WaRealtimeService`, `StealthMatrixManager`) and native Rust bridge (`rustbridge/src/`, `whatsapp-rust`) to maintain connection stability and avoid rate-limiting on the multidevice protocol.
 

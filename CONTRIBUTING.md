@@ -1,5 +1,7 @@
 # Contributing to Wupp
 
+Thanks for helping out. [Wupp](README.md) is a free, open-source Android companion app for WhatsApp, written in Kotlin and Jetpack Compose on top of a Rust bridge to [`whatsapp-rust`](https://github.com/oxidezap/whatsapp-rust).
+
 ## Reporting issues and requesting features
 
 - **Questions, setup help, and open ideas:** Use [GitHub Discussions](https://github.com/hanzalaramz/Wupp/discussions) (`Q&A`, `Ideas`, `General`, or `Show and tell`).

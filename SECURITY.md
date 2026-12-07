@@ -1,5 +1,7 @@
 # Security policy
 
+How to report security problems in [Wupp](README.md), the open-source Android companion app for WhatsApp, and how it keeps your data on your phone.
+
 ## Reporting a vulnerability
 
 Do not file security bugs, credential leaks, or session-handling vulnerabilities as public GitHub issues. Report them privately through GitHub's Security tab if Private Vulnerability Reporting is enabled on this repository, or contact the maintainer directly with reproduction steps and the affected Wupp version.

@@ -1,0 +1,35 @@
+# Wupp
+
+> Wupp is a free, open-source (MIT) Android app that links to an existing WhatsApp account as a companion device, like WhatsApp Web. It adds privacy controls, a customizable AMOLED interface and encrypted in-app calls. It is an independent project, not made by or affiliated with WhatsApp or Meta.
+
+Key facts:
+
+- Platform: Android 8.0 (API 26) and newer. APKs for arm64-v8a and universal.
+- Price: free. No ads, no analytics, no tracking.
+- License: MIT. Source: https://github.com/hanzalaramz/Wupp
+- Engine: the open-source whatsapp-rust library, called from Kotlin through a Rust JNI bridge.
+- Requires the official WhatsApp app to stay installed on the phone; the linked session expires after 14 days without it.
+- No root, Xposed or modified WhatsApp needed; it does not patch the official app.
+- Risk: it is an unofficial client, so WhatsApp may restrict accounts that use it. Wupp spaces out requests and backs off on rate limits to lower that risk.
+
+Main features:
+
+- Privacy: ghost mode (frozen last seen), hidden read receipts and blue ticks, "blue ticks after reply", hidden played receipts and typing, anti-delete for messages and statuses, edit history, app and chat lock.
+- Calls: encrypted in-app voice and video calls, full-screen incoming calls on the lock screen.
+- Messaging: scheduled messages, drafts, forwarding with the Forwarded label, polls, business buttons, posting statuses, emoji styles, stickers and Sticker Studio.
+- Look: AMOLED dark and light themes, Classic, iOS-style and Compact home layouts, wallpapers, bubble and text size options.
+- Languages: English, Arabic (right-to-left), Spanish, French, Italian, Turkish.
+
+## Docs
+
+- [README](https://github.com/hanzalaramz/Wupp/blob/main/README.md): what Wupp is, download, features, FAQ
+- [Architecture](https://github.com/hanzalaramz/Wupp/blob/main/ARCHITECTURE.md): connection, rate limits and protocol safeguards
+- [Changelog](https://github.com/hanzalaramz/Wupp/blob/main/CHANGELOG.md): release notes
+- [Contributing](https://github.com/hanzalaramz/Wupp/blob/main/CONTRIBUTING.md): how to build and send changes
+- [Security](https://github.com/hanzalaramz/Wupp/blob/main/SECURITY.md): reporting vulnerabilities and local data handling
+
+## Links
+
+- [Website](https://wupp-app.vercel.app)
+- [Latest release](https://github.com/hanzalaramz/Wupp/releases/latest)
+- [Telegram community](https://t.me/+Y_63UGK8tgxjMjE0)
