@@ -7108,7 +7108,8 @@ class WaRealtimeService : Service() {
                             caption = "",
                             qualityMode = OutboundQualityMode.STICKER,
                             isVoiceNote = false,
-                            durationSec = 0,
+                            // A sticker's sound length; the bridge sends the sound along (#403).
+                            durationSec = msg.durationSec,
                             forwardingScore = forwardingScore,
                             reuseMediaFromId = msg.id
                         ).map { Unit }

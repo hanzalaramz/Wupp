@@ -2768,11 +2768,16 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /**
+     * Sends [stickerFile]. [source] is the sticker message it came from (recents or favorites):
+     * its copy on WhatsApp's servers is reused, and a sticker with sound keeps its sound (#403).
+     */
     fun sendSticker(
         chatJid: String,
         stickerFile: File,
         allowUnsavedColdStart: Boolean = false,
-        quoted: MessageEntity? = null
+        quoted: MessageEntity? = null,
+        source: MessageEntity? = null
     ) {
         viewModelScope.launch {
             if (!stickerFile.exists() || stickerFile.length() == 0L) {
@@ -2788,8 +2793,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 caption = "",
                 qualityMode = OutboundQualityMode.STICKER,
                 isVoiceNote = false,
-                durationSec = 0,
-                allowUnsavedColdStart = allowUnsavedColdStart
+                durationSec = source?.durationSec ?: 0,
+                allowUnsavedColdStart = allowUnsavedColdStart,
+                reuseMediaFromId = source?.id.orEmpty()
             ).onFailure { err ->
                 showToast(err.message ?: appString(R.string.main_view_model_failed_to_send_sticker))
             }

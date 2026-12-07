@@ -2418,6 +2418,14 @@ pub async fn send_media_message(
         .unwrap_or("file")
         .to_string();
 
+    // A sticker with sound keeps its sound when it goes out again, from the sticker panel or as
+    // a forward (#403). The sound is the source sticker's own.
+    let sticker_sound_copy = if matches!(media_type, MediaType::Sticker) && !reuse_media_id.is_empty() {
+        sticker_sound_for_send(runtime, reuse_media_id).await
+    } else {
+        None
+    };
+
     // Kept so this message can be forwarded later without another upload.
     let sent_copy = (!is_view_once_out).then(|| MediaMetaRow {
         message_id: String::new(),
@@ -2478,6 +2486,12 @@ pub async fn send_media_message(
             stk.file_length = Some(upload.file_length);
             stk.media_key_timestamp = upload.media_key_timestamp;
             stk.mimetype = Some("image/webp".into());
+            if let Some((ref copy, ref mime)) = sticker_sound_copy {
+                let seconds = u32::try_from(duration_sec).unwrap_or(0);
+                stk.audio = Some(wa::message::sticker_message::Audio::AudioMessage(Box::new(
+                    sticker_sound_audio(copy, mime, seconds),
+                )));
+            }
             message.sticker_message = MessageField::some(stk);
         }
         MediaType::Video | MediaType::Gif => {
@@ -2615,6 +2629,8 @@ pub async fn send_media_message(
         let mut wrapper = wa::Message::default();
         wrapper.view_once_message_v2 = MessageField::some(fpm);
         wrapper
+    } else if sticker_sound_copy.is_some() {
+        wrap_sound_sticker(message)
     } else {
         message
     };
@@ -2631,12 +2647,112 @@ pub async fn send_media_message(
         .await
         .map_err(|e| format!("send media failed: {e}"))?;
     let sent_id = result.message_id.to_string();
+    // The sound of a sticker we sent, so its speaker button plays here too and it can go out again.
+    if let (Some((copy, mime)), Some(shared)) = (&sticker_sound_copy, runtime.shared_db_arc()) {
+        let row = sent_sticker_sound_meta(copy, mime, &sent_id, &canonical_to, &crate::client::get_own_jid(runtime));
+        let _ = upsert_media_meta(&shared, row).await;
+    }
     if let (Some(mut row), Some(shared)) = (sent_copy, runtime.shared_db_arc()) {
         row.message_id = sent_id.clone();
         row.chat_jid = canonical_to;
         let _ = upsert_media_meta(&shared, row).await;
     }
     Ok(sent_id)
+}
+
+/// The sound of sticker [source_id], ready to send with a copy of that sticker: its copy on
+/// WhatsApp's servers when that has long enough left, like a forward. Otherwise the sound goes up
+/// again, from the file on the phone or, if the user never played it, fetched once first. None
+/// when the sticker has no sound or it can't be had; the sticker then goes out without it.
+async fn sticker_sound_for_send(runtime: &BridgeRuntime, source_id: &str) -> Option<(ServerCopy, String)> {
+    let shared = runtime.shared_db_arc()?;
+    let sound_id = format!("{source_id}{STICKER_SOUND_SUFFIX}");
+    let row = get_media_meta(&shared, &sound_id).await?;
+    let mime = sticker_sound_mime(&row.mime_type);
+    if let Some(copy) = server_copy_from_row(&row, MediaType::Audio, now_secs()) {
+        return Some((copy, mime));
+    }
+    let client = runtime.client_arc()?;
+    let files_dir = runtime.files_dir_string();
+    let local = find_existing_media_file(&files_dir, &sound_id, "AUDIO", &row.mime_type, "");
+    let from_phone = match local {
+        Some(path) => tokio::task::spawn_blocking(move || std::fs::read(path))
+            .await
+            .ok()
+            .and_then(Result::ok)
+            .filter(|b| !b.is_empty()),
+        None => None,
+    };
+    let bytes = match from_phone {
+        Some(b) => b,
+        None => client.download(&row, DownloadLimits::default()).await.ok()?,
+    };
+    let upload = client
+        .upload(bytes, MediaType::Audio, UploadOptions::default())
+        .await
+        .ok()?;
+    Some((ServerCopy::from(upload), mime))
+}
+
+fn sticker_sound_mime(stored: &str) -> String {
+    if stored.starts_with("audio/") {
+        stored.to_string()
+    } else {
+        "audio/ogg; codecs=opus".to_string()
+    }
+}
+
+/// The audio part inside a sticker with sound: a plain audio message, not a voice note.
+fn sticker_sound_audio(copy: &ServerCopy, mime: &str, seconds: u32) -> wa::message::AudioMessage {
+    let mut aud = wa::message::AudioMessage::default();
+    if !copy.url.is_empty() {
+        aud.url = Some(copy.url.clone());
+    }
+    aud.direct_path = Some(copy.direct_path.clone());
+    aud.media_key = Some(copy.media_key.clone());
+    aud.file_enc_sha256 = Some(copy.file_enc_sha256.clone());
+    aud.file_sha256 = Some(copy.file_sha256.clone());
+    aud.file_length = Some(copy.file_length);
+    aud.media_key_timestamp = copy.media_key_timestamp;
+    aud.mimetype = Some(sticker_sound_mime(mime));
+    aud.ptt = Some(false);
+    if seconds > 0 {
+        aud.seconds = Some(seconds);
+    }
+    aud
+}
+
+/// How WhatsApp sends a sticker with sound: the sticker, sound inside, wrapped in
+/// `audioStickerMessage` (field 134). Apps that don't know the wrapper skip it.
+fn wrap_sound_sticker(message: wa::Message) -> wa::Message {
+    let mut fpm = wa::message::FutureProofMessage::default();
+    fpm.message = MessageField::from_box(Box::new(message));
+    let mut wrapper = wa::Message::default();
+    wrapper.audio_sticker_message = MessageField::some(fpm);
+    wrapper
+}
+
+fn sent_sticker_sound_meta(
+    copy: &ServerCopy,
+    mime: &str,
+    sent_id: &str,
+    chat_jid: &str,
+    own_jid: &str,
+) -> MediaMetaRow {
+    MediaMetaRow {
+        message_id: format!("{sent_id}{STICKER_SOUND_SUFFIX}"),
+        chat_jid: chat_jid.into(),
+        sender_jid: own_jid.into(),
+        msg_type: "AUDIO".into(),
+        direct_path: copy.direct_path.clone(),
+        media_key: copy.media_key.clone(),
+        file_enc_sha256: copy.file_enc_sha256.clone(),
+        file_sha256: copy.file_sha256.clone(),
+        file_length: copy.file_length as i64,
+        mime_type: sticker_sound_mime(mime),
+        file_name: String::new(),
+        is_from_me: 1,
+    }
 }
 
 /// Where a file sits on WhatsApp's servers: fresh from an upload, or the copy an earlier message
@@ -3441,6 +3557,55 @@ mod tests {
         let (mt_vo, vo, _) = resolve_outbound_media_type("image/jpeg", "", "hd:viewonce", false, false);
         assert!(matches!(mt_vo, MediaType::Image));
         assert!(vo);
+    }
+
+    fn sound_copy() -> ServerCopy {
+        ServerCopy {
+            url: String::new(),
+            direct_path: "/v/t62.7117-24/sound.enc?oe=7FFFFFFF".into(),
+            media_key: vec![7; 32],
+            file_enc_sha256: vec![8; 32],
+            file_sha256: vec![9; 32],
+            file_length: 4096,
+            media_key_timestamp: None,
+            streaming_sidecar: None,
+        }
+    }
+
+    #[test]
+    fn sound_sticker_goes_out_wrapped_with_its_sound_inside() {
+        let mut stk = wa::message::StickerMessage::default();
+        stk.mimetype = Some("image/webp".into());
+        stk.audio = Some(wa::message::sticker_message::Audio::AudioMessage(Box::new(
+            sticker_sound_audio(&sound_copy(), "", 3),
+        )));
+        let mut msg = wa::Message::default();
+        msg.sticker_message = MessageField::some(stk);
+
+        let wrapped = wrap_sound_sticker(msg);
+        assert!(!wrapped.sticker_message.is_set());
+        let inner = wrapped.audio_sticker_message.as_option().unwrap().message.as_option().unwrap();
+        assert!(inner.sticker_message.is_set());
+
+        // What a receiver sees after unwrapping: the sticker, with a sound it can download.
+        let base = wrapped.get_base_message();
+        let sound = base.sticker_message.as_option().and_then(sticker_sound).unwrap();
+        assert_eq!(sound.ptt, Some(false));
+        assert_eq!(sound.seconds, Some(3));
+        assert_eq!(sound.mimetype.as_deref(), Some("audio/ogg; codecs=opus"));
+        assert_eq!(sound.media_key.as_deref(), Some(&[7u8; 32][..]));
+        assert!(sound.url.is_none());
+    }
+
+    #[test]
+    fn sent_sticker_sound_is_saved_under_the_sound_id() {
+        let row = sent_sticker_sound_meta(&sound_copy(), "audio/mpeg", "SENT1", "1@s.whatsapp.net", "2@s.whatsapp.net");
+        assert_eq!(row.message_id, "SENT1__sound");
+        assert!(is_sticker_sound_id(&row.message_id));
+        assert_eq!(row.msg_type, "AUDIO");
+        assert_eq!(row.mime_type, "audio/mpeg");
+        assert_eq!(row.is_from_me, 1);
+        assert_eq!(sticker_sound_mime("image/webp"), "audio/ogg; codecs=opus");
     }
 
     fn status_author() -> whatsapp_rust::wacore_binary::Jid {
