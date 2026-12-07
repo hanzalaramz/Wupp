@@ -1810,6 +1810,12 @@
     <string name="ui_home_real_time_sync_stays_100" formatted="false">• Gerçek zamanlı senkronizasyon %100 etkin kalır\n• Sohbet mesajı bildirimleri ve sesleri çalışmaya devam eder</string>
     <string name="ui_home_open_setting">Ayarı aç</string>
     <string name="ui_home_select_contact">Kişi seç</string>
+    <plurals name="select_contact_count">
+        <item quantity="one">%1$d kişi</item>
+        <item quantity="other">%1$d kişi</item>
+    </plurals>
+    <string name="select_contact_section_whatsapp">WhatsApp\'taki kişiler</string>
+    <string name="select_contact_more_options">Diğer seçenekler</string>
     <string name="ui_home_new_contact">Yeni kişi</string>
     <string name="ui_home_link_companion_device">Yardımcı cihaz bağla</string>
     <string name="ui_home_enter_your_full_phone_number">8 karakterli Wupp bağlantı kodu istemek için ülke koduyla birlikte tam telefon numaranızı girin (yalnızca rakam, ör. 905321234567):</string>

@@ -616,6 +616,13 @@
     <string name="ui_home_real_time_sync_stays_100" formatted="false">• La sincronización en tiempo real sigue al 100 %\n• Los avisos y sonidos de los mensajes siguen funcionando</string>
     <string name="ui_home_open_setting">Abrir ajuste</string>
     <string name="ui_home_select_contact">Elegir contacto</string>
+    <plurals name="select_contact_count">
+        <item quantity="one">%1$d contacto</item>
+        <item quantity="many">%1$d contactos</item>
+        <item quantity="other">%1$d contactos</item>
+    </plurals>
+    <string name="select_contact_section_whatsapp">Contactos en WhatsApp</string>
+    <string name="select_contact_more_options">Más opciones</string>
     <string name="ui_home_new_contact">Nuevo contacto</string>
     <string name="ui_home_link_companion_device">Vincular dispositivo complementario</string>
     <string name="ui_home_enter_your_full_phone_number">Introduce tu número completo con el prefijo del país (solo dígitos, p. ej. 34612345678) para pedir un código de vinculación de Wupp de 8 caracteres:</string>

@@ -622,6 +622,12 @@
     <string name="ui_home_real_time_sync_stays_100" formatted="false">• Real-time sync stays 100% active\n• Chat message alerts &amp; sounds keep working</string>
     <string name="ui_home_open_setting">Open Setting</string>
     <string name="ui_home_select_contact">Select contact</string>
+    <plurals name="select_contact_count">
+        <item quantity="one">%1$d contact</item>
+        <item quantity="other">%1$d contacts</item>
+    </plurals>
+    <string name="select_contact_section_whatsapp">Contacts on WhatsApp</string>
+    <string name="select_contact_more_options">More options</string>
     <string name="ui_home_new_contact">New contact</string>
     <string name="ui_home_link_companion_device">Link Companion Device</string>
     <string name="ui_home_enter_your_full_phone_number">Enter your full phone number with country code (digits only, e.g. 15551234567) to request an 8-character Wupp companion link code:</string>

@@ -591,6 +591,16 @@
     <string name="ui_home_real_time_sync_stays_100">• تبقى المزامنة الفورية نشطة 100%\n• تستمر تنبيهات الرسائل وأصواتها بالعمل</string>
     <string name="ui_home_open_setting">فتح الإعداد</string>
     <string name="ui_home_select_contact">اختر جهة اتصال</string>
+    <plurals name="select_contact_count">
+        <item quantity="zero">%1$d جهة اتصال</item>
+        <item quantity="one">جهة اتصال واحدة</item>
+        <item quantity="two">جهتا اتصال</item>
+        <item quantity="few">%1$d جهات اتصال</item>
+        <item quantity="many">%1$d جهة اتصال</item>
+        <item quantity="other">%1$d جهة اتصال</item>
+    </plurals>
+    <string name="select_contact_section_whatsapp">جهات الاتصال على واتساب</string>
+    <string name="select_contact_more_options">خيارات أخرى</string>
     <string name="ui_home_new_contact">جهة اتصال جديدة</string>
     <string name="ui_home_link_companion_device">ربط جهاز مساعد</string>
     <string name="ui_home_enter_your_full_phone_number">أدخل رقم هاتفك الكامل مع رمز الدولة (أرقام فقط، مثل 15551234567) لطلب رمز ربط Wupp من 8 أحرف:</string>
