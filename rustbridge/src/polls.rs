@@ -13,6 +13,7 @@ use diesel::sql_types::{BigInt, Binary, Integer, Text};
 use serde_json::{json, Value};
 use whatsapp_rust::features::PollVoteCiphertext;
 use whatsapp_rust::types::message::MessageInfo;
+use whatsapp_rust::wacore_binary::JidExt;
 use whatsapp_rust::wacore::poll::compute_option_hash;
 use whatsapp_rust::wacore::store::error::StoreError;
 use whatsapp_rust::waproto::whatsapp as wa;
