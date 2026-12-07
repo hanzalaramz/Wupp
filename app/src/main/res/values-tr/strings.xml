@@ -1469,6 +1469,7 @@
     <string name="chat_sticker_empty_title">Henüz çıkartma yok</string>
     <string name="chat_sticker_empty_desc">WhatsApp sohbetlerinde alınan veya gönderilen çıkartmalar burada otomatik olarak görünür.</string>
     <string name="chat_sticker_favorites_title">Favoriler</string>
+    <string name="chat_sticker_favorites_empty">Henüz favori çıkartma yok. Eklemek için bir çıkartmaya uzun bas. Telefonunda favorilere eklediklerin de burada görünür.</string>
     <string name="chat_sticker_recent_title">Son kullanılanlar</string>
     <string name="chat_sticker_create_title">Çıkartma oluştur</string>
     <string name="chat_sticker_empty_favorites">Henüz favori çıkartma yok.\nFavorilere eklemek için bir çıkartmaya uzun basın.</string>

@@ -4984,7 +4984,8 @@ fun ChatScreen(
                                 },
                                 onCreateSticker = {
                                     showStickerStudioDialog = true
-                                }
+                                },
+                                onStickerTabShown = { viewModel.fetchSyncedFavoriteStickers() }
                             )
                         }
                     }

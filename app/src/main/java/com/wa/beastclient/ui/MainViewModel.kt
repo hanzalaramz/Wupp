@@ -2835,6 +2835,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    private val syncedFavoriteFetch = java.util.concurrent.atomic.AtomicBoolean(false)
+    private val syncedFavoriteFailures = ConcurrentHashMap.newKeySet<String>()
+
+    /**
+     * Fetches the pictures of stickers favorited in the official app, when the sticker panel opens.
+     * One at a time, a limited number per opening, and each one only once: it's kept afterwards.
+     * One that fails isn't retried until Wupp restarts.
+     */
+    fun fetchSyncedFavoriteStickers() {
+        if (!syncedFavoriteFetch.compareAndSet(false, true)) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                if (!runCatching { com.wa.bridge.whatsbridge.Whatsbridge.isConnected() }.getOrDefault(false)) return@launch
+                stickerFavoritesStore.syncedWaitingForPicture()
+                    .filterNot { it in syncedFavoriteFailures }
+                    .take(SYNCED_FAVORITES_PER_OPEN)
+                    .forEach { id ->
+                        val path = runCatching {
+                            com.wa.bridge.whatsbridge.Whatsbridge.downloadSyncedFavoriteSticker(id)
+                        }.getOrDefault("")
+                        if (path.isNotBlank()) {
+                            stickerFavoritesStore.attachSyncedPicture(id, path)
+                        } else {
+                            syncedFavoriteFailures.add(id)
+                        }
+                    }
+            } finally {
+                syncedFavoriteFetch.set(false)
+            }
+        }
+    }
+
     fun toggleFavoriteSticker(msg: MessageEntity): Boolean =
         stickerFavoritesStore.toggleFavoriteSticker(
             sha256 = msg.mediaSha256,
@@ -3836,6 +3868,9 @@ internal fun resolveVoicePauseSupported(sdkInt: Int, isOpusRecorder: Boolean): B
  * Merges persisted favorite sticker records (durable local copies) with uncapped local DB stickers
  * matching [favoriteKeys], newest-favorited first, deduplicated cleanly without blank-key collisions.
  */
+/** How many favorites from the phone get their picture fetched each time the sticker panel opens. */
+private const val SYNCED_FAVORITES_PER_OPEN = 24
+
 internal fun resolveFavoriteStickerEntities(
     allLocalStickers: List<MessageEntity>,
     favoriteRecords: List<FavoriteStickerRecord>,

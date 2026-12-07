@@ -1774,6 +1774,9 @@ class WaRealtimeService : Service() {
             "MESSAGE_REACTION" -> handleReaction(json)
             "POLL_VOTE" -> handlePollVote(json)
             "POLL_OPTIONS" -> handlePollOptions(json)
+            "FAVORITE_STICKERS" -> com.wa.beastclient.data.media.StickerFavoritesStore
+                .getInstance(applicationContext)
+                .applySynced(com.wa.beastclient.data.media.parseSyncedFavoriteStickers(json))
             "USERNAMES_UPDATE" -> handleUsernamesUpdate(json)
             "MESSAGE_PIN_IN_CHAT" -> handleMessagePinInChat(json)
             "VIEW_ONCE_STRIPPED" -> handleViewOnceStripped(json)

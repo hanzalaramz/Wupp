@@ -89,6 +89,7 @@
     <string name="chat_sticker_empty_title">لا توجد ملصقات بعد</string>
     <string name="chat_sticker_empty_desc">ستظهر هنا تلقائيًا الملصقات التي تستلمها أو ترسلها في دردشات واتساب.</string>
     <string name="chat_sticker_favorites_title">المفضلة</string>
+    <string name="chat_sticker_favorites_empty">لا توجد ملصقات مفضلة بعد. اضغط مطولاً على ملصق لإضافته. الملصقات التي تضيفها إلى المفضلة على هاتفك تظهر هنا أيضاً.</string>
     <string name="chat_sticker_recent_title">الأخيرة</string>
     <string name="chat_sticker_create_title">إنشاء ملصق</string>
     <string name="chat_sticker_empty_favorites">لا توجد ملصقات مفضلة بعد.\nاضغط مطولًا على أي ملصق لإضافته إلى المفضلة.</string>
