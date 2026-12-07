@@ -94,7 +94,7 @@
     <string name="chat_sticker_empty_title">Aucun sticker pour le moment</string>
     <string name="chat_sticker_empty_desc">Les stickers reçus ou envoyés dans vos discussions WhatsApp apparaîtront ici automatiquement.</string>
     <string name="chat_sticker_favorites_title">Favoris</string>
-    <string name="chat_sticker_favorites_empty">Pas encore de stickers favoris. Appuyez longuement sur un sticker pour l'ajouter. Ceux que vous ajoutez aux favoris sur votre téléphone apparaissent aussi ici.</string>
+    <string name="chat_sticker_favorites_empty">Pas encore de stickers favoris. Appuyez longuement sur un sticker pour l\'ajouter. Ceux que vous ajoutez aux favoris sur votre téléphone apparaissent aussi ici.</string>
     <string name="chat_sticker_recent_title">Récents</string>
     <string name="chat_sticker_create_title">Créer un sticker</string>
     <string name="chat_sticker_empty_favorites">Aucun sticker favori pour le moment.\nAppuyez longuement sur un sticker pour l’ajouter aux favoris.</string>
