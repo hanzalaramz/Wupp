@@ -38,6 +38,8 @@ import com.wa.beastclient.data.media.CuppyPackManager
 import com.wa.beastclient.data.media.CustomStickerItem
 import com.wa.beastclient.data.media.CustomStickerStore
 import com.wa.beastclient.data.media.EagerMediaVault
+import com.wa.beastclient.data.media.extensionOfName
+import com.wa.beastclient.data.media.outboundDocumentName
 import com.wa.beastclient.data.media.OutboundVideoPreparer
 import com.wa.beastclient.data.media.OutboundVideoResult
 import com.wa.beastclient.data.media.VideoSendAction
@@ -2528,7 +2530,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     suspend fun stageMediaForPreview(uri: Uri, rawMimeType: String?): StagedOutboundMedia? {
         val detectedMime = runCatching { appContext.contentResolver.getType(uri) }.getOrNull()
-        val resolvedMime = resolveEffectiveMediaMimeType(rawMimeType, detectedMime)
+        var resolvedMime = resolveEffectiveMediaMimeType(rawMimeType, detectedMime)
+        val isPhotoOrVideo = resolvedMime.startsWith("image/", ignoreCase = true) ||
+            resolvedMime.startsWith("video/", ignoreCase = true)
+        // Documents keep the name they had in the other app, like in WhatsApp.
+        val displayName = if (isPhotoOrVideo) null else EagerMediaVault.queryDisplayName(appContext, uri)
+        if (resolvedMime.equals("application/octet-stream", ignoreCase = true)) {
+            // An unknown type gets a better one from the name ("Report.docx"), so it opens right.
+            extensionOfName(displayName)
+                ?.let { android.webkit.MimeTypeMap.getSingleton().getMimeTypeFromExtension(it) }
+                ?.takeIf { it.startsWith("application/", ignoreCase = true) }
+                ?.let { resolvedMime = it }
+        }
         val ext = when {
             resolvedMime.contains("png", ignoreCase = true) -> "png"
             resolvedMime.contains("webp", ignoreCase = true) -> "webp"
@@ -2542,9 +2555,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             resolvedMime.contains("vcard", ignoreCase = true) || resolvedMime.contains("vcf", ignoreCase = true) -> "vcf"
             resolvedMime.startsWith("video/", ignoreCase = true) -> "mp4"
             resolvedMime.startsWith("image/", ignoreCase = true) -> "jpg"
-            else -> "bin"
+            else -> android.webkit.MimeTypeMap.getSingleton().getExtensionFromMimeType(resolvedMime.lowercase()) ?: "bin"
         }
-        val copied = EagerMediaVault.copyUriToCacheFile(appContext, uri, ext)
+        val copied = if (isPhotoOrVideo) {
+            EagerMediaVault.copyUriToCacheFile(appContext, uri, ext)
+        } else {
+            val fileName = outboundDocumentName(
+                displayName = displayName,
+                extFromMime = ext,
+                fallbackBase = "file_" + java.text.SimpleDateFormat("yyyyMMdd_HHmmss", java.util.Locale.US).format(java.util.Date())
+            )
+            EagerMediaVault.copyUriToNamedFile(appContext, uri, fileName)
+        }
         if (copied == null) {
             showToast(appString(R.string.main_view_model_unable_to_read_selected_file))
             return null

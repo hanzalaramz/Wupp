@@ -2221,4 +2221,5 @@
         <item quantity="many">%1$d يومًا</item>
         <item quantity="other">%1$d يوم</item>
     </plurals>
+    <string name="share_nothing_readable">تعذّر على Wupp قراءة ما تمت مشاركته. حاول مشاركته مرة أخرى.</string>
 </resources>

@@ -2214,4 +2214,5 @@
         <item quantity="one">%1$d gün</item>
         <item quantity="other">%1$d gün</item>
     </plurals>
+    <string name="share_nothing_readable">Wupp paylaşılan içeriği okuyamadı. Yeniden paylaşmayı dene.</string>
 </resources>

@@ -2223,4 +2223,5 @@
         <item quantity="many">%1$d giorni</item>
         <item quantity="other">%1$d giorni</item>
     </plurals>
+    <string name="share_nothing_readable">Wupp non è riuscito a leggere ciò che è stato condiviso. Prova a condividerlo di nuovo.</string>
 </resources>
