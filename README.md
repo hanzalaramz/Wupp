@@ -4,7 +4,7 @@
 
 <img src="app/src/main/res/drawable/wupp_logo.png" alt="Wupp app icon" width="112" />
 
-# Wupp: open-source Android companion app for WhatsApp
+# Wupp: Android companion app for WhatsApp
 
 **Free, ad-free Android client that links to your WhatsApp account as a second device. Ghost mode, hidden read receipts, kept deleted messages, an AMOLED design and in-app calls.**
 
@@ -17,7 +17,7 @@
 <br/>
 [![Telegram](https://img.shields.io/badge/Telegram-Join%20Community-26A5E4?style=for-the-badge&labelColor=0d1117&logo=telegram&logoColor=white)](https://t.me/+Y_63UGK8tgxjMjE0)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&labelColor=0d1117)](https://github.com/hanzalaramz/Wupp/releases/latest)
-[![MIT License](https://img.shields.io/github/license/hanzalaramz/Wupp?style=for-the-badge&labelColor=0d1117&color=8957e5)](LICENSE)
+[![License: PolyForm Strict](https://img.shields.io/badge/License-PolyForm_Strict_1.0-8957e5?style=for-the-badge&labelColor=0d1117)](LICENSE)
 
 <br/>
 
@@ -27,7 +27,7 @@
 
 ## What is Wupp?
 
-Wupp is a free, open-source (MIT) Android app that connects to your existing WhatsApp account as a linked companion device, the same way WhatsApp Web does. You keep the official app on your phone, and Wupp adds privacy controls (ghost mode, hidden blue ticks, hidden typing, kept deleted and edited messages), a customizable AMOLED interface and encrypted in-app voice and video calls. It runs on Android 8.0 and newer, has no ads or tracking, and is built on the open-source [`whatsapp-rust`](https://github.com/oxidezap/whatsapp-rust) engine. Wupp is an independent project, not made by WhatsApp or Meta.
+Wupp is a free Android app that connects to your existing WhatsApp account as a linked companion device, the same way WhatsApp Web does. You keep the official app on your phone, and Wupp adds privacy controls (ghost mode, hidden blue ticks, hidden typing, kept deleted and edited messages), a customizable AMOLED interface and encrypted in-app voice and video calls. It runs on Android 8.0 and newer, has no ads or tracking, and is built on the open-source [`whatsapp-rust`](https://github.com/oxidezap/whatsapp-rust) engine. Its source code is public to read under the PolyForm Strict License. Wupp is an independent project, not made by WhatsApp or Meta.
 
 > [!IMPORTANT]
 > **Keep official WhatsApp installed.**
@@ -151,7 +151,7 @@ Wupp has **no ads, no analytics and no tracking**. Your chats, media and keys st
 <details>
 <summary><b>Is Wupp free?</b></summary>
 <br/>
-Yes. Wupp is free and open source under the MIT License, with no ads, no subscriptions and no tracking.
+Yes. Wupp is free to download and use, with no ads, no subscriptions and no tracking. Its source code is public to read under the PolyForm Strict License, which doesn't allow copying, changing or republishing it.
 </details>
 
 <details>
@@ -264,19 +264,18 @@ Before opening a pull request, read [CONTRIBUTING.md](CONTRIBUTING.md). Release 
 
 The only official Wupp is the one in this repository, [`hanzalaramz/Wupp`](https://github.com/hanzalaramz/Wupp), with releases on its [Releases page](https://github.com/hanzalaramz/Wupp/releases) and the website [wupp-app.vercel.app](https://wupp-app.vercel.app). Official APKs are signed with the same key every time, and each release lists their checksums in `SHA256SUMS.txt`.
 
-Forks are welcome; that's what the MIT License is for. If you publish your own build:
+Since December 7, 2026, Wupp is under the [PolyForm Strict License 1.0.0](LICENSE). You can read the code and build it for your own use, but you may not change it, copy it into another project, or publish an app made from it, under any name. The Wupp name and logo aren't licensed to anyone.
 
-- **Keep the license.** Leave the `LICENSE` file and its copyright notice in place.
-- **Use your own name and icon.** The MIT License covers the code, not the Wupp name or logo. Please don't call your app "Wupp" or use the Wupp logo, so people can tell your build from the official one.
-- **Say where it comes from.** A line like "based on [Wupp](https://github.com/hanzalaramz/Wupp)" in your README is enough.
-- **Point updates and bug reports at your own repo**, not at Wupp's releases or issues.
+Copies of Wupp's code published after that date, rebranded or not, break the license and will be reported to GitHub and app stores. Versions from before the change stay under the MIT License; see [NOTICE.md](NOTICE.md).
+
+If you spot an app that copies Wupp, please [open an issue](https://github.com/hanzalaramz/Wupp/issues) with a link to it.
 
 ## Disclaimer
 
-Wupp is an independent open-source project. It isn't affiliated with, endorsed by or connected to WhatsApp LLC or Meta Platforms, Inc. "WhatsApp" is a trademark of its owner and is used here only to describe what Wupp works with. Use Wupp at your own risk.
+Wupp is an independent project. It isn't affiliated with, endorsed by or connected to WhatsApp LLC or Meta Platforms, Inc. "WhatsApp" is a trademark of its owner and is used here only to describe what Wupp works with. Use Wupp at your own risk.
 
 ## Credits & license
 
-Built with [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust), Jetpack Compose, Material 3, Room, Media3, CameraX and Coil, and tested with Robolectric and Roborazzi. Released under the [MIT License](LICENSE).
+Built with [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust), Jetpack Compose, Material 3, Room, Media3, CameraX and Coil, and tested with Robolectric and Roborazzi. Licensed under the [PolyForm Strict License 1.0.0](LICENSE); earlier versions and third-party notices are in [NOTICE.md](NOTICE.md).
 
 - The call sound `fbi_1` (`app/src/main/res/raw/call_emoji_fbi.wav`) is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`attribution_4`). The other call sounds (`buzzer`, `cry`, `fart`, `meow`, `rimshot`) are CC0 / public domain.

@@ -1,6 +1,6 @@
 # Security policy
 
-How to report security problems in [Wupp](README.md), the open-source Android companion app for WhatsApp, and how it keeps your data on your phone.
+How to report security problems in [Wupp](README.md), the Android companion app for WhatsApp, and how it keeps your data on your phone.
 
 ## Reporting a vulnerability
 

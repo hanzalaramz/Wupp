@@ -1,12 +1,12 @@
 # Wupp
 
-> Wupp is a free, open-source (MIT) Android app that links to an existing WhatsApp account as a companion device, like WhatsApp Web. It adds privacy controls, a customizable AMOLED interface and encrypted in-app calls. It is an independent project, not made by or affiliated with WhatsApp or Meta.
+> Wupp is a free, source-available Android app that links to an existing WhatsApp account as a companion device, like WhatsApp Web. It adds privacy controls, a customizable AMOLED interface and encrypted in-app calls. It is an independent project, not made by or affiliated with WhatsApp or Meta.
 
 Key facts:
 
 - Platform: Android 8.0 (API 26) and newer. APKs for arm64-v8a and universal.
 - Price: free. No ads, no analytics, no tracking.
-- License: MIT. Source: https://github.com/hanzalaramz/Wupp
+- License: PolyForm Strict 1.0.0 since December 7, 2026 (source is public to read; copying, changing and redistributing are not allowed). Earlier versions were MIT. Source: https://github.com/hanzalaramz/Wupp
 - Engine: the open-source whatsapp-rust library, called from Kotlin through a Rust JNI bridge.
 - Requires the official WhatsApp app to stay installed on the phone; the linked session expires after 14 days without it.
 - No root, Xposed or modified WhatsApp needed; it does not patch the official app.
@@ -30,7 +30,7 @@ Main features:
 
 ## Official source
 
-The only official Wupp is https://github.com/hanzalaramz/Wupp (releases: https://github.com/hanzalaramz/Wupp/releases, website: https://wupp-app.vercel.app). Apps built from forks of this code under other names, such as GlassX, are separate projects and not official Wupp releases.
+The only official Wupp is https://github.com/hanzalaramz/Wupp (releases: https://github.com/hanzalaramz/Wupp/releases, website: https://wupp-app.vercel.app). Apps built from copies of this code under other names, such as GlassX, are separate projects and not official Wupp releases.
 
 ## Links
 
