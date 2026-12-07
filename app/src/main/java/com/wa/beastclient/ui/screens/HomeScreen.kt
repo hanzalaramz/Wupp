@@ -8407,9 +8407,8 @@ private fun ToolsVaultTab(
                         ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.Gauge,
                             title = stringResource(R.string.settings_look_smooth_mode_title),
-                            checked = remember(stealth.smoothMode) {
-                                com.wa.beastclient.core.perf.DevicePerformance.smoothModeActive(context, stealth.smoothMode)
-                            },
+                            // Not remembered: it also follows what Wupp learned about this phone.
+                            checked = com.wa.beastclient.core.perf.DevicePerformance.smoothModeActive(context, stealth.smoothMode),
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
                                 infoDialogContent = context.getString(R.string.settings_look_smooth_mode_title) to

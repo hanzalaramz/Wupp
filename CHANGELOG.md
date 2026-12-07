@@ -17,6 +17,7 @@
 - The volume keys no longer stop working after a call, for example one you answered on your phone.
 - Pressing volume or power while a call rings now silences it, even on the lock screen or in another app.
 - Chats with people who only use a username no longer show up as your own "(You)" chat.
+- Smooth mode now turns on by itself on more budget phones, and on any phone where scrolling stays slow.
 
 ## [1.1.3-pre.1] - 2026-12-05
 

@@ -187,7 +187,8 @@
     <string name="settings_look_classic_ui_title">النمط الكلاسيكي المسطح</string>
     <string name="settings_look_classic_ui_subtitle">استبدال الأشرطة الزجاجية العائمة في الأشرطة العلوية وشريط التنقل ومربع الكتابة بأشرطة مسطحة صلبة</string>
     <string name="settings_look_smooth_mode_title">الوضع السلس</string>
-    <string name="settings_look_smooth_mode_subtitle">يوقف تأثير الزجاج الضبابي المباشر ليبقى التمرير سلسًا. يفعّله Wupp تلقائيًا على الهواتف الأقل قوة.</string>
+    <string name="settings_look_smooth_mode_subtitle">يوقف تأثير الزجاج الضبابي المباشر ليبقى التمرير سلسًا. يفعّله Wupp تلقائيًا على الهواتف الأقل قوة، أو عندما يبقى التمرير بطيئًا.</string>
+    <string name="smooth_mode_auto_enabled">كان التمرير بطيئًا، لذا شغّل Wupp الوضع السلس. يمكنك إيقافه من الإعدادات.</string>
     <string name="settings_look_compact_rows_title">قائمة دردشات مضغوطة</string>
     <string name="settings_look_compact_rows_subtitle">مسافات رأسية أضيق لعرض دردشات أكثر على الشاشة</string>
     <string name="settings_look_seconds_title">إظهار الثواني في الأوقات</string>

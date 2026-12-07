@@ -202,7 +202,8 @@
     <string name="settings_look_classic_ui_title">Stile piatto classico</string>
     <string name="settings_look_classic_ui_subtitle">Sostituisce le pillole fluttuanti in vetro delle barre superiori, della navigazione e della casella di testo con barre piatte e piene</string>
     <string name="settings_look_smooth_mode_title">Modalità fluida</string>
-    <string name="settings_look_smooth_mode_subtitle">Disattiva la sfocatura del vetro in tempo reale per uno scorrimento fluido. Wupp la attiva da solo sui telefoni meno potenti.</string>
+    <string name="settings_look_smooth_mode_subtitle">Disattiva la sfocatura del vetro in tempo reale per uno scorrimento fluido. Wupp la attiva da solo sui telefoni meno potenti, o quando lo scorrimento resta lento.</string>
+    <string name="smooth_mode_auto_enabled">Lo scorrimento era lento, quindi Wupp ha attivato la modalità fluida. Puoi disattivarla nelle Impostazioni.</string>
     <string name="settings_look_compact_rows_title">Elenco chat compatto</string>
     <string name="settings_look_compact_rows_subtitle">Riduce lo spazio tra le righe per vedere più chat sullo schermo</string>
     <string name="settings_look_seconds_title">Mostra i secondi nell’orario</string>

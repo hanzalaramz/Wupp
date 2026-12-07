@@ -202,7 +202,8 @@
     <string name="settings_look_classic_ui_title">Style plat classique</string>
     <string name="settings_look_classic_ui_subtitle">Remplace les pastilles flottantes en verre des barres du haut, de la navigation et de la zone de saisie par des barres pleines et plates</string>
     <string name="settings_look_smooth_mode_title">Mode fluide</string>
-    <string name="settings_look_smooth_mode_subtitle">Désactive le flou de verre en direct pour un défilement fluide. Wupp l’active tout seul sur les téléphones moins puissants.</string>
+    <string name="settings_look_smooth_mode_subtitle">Désactive le flou de verre en direct pour un défilement fluide. Wupp l’active tout seul sur les téléphones moins puissants, ou quand le défilement reste lent.</string>
+    <string name="smooth_mode_auto_enabled">Le défilement était lent, Wupp a donc activé le mode fluide. Vous pouvez le désactiver dans les paramètres.</string>
     <string name="settings_look_compact_rows_title">Liste des discussions compacte</string>
     <string name="settings_look_compact_rows_subtitle">Réduit l’espacement vertical pour afficher plus de discussions à l’écran</string>
     <string name="settings_look_seconds_title">Afficher les secondes dans l’heure</string>

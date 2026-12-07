@@ -211,6 +211,24 @@ open class MainActivity : FragmentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         com.wa.beastclient.core.perf.FrameJankMonitor.attach(this)
+        val perfContext = applicationContext
+        // Smooth mode on "auto" turns itself on when scrolling stays slow with the glass blur (#571).
+        com.wa.beastclient.core.perf.FrameJankMonitor.onSlowScrolling = {
+            android.os.Handler(android.os.Looper.getMainLooper()).post {
+                if (com.wa.beastclient.core.perf.DevicePerformance.rememberSlowPhone(perfContext)) {
+                    com.wa.beastclient.core.logging.AppLogManager.log(
+                        "INFO",
+                        "FrameJank",
+                        "Scrolling stayed slow with the glass blur on, so Smooth mode is now on"
+                    )
+                    android.widget.Toast.makeText(
+                        perfContext,
+                        perfContext.getString(R.string.smooth_mode_auto_enabled),
+                        android.widget.Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        }
         enableEdgeToEdge()
         handleShortcutAndChatIntent(intent)
         handleIncomingShareIntent(intent)
@@ -442,6 +460,11 @@ open class MainActivity : FragmentActivity() {
                 }
             }
 
+            val smoothModeOn = com.wa.beastclient.core.perf.DevicePerformance.smoothModeActive(this, stealth.smoothMode)
+            androidx.compose.runtime.SideEffect {
+                com.wa.beastclient.core.perf.FrameJankMonitor.watchForSlowScrolling =
+                    com.wa.beastclient.core.perf.DevicePerformance.shouldWatchForSlowScrolling(stealth.smoothMode, smoothModeOn)
+            }
             WuppTheme(
                 themeMode = stealth.themeMode,
                 accentColor = stealth.accentColor,
@@ -461,7 +484,7 @@ open class MainActivity : FragmentActivity() {
                     com.wa.beastclient.data.emoji.EmojiFontManager.activeFontPath(this, stealth.emojiStyle)
                 },
                 classicUi = stealth.classicFlatLook,
-                smoothMode = com.wa.beastclient.core.perf.DevicePerformance.smoothModeActive(this, stealth.smoothMode),
+                smoothMode = smoothModeOn,
                 iconPack = stealth.iconPack,
                 tickStyle = stealth.tickStyle,
                 bubbleStyle = stealth.bubbleStyle,

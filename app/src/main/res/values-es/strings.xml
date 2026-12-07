@@ -202,7 +202,8 @@
     <string name="settings_look_classic_ui_title">Estilo plano clásico</string>
     <string name="settings_look_classic_ui_subtitle">Cambia las píldoras flotantes de cristal de las barras superiores, la navegación inferior y el cuadro de chat por barras planas y sólidas</string>
     <string name="settings_look_smooth_mode_title">Modo fluido</string>
-    <string name="settings_look_smooth_mode_subtitle">Desactiva el desenfoque de cristal en vivo para que el desplazamiento sea fluido. Wupp lo activa solo en móviles más modestos.</string>
+    <string name="settings_look_smooth_mode_subtitle">Desactiva el desenfoque de cristal en vivo para que el desplazamiento sea fluido. Wupp lo activa solo en móviles más modestos, o cuando el desplazamiento va lento.</string>
+    <string name="smooth_mode_auto_enabled">El desplazamiento iba lento, así que Wupp activó el modo fluido. Puedes desactivarlo en Ajustes.</string>
     <string name="settings_look_compact_rows_title">Lista de chats compacta</string>
     <string name="settings_look_compact_rows_subtitle">Reduce el espacio entre filas para que quepan más chats en pantalla</string>
     <string name="settings_look_seconds_title">Mostrar segundos en la hora</string>
