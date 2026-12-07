@@ -7,6 +7,7 @@
 - Turn off the update popup in Settings. New versions still show there.
 - Show names and messages in notifications while Wupp is locked, if you want (App Lock settings).
 - The Meta AI button now always opens your Meta AI chat. Put it above New chat, in the top bar, or turn it off.
+- Wupp can follow your phone's light or dark mode (Settings, Theme).
 
 ### 🐛 Fixes
 - The star in the sticker panel now always opens your favorites, with a hint when there are none yet.

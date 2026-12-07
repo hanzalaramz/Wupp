@@ -1306,6 +1306,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    fun setFollowSystemTheme(enabled: Boolean) {
+        StealthMatrixManager.updateConfig { it.copy(followSystemTheme = enabled) }
+    }
+
     fun setPureBlackOled(enabled: Boolean) {
         StealthMatrixManager.updateConfig { it.copy(pureBlackOled = enabled) }
     }
