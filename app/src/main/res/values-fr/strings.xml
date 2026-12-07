@@ -1286,6 +1286,8 @@
     <string name="home_open_a_pre_filled_bug_report">Ouvre un rapport de bug prérempli sur GitHub</string>
     <string name="home_report_a_bug_issue">Signaler un bug</string>
     <string name="home_tester_channel_fetches_github_pre_releases">Canal de test : récupère les préversions GitHub avant leur sortie publique.</string>
+    <string name="settings_update_popup_title">Fenêtre de mise à jour</string>
+    <string name="settings_update_popup_subtitle">Affiche une fenêtre quand une nouvelle version sort. Désactivée, les nouvelles versions n\'apparaissent qu\'ici.</string>
     <string name="home_receive_pre_release_updates">Recevoir les préversions</string>
     <string name="home_check_for_updates">Rechercher des mises à jour</string>
     <string name="home_updates_amp_github_support">Mises à jour et support GitHub</string>
