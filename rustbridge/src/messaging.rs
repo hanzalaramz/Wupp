@@ -2998,38 +2998,138 @@ pub async fn send_reaction(
     Ok(())
 }
 
+/// Replies to someone's status in your chat with them, the way WhatsApp's own apps do: one
+/// text message that quotes the status (photo, video, voice or text) from `status@broadcast`.
+/// Returns the id of the message that went out.
 pub async fn send_status_reply(
     runtime: &BridgeRuntime,
     author_jid_str: &str,
     status_id: &str,
     reply_text: &str,
-    orig_body: &str,
-) -> Result<(), String> {
+    status_type: &str,
+    status_caption: &str,
+    ghost_typing: bool,
+) -> Result<String, String> {
     let client = runtime
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
     let author = parse_jid_flexible(author_jid_str)?;
-    let mut ctx = wa::ContextInfo::default();
-    ctx.stanza_id = Some(status_id.to_string());
-    ctx.participant = Some(author.to_string());
-    ctx.remote_jid = Some("status@broadcast".to_string());
-    if !orig_body.trim().is_empty() {
-        let mut qm = wa::Message::default();
-        qm.conversation = Some(orig_body.to_string());
-        ctx.quoted_message = MessageField::from_box(Box::new(qm));
-    }
+    let stored = match runtime.shared_db_arc() {
+        Some(shared) => get_media_meta(&shared, status_id).await,
+        None => None,
+    };
+    let quoted = status_quote_message(status_type, status_caption, stored.as_ref());
+    let msg = build_status_reply(&author, status_id, reply_text, &quoted)?;
 
+    if !ghost_typing && !runtime.ghost_presence.load(std::sync::atomic::Ordering::Relaxed) {
+        let _ = client.chatstate().send_paused(&author).await;
+    }
+    let eph_secs = runtime.chat_ephemeral_secs(&canonical_jid_str(&author.to_string()));
+    let mut opts = SendOptions::default();
+    if eph_secs > 0 {
+        opts = opts.with_ephemeral_expiration(eph_secs);
+    }
+    let result = client
+        .send(SendRequest::new(&author, msg).with_options(opts))
+        .await
+        .map_err(|e| format!("status reply failed: {e}"))?;
+    Ok(result.message_id.to_string())
+}
+
+/// The reply itself: `reply_text` as an extended text, quoting the status through the engine's
+/// WA Web quote builder (status replies are cross-chat, so it sets `remoteJid` to
+/// `status@broadcast`). Refuses an empty reply or one aimed at a group, channel or status chat.
+fn build_status_reply(
+    author: &whatsapp_rust::wacore_binary::Jid,
+    status_id: &str,
+    reply_text: &str,
+    quoted: &wa::Message,
+) -> Result<wa::Message, String> {
+    if reply_text.trim().is_empty() {
+        return Err("status reply is empty".to_string());
+    }
+    if status_id.trim().is_empty() {
+        return Err("status reply has no status id".to_string());
+    }
+    if author.is_group() || author.is_status_broadcast() || author.is_newsletter() {
+        return Err(format!("status reply needs the status author, not {author}"));
+    }
+    let status_chat = parse_jid_flexible("status@broadcast")?;
+    let ctx = whatsapp_rust::wacore::proto_helpers::build_quote_context_with_info(
+        status_id,
+        author,
+        &status_chat,
+        author,
+        quoted,
+    );
     let mut ext = wa::message::ExtendedTextMessage::default();
     ext.text = Some(reply_text.to_string());
     ext.context_info = MessageField::some(ctx);
-
     let mut msg = wa::Message::default();
     msg.extended_text_message = MessageField::some(ext);
-    client
-        .send_message(author, msg)
-        .await
-        .map_err(|e| format!("status reply failed: {e}"))?;
-    Ok(())
+    Ok(msg)
+}
+
+/// The status as the reply quotes it. Photos, videos and voice notes are rebuilt from the
+/// media details the bridge saved when the status arrived (no network call), so the author's
+/// phone shows the real thumbnail; anything else is quoted as its text.
+fn status_quote_message(
+    status_type: &str,
+    caption: &str,
+    stored: Option<&MediaMetaRow>,
+) -> wa::Message {
+    let caption = caption.trim();
+    let caption_opt = (!caption.is_empty()).then(|| caption.to_string());
+    let media = stored.filter(|m| m.media_key.len() == 32 && m.direct_path.starts_with('/'));
+    let mime = |fallback: &str| {
+        media
+            .map(|m| m.mime_type.clone())
+            .filter(|m| !m.is_empty())
+            .unwrap_or_else(|| fallback.to_string())
+    };
+    let mut msg = wa::Message::default();
+    match status_type.trim().to_ascii_uppercase().as_str() {
+        "IMAGE" => {
+            let mut img = wa::message::ImageMessage::default();
+            img.mimetype = Some(mime("image/jpeg"));
+            img.caption = caption_opt;
+            if let Some(m) = media {
+                img.direct_path = Some(m.direct_path.clone());
+                img.media_key = Some(m.media_key.clone());
+                img.file_enc_sha256 = Some(m.file_enc_sha256.clone());
+                img.file_sha256 = Some(m.file_sha256.clone());
+                img.file_length = (m.file_length > 0).then_some(m.file_length as u64);
+            }
+            msg.image_message = MessageField::some(img);
+        }
+        "VIDEO" | "GIF" => {
+            let mut vid = wa::message::VideoMessage::default();
+            vid.mimetype = Some(mime("video/mp4"));
+            vid.caption = caption_opt;
+            if let Some(m) = media {
+                vid.direct_path = Some(m.direct_path.clone());
+                vid.media_key = Some(m.media_key.clone());
+                vid.file_enc_sha256 = Some(m.file_enc_sha256.clone());
+                vid.file_sha256 = Some(m.file_sha256.clone());
+                vid.file_length = (m.file_length > 0).then_some(m.file_length as u64);
+            }
+            msg.video_message = MessageField::some(vid);
+        }
+        "AUDIO" | "PTT" | "VOICE" => {
+            let mut aud = wa::message::AudioMessage::default();
+            aud.mimetype = Some(mime("audio/ogg; codecs=opus"));
+            if let Some(m) = media {
+                aud.direct_path = Some(m.direct_path.clone());
+                aud.media_key = Some(m.media_key.clone());
+                aud.file_enc_sha256 = Some(m.file_enc_sha256.clone());
+                aud.file_sha256 = Some(m.file_sha256.clone());
+                aud.file_length = (m.file_length > 0).then_some(m.file_length as u64);
+            }
+            msg.audio_message = MessageField::some(aud);
+        }
+        _ => msg.conversation = Some(caption_opt.unwrap_or_else(|| " ".to_string())),
+    }
+    msg
 }
 
 pub async fn send_status_reaction(
@@ -3341,6 +3441,65 @@ mod tests {
         let (mt_vo, vo, _) = resolve_outbound_media_type("image/jpeg", "", "hd:viewonce", false, false);
         assert!(matches!(mt_vo, MediaType::Image));
         assert!(vo);
+    }
+
+    fn status_author() -> whatsapp_rust::wacore_binary::Jid {
+        parse_jid_flexible("2349015573005@s.whatsapp.net").unwrap()
+    }
+
+    #[test]
+    fn status_reply_sends_only_the_typed_text() {
+        let quoted = status_quote_message("IMAGE", "", None);
+        let msg = build_status_reply(&status_author(), "STATUS1", "\u{1F602}", &quoted).unwrap();
+        assert!(msg.conversation.is_none());
+        let ext = msg.extended_text_message.as_option().unwrap();
+        assert_eq!(ext.text.as_deref(), Some("\u{1F602}"));
+        assert!(!ext.text.as_deref().unwrap().contains("@s.whatsapp.net"));
+    }
+
+    #[test]
+    fn status_reply_quotes_the_status_from_status_broadcast() {
+        let quoted = status_quote_message("TEXT", "Good morning", None);
+        let msg = build_status_reply(&status_author(), "STATUS1", "hi", &quoted).unwrap();
+        let ctx = msg.extended_text_message.as_option().unwrap().context_info.as_option().unwrap();
+        assert_eq!(ctx.stanza_id.as_deref(), Some("STATUS1"));
+        assert_eq!(ctx.participant.as_deref(), Some("2349015573005@s.whatsapp.net"));
+        assert_eq!(ctx.remote_jid.as_deref(), Some("status@broadcast"));
+        let q = ctx.quoted_message.as_option().unwrap();
+        assert_eq!(q.conversation.as_deref(), Some("Good morning"));
+    }
+
+    #[test]
+    fn status_reply_refuses_empty_text_and_wrong_targets() {
+        let quoted = status_quote_message("TEXT", "x", None);
+        assert!(build_status_reply(&status_author(), "S", "   ", &quoted).is_err());
+        assert!(build_status_reply(&status_author(), "", "hi", &quoted).is_err());
+        let group = parse_jid_flexible("123-456@g.us").unwrap();
+        assert!(build_status_reply(&group, "S", "hi", &quoted).is_err());
+        let status = parse_jid_flexible("status@broadcast").unwrap();
+        assert!(build_status_reply(&status, "S", "hi", &quoted).is_err());
+    }
+
+    #[test]
+    fn photo_status_quote_carries_the_saved_media_and_caption() {
+        let meta = stored_photo("/v/t62.7118-24/status.enc");
+        let q = status_quote_message("IMAGE", " sunset ", Some(&meta));
+        let img = q.image_message.as_option().unwrap();
+        assert_eq!(img.caption.as_deref(), Some("sunset"));
+        assert_eq!(img.media_key.as_deref(), Some(&[1u8; 32][..]));
+        assert_eq!(img.direct_path.as_deref(), Some("/v/t62.7118-24/status.enc"));
+        assert_eq!(img.mimetype.as_deref(), Some("image/jpeg"));
+        assert!(q.conversation.is_none());
+    }
+
+    #[test]
+    fn photo_status_quote_without_saved_media_is_still_a_photo() {
+        let q = status_quote_message("image", "", None);
+        let img = q.image_message.as_option().unwrap();
+        assert!(img.caption.is_none());
+        assert!(img.media_key.is_none());
+        let v = status_quote_message("VIDEO", "clip", None);
+        assert_eq!(v.video_message.as_option().unwrap().caption.as_deref(), Some("clip"));
     }
 
     fn stored_photo(direct_path: &str) -> MediaMetaRow {

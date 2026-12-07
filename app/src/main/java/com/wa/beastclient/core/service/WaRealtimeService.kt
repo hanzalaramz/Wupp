@@ -6816,37 +6816,18 @@ class WaRealtimeService : Service() {
                 val privacy = StealthMatrixManager.getEffectivePrivacy(dao, targetChatJid)
                 val statusCaption = com.wa.beastclient.ui.components.resolveStatusQuoteFallback(status)
 
+                // One typed call, one message. This used to go through reflection with the
+                // arguments shifted, so the author's JID went out as the reply text and a
+                // fallback then sent the real reply a second time (#590).
                 val stanzaId = if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                    runCatching {
-                        val method = Whatsbridge::class.java.getMethod(
-                            "sendStatusReply",
-                            String::class.java,
-                            String::class.java,
-                            String::class.java,
-                            String::class.java,
-                            String::class.java,
-                            Boolean::class.javaPrimitiveType
-                        )
-                        method.invoke(
-                            null,
-                            targetChatJid,
-                            status.id,
-                            status.senderJid,
-                            statusCaption,
-                            text,
-                            !privacy.sendChatPresence
-                        ) as String
-                    }.getOrElse {
-                        Whatsbridge.sendTextMessage(
-                            targetChatJid,
-                            text,
-                            status.id,
-                            status.senderJid,
-                            statusCaption,
-                            "",
-                            !privacy.sendChatPresence
-                        )
-                    }
+                    Whatsbridge.sendStatusReply(
+                        authorJid = targetChatJid,
+                        statusId = status.id,
+                        replyText = text,
+                        statusType = status.msgType,
+                        statusCaption = status.caption,
+                        ghostTyping = !privacy.sendChatPresence
+                    )
                 } else {
                     "LOCAL_${UUID.randomUUID().toString().take(12).uppercase()}"
                 }
