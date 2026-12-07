@@ -2176,4 +2176,28 @@
     <string name="call_full_screen_allow">سماح</string>
     <string name="call_full_screen_not_now">ليس الآن</string>
     <string name="call_full_screen_badge_on">مفعّل</string>
+    <string name="home_appearance_default_filter_title">تفتح الدردشات على</string>
+    <string name="notification_action_mute">كتم</string>
+    <string name="notification_action_muted">تم كتم الدردشة</string>
+    <string name="notification_action_mute_failed">تعذّر كتم هذه الدردشة</string>
+    <string name="settings_look_meta_ai_button_title">زر Meta AI</string>
+    <string name="settings_look_meta_ai_button_subtitle">يعرض زرًا صغيرًا لـ Meta AI فوق زر دردشة جديدة. يظهر بعد أن تكون لديك دردشة مع Meta AI في Wupp.</string>
+    <string name="chat_lists_mute_all">كتم كل الدردشات في هذه القائمة</string>
+    <string name="chat_lists_unmute_all">إلغاء كتم كل الدردشات في هذه القائمة</string>
+    <plurals name="chat_lists_muted_count">
+        <item quantity="zero">لم تُكتم أي دردشة</item>
+        <item quantity="one">تم كتم دردشة واحدة</item>
+        <item quantity="two">تم كتم دردشتين</item>
+        <item quantity="few">تم كتم %1$d دردشات</item>
+        <item quantity="many">تم كتم %1$d دردشة</item>
+        <item quantity="other">تم كتم %1$d دردشة</item>
+    </plurals>
+    <plurals name="chat_lists_unmuted_count">
+        <item quantity="zero">لم يُلغ كتم أي دردشة</item>
+        <item quantity="one">تم إلغاء كتم دردشة واحدة</item>
+        <item quantity="two">تم إلغاء كتم دردشتين</item>
+        <item quantity="few">تم إلغاء كتم %1$d دردشات</item>
+        <item quantity="many">تم إلغاء كتم %1$d دردشة</item>
+        <item quantity="other">تم إلغاء كتم %1$d دردشة</item>
+    </plurals>
 </resources>

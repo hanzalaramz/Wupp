@@ -2186,4 +2186,20 @@
     <string name="call_full_screen_allow">Permitir</string>
     <string name="call_full_screen_not_now">Ahora no</string>
     <string name="call_full_screen_badge_on">Activo</string>
+    <string name="home_appearance_default_filter_title">Chats se abre en</string>
+    <string name="notification_action_mute">Silenciar</string>
+    <string name="notification_action_muted">Chat silenciado</string>
+    <string name="notification_action_mute_failed">No se pudo silenciar este chat</string>
+    <string name="settings_look_meta_ai_button_title">Botón de Meta AI</string>
+    <string name="settings_look_meta_ai_button_subtitle">Muestra un pequeño botón de Meta AI encima de Nuevo chat. Aparece cuando ya tienes un chat con Meta AI en Wupp.</string>
+    <string name="chat_lists_mute_all">Silenciar todos los chats de esta lista</string>
+    <string name="chat_lists_unmute_all">Quitar el silencio a todos los chats de esta lista</string>
+    <plurals name="chat_lists_muted_count">
+        <item quantity="one">%1$d chat silenciado</item>
+        <item quantity="other">%1$d chats silenciados</item>
+    </plurals>
+    <plurals name="chat_lists_unmuted_count">
+        <item quantity="one">%1$d chat sin silenciar</item>
+        <item quantity="other">%1$d chats sin silenciar</item>
+    </plurals>
 </resources>

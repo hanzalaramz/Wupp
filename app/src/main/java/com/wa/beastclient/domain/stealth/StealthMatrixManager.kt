@@ -214,6 +214,8 @@ data class GlobalStealthConfig(
     val highRefreshRate: Boolean = true,
     val clockFormat: WuppClockFormat = WuppClockFormat.SYSTEM,
     val hideHomeCameraShortcut: Boolean = false,
+    /** Small Meta AI button above New chat, shown once a Meta AI chat exists (#560). */
+    val showHomeMetaAiButton: Boolean = true,
     /** Take photos and videos inside Wupp (CameraX). Off = hand off to the phone's camera app. */
     val useInAppCamera: Boolean = true,
     val offlineMode: Boolean = false,
@@ -227,6 +229,8 @@ data class GlobalStealthConfig(
     val stickerSizeDp: Int = STICKER_SIZE_DEFAULT_DP,
     /** Emoji look in chats: an [com.wa.beastclient.data.emoji.EmojiStyle] key (#497). */
     val emojiStyle: String = "system",
+    /** Chip the Chats tab opens on: ALL, UNREAD, FAVORITES or "list:<id>" (#537). */
+    val defaultHomeFilter: String = "ALL",
     /** Composer: camera on the left, attach (+) on the right (#483). */
     val composerSwapCameraAndAttach: Boolean = false,
     /** Composer: attach (+) sits inside the message field, next to the sticker button (#483). */
@@ -433,6 +437,7 @@ object StealthMatrixManager {
     private const val KEY_HIGH_REFRESH_RATE = "high_refresh_rate"
     private const val KEY_CLOCK_FORMAT = "clock_format_mode"
     private const val KEY_HIDE_HOME_CAMERA = "hide_home_camera_shortcut"
+    private const val KEY_SHOW_HOME_META_AI = "show_home_meta_ai_button"
     private const val KEY_USE_IN_APP_CAMERA = "use_in_app_camera"
     private const val KEY_OFFLINE_MODE = "offline_mode"
     private const val KEY_HIDE_STEALTH_BADGES = "hide_stealth_status_badges"
@@ -443,6 +448,7 @@ object StealthMatrixManager {
     private const val KEY_CHAT_FONT_SCALE = "chat_font_scale"
     private const val KEY_STICKER_SIZE_DP = "sticker_size_dp"
     private const val KEY_EMOJI_STYLE = "emoji_style"
+    private const val KEY_DEFAULT_HOME_FILTER = "default_home_filter"
     private const val KEY_COMPOSER_SWAP_CAMERA_ATTACH = "composer_swap_camera_attach"
     private const val KEY_COMPOSER_ATTACH_INSIDE = "composer_attach_inside_field"
     private const val KEY_NOTIFY_DM = "notify_dm_enabled"
@@ -597,6 +603,7 @@ object StealthMatrixManager {
             highRefreshRate = prefs.getBoolean(KEY_HIGH_REFRESH_RATE, true),
             clockFormat = WuppClockFormat.fromStorageKey(prefs.getString(KEY_CLOCK_FORMAT, null)),
             hideHomeCameraShortcut = prefs.getBoolean(KEY_HIDE_HOME_CAMERA, false),
+            showHomeMetaAiButton = prefs.getBoolean(KEY_SHOW_HOME_META_AI, true),
             useInAppCamera = prefs.getBoolean(KEY_USE_IN_APP_CAMERA, true),
             offlineMode = prefs.getBoolean(KEY_OFFLINE_MODE, false),
             hideStealthStatusBadges = prefs.getBoolean(KEY_HIDE_STEALTH_BADGES, false),
@@ -608,6 +615,7 @@ object StealthMatrixManager {
             stickerSizeDp = prefs.getInt(KEY_STICKER_SIZE_DP, STICKER_SIZE_DEFAULT_DP)
                 .coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP),
             emojiStyle = prefs.getString(KEY_EMOJI_STYLE, "system").orEmpty().ifBlank { "system" },
+            defaultHomeFilter = prefs.getString(KEY_DEFAULT_HOME_FILTER, "ALL").orEmpty().ifBlank { "ALL" },
             composerSwapCameraAndAttach = prefs.getBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, false),
             composerAttachInsideField = prefs.getBoolean(KEY_COMPOSER_ATTACH_INSIDE, false),
             notifyDmEnabled = prefs.getBoolean(KEY_NOTIFY_DM, true),
@@ -722,6 +730,7 @@ object StealthMatrixManager {
                 .putBoolean(KEY_HIGH_REFRESH_RATE, updated.highRefreshRate)
                 .putString(KEY_CLOCK_FORMAT, updated.clockFormat.storageKey)
                 .putBoolean(KEY_HIDE_HOME_CAMERA, updated.hideHomeCameraShortcut)
+                .putBoolean(KEY_SHOW_HOME_META_AI, updated.showHomeMetaAiButton)
                 .putBoolean(KEY_USE_IN_APP_CAMERA, updated.useInAppCamera)
                 .putBoolean(KEY_OFFLINE_MODE, updated.offlineMode)
                 .putBoolean(KEY_HIDE_STEALTH_BADGES, updated.hideStealthStatusBadges)
@@ -732,6 +741,7 @@ object StealthMatrixManager {
                 .putFloat(KEY_CHAT_FONT_SCALE, updated.chatFontScale.coerceIn(0.85f, 1.25f))
                 .putInt(KEY_STICKER_SIZE_DP, updated.stickerSizeDp.coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP))
                 .putString(KEY_EMOJI_STYLE, updated.emojiStyle)
+                .putString(KEY_DEFAULT_HOME_FILTER, updated.defaultHomeFilter)
                 .putBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, updated.composerSwapCameraAndAttach)
                 .putBoolean(KEY_COMPOSER_ATTACH_INSIDE, updated.composerAttachInsideField)
                 .putBoolean(KEY_NOTIFY_DM, updated.notifyDmEnabled)

@@ -37,6 +37,8 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.material.icons.rounded.Notifications
+import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -69,7 +71,9 @@ fun ChatListEditorSheet(
     avatar: @Composable (ChatEntity) -> Unit,
     onSave: (name: String, chatJids: List<String>) -> Unit,
     onDelete: () -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** #533: mute (true) or unmute (false) every chat in this saved list at once. */
+    onMuteAll: ((muted: Boolean) -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
@@ -117,6 +121,21 @@ fun ChatListEditorSheet(
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis
                 )
+                if (existing != null && onMuteAll != null) {
+                    // Unmute when every chat in the list is already muted, otherwise mute them all.
+                    val listJids = existing.chatJids.toSet()
+                    val listChats = chats.filter { it.jid in listJids }
+                    val allMuted = listChats.isNotEmpty() && listChats.all { it.isMuted }
+                    if (listChats.isNotEmpty()) {
+                        IconButton(onClick = { onMuteAll(!allMuted) }) {
+                            Icon(
+                                if (allMuted) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
+                                stringResource(if (allMuted) R.string.chat_lists_unmute_all else R.string.chat_lists_mute_all),
+                                tint = colors.textSecondary
+                            )
+                        }
+                    }
+                }
                 if (existing != null) {
                     IconButton(onClick = { confirmDelete = true }) {
                         Icon(Icons.Rounded.DeleteOutline, stringResource(R.string.chat_lists_delete), tint = colors.antiDeleteRed)

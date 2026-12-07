@@ -2187,4 +2187,22 @@
     <string name="call_full_screen_allow">Autoriser</string>
     <string name="call_full_screen_not_now">Pas maintenant</string>
     <string name="call_full_screen_badge_on">Activé</string>
+    <string name="home_appearance_default_filter_title">Discussions s’ouvre sur</string>
+    <string name="notification_action_mute">Couper le son</string>
+    <string name="notification_action_muted">Discussion en sourdine</string>
+    <string name="notification_action_mute_failed">Impossible de mettre cette discussion en sourdine</string>
+    <string name="settings_look_meta_ai_button_title">Bouton Meta AI</string>
+    <string name="settings_look_meta_ai_button_subtitle">Affiche un petit bouton Meta AI au-dessus de Nouvelle discussion. Il apparaît dès que vous avez une discussion Meta AI dans Wupp.</string>
+    <string name="chat_lists_mute_all">Mettre en sourdine toutes les discussions de cette liste</string>
+    <string name="chat_lists_unmute_all">Réactiver le son de toutes les discussions de cette liste</string>
+    <plurals name="chat_lists_muted_count">
+        <item quantity="one">%1$d discussion en sourdine</item>
+        <item quantity="many">%1$d discussions en sourdine</item>
+        <item quantity="other">%1$d discussions en sourdine</item>
+    </plurals>
+    <plurals name="chat_lists_unmuted_count">
+        <item quantity="one">Son réactivé pour %1$d discussion</item>
+        <item quantity="many">Son réactivé pour %1$d discussions</item>
+        <item quantity="other">Son réactivé pour %1$d discussions</item>
+    </plurals>
 </resources>

@@ -69,6 +69,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.input.key.isShiftPressed
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
@@ -767,7 +771,25 @@ fun OutboundMediaPreviewDialog(
                             ),
                             cursorBrush = SolidColor(Color(0xFF2BC46D)),
                             maxLines = 4,
-                            modifier = Modifier.fillMaxWidth()
+                            // #570: the keyboard's action key sends, and so does Enter on a
+                            // watch or hardware keyboard (Shift+Enter still adds a line).
+                            keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                                capitalization = androidx.compose.ui.text.input.KeyboardCapitalization.Sentences,
+                                imeAction = androidx.compose.ui.text.input.ImeAction.Send
+                            ),
+                            keyboardActions = androidx.compose.foundation.text.KeyboardActions(
+                                onSend = { handleSendAction() }
+                            ),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .onPreviewKeyEvent { event ->
+                                    if (isHardwareEnterToSend(event)) {
+                                        handleSendAction()
+                                        true
+                                    } else {
+                                        false
+                                    }
+                                }
                         )
                     }
                     Spacer(modifier = Modifier.width(8.dp))
@@ -1034,4 +1056,14 @@ private fun PreviewGlassOrbButton(
     ) {
         content()
     }
+}
+
+/** Enter (not Shift+Enter) pressed on a hardware or watch keyboard (#570). */
+internal fun isHardwareEnterToSend(event: androidx.compose.ui.input.key.KeyEvent): Boolean {
+    val key = event.key
+    return event.type == androidx.compose.ui.input.key.KeyEventType.KeyDown &&
+        (key == androidx.compose.ui.input.key.Key.Enter || key == androidx.compose.ui.input.key.Key.NumPadEnter) &&
+        !event.isShiftPressed &&
+        // Holding Enter repeats the key; send once.
+        event.nativeKeyEvent.repeatCount == 0
 }

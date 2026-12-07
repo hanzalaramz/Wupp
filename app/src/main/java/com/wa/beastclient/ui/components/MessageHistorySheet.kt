@@ -292,22 +292,27 @@ fun MessageHistorySheet(
                 return@Column
             }
 
-            PrivateLockToggleRow(
-                title = stringResource(R.string.history_lock_require_title),
-                description = stringResource(R.string.history_lock_require_desc),
-                checked = stealthConfig.historyLockEnabled,
-                onCheckedChange = { on ->
-                    com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(historyLockEnabled = on) }
+            // #562: the lock options scroll away with the list instead of taking half the sheet.
+            val lockOptions: @Composable () -> Unit = {
+                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    PrivateLockToggleRow(
+                        title = stringResource(R.string.history_lock_require_title),
+                        description = stringResource(R.string.history_lock_require_desc),
+                        checked = stealthConfig.historyLockEnabled,
+                        onCheckedChange = { on ->
+                            com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(historyLockEnabled = on) }
+                        }
+                    )
+                    PrivateLockToggleRow(
+                        title = stringResource(R.string.history_clear_on_close_title),
+                        description = stringResource(R.string.history_clear_on_close_desc),
+                        checked = stealthConfig.historyClearOnClose,
+                        onCheckedChange = { on ->
+                            com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(historyClearOnClose = on) }
+                        }
+                    )
                 }
-            )
-            PrivateLockToggleRow(
-                title = stringResource(R.string.history_clear_on_close_title),
-                description = stringResource(R.string.history_clear_on_close_desc),
-                checked = stealthConfig.historyClearOnClose,
-                onCheckedChange = { on ->
-                    com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(historyClearOnClose = on) }
-                }
-            )
+            }
 
             if (!scopedChatJid.isNullOrBlank()) {
                 val scopedTitle = chatNamesByJid[scopedChatJid] ?: scopedChatJid!!.substringBefore("@")
@@ -373,6 +378,7 @@ fun MessageHistorySheet(
             }
 
             if (entries.isEmpty()) {
+                lockOptions()
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -390,6 +396,7 @@ fun MessageHistorySheet(
                     contentPadding = PaddingValues(bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(10.dp)
                 ) {
+                    item(key = "history_lock_options") { lockOptions() }
                     items(entries, key = { it.message.id }) { entry ->
                         val msg = entry.message
                         val chatTitle = chatNamesByJid[msg.chatJid]

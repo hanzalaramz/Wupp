@@ -116,6 +116,26 @@ object VoiceNotePlaybackManager {
             appContext?.let { updatePlaybackNotification(it) }
         }
 
+        /**
+         * #561: switching to the earpiece's call stream can fail on some phones. Without this the
+         * player sat stopped with an error and every later tap on play did nothing until Wupp was
+         * restarted. Go back to the loudspeaker stream and stay paused where it was; the next tap
+         * on play prepares the player again (see [resume]). Not here, so a broken file can't loop.
+         */
+        override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+            val player = exoPlayer ?: return
+            val pos = player.currentPosition.coerceAtLeast(0L)
+            stopTicker()
+            appContext?.let { stopProximityMonitoringAndRestoreAudio(it) }
+            runCatching { player.playWhenReady = false }
+            _state.value = _state.value.copy(
+                isPlaying = false,
+                currentPositionMs = pos,
+                isEarpieceActive = false
+            )
+            appContext?.let { updatePlaybackNotification(it) }
+        }
+
         override fun onPlaybackStateChanged(playbackState: Int) {
             val player = exoPlayer ?: return
             if (playbackState == Player.STATE_READY) {
@@ -204,11 +224,7 @@ object VoiceNotePlaybackManager {
                 if (player.isPlaying) {
                     player.pause()
                 } else {
-                    if (player.playbackState == Player.STATE_ENDED) {
-                        player.seekTo(0L)
-                    }
-                    player.playbackParameters = PlaybackParameters(speedForIndex(current.speedIndex))
-                    player.play()
+                    resume(player, current.speedIndex)
                     onStartedPlaying?.invoke()
                 }
             } else {
@@ -244,11 +260,7 @@ object VoiceNotePlaybackManager {
             val current = _state.value
             if (current.activeMessageId == messageId && current.filePath == filePath) {
                 if (!player.isPlaying) {
-                    if (player.playbackState == Player.STATE_ENDED) {
-                        player.seekTo(0L)
-                    }
-                    player.playbackParameters = PlaybackParameters(speedForIndex(current.speedIndex))
-                    player.play()
+                    resume(player, current.speedIndex)
                 }
             } else {
                 startNewTrack(
@@ -339,13 +351,27 @@ object VoiceNotePlaybackManager {
             if (player.isPlaying) {
                 player.pause()
             } else {
-                if (player.playbackState == Player.STATE_ENDED) {
-                    player.seekTo(0L)
-                }
-                player.playbackParameters = PlaybackParameters(speedForIndex(current.speedIndex))
-                player.play()
+                resume(player, current.speedIndex)
             }
         }
+    }
+
+    /**
+     * Plays the current note again. Recovers from the states that used to make the play button
+     * do nothing (#561): a player stopped by an error needs prepare(), and one that still wants to
+     * play but is held back (lost audio focus while on the earpiece) needs a fresh start.
+     */
+    private fun resume(player: ExoPlayer, speedIndex: Int) {
+        if (player.playWhenReady && !player.isPlaying) {
+            player.pause()
+            appContext?.let { stopProximityMonitoringAndRestoreAudio(it) }
+        }
+        when (player.playbackState) {
+            Player.STATE_IDLE -> if (player.mediaItemCount > 0) player.prepare()
+            Player.STATE_ENDED -> player.seekTo(0L)
+        }
+        player.playbackParameters = PlaybackParameters(speedForIndex(speedIndex))
+        player.play()
     }
 
     fun stop(context: Context) {
@@ -441,7 +467,9 @@ object VoiceNotePlaybackManager {
             }
         }
         runCatching {
-            player.setAudioAttributes(earpieceAudioAttributes(), true)
+            // Keep the focus we already hold. Asking again for a call-type stream can be refused
+            // while the phone is in communication mode, which silently held playback back (#561).
+            player.setAudioAttributes(earpieceAudioAttributes(), false)
             val rewindMs = computeEarpieceRewindPositionMs(player.currentPosition, EARPIECE_REWIND_MS)
             player.seekTo(rewindMs)
         }

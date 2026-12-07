@@ -989,6 +989,38 @@ private fun SectionOrderControls(cfg: HomeAppearanceConfig) {
         accent = accent,
         onCheckedChange = { checked -> HomeAppearanceManager.update { it.copy(showFilterChips = checked) } }
     )
+    if (cfg.showFilterChips) {
+        DefaultHomeFilterPicker(accent)
+    }
+}
+
+/** "Chats opens on": the chip or list picked here is selected when Wupp starts (#537). */
+@Composable
+private fun DefaultHomeFilterPicker(accent: Color) {
+    val colors = LocalWaColors.current
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val stealth by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsStateWithLifecycle()
+    val lists by remember(context) { com.wa.beastclient.domain.lists.ChatListStore.observe(context) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val options = com.wa.beastclient.ui.DEFAULT_FILTER_CHIPS.map { it.name to stringResource(it.labelRes) } +
+        lists.map { com.wa.beastclient.ui.DEFAULT_FILTER_LIST_PREFIX + it.id to it.name }
+    // A list that was deleted shows as All, which is what Wupp opens on then.
+    val selected = stealth.defaultHomeFilter.takeIf { key -> options.any { it.first == key } }
+        ?: com.wa.beastclient.ui.HomeFilterChip.ALL.name
+    Text(
+        stringResource(R.string.home_appearance_default_filter_title),
+        color = colors.textPrimary,
+        fontSize = WuppTextSize.Body,
+        fontWeight = FontWeight.SemiBold
+    )
+    ChoiceChipRow(
+        options = options,
+        selected = selected,
+        accent = accent,
+        onSelect = { key ->
+            com.wa.beastclient.domain.stealth.StealthMatrixManager.updateConfig { it.copy(defaultHomeFilter = key) }
+        }
+    )
 }
 
 @Composable

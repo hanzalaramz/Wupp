@@ -2181,4 +2181,20 @@
     <string name="call_full_screen_allow">İzin ver</string>
     <string name="call_full_screen_not_now">Şimdi değil</string>
     <string name="call_full_screen_badge_on">Açık</string>
+    <string name="home_appearance_default_filter_title">Sohbetler şununla açılır</string>
+    <string name="notification_action_mute">Sessize al</string>
+    <string name="notification_action_muted">Sohbet sessize alındı</string>
+    <string name="notification_action_mute_failed">Bu sohbet sessize alınamadı</string>
+    <string name="settings_look_meta_ai_button_title">Meta AI düğmesi</string>
+    <string name="settings_look_meta_ai_button_subtitle">Yeni sohbet düğmesinin üstünde küçük bir Meta AI düğmesi gösterir. Wupp’ta bir Meta AI sohbetin olduğunda görünür.</string>
+    <string name="chat_lists_mute_all">Bu listedeki tüm sohbetleri sessize al</string>
+    <string name="chat_lists_unmute_all">Bu listedeki tüm sohbetlerin sesini aç</string>
+    <plurals name="chat_lists_muted_count">
+        <item quantity="one">%1$d sohbet sessize alındı</item>
+        <item quantity="other">%1$d sohbet sessize alındı</item>
+    </plurals>
+    <plurals name="chat_lists_unmuted_count">
+        <item quantity="one">%1$d sohbetin sesi açıldı</item>
+        <item quantity="other">%1$d sohbetin sesi açıldı</item>
+    </plurals>
 </resources>

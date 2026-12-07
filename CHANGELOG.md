@@ -4,10 +4,22 @@
 
 ### ✨ New
 - Post a text, photo or video status right from Wupp. It goes to the people picked in your phone's status privacy.
+- Mute a chat straight from its notification.
+- Pick which chip or list the Chats tab opens on, in Home appearance.
+- A Meta AI button above New chat, once you have a Meta AI chat.
+- Mute or unmute every chat in one of your lists at once.
 
 ### ⚡ Improvements
 - If WhatsApp is also on your phone, Wupp now helps you turn off its message and call alerts too, so you don't get everything twice.
 - The lock-screen call permission prompt no longer opens on top of other prompts.
+- Status rings turn grey once you've watched them, without telling the sender.
+- The status viewer shows your saved contact names.
+- Enter sends a photo from the preview, handy on watches and keyboards.
+
+### 🐛 Fixes
+- A muted chat stays muted after you delete it.
+- Voice notes no longer get stuck after you hold the phone to your ear.
+- Message history search results now have room on screen.
 
 ## [1.1.2] - 2026-12-05
 

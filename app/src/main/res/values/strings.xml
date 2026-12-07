@@ -2284,4 +2284,21 @@
     <string name="call_full_screen_allow">Allow</string>
     <string name="call_full_screen_not_now">Not now</string>
     <string name="call_full_screen_badge_on">On</string>
+    <string name="home_appearance_default_filter_title">Chats opens on</string>
+    <string name="notification_action_mute">Mute</string>
+    <string name="notification_action_muted">Chat muted</string>
+    <string name="notification_action_mute_failed">Couldn’t mute this chat</string>
+    <string name="settings_look_meta_ai_button_title">Meta AI button</string>
+    <string name="settings_look_meta_ai_button_subtitle">Shows a small Meta AI button above New chat. It appears once you have a Meta AI chat in Wupp.</string>
+    <string name="chat_lists_mute_all">Mute all chats in this list</string>
+    <string name="chat_lists_unmute_all">Unmute all chats in this list</string>
+    <string name="home_meta_ai_button" translatable="false">Meta AI</string>
+    <plurals name="chat_lists_muted_count">
+        <item quantity="one">%1$d chat muted</item>
+        <item quantity="other">%1$d chats muted</item>
+    </plurals>
+    <plurals name="chat_lists_unmuted_count">
+        <item quantity="one">%1$d chat unmuted</item>
+        <item quantity="other">%1$d chats unmuted</item>
+    </plurals>
 </resources>

@@ -80,6 +80,7 @@ import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.AutoAwesome
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Mic
@@ -1766,6 +1767,27 @@ fun HomeScreen(
                         horizontalAlignment = Alignment.CenterHorizontally,
                         verticalArrangement = Arrangement.spacedBy(12.dp)
                     ) {
+                        // #560: Meta AI above New chat, like WhatsApp. Only when a working Meta AI
+                        // chat already exists here; the old fixed address no longer answers.
+                        val metaAiChatJid = if (stealth.showHomeMetaAiButton && bridgeStatus.isLoggedIn) {
+                            remember(allChats) { findHomeMetaAiChatJid(allChats) }
+                        } else {
+                            null
+                        }
+                        if (metaAiChatJid != null) {
+                            androidx.compose.material3.SmallFloatingActionButton(
+                                onClick = { onOpenChat(metaAiChatJid) },
+                                containerColor = colors.elevatedBar,
+                                contentColor = colors.textPrimary,
+                                shape = CircleShape
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Rounded.AutoAwesome,
+                                    contentDescription = appString(R.string.home_meta_ai_button),
+                                    modifier = Modifier.size(20.dp)
+                                )
+                            }
+                        }
                         // #384: a separate camera button above New chat (hidden with the camera shortcut setting).
                         if (!stealth.hideHomeCameraShortcut && bridgeStatus.isLoggedIn) {
                             androidx.compose.material3.SmallFloatingActionButton(
@@ -2581,7 +2603,10 @@ fun HomeScreen(
                 editing?.let { viewModel.deleteChatList(it.id) }
                 chatListEditor = null
             },
-            onDismiss = { chatListEditor = null }
+            onDismiss = { chatListEditor = null },
+            onMuteAll = editing?.let { list ->
+                { muted -> viewModel.muteChatList(list.chatJids, muted) }
+            }
         )
     }
 
@@ -2755,10 +2780,12 @@ fun HomeScreen(
         val myStatusLabel = stringResource(R.string.status_my_status)
         val lockedSenderOrder = remember(st.id) {
             val (_, initialContacts) = partitionOwnAndContactStatuses(statuses, bridgeStatus.ownJid, filterExpired = true)
-            buildContactStatusSummaries(initialContacts).map { it.senderKey }
+            buildContactStatusSummaries(initialContacts, com.wa.beastclient.core.service.LocallySeenStatuses.ids.value).map { it.senderKey }
         }
-        val statusGroups = remember(statuses, allChats, bridgeStatus.ownJid, myStatusLabel, st.id, lockedSenderOrder) {
+        val preferPhonebookStatusNames = stealth.preferPhonebookContactNames
+        val statusGroups = remember(statuses, allChats, allContacts, preferPhonebookStatusNames, bridgeStatus.ownJid, myStatusLabel, st.id, lockedSenderOrder) {
             val (chatsByJid, chatsByUser) = buildStatusChatLookup(allChats)
+            val (contactsByJid, contactsByUser) = buildStatusContactLookup(allContacts)
             val (ownStatuses, contactStatuses) = partitionOwnAndContactStatuses(statuses, bridgeStatus.ownJid, filterExpired = true)
             val viewedOwn = isOwnStatusSender(st.senderJid, bridgeStatus.ownJid)
 
@@ -2771,10 +2798,16 @@ fun HomeScreen(
                     senderName = if (isOwn) {
                         myStatusLabel
                     } else {
+                        // #568: the same saved contact name the status list shows.
+                        val nameJid = firstItem?.senderJid ?: senderJid
+                        val norm = normalizeStatusSenderJid(nameJid)
                         resolveStatusDisplayName(
-                            senderJid = firstItem?.senderJid ?: senderJid,
+                            senderJid = nameJid,
                             storedName = firstItem?.senderName.orEmpty(),
-                            senderChat = senderChat
+                            senderChat = senderChat,
+                            senderContact = contactsByJid[nameJid] ?: contactsByJid[norm]
+                                ?: contactsByUser[norm.substringBefore("@").trim()],
+                            preferPhonebookNames = preferPhonebookStatusNames
                         )
                     },
                     senderAvatarPath = senderChat?.avatarPath,
@@ -5245,18 +5278,10 @@ private fun UpdatesStatusTab(
 ) {
     val colors = LocalWaColors.current
     val (chatsByJid, chatsByUser) = remember(allChats) { buildStatusChatLookup(allChats) }
-    val (contactsByJid, contactsByUser) = remember(allContacts) {
-        val byJid = HashMap<String, ContactEntity>(allContacts.size * 2)
-        val byUser = HashMap<String, ContactEntity>(allContacts.size * 2)
-        for (c in allContacts) {
-            val norm = normalizeStatusSenderJid(c.jid)
-            byJid[c.jid] = c
-            byJid[norm] = c
-            val user = norm.substringBefore("@").trim()
-            if (user.isNotBlank()) byUser[user] = c
-        }
-        byJid to byUser
-    }
+    val (contactsByJid, contactsByUser) = remember(allContacts) { buildStatusContactLookup(allContacts) }
+    val statusContext = LocalContext.current
+    remember(statusContext) { com.wa.beastclient.core.service.LocallySeenStatuses.ensureLoaded(statusContext) }
+    val locallySeenStatuses by com.wa.beastclient.core.service.LocallySeenStatuses.ids.collectAsStateWithLifecycle()
     val (ownStatuses, contactStatuses) = remember(statuses, ownJid) {
         partitionOwnAndContactStatuses(statuses, ownJid, filterExpired = true)
     }
@@ -5264,14 +5289,14 @@ private fun UpdatesStatusTab(
     val ownAvatarPath = remember(ownJid, chatsByJid, chatsByUser) {
         if (ownJid.isBlank()) null else resolveStatusSenderChat(ownJid, chatsByJid, chatsByUser)?.avatarPath
     }
-    val groupedStatuses = remember(contactStatuses, allChats, allContacts, hiddenLockedJids, preferPhonebookNames, searchQuery) {
+    val groupedStatuses = remember(contactStatuses, allChats, allContacts, hiddenLockedJids, preferPhonebookNames, searchQuery, locallySeenStatuses) {
         val visibleStatuses = if (hiddenLockedJids.isEmpty()) contactStatuses else contactStatuses.filter { st ->
             val norm = normalizeStatusSenderJid(st.senderJid)
             val bare = norm.substringBefore("@").trim()
             st.senderJid !in hiddenLockedJids && norm !in hiddenLockedJids && bare !in hiddenLockedJids
         }
         val q = searchQuery.trim().lowercase()
-        val summaries = buildContactStatusSummaries(visibleStatuses)
+        val summaries = buildContactStatusSummaries(visibleStatuses, locallySeenStatuses)
         if (q.isEmpty()) summaries
         else summaries.filter { summary ->
             val st = summary.representativeStatus
@@ -5882,6 +5907,32 @@ private fun resolveStatusSenderChat(
         ?: mappedPn?.let { chatsByJid[it] }
         ?: chatsByUser[norm.substringBefore("@").trim()]
         ?: mappedPn?.let { chatsByUser[it.substringBefore("@").trim()] }
+}
+
+/**
+ * The Meta AI chat the Home button opens (#560): a working @bot chat named Meta AI, never the
+ * old fixed address, which no longer answers. Null hides the button.
+ */
+internal fun findHomeMetaAiChatJid(chats: List<ChatEntity>): String? =
+    chats.firstOrNull { chat ->
+        com.wa.beastclient.core.service.MetaAiJids.isFreshBotJid(chat.jid) &&
+            com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chat.jid, chat.name)
+    }?.jid
+
+/** Saved contacts by full jid, normalized jid and bare number, for status names. */
+internal fun buildStatusContactLookup(
+    allContacts: List<ContactEntity>
+): Pair<Map<String, ContactEntity>, Map<String, ContactEntity>> {
+    val byJid = HashMap<String, ContactEntity>(allContacts.size * 2)
+    val byUser = HashMap<String, ContactEntity>(allContacts.size * 2)
+    for (c in allContacts) {
+        val norm = normalizeStatusSenderJid(c.jid)
+        byJid[c.jid] = c
+        byJid[norm] = c
+        val user = norm.substringBefore("@").trim()
+        if (user.isNotBlank()) byUser[user] = c
+    }
+    return byJid to byUser
 }
 
 internal fun resolveStatusDisplayName(
@@ -8319,6 +8370,19 @@ private fun ToolsVaultTab(
                             },
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(hideHomeCameraShortcut = it) }
+                            }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = Icons.Rounded.AutoAwesome,
+                            title = stringResource(R.string.settings_look_meta_ai_button_title),
+                            checked = stealth.showHomeMetaAiButton,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.settings_look_meta_ai_button_title) to
+                                    context.getString(R.string.settings_look_meta_ai_button_subtitle)
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(showHomeMetaAiButton = it) }
                             }
                         )
                         ExpressiveSegmentedSwitchRow(
