@@ -2206,4 +2206,20 @@
         <item quantity="many">Son réactivé pour %1$d discussions</item>
         <item quantity="other">Son réactivé pour %1$d discussions</item>
     </plurals>
+    <string name="settings_status_keep_title">Garder les statuts pendant</string>
+    <string name="settings_status_keep_subtitle">Les statuts des autres restent dans Wupp aussi longtemps, même après leur disparition sur WhatsApp. Les vôtres partent après 24 heures. Plus long prend plus de place.</string>
+    <string name="settings_status_keep_default">24 heures (comme WhatsApp)</string>
+    <string name="reaction_quick_add_add_to_list">Ajouter à la liste</string>
+    <string name="reaction_saved_added">%1$s ajouté à vos réactions. Appuyez longuement dessus pour le retirer.</string>
+    <string name="reaction_saved_removed">%1$s retiré de vos réactions</string>
+    <string name="settings_message_tone_title">Son des messages</string>
+    <string name="settings_message_tone_subtitle">Choisissez un son dans les réglages du téléphone</string>
+    <string name="settings_call_ringtone_title">Sonnerie d’appel</string>
+    <string name="settings_call_ringtone_default">Sonnerie du téléphone</string>
+    <string name="settings_call_ringtone_silent">Silencieux (vibreur seul)</string>
+    <plurals name="settings_status_keep_days">
+        <item quantity="one">%1$d jour</item>
+        <item quantity="many">%1$d jours</item>
+        <item quantity="other">%1$d jours</item>
+    </plurals>
 </resources>

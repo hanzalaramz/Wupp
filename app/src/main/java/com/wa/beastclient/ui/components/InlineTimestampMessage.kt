@@ -166,10 +166,35 @@ internal const val READ_MORE_LINK = "wupp:read_more"
  * an emoji, or null when the text is short enough to show whole.
  */
 internal fun readMoreCut(text: String, limit: Int = READ_MORE_CHARS): String? {
+    // #558: a message of many short lines (lists, forwards) is tall long before it's 700
+    // characters, so it folds after a set number of lines too, like WhatsApp.
+    readMoreLineCut(text)?.let { return it }
     if (text.length <= limit + READ_MORE_MIN_HIDDEN) return null
     var cut = (limit downTo (limit - 80).coerceAtLeast(1)).firstOrNull { text[it].isWhitespace() } ?: limit
     if (Character.isHighSurrogate(text[cut - 1])) cut -= 1
     return text.substring(0, cut).trimEnd()
+}
+
+/** Messages with more lines than this fold after [READ_MORE_SHOWN_LINES] of them. */
+internal const val READ_MORE_MAX_LINES = 24
+
+/** Lines shown above "Read more" when a message folds by line count. */
+internal const val READ_MORE_SHOWN_LINES = 18
+
+/** The first [READ_MORE_SHOWN_LINES] lines of [text] when it has more than [READ_MORE_MAX_LINES], else null. */
+private fun readMoreLineCut(text: String): String? {
+    var breaks = 0
+    var cutAt = -1
+    for (i in text.indices) {
+        if (text[i] != '\n') continue
+        breaks++
+        if (breaks == READ_MORE_SHOWN_LINES) cutAt = i
+        if (breaks >= READ_MORE_MAX_LINES) {
+            // Only fold when what's left is still worth hiding.
+            return text.substring(0, cutAt).trimEnd().takeIf { it.isNotEmpty() }
+        }
+    }
+    return null
 }
 
 @Composable

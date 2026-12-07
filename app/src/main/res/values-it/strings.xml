@@ -2206,4 +2206,20 @@
         <item quantity="many">Audio riattivato per %1$d chat</item>
         <item quantity="other">Audio riattivato per %1$d chat</item>
     </plurals>
+    <string name="settings_status_keep_title">Conserva gli stati per</string>
+    <string name="settings_status_keep_subtitle">Gli stati degli altri restano in Wupp per questo tempo, anche dopo che spariscono su WhatsApp. I tuoi spariscono dopo 24 ore. Più a lungo occupa più spazio.</string>
+    <string name="settings_status_keep_default">24 ore (come WhatsApp)</string>
+    <string name="reaction_quick_add_add_to_list">Aggiungi all’elenco</string>
+    <string name="reaction_saved_added">%1$s aggiunto alle tue reazioni. Tienilo premuto lì per toglierlo.</string>
+    <string name="reaction_saved_removed">%1$s tolto dalle tue reazioni</string>
+    <string name="settings_message_tone_title">Suono dei messaggi</string>
+    <string name="settings_message_tone_subtitle">Scegli un suono nelle impostazioni del telefono</string>
+    <string name="settings_call_ringtone_title">Suoneria chiamate</string>
+    <string name="settings_call_ringtone_default">Suoneria del telefono</string>
+    <string name="settings_call_ringtone_silent">Silenzioso (solo vibrazione)</string>
+    <plurals name="settings_status_keep_days">
+        <item quantity="one">%1$d giorno</item>
+        <item quantity="many">%1$d giorni</item>
+        <item quantity="other">%1$d giorni</item>
+    </plurals>
 </resources>

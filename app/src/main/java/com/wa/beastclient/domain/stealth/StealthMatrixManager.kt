@@ -231,6 +231,12 @@ data class GlobalStealthConfig(
     val emojiStyle: String = "system",
     /** Chip the Chats tab opens on: ALL, UNREAD, FAVORITES or "list:<id>" (#537). */
     val defaultHomeFilter: String = "ALL",
+    /** How long other people's statuses stay in Wupp, in hours (#574). Your own still go at 24. */
+    val statusKeepHours: Int = StealthMatrixManager.STATUS_LIFETIME_HOURS,
+    /** Emojis added to the big reaction grid with "Add to list" (#456), newest first. */
+    val savedReactionEmojis: List<String> = emptyList(),
+    /** Incoming call ringtone (#535): "" = the phone's ringtone, "silent", or a sound uri. */
+    val callRingtoneUri: String = "",
     /** Composer: camera on the left, attach (+) on the right (#483). */
     val composerSwapCameraAndAttach: Boolean = false,
     /** Composer: attach (+) sits inside the message field, next to the sticker button (#483). */
@@ -449,6 +455,47 @@ object StealthMatrixManager {
     private const val KEY_STICKER_SIZE_DP = "sticker_size_dp"
     private const val KEY_EMOJI_STYLE = "emoji_style"
     private const val KEY_DEFAULT_HOME_FILTER = "default_home_filter"
+    private const val KEY_STATUS_KEEP_HOURS = "status_keep_hours"
+    private const val KEY_SAVED_REACTION_EMOJIS = "saved_reaction_emojis_json"
+    private const val KEY_CALL_RINGTONE_URI = "call_ringtone_uri"
+    const val CALL_RINGTONE_SILENT = "silent"
+
+    /** A status lives 24 hours on WhatsApp. */
+    const val STATUS_LIFETIME_HOURS = 24
+    /** Choices for "Keep statuses for" (#574): a day, 3 days, a week, 30 days. */
+    val STATUS_KEEP_HOURS_OPTIONS = listOf(24, 72, 168, 720)
+    /** At most this many emojis can be added to the reaction grid (#456). */
+    const val MAX_SAVED_REACTION_EMOJIS = 40
+
+    /** How long other people's statuses are kept and shown, in milliseconds. */
+    fun statusKeepWindowMs(hours: Int = config.value.statusKeepHours): Long =
+        hours.coerceIn(STATUS_LIFETIME_HOURS, STATUS_KEEP_HOURS_OPTIONS.last()) * 3_600_000L
+
+    /** [emoji] added to the front of [current], without duplicates, capped (#456). */
+    internal fun withSavedReactionEmoji(current: List<String>, emoji: String): List<String> {
+        val clean = emoji.trim()
+        if (clean.isEmpty()) return current
+        return (listOf(clean) + current.filter { it != clean }).take(MAX_SAVED_REACTION_EMOJIS)
+    }
+
+    internal fun encodeSavedReactionEmojis(list: List<String>): String {
+        val arr = JSONArray()
+        list.take(MAX_SAVED_REACTION_EMOJIS).forEach { arr.put(it) }
+        return arr.toString()
+    }
+
+    internal fun decodeSavedReactionEmojis(raw: String?): List<String> {
+        if (raw.isNullOrBlank()) return emptyList()
+        return runCatching {
+            val arr = JSONArray(raw)
+            buildList {
+                for (i in 0 until arr.length()) {
+                    val item = arr.optString(i, "").trim()
+                    if (item.isNotEmpty() && item !in this) add(item)
+                }
+            }.take(MAX_SAVED_REACTION_EMOJIS)
+        }.getOrDefault(emptyList())
+    }
     private const val KEY_COMPOSER_SWAP_CAMERA_ATTACH = "composer_swap_camera_attach"
     private const val KEY_COMPOSER_ATTACH_INSIDE = "composer_attach_inside_field"
     private const val KEY_NOTIFY_DM = "notify_dm_enabled"
@@ -616,6 +663,10 @@ object StealthMatrixManager {
                 .coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP),
             emojiStyle = prefs.getString(KEY_EMOJI_STYLE, "system").orEmpty().ifBlank { "system" },
             defaultHomeFilter = prefs.getString(KEY_DEFAULT_HOME_FILTER, "ALL").orEmpty().ifBlank { "ALL" },
+            statusKeepHours = prefs.getInt(KEY_STATUS_KEEP_HOURS, STATUS_LIFETIME_HOURS)
+                .takeIf { it in STATUS_KEEP_HOURS_OPTIONS } ?: STATUS_LIFETIME_HOURS,
+            savedReactionEmojis = decodeSavedReactionEmojis(prefs.getString(KEY_SAVED_REACTION_EMOJIS, null)),
+            callRingtoneUri = prefs.getString(KEY_CALL_RINGTONE_URI, "").orEmpty(),
             composerSwapCameraAndAttach = prefs.getBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, false),
             composerAttachInsideField = prefs.getBoolean(KEY_COMPOSER_ATTACH_INSIDE, false),
             notifyDmEnabled = prefs.getBoolean(KEY_NOTIFY_DM, true),
@@ -742,6 +793,9 @@ object StealthMatrixManager {
                 .putInt(KEY_STICKER_SIZE_DP, updated.stickerSizeDp.coerceIn(STICKER_SIZE_MIN_DP, STICKER_SIZE_MAX_DP))
                 .putString(KEY_EMOJI_STYLE, updated.emojiStyle)
                 .putString(KEY_DEFAULT_HOME_FILTER, updated.defaultHomeFilter)
+                .putInt(KEY_STATUS_KEEP_HOURS, updated.statusKeepHours)
+                .putString(KEY_SAVED_REACTION_EMOJIS, encodeSavedReactionEmojis(updated.savedReactionEmojis))
+                .putString(KEY_CALL_RINGTONE_URI, updated.callRingtoneUri)
                 .putBoolean(KEY_COMPOSER_SWAP_CAMERA_ATTACH, updated.composerSwapCameraAndAttach)
                 .putBoolean(KEY_COMPOSER_ATTACH_INSIDE, updated.composerAttachInsideField)
                 .putBoolean(KEY_NOTIFY_DM, updated.notifyDmEnabled)

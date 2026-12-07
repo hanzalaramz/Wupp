@@ -2302,4 +2302,19 @@
         <item quantity="one">%1$d chat unmuted</item>
         <item quantity="other">%1$d chats unmuted</item>
     </plurals>
+    <string name="settings_status_keep_title">Keep statuses for</string>
+    <string name="settings_status_keep_subtitle">Other people’s statuses stay in Wupp this long, even after they disappear on WhatsApp. Your own still go after 24 hours. Longer uses more storage.</string>
+    <string name="settings_status_keep_default">24 hours (like WhatsApp)</string>
+    <string name="reaction_quick_add_add_to_list">Add to list</string>
+    <string name="reaction_saved_added">%1$s added to your reactions. Long-press it there to remove it.</string>
+    <string name="reaction_saved_removed">%1$s removed from your reactions</string>
+    <string name="settings_message_tone_title">Message tone</string>
+    <string name="settings_message_tone_subtitle">Pick a sound in your phone’s settings</string>
+    <string name="settings_call_ringtone_title">Call ringtone</string>
+    <string name="settings_call_ringtone_default">Phone ringtone</string>
+    <string name="settings_call_ringtone_silent">Silent (vibrate only)</string>
+    <plurals name="settings_status_keep_days">
+        <item quantity="one">%1$d day</item>
+        <item quantity="other">%1$d days</item>
+    </plurals>
 </resources>

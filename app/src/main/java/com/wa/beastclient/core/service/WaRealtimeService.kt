@@ -709,8 +709,9 @@ class WaRealtimeService : Service() {
                 dao.deleteShowcaseChats()
                 dao.deleteShowcaseMessages()
                 dao.deleteShowcaseStatuses()
-                // Issue #65: Auto-purge expired statuses (>24h) and remove stale cached files
-                val statusCutoff = System.currentTimeMillis() - 86_400_000L
+                // Issue #65: Auto-purge expired statuses and remove stale cached files. Kept as
+                // long as "Keep statuses for" says (#574), 24 hours by default.
+                val statusCutoff = System.currentTimeMillis() - StealthMatrixManager.statusKeepWindowMs()
                 val expiredStatuses = dao.getExpiredStatuses(statusCutoff)
                 expiredStatuses.forEach { old ->
                     com.wa.beastclient.data.media.MediaThumbs.delete(applicationContext, old.id)
@@ -2785,7 +2786,7 @@ class WaRealtimeService : Service() {
         }
         lastStatusSweepElapsedMs = elapsed
         // Issue #65: Periodically sweep expired statuses (>24h) so old stories never linger
-        val sweepCutoff = System.currentTimeMillis() - 86_400_000L
+        val sweepCutoff = System.currentTimeMillis() - StealthMatrixManager.statusKeepWindowMs()
         val expiredList = dao.getExpiredStatuses(sweepCutoff)
         if (expiredList.isNotEmpty()) {
             expiredList.forEach { old ->
@@ -5397,6 +5398,16 @@ class WaRealtimeService : Service() {
             dispatchChatNotification(appCtx, chatJid, state, alertOnce = true)
         }
 
+        /**
+         * #535: opens Android's own settings for the message channel, where the tone is picked
+         * from the phone's sounds. Apps can't change a channel's sound themselves once it exists.
+         */
+        fun openMessageToneSettings(context: Context) {
+            val mgr = context.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
+            mgr?.let { ensureMessageNotificationChannel(it) }
+            openNotificationChannelSettings(context, MESSAGES_CHANNEL_ID)
+        }
+
         private fun ensureMessageNotificationChannel(mgr: NotificationManager) {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                 val msgCh = NotificationChannel(
@@ -7425,6 +7436,11 @@ class WaRealtimeService : Service() {
                     dao.markStatusViewed(status.id)
 
                     if (status.isViewed) return@runCatching false
+                    // #574: a status kept past its 24 hours is gone on WhatsApp; never send a
+                    // receipt for it.
+                    if (System.currentTimeMillis() - status.timestamp > StealthMatrixManager.statusKeepWindowMs(StealthMatrixManager.STATUS_LIFETIME_HOURS)) {
+                        return@runCatching false
+                    }
                     val cfg = StealthMatrixManager.config.value
                     val sender = status.senderJid.trim()
                     val isOwnOrSystem = sender.isBlank() ||

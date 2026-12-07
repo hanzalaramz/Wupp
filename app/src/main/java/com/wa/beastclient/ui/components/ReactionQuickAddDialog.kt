@@ -64,7 +64,9 @@ private fun looksLikeEmoji(grapheme: String): Boolean {
 @Composable
 fun ReactionQuickAddDialog(
     onPick: (String) -> Unit,
-    onDismiss: () -> Unit
+    onDismiss: () -> Unit,
+    /** #456: keep the emoji in the reaction grid for next time. Null hides the button. */
+    onAddToList: ((String) -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
     var input by remember { mutableStateOf("") }
@@ -127,8 +129,18 @@ fun ReactionQuickAddDialog(
             }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) {
-                Text(text = appString(R.string.common_cancel), color = colors.textSecondary)
+            androidx.compose.foundation.layout.Row {
+                TextButton(onClick = onDismiss) {
+                    Text(text = appString(R.string.common_cancel), color = colors.textSecondary)
+                }
+                if (onAddToList != null) {
+                    TextButton(enabled = valid, onClick = { if (valid) onAddToList(grapheme) }) {
+                        Text(
+                            text = appString(R.string.reaction_quick_add_add_to_list),
+                            color = if (valid) colors.accentGreen else colors.textSecondary
+                        )
+                    }
+                }
             }
         },
         confirmButton = {

@@ -2198,4 +2198,19 @@
         <item quantity="one">%1$d sohbetin sesi açıldı</item>
         <item quantity="other">%1$d sohbetin sesi açıldı</item>
     </plurals>
+    <string name="settings_status_keep_title">Durumları şu süre sakla</string>
+    <string name="settings_status_keep_subtitle">Başkalarının durumları WhatsApp’ta kaybolsa bile Wupp’ta bu süre kalır. Seninkiler yine 24 saat sonra gider. Daha uzun süre daha çok yer kaplar.</string>
+    <string name="settings_status_keep_default">24 saat (WhatsApp gibi)</string>
+    <string name="reaction_quick_add_add_to_list">Listeye ekle</string>
+    <string name="reaction_saved_added">%1$s tepkilerine eklendi. Kaldırmak için orada uzun bas.</string>
+    <string name="reaction_saved_removed">%1$s tepkilerinden kaldırıldı</string>
+    <string name="settings_message_tone_title">Mesaj sesi</string>
+    <string name="settings_message_tone_subtitle">Telefon ayarlarından bir ses seç</string>
+    <string name="settings_call_ringtone_title">Arama zil sesi</string>
+    <string name="settings_call_ringtone_default">Telefonun zil sesi</string>
+    <string name="settings_call_ringtone_silent">Sessiz (yalnızca titreşim)</string>
+    <plurals name="settings_status_keep_days">
+        <item quantity="one">%1$d gün</item>
+        <item quantity="other">%1$d gün</item>
+    </plurals>
 </resources>

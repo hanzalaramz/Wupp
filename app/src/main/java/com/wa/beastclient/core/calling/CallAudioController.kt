@@ -75,10 +75,19 @@ class CallAudioController(
             ringingActive = true
             val ringerMode = runCatching { audioManager.ringerMode }
                 .getOrDefault(AudioManager.RINGER_MODE_NORMAL)
-            if (ringerMode == AudioManager.RINGER_MODE_NORMAL) {
+            // #535: the ringtone picked in Settings, or the phone's own. "Silent" only vibrates.
+            val picked = runCatching {
+                com.wa.beastclient.domain.stealth.StealthMatrixManager.config.value.callRingtoneUri
+            }.getOrDefault("")
+            if (ringerMode == AudioManager.RINGER_MODE_NORMAL &&
+                picked != com.wa.beastclient.domain.stealth.StealthMatrixManager.CALL_RINGTONE_SILENT
+            ) {
                 runCatching {
-                    val uri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-                    val rt = RingtoneManager.getRingtone(appContext, uri)
+                    val defaultUri = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
+                    val custom = picked.takeIf { it.isNotBlank() }?.let { android.net.Uri.parse(it) }
+                    // A sound that was deleted or can't be read falls back to the phone's ringtone.
+                    val rt = custom?.let { runCatching { RingtoneManager.getRingtone(appContext, it) }.getOrNull() }
+                        ?: RingtoneManager.getRingtone(appContext, defaultUri)
                     rt?.audioAttributes = AudioAttributes.Builder()
                         .setUsage(AudioAttributes.USAGE_NOTIFICATION_RINGTONE)
                         .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
@@ -86,8 +95,17 @@ class CallAudioController(
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
                         rt?.isLooping = true
                     }
-                    rt?.play()
-                    ringtone = rt
+                    val played = runCatching { rt?.play() }.isSuccess
+                    ringtone = if (played || custom == null) {
+                        rt
+                    } else {
+                        // The picked sound couldn't play (no access to the file): use the phone's.
+                        RingtoneManager.getRingtone(appContext, defaultUri)?.also { fallback ->
+                            fallback.audioAttributes = rt?.audioAttributes ?: fallback.audioAttributes
+                            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) fallback.isLooping = true
+                            runCatching { fallback.play() }
+                        }
+                    }
                 }
             }
             if (ringerMode != AudioManager.RINGER_MODE_SILENT) {

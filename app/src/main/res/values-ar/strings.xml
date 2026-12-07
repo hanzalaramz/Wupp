@@ -2201,4 +2201,23 @@
         <item quantity="many">تم إلغاء كتم %1$d دردشة</item>
         <item quantity="other">تم إلغاء كتم %1$d دردشة</item>
     </plurals>
+    <string name="settings_status_keep_title">الاحتفاظ بالحالات لمدة</string>
+    <string name="settings_status_keep_subtitle">تبقى حالات الآخرين في Wupp لهذه المدة حتى بعد اختفائها من واتساب. حالاتك أنت تختفي بعد 24 ساعة. المدة الأطول تستهلك مساحة أكبر.</string>
+    <string name="settings_status_keep_default">24 ساعة (مثل واتساب)</string>
+    <string name="reaction_quick_add_add_to_list">إضافة إلى القائمة</string>
+    <string name="reaction_saved_added">تمت إضافة %1$s إلى تفاعلاتك. اضغط عليه مطولًا هناك لإزالته.</string>
+    <string name="reaction_saved_removed">تمت إزالة %1$s من تفاعلاتك</string>
+    <string name="settings_message_tone_title">نغمة الرسائل</string>
+    <string name="settings_message_tone_subtitle">اختر صوتًا من إعدادات هاتفك</string>
+    <string name="settings_call_ringtone_title">نغمة المكالمات</string>
+    <string name="settings_call_ringtone_default">نغمة الهاتف</string>
+    <string name="settings_call_ringtone_silent">صامت (اهتزاز فقط)</string>
+    <plurals name="settings_status_keep_days">
+        <item quantity="zero">%1$d يوم</item>
+        <item quantity="one">يوم واحد</item>
+        <item quantity="two">يومان</item>
+        <item quantity="few">%1$d أيام</item>
+        <item quantity="many">%1$d يومًا</item>
+        <item quantity="other">%1$d يوم</item>
+    </plurals>
 </resources>

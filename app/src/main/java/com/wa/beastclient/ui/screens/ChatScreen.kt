@@ -3393,7 +3393,12 @@ fun ChatScreen(
                                             .padding(top = 6.dp)
                                             .width(panelWidth)
                                     ) {
-                                        val gridRows = remember { (EXTRA_REACTION_EMOJIS + "").chunked(REACTION_PANEL_COLUMNS) }
+                                        // #456: emojis you added come first; long-press one to take it off.
+                                        val savedReactionEmojis = stealthConfig.savedReactionEmojis
+                                        val gridRows = remember(savedReactionEmojis) {
+                                            (savedReactionEmojis + EXTRA_REACTION_EMOJIS.filter { it !in savedReactionEmojis } + "")
+                                                .chunked(REACTION_PANEL_COLUMNS)
+                                        }
                                         Column(
                                             modifier = Modifier
                                                 .border(
@@ -3417,9 +3422,14 @@ fun ChatScreen(
                                                                 .height(38.dp)
                                                                 .expressivePressScale(cellInteraction, pressedScale = 0.80f)
                                                                 .clip(CircleShape)
-                                                                .clickable(
+                                                                .combinedClickable(
                                                                     interactionSource = cellInteraction,
-                                                                    indication = null
+                                                                    indication = null,
+                                                                    onLongClick = if (emoji in savedReactionEmojis) {
+                                                                        { viewModel.removeSavedReactionEmoji(emoji) }
+                                                                    } else {
+                                                                        null
+                                                                    }
                                                                 ) {
                                                                     if (isAnyEmojiCell) {
                                                                         showReactionEmojiInput = true
@@ -3475,7 +3485,11 @@ fun ChatScreen(
                                         showMoreReactionEmojis = false
                                         showSelectionOverflow = false
                                     },
-                                    onDismiss = { showReactionEmojiInput = false }
+                                    onDismiss = { showReactionEmojiInput = false },
+                                    onAddToList = { emoji ->
+                                        viewModel.addSavedReactionEmoji(emoji)
+                                        showReactionEmojiInput = false
+                                    }
                                 )
                             }
 

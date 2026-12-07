@@ -2203,4 +2203,19 @@
         <item quantity="one">%1$d chat sin silenciar</item>
         <item quantity="other">%1$d chats sin silenciar</item>
     </plurals>
+    <string name="settings_status_keep_title">Conservar estados durante</string>
+    <string name="settings_status_keep_subtitle">Los estados de los demás se quedan en Wupp este tiempo, aunque desaparezcan en WhatsApp. Los tuyos se van a las 24 horas. Más tiempo ocupa más espacio.</string>
+    <string name="settings_status_keep_default">24 horas (como WhatsApp)</string>
+    <string name="reaction_quick_add_add_to_list">Añadir a la lista</string>
+    <string name="reaction_saved_added">%1$s añadido a tus reacciones. Mantenlo pulsado ahí para quitarlo.</string>
+    <string name="reaction_saved_removed">%1$s quitado de tus reacciones</string>
+    <string name="settings_message_tone_title">Tono de mensajes</string>
+    <string name="settings_message_tone_subtitle">Elige un sonido en los ajustes del teléfono</string>
+    <string name="settings_call_ringtone_title">Tono de llamada</string>
+    <string name="settings_call_ringtone_default">Tono del teléfono</string>
+    <string name="settings_call_ringtone_silent">Silencio (solo vibrar)</string>
+    <plurals name="settings_status_keep_days">
+        <item quantity="one">%1$d día</item>
+        <item quantity="other">%1$d días</item>
+    </plurals>
 </resources>

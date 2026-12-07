@@ -854,17 +854,20 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
-    val statuses: StateFlow<List<StatusEntity>> = activeDaoFlow
-        .flatMapLatest { it.observeStatuses() }
-        .map { list ->
-            val cutoff = System.currentTimeMillis() - 86_400_000L
-            list.filter { it.timestamp >= cutoff }
-        }
+    // #574: other people's statuses stay for the "Keep statuses for" time; the screens still
+    // drop your own after 24 hours, since they're gone on WhatsApp by then.
+    val statuses: StateFlow<List<StatusEntity>> = combine(
+        activeDaoFlow.flatMapLatest { it.observeStatuses() },
+        StealthMatrixManager.config.map { it.statusKeepHours }.distinctUntilChanged()
+    ) { list, keepHours ->
+        val cutoff = System.currentTimeMillis() - StealthMatrixManager.statusKeepWindowMs(keepHours)
+        list.filter { it.timestamp >= cutoff }
+    }
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     suspend fun purgeExpiredStatuses() {
         runCatching {
-            val cutoff = System.currentTimeMillis() - 86_400_000L
+            val cutoff = System.currentTimeMillis() - StealthMatrixManager.statusKeepWindowMs()
             val expired = dao.getExpiredStatuses(cutoff)
             if (expired.isNotEmpty()) {
                 expired.forEach { old ->
@@ -1922,6 +1925,18 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 WaRealtimeService.syncChatMute(jid, muted)
             }
         }
+    }
+
+    /** #456: keeps an emoji in the big reaction grid, first in line. */
+    fun addSavedReactionEmoji(emoji: String) {
+        updateGlobalStealth { c -> c.copy(savedReactionEmojis = StealthMatrixManager.withSavedReactionEmoji(c.savedReactionEmojis, emoji)) }
+        showToast(appString(R.string.reaction_saved_added, emoji))
+    }
+
+    /** #456: long-press on an added emoji takes it back off the grid. */
+    fun removeSavedReactionEmoji(emoji: String) {
+        updateGlobalStealth { c -> c.copy(savedReactionEmojis = c.savedReactionEmojis - emoji) }
+        showToast(appString(R.string.reaction_saved_removed, emoji))
     }
 
     fun archiveChats(jids: Collection<String>, archived: Boolean) {
