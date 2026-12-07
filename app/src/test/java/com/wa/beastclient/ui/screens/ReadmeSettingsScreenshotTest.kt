@@ -15,6 +15,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Forward
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -160,6 +162,7 @@ class ReadmeSettingsScreenshotTest {
             Switch(WuppGlyphs.TypingBubble, R.string.home_hide_typing_amp_recording, true)
             Switch(WuppGlyphs.TrashRestore, R.string.home_anti_delete_messages_amp_statuses, true)
             Switch(WuppGlyphs.Hourglass, R.string.home_disappearing_message_immunity, false)
+            Switch(Icons.AutoMirrored.Rounded.Forward, R.string.home_hide_forwarded_flag, false)
             Switch(WuppGlyphs.NameTag, R.string.home_hide_contact_names_in_chats, false, ExpressiveSegmentPosition.BOTTOM)
         }
     }
@@ -206,6 +209,7 @@ class ReadmeSettingsScreenshotTest {
                 steps = 10,
                 onValueChange = {}
             )
+            Action(WuppGlyphs.ReactionAdd, R.string.emoji_style_title, subtitle = stringResource(R.string.emoji_style_noto))
             Switch(WuppGlyphs.EnterKey, R.string.settings_enter_sends_title, false)
             Switch(WuppGlyphs.AttachCamera, R.string.settings_composer_swap_camera_title, true)
             Switch(WuppGlyphs.AttachGallery, R.string.settings_composer_attach_inside_title, false)

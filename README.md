@@ -48,7 +48,7 @@
 
 <img src="assets/screenshots/settings_privacy.png" alt="Privacy, stealth and security settings" width="24%" />
 <img src="assets/screenshots/settings_calls.png" alt="Call settings" width="24%" />
-<img src="assets/screenshots/settings_appearance.png" alt="Appearance settings with sticker size and message bar options" width="24%" />
+<img src="assets/screenshots/settings_appearance.png" alt="Appearance settings with sticker size, emoji style and message bar options" width="24%" />
 <img src="assets/screenshots/settings_updates.png" alt="Updates, backup and GitHub support settings" width="24%" />
 
 <sub>Every screenshot is drawn from the app's own UI code with made-up people, so no real account appears (see <a href="#screenshots-for-developers">how they're made</a>).</sub>
@@ -68,13 +68,15 @@
 - **Hide ticks and typing:** turn off read ticks, played ticks for voice notes, and "typing…" globally or per chat.
 - **Keep deleted messages:** deleted messages, statuses and edit history stay on your phone.
 - **App and chat lock:** lock the app or single chats with fingerprint, face or PIN, and hide names and photos inside chats.
+- **Hide the Forwarded label:** forward a message as if it were new, if you want.
 
 </td>
 <td width="50%" valign="top">
 
 ### 📞 Calls & media
-- **In-app voice and video calls:** encrypted calls inside Wupp, with a movable self-view.
+- **In-app voice and video calls:** encrypted calls inside Wupp, with a movable self-view, a full call screen on the lock screen, and a tile for each person in group video calls.
 - **Photos and voice notes:** send up to 10 photos or videos at once with captions, pause and resume voice notes, and transcribe audio on the phone.
+- **Status:** post a text, photo or video status straight from Wupp, and watch video statuses play on their cards.
 - **Storage control:** free space by deleting downloaded media for one chat or all of them. The messages stay, so you can download again.
 
 </td>
@@ -86,6 +88,7 @@
 - **AMOLED and glass UI:** pure black by default, with translucent bars and menus.
 - **Your layout:** Classic, iOS-style or Compact home, custom colors, wallpaper for chats and Home, and hide the tabs you don't use.
 - **Chat options:** bubble styles and tails, text and sticker size, and where the camera and attach buttons sit in the message bar.
+- **Emoji style:** keep your phone's emoji, switch to Noto Color Emoji or OpenMoji, or import an emoji font you own.
 - **Stickers:** make your own in Sticker Studio and keep favorites on the phone.
 
 </td>
@@ -93,7 +96,8 @@
 
 ### 🧰 Handy extras
 - **Groups:** `@` mention suggestions, `@everyone`, member cards, admin-only groups, and folded replies under announcements.
-- **Messages:** schedule one-time or repeating messages, keep a draft per chat, and select part of a long message to copy.
+- **Messages:** schedule a message by long-pressing Send, keep a draft per chat, select part of a long message to copy, and forward photos and files instantly with the "Forwarded" label.
+- **Business chats:** messages with buttons from banks, shops and deliveries show up, and the buttons work.
 - **Contacts and sharing:** edit a contact from its info page, send locations and contact cards, and scan or share QR codes.
 - **Accounts and updates:** switch between accounts and install signed updates inside the app.
 
