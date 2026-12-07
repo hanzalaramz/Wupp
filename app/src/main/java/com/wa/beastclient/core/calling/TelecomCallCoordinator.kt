@@ -146,7 +146,7 @@ class TelecomCallCoordinator(
                     }
                 ) {
                     if (activeSessionId != mySessionId) {
-                        launch { runCatching { disconnect(DisconnectCause(DisconnectCause.LOCAL)) } }
+                        launch { endTelecomCall(this@addCall, DisconnectCause.LOCAL) }
                         return@addCall
                     }
 
@@ -192,7 +192,7 @@ class TelecomCallCoordinator(
                             currentJob.cancel()
                         }
 
-                        runCatching { disconnect(DisconnectCause(causeCode)) }
+                        endTelecomCall(this@addCall, causeCode)
                     }
                 }
             }.onFailure { err ->
@@ -272,6 +272,27 @@ class TelecomCallCoordinator(
         disconnectSignal?.complete(causeCode)
     }
 
+    /**
+     * Ends the call in Android's call system. A call left there stays "ringing", and while a call
+     * rings Android takes every volume press for itself, so the keys seem dead until Wupp
+     * restarts. Android only takes four end reasons, so others are mapped first, and if Android
+     * still refuses, it is ended again as a plain hang-up.
+     */
+    private suspend fun endTelecomCall(control: CallControlScope, causeCode: Int) {
+        val code = telecomSafeDisconnectCode(causeCode)
+        val result = runCatching { control.disconnect(DisconnectCause(code)) }
+            .onFailure { Log.w(TAG, "Core-Telecom disconnect($code) failed: ${it.message}") }
+            .getOrNull()
+        if (result is CallControlResult.Success) return
+        if (result is CallControlResult.Error) {
+            Log.w(TAG, "Core-Telecom disconnect($code) returned error: ${result.errorCode}")
+        }
+        if (code != DisconnectCause.LOCAL) {
+            runCatching { control.disconnect(DisconnectCause(DisconnectCause.LOCAL)) }
+                .onFailure { Log.w(TAG, "Core-Telecom fallback disconnect failed: ${it.message}") }
+        }
+    }
+
     private fun publishEndpoints() {
         val available = latestEndpoints
             .mapNotNull { mapTelecomEndpointTypeToRoute(it.type) }
@@ -312,6 +333,17 @@ internal fun buildTelecomAddressString(phoneDigits: String, peerJid: String): St
     val rawHandle = peerJid.substringBefore("@").filter { it.isLetterOrDigit() || it == '_' || it == '-' }
     val safeHandle = rawHandle.ifBlank { "peer" }
     return "sip:$safeHandle@wupp.local"
+}
+
+/**
+ * The end reason Android's call system accepts for [code]. It only takes LOCAL, REMOTE, MISSED
+ * and REJECTED; anything else makes the hang-up fail and leaves the call ringing in Android.
+ * "Answered on your phone" and "busy" end on the other side, so they become REMOTE.
+ */
+internal fun telecomSafeDisconnectCode(code: Int): Int = when (code) {
+    DisconnectCause.LOCAL, DisconnectCause.REMOTE, DisconnectCause.MISSED, DisconnectCause.REJECTED -> code
+    DisconnectCause.ANSWERED_ELSEWHERE, DisconnectCause.BUSY -> DisconnectCause.REMOTE
+    else -> DisconnectCause.LOCAL
 }
 
 internal fun resolveTelecomDisconnectCause(

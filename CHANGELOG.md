@@ -14,6 +14,7 @@
 - Sharing a PDF or any other file into Wupp from other apps now works.
 - Files you send keep their real name instead of a random one.
 - Calls to some contacts no longer fail with a "cannot derive media keys" error.
+- The volume keys no longer stop working after a call, for example one you answered on your phone.
 
 ## [1.1.3-pre.1] - 2026-12-05
 

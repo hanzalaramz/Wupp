@@ -4,6 +4,7 @@ import android.telecom.DisconnectCause
 import androidx.core.telecom.CallEndpointCompat
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TelecomCallCoordinatorTest {
@@ -78,5 +79,22 @@ class TelecomCallCoordinatorTest {
             DisconnectCause.REMOTE,
             resolveTelecomDisconnectCause(reason = "terminated", wasAnswered = true, wasIncoming = true)
         )
+    }
+
+    // A hang-up Android refuses leaves the call "ringing" there, and the volume keys stay dead.
+    @Test
+    fun everyEndReasonBecomesOneAndroidAccepts() {
+        val accepted = setOf(DisconnectCause.LOCAL, DisconnectCause.REMOTE, DisconnectCause.MISSED, DisconnectCause.REJECTED)
+        for (code in accepted) assertEquals(code, telecomSafeDisconnectCode(code))
+        assertEquals(DisconnectCause.REMOTE, telecomSafeDisconnectCode(DisconnectCause.ANSWERED_ELSEWHERE))
+        assertEquals(DisconnectCause.REMOTE, telecomSafeDisconnectCode(DisconnectCause.BUSY))
+        assertEquals(DisconnectCause.LOCAL, telecomSafeDisconnectCode(DisconnectCause.ERROR))
+        assertEquals(DisconnectCause.LOCAL, telecomSafeDisconnectCode(DisconnectCause.UNKNOWN))
+        for (reason in listOf("rejected", "busy", "missed", "answered_elsewhere", "error", "local", "ended", "")) {
+            for (answered in listOf(true, false)) for (incoming in listOf(true, false)) {
+                val code = telecomSafeDisconnectCode(resolveTelecomDisconnectCause(reason, answered, incoming))
+                assertTrue("$reason -> $code", code in accepted)
+            }
+        }
     }
 }
