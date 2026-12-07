@@ -488,6 +488,8 @@
     <string name="ui_telegram_community_join_telegram">Rejoindre sur Telegram</string>
     <string name="ui_telegram_community_not_now">Pas maintenant</string>
     <string name="ui_theme_picker_material_you_dynamic_colors">Couleurs dynamiques Material You</string>
+    <string name="theme_follow_phone_title">Suivre le thème du téléphone</string>
+    <string name="theme_follow_phone_subtitle">Clair ou sombre, comme votre téléphone</string>
     <string name="ui_theme_picker_pure_black_oled_mode">Mode OLED noir pur</string>
     <string name="ui_theme_picker_true_000000_black_surfaces_chrome">Fonds et barres en vrai noir #000000</string>
     <string name="ui_theme_picker_outgoing_bubble_tint">Couleur des bulles envoyées</string>

@@ -270,6 +270,8 @@ data class GlobalStealthConfig(
     val officialCallMuteConfirmed: Boolean = false,
     val antiCallMode: AntiCallMode = AntiCallMode.OFF,
     val pureBlackOled: Boolean = false,
+    /** Switch between a light and a dark theme with the phone's own dark mode. */
+    val followSystemTheme: Boolean = false,
     val dynamicMaterialYou: Boolean = false,
     val fontStyle: WuppFontStyle = WuppFontStyle.ROBO_CLEAN,
     val customFontPath: String = "",
@@ -525,6 +527,7 @@ object StealthMatrixManager {
     private const val KEY_OFFICIAL_CALL_MUTE_CONFIRMED = "official_call_mute_confirmed"
     private const val KEY_ANTI_CALL_MODE = "anti_call_mode"
     private const val KEY_PURE_BLACK_OLED = "pure_black_oled"
+    private const val KEY_FOLLOW_SYSTEM_THEME = "follow_system_theme"
     private const val KEY_DYNAMIC_MATERIAL_YOU = "dynamic_material_you"
     private const val KEY_FONT_STYLE = "font_style"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
@@ -706,6 +709,7 @@ object StealthMatrixManager {
             officialCallMuteConfirmed = prefs.getBoolean(KEY_OFFICIAL_CALL_MUTE_CONFIRMED, false),
             antiCallMode = AntiCallMode.fromStorageKey(prefs.getString(KEY_ANTI_CALL_MODE, null)),
             pureBlackOled = prefs.getBoolean(KEY_PURE_BLACK_OLED, false),
+            followSystemTheme = prefs.getBoolean(KEY_FOLLOW_SYSTEM_THEME, false),
             dynamicMaterialYou = prefs.getBoolean(KEY_DYNAMIC_MATERIAL_YOU, false),
             fontStyle = WuppFontStyle.fromStorageKey(
                 prefs.getString(KEY_FONT_STYLE, null),
@@ -835,6 +839,7 @@ object StealthMatrixManager {
                 .putBoolean(KEY_OFFICIAL_CALL_MUTE_CONFIRMED, updated.officialCallMuteConfirmed)
                 .putString(KEY_ANTI_CALL_MODE, updated.antiCallMode.storageKey)
                 .putBoolean(KEY_PURE_BLACK_OLED, updated.pureBlackOled)
+                .putBoolean(KEY_FOLLOW_SYSTEM_THEME, updated.followSystemTheme)
                 .putBoolean(KEY_DYNAMIC_MATERIAL_YOU, updated.dynamicMaterialYou)
                 .putString(KEY_FONT_STYLE, updated.fontStyle.storageKey)
                 .putString(KEY_CUSTOM_FONT_PATH, updated.customFontPath)
