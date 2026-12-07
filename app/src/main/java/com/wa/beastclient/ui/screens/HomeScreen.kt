@@ -54,6 +54,8 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.requiredSize
@@ -9659,7 +9661,7 @@ private fun SelectContactPage(
             modifier = Modifier
                 .fillMaxSize()
                 .background(colors.appSurface)
-                .windowInsetsPadding(androidx.compose.foundation.layout.WindowInsets.safeDrawing)
+                .windowInsetsPadding(WindowInsets.safeDrawing)
         ) {
             Row(
                 modifier = Modifier
