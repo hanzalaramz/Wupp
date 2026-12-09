@@ -15,6 +15,7 @@
 - Business chats show the business name instead of the number. Thanks to Mo7amed178.
 - The edit box lines up right-to-left text like the message box. Thanks to Mo7amed178.
 - You can delete and edit your own posts in channels you run.
+- Forwarding or sending to more than 5 chats now goes out slowly, a few seconds per chat, to keep your account safer.
 
 ## [1.1.3-pre.2] - 2026-12-07
 

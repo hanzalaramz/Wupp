@@ -2009,8 +2009,8 @@
     <string name="shortcut_camera_long">Fotoğraf çek ve gönder</string>
     <string name="multi_send_title">Birden çok sohbete gönder</string>
     <string name="multi_send_placeholder">Mesajınızı yazın</string>
-    <string name="multi_send_warning_full">Her sohbet birkaç saniye arayla kendi kopyasını alır. En fazla %1$d sohbet veya grup seçebilirsiniz, WhatsApp\'taki iletme sınırıyla aynı. Aynı metni sık sık birçok gruba göndermek hesabın işaretlenmesine yol açabilir, dikkatli kullanın.</string>
-    <string name="multi_send_warning_short">En fazla %1$d sohbet, birkaç saniye arayla.</string>
+    <string name="multi_send_warning_full">Her sohbet kendi kopyasını alır. İlk 5’i hemen, diğerleri birkaç saniye arayla gider; bu yüzden %1$d sohbet birkaç dakika sürebilir. Aynı metni sık sık birçok gruba göndermek hesabın işaretlenmesine yol açabilir, dikkatli kullanın.</string>
+    <string name="multi_send_warning_short">En fazla %1$d sohbet. İlk 5’ten sonra birkaç saniye arayla gider.</string>
     <string name="multi_send_choose_chats">Sohbetleri seç</string>
     <string name="multi_send_done">%1$d sohbete gönderiliyor</string>
     <string name="experimental_badge">Deneysel</string>

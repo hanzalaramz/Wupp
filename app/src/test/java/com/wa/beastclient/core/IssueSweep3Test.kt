@@ -16,13 +16,11 @@ import com.wa.beastclient.ui.components.moveCropFrame
 import com.wa.beastclient.ui.components.resizeCropFrame
 import com.wa.beastclient.ui.filterHomeThreads
 import com.wa.beastclient.ui.isLocalPin
-import com.wa.beastclient.ui.multiSendGapMs
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.util.TimeZone
-import kotlin.math.abs
 import kotlin.random.Random
 
 class IssueSweep3Test {
@@ -129,9 +127,9 @@ class IssueSweep3Test {
     fun multiSendIsSpacedOut() {
         val random = Random(7)
         repeat(200) {
-            val gap = multiSendGapMs(random)
-            assertTrue(gap in 2_000L until 4_500L)
+            // Past WhatsApp's 5, every chat waits at least a few seconds.
+            val gap = com.wa.beastclient.core.service.WaRealtimeService.forwardGapMs(7, random)
+            assertTrue(gap in 2_500L until 5_000L)
         }
-        assertTrue(abs(multiSendGapMs(Random(1)) - multiSendGapMs(Random(2))) >= 0L)
     }
 }

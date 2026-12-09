@@ -2272,7 +2272,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * Sends one text to several chats (#396), at most [WaRealtimeService.MAX_FORWARD_RECIPIENTS],
-     * a few random seconds apart so it doesn't go out as one burst.
+     * paced like forwarding ([WaRealtimeService.forwardGapMs]) so it doesn't go out as one burst.
      */
     fun sendTextToMany(targets: List<String>, text: String) {
         val clean = text.trim()
@@ -2280,7 +2280,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (clean.isEmpty() || jids.isEmpty()) return
         viewModelScope.launch {
             jids.forEachIndexed { index, jid ->
-                if (index > 0) kotlinx.coroutines.delay(multiSendGapMs(kotlin.random.Random.Default))
+                kotlinx.coroutines.delay(WaRealtimeService.forwardGapMs(index))
                 sendText(chatJid = jid, text = clean, quoted = null, ghostMentionEveryone = false)
             }
             showToast(appString(R.string.multi_send_done, jids.size))
@@ -4157,8 +4157,6 @@ internal fun resolveFavoriteStickerEntities(
 internal const val COMMUNITIES_TAB_ID = 2
 
 /** Gap between messages when sending one text to several chats: 2 to 4.5 seconds (#396). */
-internal fun multiSendGapMs(random: kotlin.random.Random): Long = random.nextLong(2_000L, 4_500L)
-
 /** "123:4@s.whatsapp.net" → "123@s.whatsapp.net", so device ids don't hide a saved contact. */
 internal fun normalizeSenderJid(jid: String): String {
     val clean = jid.trim()

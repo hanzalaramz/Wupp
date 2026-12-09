@@ -2116,8 +2116,8 @@
     <string name="shortcut_camera_long">Take a photo and send it</string>
     <string name="multi_send_title">Send to several chats</string>
     <string name="multi_send_placeholder">Type your message</string>
-    <string name="multi_send_warning_full">Each chat gets its own copy, a few seconds apart. You can pick up to %1$d chats or groups, the same limit as forwarding in WhatsApp. Sending the same text to many groups often can get an account flagged, so use it with care.</string>
-    <string name="multi_send_warning_short">Up to %1$d chats, sent a few seconds apart.</string>
+    <string name="multi_send_warning_full">Each chat gets its own copy. The first 5 go out quickly, the rest a few seconds apart, so up to %1$d chats can take a few minutes. Sending the same text to many groups often can get an account flagged, so use it with care.</string>
+    <string name="multi_send_warning_short">Up to %1$d chats. After the first 5, they go out a few seconds apart.</string>
     <string name="multi_send_choose_chats">Choose chats</string>
     <string name="multi_send_done">Sending to %1$d chats</string>
     <string name="experimental_badge">Experimental</string>

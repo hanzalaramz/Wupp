@@ -2012,8 +2012,8 @@
     <string name="shortcut_camera_long">Prendre une photo et l\'envoyer</string>
     <string name="multi_send_title">Envoyer à plusieurs discussions</string>
     <string name="multi_send_placeholder">Écrivez votre message</string>
-    <string name="multi_send_warning_full">Chaque discussion reçoit sa propre copie, à quelques secondes d\'intervalle. Vous pouvez choisir jusqu\'à %1$d discussions ou groupes, la même limite que le transfert dans WhatsApp. Envoyer souvent le même texte à beaucoup de groupes peut faire signaler un compte, alors utilisez-le avec prudence.</string>
-    <string name="multi_send_warning_short">Jusqu\'à %1$d discussions, à quelques secondes d\'intervalle.</string>
+    <string name="multi_send_warning_full">Chaque discussion reçoit sa propre copie. Les 5 premières partent tout de suite, les autres à quelques secondes d’intervalle : jusqu’à %1$d discussions peuvent prendre quelques minutes. Envoyer souvent le même texte à beaucoup de groupes peut faire signaler un compte, alors utilisez-le avec prudence.</string>
+    <string name="multi_send_warning_short">Jusqu’à %1$d discussions. Après les 5 premières, elles partent à quelques secondes d’intervalle.</string>
     <string name="multi_send_choose_chats">Choisir les discussions</string>
     <string name="multi_send_done">Envoi à %1$d discussions</string>
     <string name="experimental_badge">Expérimental</string>

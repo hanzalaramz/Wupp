@@ -1992,8 +1992,8 @@
     <string name="shortcut_camera_long">التقط صورة وأرسلها</string>
     <string name="multi_send_title">إرسال إلى عدة دردشات</string>
     <string name="multi_send_placeholder">اكتب رسالتك</string>
-    <string name="multi_send_warning_full">تصل لكل دردشة نسختها الخاصة بفارق بضع ثوانٍ. يمكنك اختيار حتى %1$d دردشات أو مجموعات، وهو نفس حد إعادة التوجيه في واتساب. إرسال النص نفسه إلى مجموعات كثيرة بشكل متكرر قد يعرّض الحساب للحظر، فاستخدمه بحذر.</string>
-    <string name="multi_send_warning_short">حتى %1$d دردشات، بفارق بضع ثوانٍ.</string>
+    <string name="multi_send_warning_full">تصل لكل دردشة نسختها الخاصة. تُرسل أول 5 بسرعة، والباقي بفارق بضع ثوانٍ، لذا قد يستغرق الإرسال إلى %1$d دردشة بضع دقائق. إرسال النص نفسه إلى مجموعات كثيرة بشكل متكرر قد يعرّض الحساب للحظر، فاستخدمه بحذر.</string>
+    <string name="multi_send_warning_short">حتى %1$d دردشة. بعد أول 5 تُرسل بفارق بضع ثوانٍ.</string>
     <string name="multi_send_choose_chats">اختر الدردشات</string>
     <string name="multi_send_done">جارٍ الإرسال إلى %1$d دردشات</string>
     <string name="experimental_badge">تجريبي</string>

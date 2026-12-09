@@ -76,7 +76,7 @@ class MessageForwardingTest {
     }
 
     @Test
-    fun chunkForwardTargetsSplitsIntoBatchesOfFiveAndJitterIsBounded() {
+    fun chunkForwardTargetsSplitsIntoBatchesOfFiveAndGapsAreSafe() {
         val targets = (1..12).map { "$it@s.whatsapp.net" }
         val batches = WaRealtimeService.chunkForwardTargets(targets)
         assertEquals(3, batches.size)
@@ -85,10 +85,24 @@ class MessageForwardingTest {
         assertEquals(2, batches[2].size)
 
         val rng = kotlin.random.Random(42)
+        assertEquals(0L, WaRealtimeService.forwardGapMs(0, rng))
         repeat(50) {
-            val jitter = WaRealtimeService.forwardBatchJitterMs(rng)
-            assertTrue("Expected 500..1200ms jitter, got $jitter", jitter in 500L..1200L)
+            // The first 5 chats: quick, like tapping.
+            for (i in 1..4) assertTrue(WaRealtimeService.forwardGapMs(i, rng) in 600L until 1_500L)
+            // After that: a few seconds per chat, a longer break every 5.
+            for (i in listOf(6, 7, 8, 9, 11, 49)) assertTrue(WaRealtimeService.forwardGapMs(i, rng) in 2_500L until 5_000L)
+            for (i in listOf(5, 10, 45)) assertTrue(WaRealtimeService.forwardGapMs(i, rng) in 8_000L until 15_000L)
         }
+        // 50 chats can never all go out within a minute.
+        val minTotal = (0 until 50).sumOf { i ->
+            when {
+                i == 0 -> 0L
+                i < 5 -> 600L
+                i % 5 == 0 -> 8_000L
+                else -> 2_500L
+            }
+        }
+        assertTrue(minTotal > 60_000L)
     }
 
     @Test

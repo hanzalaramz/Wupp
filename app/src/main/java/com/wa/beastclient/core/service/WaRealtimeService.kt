@@ -4401,8 +4401,18 @@ class WaRealtimeService : Service() {
             batchSize: Int = FORWARD_BATCH_SIZE
         ): List<List<String>> = targets.chunked(batchSize.coerceAtLeast(1))
 
-        internal fun forwardBatchJitterMs(random: kotlin.random.Random = kotlin.random.Random.Default): Long =
-            500L + random.nextLong(701L)
+        /**
+         * How long to wait before sending to chat number [index] (counting from 0) when one message
+         * goes to many chats. The first [FORWARD_BATCH_SIZE] (WhatsApp's own forward limit) go out
+         * like quick taps. After that each chat waits a few random seconds, with a longer break
+         * every [FORWARD_BATCH_SIZE] chats, so 50 chats take about 4 minutes instead of one burst.
+         */
+        internal fun forwardGapMs(index: Int, random: kotlin.random.Random = kotlin.random.Random.Default): Long = when {
+            index <= 0 -> 0L
+            index < FORWARD_BATCH_SIZE -> random.nextLong(600L, 1_500L)
+            index % FORWARD_BATCH_SIZE == 0 -> random.nextLong(8_000L, 15_000L)
+            else -> random.nextLong(2_500L, 5_000L)
+        }
         internal val DEFAULT_ANDROID_COMPANION_VERSION = listOf(2, 26, 48, 5)
         private const val EXP_VERSION_JSON_URL =
             "https://raw.githubusercontent.com/hanzalaramz/Wupp/main/exp_android_version.json"
@@ -7377,8 +7387,8 @@ class WaRealtimeService : Service() {
             msg.isForwarded && msg.forwardingScore >= FREQUENTLY_FORWARDED_SCORE
 
         /**
-         * How many chats [msgs] can go to at once. Raised from 5 to [MAX_FORWARD_RECIPIENTS] with
-         * sequential batches of [FORWARD_BATCH_SIZE].
+         * How many chats [msgs] can go to at once. Raised from 5 to [MAX_FORWARD_RECIPIENTS]; past the
+         * first 5 they're sent slowly, a few seconds apart (see [forwardGapMs]).
          */
         fun forwardRecipientLimit(msgs: Collection<MessageEntity>): Int = MAX_FORWARD_RECIPIENTS
 
@@ -7431,11 +7441,8 @@ class WaRealtimeService : Service() {
                 _forwardProgress.value = ForwardProgress(0, targets.size)
                 try {
                     batches.forEachIndexed { batchIdx, batch ->
-                        if (batchIdx > 0) {
-                            delay(forwardBatchJitterMs())
-                        }
                         batch.forEachIndexed { idx, targetJid ->
-                            if (idx > 0) delay(250L)
+                            delay(forwardGapMs(batchIdx * FORWARD_BATCH_SIZE + idx))
                             val res = when (upper) {
                                 "TEXT" -> sendTextMessage(
                                     context = context,

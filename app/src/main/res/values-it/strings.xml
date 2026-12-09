@@ -2012,8 +2012,8 @@
     <string name="shortcut_camera_long">Scatta una foto e inviala</string>
     <string name="multi_send_title">Invia a più chat</string>
     <string name="multi_send_placeholder">Scrivi il messaggio</string>
-    <string name="multi_send_warning_full">Ogni chat riceve la sua copia, a pochi secondi di distanza. Puoi scegliere fino a %1$d chat o gruppi, lo stesso limite dell\'inoltro in WhatsApp. Inviare spesso lo stesso testo a molti gruppi può far segnalare un account, quindi usalo con attenzione.</string>
-    <string name="multi_send_warning_short">Fino a %1$d chat, a pochi secondi di distanza.</string>
+    <string name="multi_send_warning_full">Ogni chat riceve la sua copia. Le prime 5 partono subito, le altre a pochi secondi di distanza, quindi fino a %1$d chat possono richiedere qualche minuto. Inviare spesso lo stesso testo a molti gruppi può far segnalare un account, quindi usalo con attenzione.</string>
+    <string name="multi_send_warning_short">Fino a %1$d chat. Dopo le prime 5, partono a pochi secondi di distanza.</string>
     <string name="multi_send_choose_chats">Scegli le chat</string>
     <string name="multi_send_done">Invio a %1$d chat</string>
     <string name="experimental_badge">Sperimentale</string>
