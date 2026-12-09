@@ -45,8 +45,6 @@ fn bot_edit_kind(info: &MessageInfo) -> &'static str {
     }
 }
 
-/// True for a message someone sent you through their broadcast list (not status updates,
-/// and not your own list messages, which stay with the list).
 /// The message that opens an album: how many photos and videos will follow.
 fn album_message(images: u32, videos: u32) -> wa::Message {
     let mut album = wa::message::AlbumMessage::default();
@@ -84,6 +82,8 @@ fn verified_business_name(info: &MessageInfo) -> String {
         .to_string()
 }
 
+/// True for a message someone sent you through their broadcast list (not status updates,
+/// and not your own list messages, which stay with the list).
 fn is_received_broadcast_list(chat: &Jid, is_from_me: bool) -> bool {
     !is_from_me && chat.is_broadcast_list() && !chat.is_status_broadcast()
 }

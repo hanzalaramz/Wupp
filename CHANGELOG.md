@@ -4,10 +4,15 @@
 
 ### ✨ New
 - A cleaner, simpler Settings: your profile and shortcuts on top, and every option on a clear page like Privacy, Stealth, Chats and Notifications.
+- New messages show in Android Auto, read aloud with voice reply. Thanks to Mo7amed178.
+- Photos sent together go out as one album with the caption under it, like WhatsApp. Thanks to Mo7amed178.
+- Add more photos from the send preview. Thanks to Mo7amed178.
 
 ### 🐛 Fixes
 - Messages to groups send again. A WhatsApp server change on Dec 7 made them fail while chats with one person still worked.
 - If a call ends while you're answering it, Wupp now says so in plain words instead of showing a technical error.
+- Business chats show the business name instead of the number. Thanks to Mo7amed178.
+- The edit box lines up right-to-left text like the message box. Thanks to Mo7amed178.
 
 ## [1.1.3-pre.2] - 2026-12-07
 
