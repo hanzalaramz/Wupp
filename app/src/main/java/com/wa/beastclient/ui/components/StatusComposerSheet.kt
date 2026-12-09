@@ -3,541 +3,455 @@ package com.wa.beastclient.ui.components
 import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
-import android.graphics.Bitmap
-import android.graphics.BitmapFactory
-import android.media.ThumbnailUtils
 import android.net.Uri
-import android.os.Build
-import android.util.Size
 import android.widget.Toast
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.PickVisualMediaRequest
-import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.Image
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.scaleIn
+import androidx.compose.animation.scaleOut
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.Send
-import androidx.compose.material.icons.rounded.Edit
-import androidx.compose.material.icons.rounded.PhotoCamera
-import androidx.compose.material.icons.rounded.PhotoLibrary
-import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Close
+import androidx.compose.material.icons.rounded.MoreVert
+import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Security
-import androidx.compose.material3.Button
-import androidx.compose.material3.ButtonDefaults
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import com.wa.beastclient.ui.icons.Icon
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.MutableState
+import androidx.compose.runtime.Stable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.toArgb
-import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.core.content.FileProvider
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import com.wa.beastclient.R
+import com.wa.beastclient.core.service.WaRealtimeService
+import com.wa.beastclient.data.media.OutboundQualityMode
 import com.wa.beastclient.domain.security.AppLockManager
+import com.wa.beastclient.ui.camera.WuppCameraHost
+import com.wa.beastclient.ui.camera.WuppCameraLauncher
+import com.wa.beastclient.ui.camera.rememberWuppCameraLauncher
+import com.wa.beastclient.ui.icons.Icon
+import com.wa.beastclient.ui.theme.WuppTextSize
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.File
-import java.io.FileOutputStream
-import com.wa.beastclient.ui.theme.WuppTextSize
-import com.wa.beastclient.ui.theme.WuppRadius
 
 enum class StatusComposerMode {
     TEXT,
     MEDIA
 }
 
+/** Our own set of status backgrounds; the pencil button picks one at random, the palette cycles. */
 private val STATUS_BG_PALETTE = listOf(
-    Color(0xFF1F384A),
-    Color(0xFF1B5E20),
-    Color(0xFF4A2545),
-    Color(0xFF6B3A26),
-    Color(0xFF283593),
-    Color(0xFF263238)
+    0xFF1F384A, 0xFF1B5E20, 0xFF4A2545, 0xFF6B3A26, 0xFF283593, 0xFF263238, 0xFF8E24AA,
+    0xFFC2185B, 0xFF00796B, 0xFFEF6C00, 0xFF5D4037, 0xFF3949AB, 0xFF558B2F, 0xFF00838F
+).map { Color(it) }
+
+/**
+ * Fonts the T button cycles through. [protoValue] is the status font WhatsApp shows to the people
+ * who see it; here we preview it with the closest built-in Android font (no bundled font files).
+ */
+private class StatusFont(val protoValue: Int, val family: FontFamily, val weight: FontWeight)
+
+private val STATUS_FONTS = listOf(
+    StatusFont(0, FontFamily.SansSerif, FontWeight.Normal), // SYSTEM
+    StatusFont(6, FontFamily.SansSerif, FontWeight.Bold), // SYSTEM_BOLD
+    StatusFont(2, FontFamily.Cursive, FontWeight.Normal), // FB_SCRIPT
+    StatusFont(8, FontFamily.Serif, FontWeight.Bold), // CALISTOGA_REGULAR
+    StatusFont(10, FontFamily.Monospace, FontWeight.Bold), // COURIERPRIME_BOLD
+    StatusFont(9, FontFamily.SansSerif, FontWeight.ExtraBold) // EXO2_EXTRABOLD
 )
 
-@OptIn(ExperimentalMaterial3Api::class)
+private const val STATUS_TEXT_MAX = 700
+private val STATUS_SEND_GREEN = Color(0xFF2BC46D)
+
+/**
+ * Text status, like WhatsApp: a full-screen colour canvas you type straight onto, with font and
+ * colour buttons at the top and the send button bottom-right once there's text (#496).
+ */
 @Composable
-fun StatusComposerSheet(
-    initialMode: StatusComposerMode,
-    onDismiss: () -> Unit
-) {
-    val context = LocalContext.current
-    val scope = rememberCoroutineScope()
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-
-    var mode by remember(initialMode) { mutableStateOf(initialMode) }
-    var textBody by remember { mutableStateOf("") }
-    var selectedPaletteIndex by remember { mutableIntStateOf(0) }
-    var pickedMediaUri by remember { mutableStateOf<Uri?>(null) }
-    var pickedMimeType by remember { mutableStateOf<String?>(null) }
-    var mediaCaption by remember { mutableStateOf("") }
-    var previewBitmap by remember { mutableStateOf<Bitmap?>(null) }
-    var isVideoSelected by remember { mutableStateOf(false) }
-    var isSharing by remember { mutableStateOf(false) }
-
-    val mediaPickerLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.PickVisualMedia()
-    ) { uri ->
-        if (uri != null) {
-            pickedMediaUri = uri
-            pickedMimeType = context.contentResolver.getType(uri)
-        }
-    }
-
-    // Shoot the status with the camera instead of picking it from the gallery.
-    val statusCamera = com.wa.beastclient.ui.camera.rememberWuppCameraLauncher(maxPickItems = 1) { media ->
-        media.firstOrNull()?.let {
-            pickedMediaUri = it.uri
-            pickedMimeType = it.mimeType
-        }
-    }
-    com.wa.beastclient.ui.camera.WuppCameraHost(statusCamera)
-
-    LaunchedEffect(pickedMediaUri, pickedMimeType) {
-        val uri = pickedMediaUri
-        if (uri == null) {
-            previewBitmap = null
-            isVideoSelected = false
-            return@LaunchedEffect
-        }
-        val mime = pickedMimeType.orEmpty()
-        isVideoSelected = mime.startsWith("video/", ignoreCase = true)
-        previewBitmap = withContext(Dispatchers.IO) {
-            loadStatusMediaPreviewBitmap(context, uri, isVideoSelected)
-        }
-    }
-
-    val noWaFallbackText = stringResource(R.string.status_composer_no_wa_fallback)
-
-    ModalBottomSheet(
+fun TextStatusComposer(onDismiss: () -> Unit) {
+    Dialog(
         onDismissRequest = onDismiss,
-        sheetState = sheetState,
-        containerColor = Color(0xFF141D22),
-        contentColor = Color.White
+        properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .navigationBarsPadding()
-                .padding(horizontal = 18.dp)
-                .padding(bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
-        ) {
-            Text(
-                text = stringResource(R.string.status_composer_title),
-                fontSize = WuppTextSize.TitleLarge,
-                fontWeight = FontWeight.Bold,
-                color = Color.White
-            )
-
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                FilterChip(
-                    selected = mode == StatusComposerMode.TEXT,
-                    onClick = { mode = StatusComposerMode.TEXT },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.Edit,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(stringResource(R.string.status_composer_text_tab)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF0E5A4A),
-                        selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color(0xFF2BC46D),
-                        containerColor = Color(0xFF212A30),
-                        labelColor = Color(0xFFD0D6DA),
-                        iconColor = Color(0xFF8A979F)
-                    )
-                )
-                FilterChip(
-                    selected = mode == StatusComposerMode.MEDIA,
-                    onClick = { mode = StatusComposerMode.MEDIA },
-                    leadingIcon = {
-                        Icon(
-                            imageVector = Icons.Rounded.PhotoLibrary,
-                            contentDescription = null,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    },
-                    label = { Text(stringResource(R.string.status_composer_media_tab)) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = Color(0xFF0E5A4A),
-                        selectedLabelColor = Color.White,
-                        selectedLeadingIconColor = Color(0xFF2BC46D),
-                        containerColor = Color(0xFF212A30),
-                        labelColor = Color(0xFFD0D6DA),
-                        iconColor = Color(0xFF8A979F)
-                    )
-                )
-            }
-
-            if (mode == StatusComposerMode.TEXT) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(172.dp)
-                        .clip(RoundedCornerShape(WuppRadius.Large))
-                        .background(STATUS_BG_PALETTE[selectedPaletteIndex])
-                        .padding(18.dp),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text(
-                        text = textBody.ifBlank { stringResource(R.string.status_composer_placeholder) },
-                        color = if (textBody.isBlank()) Color.White.copy(alpha = 0.55f) else Color.White,
-                        fontSize = WuppTextSize.Headline,
-                        lineHeight = 26.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 5,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    STATUS_BG_PALETTE.forEachIndexed { idx, color ->
-                        val selected = idx == selectedPaletteIndex
-                        Box(
-                            modifier = Modifier
-                                .size(28.dp)
-                                .clip(CircleShape)
-                                .background(color)
-                                .then(
-                                    if (selected) {
-                                        Modifier.border(2.dp, Color(0xFF2BC46D), CircleShape)
-                                    } else {
-                                        Modifier.border(1.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                                    }
-                                )
-                                .clickable { selectedPaletteIndex = idx }
-                        )
-                    }
-                }
-                OutlinedTextField(
-                    value = textBody,
-                    onValueChange = { if (it.length <= 700) textBody = it },
-                    placeholder = {
-                        Text(
-                            text = stringResource(R.string.status_composer_placeholder),
-                            color = Color(0xFF8A979F)
-                        )
-                    },
-                    minLines = 2,
-                    maxLines = 4,
-                    shape = RoundedCornerShape(WuppRadius.Large),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Color(0xFF2BC46D),
-                        unfocusedBorderColor = Color(0xFF2B3840),
-                        focusedTextColor = Color.White,
-                        unfocusedTextColor = Color.White,
-                        focusedContainerColor = Color(0xFF212A30),
-                        unfocusedContainerColor = Color(0xFF212A30)
-                    ),
-                    modifier = Modifier.fillMaxWidth()
-                )
-            } else {
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(190.dp)
-                        .clip(RoundedCornerShape(WuppRadius.Large))
-                        .background(Color(0xFF0C1317))
-                        .border(1.dp, Color(0xFF2B3840), RoundedCornerShape(WuppRadius.Large))
-                        .clickable {
-                            mediaPickerLauncher.launch(
-                                PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageAndVideo)
-                            )
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    val bmp = previewBitmap
-                    if (bmp != null) {
-                        Image(
-                            bitmap = bmp.asImageBitmap(),
-                            contentDescription = null,
-                            contentScale = ContentScale.Crop,
-                            modifier = Modifier.fillMaxWidth()
-                        )
-                        if (isVideoSelected) {
-                            Box(
-                                modifier = Modifier
-                                    .size(48.dp)
-                                    .clip(CircleShape)
-                                    .background(Color.Black.copy(alpha = 0.65f)),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Rounded.PlayArrow,
-                                    contentDescription = null,
-                                    tint = Color.White,
-                                    modifier = Modifier.size(30.dp)
-                                )
-                            }
-                        }
-                    } else {
-                        Column(
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Icon(
-                                imageVector = Icons.Rounded.PhotoLibrary,
-                                contentDescription = null,
-                                tint = Color(0xFF2BC46D),
-                                modifier = Modifier.size(34.dp)
-                            )
-                            Text(
-                                text = stringResource(R.string.status_composer_pick_media),
-                                color = Color(0xFFD0D6DA),
-                                fontSize = WuppTextSize.Body,
-                                fontWeight = FontWeight.Medium
-                            )
-                        }
-                    }
-                }
-
-                androidx.compose.material3.OutlinedButton(
-                    onClick = { statusCamera.open() },
-                    enabled = !isSharing,
-                    shape = RoundedCornerShape(WuppRadius.Large),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2B3840)),
-                    modifier = Modifier.fillMaxWidth()
-                ) {
-                    Icon(
-                        imageVector = Icons.Rounded.PhotoCamera,
-                        contentDescription = null,
-                        tint = Color(0xFF2BC46D),
-                        modifier = Modifier.size(20.dp)
-                    )
-                    Spacer(Modifier.width(8.dp))
-                    Text(
-                        text = stringResource(R.string.chat_camera),
-                        color = Color.White,
-                        fontWeight = FontWeight.Medium
-                    )
-                }
-
-                if (pickedMediaUri != null) {
-                    OutlinedTextField(
-                        value = mediaCaption,
-                        onValueChange = { if (it.length <= 500) mediaCaption = it },
-                        placeholder = {
-                            Text(
-                                text = stringResource(R.string.chat_media_add_caption),
-                                color = Color(0xFF8A979F)
-                            )
-                        },
-                        maxLines = 3,
-                        shape = RoundedCornerShape(WuppRadius.Large),
-                        colors = OutlinedTextFieldDefaults.colors(
-                            focusedBorderColor = Color(0xFF2BC46D),
-                            unfocusedBorderColor = Color(0xFF2B3840),
-                            focusedTextColor = Color.White,
-                            unfocusedTextColor = Color.White,
-                            focusedContainerColor = Color(0xFF212A30),
-                            unfocusedContainerColor = Color(0xFF212A30)
-                        ),
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                }
-            }
-
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clip(RoundedCornerShape(WuppRadius.Medium))
-                    .background(Color(0xFF1E2A30))
-                    .padding(horizontal = 12.dp, vertical = 9.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Rounded.Security,
-                    contentDescription = null,
-                    tint = Color(0xFF2BC46D),
-                    modifier = Modifier.size(16.dp)
-                )
-                Text(
-                    text = stringResource(R.string.status_post_audience_note),
-                    color = Color(0xFFAEB8BF),
-                    fontSize = WuppTextSize.Label,
-                    lineHeight = 16.sp
-                )
-            }
-
-            val canShare = !isSharing && if (mode == StatusComposerMode.TEXT) {
-                textBody.trim().isNotEmpty()
-            } else {
-                pickedMediaUri != null
-            }
-
-            // #496: post straight from Wupp. WhatsApp sends it to the audience set on the phone.
-            Button(
-                onClick = {
-                    if (!canShare) return@Button
-                    isSharing = true
-                    scope.launch {
-                        val mediaUri = if (mode == StatusComposerMode.MEDIA) pickedMediaUri else null
-                        val mediaMime = pickedMimeType?.takeIf { it.isNotBlank() } ?: "image/jpeg"
-                        val sourceFile = mediaUri?.let { copyStatusMediaToCache(context, it, mediaMime) }
-                        val result = if (mediaUri != null && sourceFile == null) {
-                            Result.failure(IllegalStateException(context.getString(R.string.status_post_failed)))
-                        } else {
-                            com.wa.beastclient.core.service.WaRealtimeService.postStatus(
-                                context = context,
-                                text = if (mode == StatusComposerMode.TEXT) textBody else "",
-                                backgroundArgb = STATUS_BG_PALETTE[selectedPaletteIndex].toArgb(),
-                                sourceFile = sourceFile,
-                                mimeType = mediaMime,
-                                caption = if (mode == StatusComposerMode.MEDIA) mediaCaption else ""
-                            )
-                        }
-                        withContext(Dispatchers.IO) { sourceFile?.delete() }
-                        isSharing = false
-                        result.onSuccess { count ->
-                            Toast.makeText(
-                                context,
-                                context.resources.getQuantityString(R.plurals.status_posted_to, count, count),
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            onDismiss()
-                        }.onFailure { err ->
-                            Toast.makeText(
-                                context,
-                                err.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.status_post_failed),
-                                Toast.LENGTH_LONG
-                            ).show()
-                        }
-                    }
-                },
-                enabled = canShare,
-                shape = RoundedCornerShape(WuppRadius.XXLarge),
-                colors = ButtonDefaults.buttonColors(
-                    containerColor = Color(0xFF2BC46D),
-                    contentColor = Color(0xFF072B17),
-                    disabledContainerColor = Color(0xFF20382D),
-                    disabledContentColor = Color(0xFF6B8576)
-                ),
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(48.dp)
-            ) {
-                if (isSharing) {
-                    androidx.compose.material3.CircularProgressIndicator(
-                        color = Color(0xFF072B17),
-                        strokeWidth = 2.dp,
-                        modifier = Modifier.size(18.dp)
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Rounded.Send,
-                        contentDescription = null,
-                        modifier = Modifier.size(18.dp)
-                    )
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Text(
-                    text = stringResource(R.string.status_post_button),
-                    fontSize = WuppTextSize.BodyLarge,
-                    fontWeight = FontWeight.Bold
-                )
-            }
-
-            // The old way still works: hand it to official WhatsApp to post.
-            androidx.compose.material3.TextButton(
-                onClick = {
-                    if (!canShare) return@TextButton
-                    isSharing = true
-                    scope.launch {
-                        val launchedDirectly = if (mode == StatusComposerMode.TEXT) {
-                            launchWhatsAppTextStatusShare(context, textBody.trim())
-                        } else {
-                            val uri = pickedMediaUri
-                            if (uri != null) {
-                                launchWhatsAppMediaStatusShare(
-                                    context = context,
-                                    sourceUri = uri,
-                                    rawMimeType = pickedMimeType,
-                                    caption = mediaCaption.trim()
-                                )
-                            } else {
-                                true
-                            }
-                        }
-                        if (!launchedDirectly) {
-                            Toast.makeText(context, noWaFallbackText, Toast.LENGTH_SHORT).show()
-                        }
-                        isSharing = false
-                        onDismiss()
-                    }
-                },
-                enabled = canShare,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = stringResource(R.string.status_post_share_instead),
-                    color = Color(0xFFAEB8BF),
-                    fontSize = WuppTextSize.Body
-                )
-            }
-        }
+        TextStatusCanvas(onDismiss = onDismiss)
     }
 }
 
-/** Copies the picked photo or video to a cache file for posting (#496); null if it can't be read. */
-private suspend fun copyStatusMediaToCache(context: Context, uri: Uri, mime: String): File? =
-    withContext(Dispatchers.IO) {
-        val ext = if (mime.startsWith("video/", ignoreCase = true)) "mp4" else "jpg"
-        runCatching {
-            val out = File(context.cacheDir, "status_post_${System.currentTimeMillis()}.$ext")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(out).use { output -> input.copyTo(output) }
-            }
-            out.takeIf { it.exists() && it.length() > 0L }
-        }.getOrNull()
+/** The canvas itself, outside the dialog so screenshot tests can draw it. */
+@Composable
+internal fun TextStatusCanvas(
+    onDismiss: () -> Unit,
+    initialText: String = "",
+    initialColorIndex: Int = -1,
+    initialFontIndex: Int = 0,
+    autoFocus: Boolean = true
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var text by rememberSaveable { mutableStateOf(initialText) }
+    var colorIndex by rememberSaveable {
+        mutableIntStateOf(initialColorIndex.takeIf { it in STATUS_BG_PALETTE.indices } ?: STATUS_BG_PALETTE.indices.random())
     }
+    var fontIndex by rememberSaveable { mutableIntStateOf(initialFontIndex.coerceIn(0, STATUS_FONTS.size - 1)) }
+    var posting by remember { mutableStateOf(false) }
+    var showMenu by remember { mutableStateOf(false) }
+    val focusRequester = remember { FocusRequester() }
+    val background by animateColorAsState(STATUS_BG_PALETTE[colorIndex], tween(220), label = "status_bg")
+    val font = STATUS_FONTS[fontIndex]
+    val canPost = text.isNotBlank() && !posting
+
+    val myStatus = stringResource(R.string.status_my_status)
+    val audienceNote = stringResource(R.string.status_post_audience_note)
+    val noWaFallback = stringResource(R.string.status_composer_no_wa_fallback)
+    val changeFont = stringResource(R.string.status_text_change_font)
+    val sendLabel = stringResource(R.string.common_send)
+
+    // Bigger letters for a short status, smaller as it grows, so it always fits the screen.
+    val fontSize = when {
+        text.length < 40 -> 34.sp
+        text.length < 100 -> 28.sp
+        text.length < 220 -> 22.sp
+        else -> 18.sp
+    }
+    val textStyle = TextStyle(
+        color = Color.White,
+        fontSize = fontSize,
+        lineHeight = fontSize * 1.25f,
+        fontFamily = font.family,
+        fontWeight = font.weight,
+        textAlign = TextAlign.Center
+    )
+
+    fun post() {
+        if (!canPost) return
+        posting = true
+        scope.launch {
+            val result = WaRealtimeService.postStatus(
+                context = context,
+                text = text,
+                backgroundArgb = STATUS_BG_PALETTE[colorIndex].toArgb(),
+                sourceFile = null,
+                mimeType = "",
+                caption = "",
+                fontType = font.protoValue
+            )
+            posting = false
+            result.onSuccess { count ->
+                Toast.makeText(
+                    context,
+                    context.resources.getQuantityString(R.plurals.status_posted_to, count, count),
+                    Toast.LENGTH_SHORT
+                ).show()
+                onDismiss()
+            }.onFailure { err ->
+                Toast.makeText(
+                    context,
+                    err.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.status_post_failed),
+                    Toast.LENGTH_LONG
+                ).show()
+            }
+        }
+    }
+
+    // Back does nothing while it's posting, so the result isn't lost.
+    BackHandler(enabled = posting) {}
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(background)
+            .systemBarsPadding()
+            .imePadding()
+    ) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.TopStart)
+                .padding(horizontal = 6.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            StatusCanvasButton(
+                description = stringResource(R.string.common_close),
+                onClick = { if (!posting) onDismiss() }
+            ) {
+                Icon(Icons.Rounded.Close, contentDescription = null, tint = Color.White, modifier = Modifier.size(26.dp))
+            }
+            Spacer(Modifier.weight(1f))
+            StatusCanvasButton(
+                description = changeFont,
+                onClick = { fontIndex = (fontIndex + 1) % STATUS_FONTS.size }
+            ) {
+                Text(
+                    text = "T",
+                    color = Color.White,
+                    fontSize = 24.sp,
+                    fontFamily = font.family,
+                    fontWeight = font.weight
+                )
+            }
+            StatusCanvasButton(
+                description = stringResource(R.string.status_text_change_color),
+                onClick = { colorIndex = (colorIndex + 1) % STATUS_BG_PALETTE.size }
+            ) {
+                Icon(Icons.Rounded.Palette, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+            }
+            Box {
+                StatusCanvasButton(
+                    description = stringResource(R.string.select_contact_more_options),
+                    onClick = { showMenu = true }
+                ) {
+                    Icon(Icons.Rounded.MoreVert, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                }
+                DropdownMenu(expanded = showMenu, onDismissRequest = { showMenu = false }) {
+                    // Wupp extra: hand the text to official WhatsApp to post instead.
+                    DropdownMenuItem(
+                        text = { Text(stringResource(R.string.status_post_share_instead)) },
+                        enabled = text.isNotBlank() && !posting,
+                        onClick = {
+                            showMenu = false
+                            scope.launch {
+                                if (!launchWhatsAppTextStatusShare(context, text.trim())) {
+                                    Toast.makeText(context, noWaFallback, Toast.LENGTH_SHORT).show()
+                                }
+                                onDismiss()
+                            }
+                        }
+                    )
+                }
+            }
+        }
+
+        BasicTextField(
+            value = text,
+            onValueChange = { if (it.length <= STATUS_TEXT_MAX) text = it },
+            textStyle = textStyle,
+            cursorBrush = SolidColor(Color.White),
+            enabled = !posting,
+            modifier = Modifier
+                .align(Alignment.Center)
+                .fillMaxWidth()
+                .padding(horizontal = 28.dp, vertical = 76.dp)
+                .focusRequester(focusRequester),
+            decorationBox = { inner ->
+                Box(contentAlignment = Alignment.Center) {
+                    if (text.isEmpty()) {
+                        Text(
+                            text = stringResource(R.string.status_composer_placeholder),
+                            style = textStyle.copy(color = Color.White.copy(alpha = 0.6f)),
+                            modifier = Modifier.fillMaxWidth()
+                        )
+                    }
+                    inner()
+                }
+            }
+        )
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .align(Alignment.BottomStart)
+                .padding(horizontal = 14.dp, vertical = 12.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            // Who sees it is set on the phone, so tapping the pill explains that.
+            Row(
+                modifier = Modifier
+                    .weight(1f, fill = false)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.28f))
+                    .clickable { Toast.makeText(context, audienceNote, Toast.LENGTH_LONG).show() }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Icon(Icons.Rounded.Security, contentDescription = null, tint = Color.White, modifier = Modifier.size(16.dp))
+                Text(
+                    text = myStatus,
+                    color = Color.White,
+                    fontSize = WuppTextSize.Body,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            Spacer(Modifier.weight(1f))
+            AnimatedVisibility(
+                visible = text.isNotBlank() || posting,
+                enter = scaleIn() + fadeIn(),
+                exit = scaleOut() + fadeOut()
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(56.dp)
+                        .clip(CircleShape)
+                        .background(STATUS_SEND_GREEN)
+                        .semantics { contentDescription = sendLabel }
+                        .clickable(enabled = canPost, role = Role.Button) { post() },
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (posting) {
+                        CircularProgressIndicator(color = Color.White, strokeWidth = 2.dp, modifier = Modifier.size(22.dp))
+                    } else {
+                        Icon(Icons.AutoMirrored.Rounded.Send, contentDescription = null, tint = Color.White, modifier = Modifier.size(24.dp))
+                    }
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(autoFocus) {
+        if (!autoFocus) return@LaunchedEffect
+        delay(150)
+        runCatching { focusRequester.requestFocus() }
+    }
+}
+
+@Composable
+private fun StatusCanvasButton(
+    description: String,
+    onClick: () -> Unit,
+    content: @Composable () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(48.dp)
+            .clip(CircleShape)
+            .semantics { contentDescription = description }
+            .clickable(role = Role.Button, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        content()
+    }
+}
+
+/**
+ * Photo or video status, like WhatsApp: the camera opens straight away (with its gallery strip),
+ * then the usual media editor with a caption and "My status" as the recipient.
+ */
+@Stable
+class StatusMediaPoster internal constructor(
+    internal val camera: WuppCameraLauncher,
+    internal val staged: MutableState<StagedOutboundMedia?>
+) {
+    fun open() = camera.open()
+}
+
+@Composable
+fun rememberStatusMediaPoster(
+    stageMedia: suspend (Uri, String) -> StagedOutboundMedia?
+): StatusMediaPoster {
+    val scope = rememberCoroutineScope()
+    val latestStage by rememberUpdatedState(stageMedia)
+    val staged = remember { mutableStateOf<StagedOutboundMedia?>(null) }
+    val camera = rememberWuppCameraLauncher(allowVideo = true, maxPickItems = 1) { media ->
+        media.firstOrNull()?.let { picked ->
+            scope.launch { staged.value = latestStage(picked.uri, picked.mimeType) }
+        }
+    }
+    return remember(camera) { StatusMediaPoster(camera, staged) }
+}
+
+@Composable
+fun StatusMediaPosterHost(poster: StatusMediaPoster) {
+    WuppCameraHost(poster.camera)
+    val item = poster.staged.value ?: return
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var posting by remember(item) { mutableStateOf(false) }
+    val items = remember(item) { listOf(item) }
+    OutboundMediaPreviewDialog(
+        stagedItems = items,
+        recipientLabel = stringResource(R.string.status_my_status),
+        initialCaption = "",
+        initialQualityMode = OutboundQualityMode.HD,
+        onDismiss = { if (!posting) poster.staged.value = null },
+        onSendBatch = send@{ batch, quality, _ ->
+            val (media, caption) = batch.firstOrNull() ?: return@send
+            if (!posting) {
+                posting = true
+                scope.launch {
+                    val result = WaRealtimeService.postStatus(
+                        context = context,
+                        text = "",
+                        backgroundArgb = 0,
+                        sourceFile = media.file,
+                        mimeType = media.mimeType,
+                        caption = caption,
+                        quality = quality
+                    )
+                    posting = false
+                    result.onSuccess { count ->
+                        Toast.makeText(
+                            context,
+                            context.resources.getQuantityString(R.plurals.status_posted_to, count, count),
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        poster.staged.value = null
+                    }.onFailure { err ->
+                        // The editor stays open so the photo and caption aren't lost.
+                        Toast.makeText(
+                            context,
+                            err.message?.takeIf { it.isNotBlank() } ?: context.getString(R.string.status_post_failed),
+                            Toast.LENGTH_LONG
+                        ).show()
+                    }
+                }
+            }
+        },
+        allowViewOnce = false
+    )
+}
+
 
 private suspend fun launchWhatsAppTextStatusShare(context: Context, text: String): Boolean =
     withContext(Dispatchers.Main) {
@@ -548,47 +462,6 @@ private suspend fun launchWhatsAppTextStatusShare(context: Context, text: String
         startWhatsAppShareIntent(context, base)
     }
 
-private suspend fun launchWhatsAppMediaStatusShare(
-    context: Context,
-    sourceUri: Uri,
-    rawMimeType: String?,
-    caption: String
-): Boolean {
-    val mime = rawMimeType?.takeIf { it.isNotBlank() && it != "application/octet-stream" } ?: "image/*"
-    val shareUri = withContext(Dispatchers.IO) {
-        val ext = when {
-            mime.contains("mp4", ignoreCase = true) -> "mp4"
-            mime.contains("png", ignoreCase = true) -> "png"
-            mime.contains("webp", ignoreCase = true) -> "webp"
-            mime.contains("gif", ignoreCase = true) -> "gif"
-            mime.startsWith("video/", ignoreCase = true) -> "mp4"
-            else -> "jpg"
-        }
-        runCatching {
-            val tmpFile = File(context.cacheDir, "status_share_${System.currentTimeMillis()}.$ext")
-            context.contentResolver.openInputStream(sourceUri)?.use { input ->
-                FileOutputStream(tmpFile).use { output -> input.copyTo(output) }
-            }
-            if (tmpFile.exists() && tmpFile.length() > 0L) {
-                FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", tmpFile)
-            } else {
-                sourceUri
-            }
-        }.getOrDefault(sourceUri)
-    }
-
-    return withContext(Dispatchers.Main) {
-        val base = Intent(Intent.ACTION_SEND).apply {
-            type = mime
-            putExtra(Intent.EXTRA_STREAM, shareUri)
-            if (caption.isNotBlank()) {
-                putExtra(Intent.EXTRA_TEXT, caption)
-            }
-            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        }
-        startWhatsAppShareIntent(context, base)
-    }
-}
 
 private fun startWhatsAppShareIntent(context: Context, baseIntent: Intent): Boolean {
     AppLockManager.suspendNextBackgroundLock()
@@ -607,26 +480,3 @@ private fun startWhatsAppShareIntent(context: Context, baseIntent: Intent): Bool
     return false
 }
 
-private fun loadStatusMediaPreviewBitmap(context: Context, uri: Uri, isVideo: Boolean): Bitmap? {
-    return runCatching {
-        if (isVideo) {
-            val tmp = File(context.cacheDir, "status_thumb_probe.mp4")
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                FileOutputStream(tmp).use { output -> input.copyTo(output) }
-            }
-            val thumb = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                ThumbnailUtils.createVideoThumbnail(tmp, Size(480, 480), null)
-            } else {
-                @Suppress("DEPRECATION")
-                ThumbnailUtils.createVideoThumbnail(tmp.absolutePath, 1)
-            }
-            tmp.delete()
-            thumb
-        } else {
-            val opts = BitmapFactory.Options().apply { inSampleSize = 2 }
-            context.contentResolver.openInputStream(uri)?.use { input ->
-                BitmapFactory.decodeStream(input, null, opts)
-            }
-        }
-    }.getOrNull()
-}

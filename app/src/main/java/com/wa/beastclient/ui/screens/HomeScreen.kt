@@ -362,7 +362,9 @@ import com.wa.beastclient.ui.components.SettingsBackupDialog
 import com.wa.beastclient.ui.components.SettingsBackupMode
 import com.wa.beastclient.ui.components.SettingsProfileHeaderCard
 import com.wa.beastclient.ui.components.StatusComposerMode
-import com.wa.beastclient.ui.components.StatusComposerSheet
+import com.wa.beastclient.ui.components.StatusMediaPosterHost
+import com.wa.beastclient.ui.components.TextStatusComposer
+import com.wa.beastclient.ui.components.rememberStatusMediaPoster
 import com.wa.beastclient.ui.components.StatusGroup
 import com.wa.beastclient.ui.components.StatusViewerIdentity
 import com.wa.beastclient.ui.components.StorageUsageDialog
@@ -2877,11 +2879,17 @@ fun HomeScreen(
         )
     }
 
-    statusComposerInitialMode?.let { mode ->
-        StatusComposerSheet(
-            initialMode = mode,
-            onDismiss = { statusComposerInitialMode = null }
-        )
+    // Like WhatsApp: the camera button opens the camera, the pencil opens a full-screen text canvas.
+    val statusMediaPoster = rememberStatusMediaPoster { uri, mime -> viewModel.stageMediaForPreview(uri, mime) }
+    StatusMediaPosterHost(statusMediaPoster)
+    LaunchedEffect(statusComposerInitialMode) {
+        if (statusComposerInitialMode == StatusComposerMode.MEDIA) {
+            statusComposerInitialMode = null
+            statusMediaPoster.open()
+        }
+    }
+    if (statusComposerInitialMode == StatusComposerMode.TEXT) {
+        TextStatusComposer(onDismiss = { statusComposerInitialMode = null })
     }
 
     activeStatusViewer?.let { st ->

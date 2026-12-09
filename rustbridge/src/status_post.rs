@@ -111,7 +111,23 @@ pub(crate) fn status_recipients(
     Ok((list, privacy))
 }
 
-/// Posts a text, photo or video status. [kind] is "text", "image" or "video".
+/// The status font for a protocol font code; anything unknown falls back to the default font.
+fn status_font(code: i32) -> wa::message::extended_text_message::FontType {
+    use wa::message::extended_text_message::FontType;
+    match code {
+        1 => FontType::SYSTEM_TEXT,
+        2 => FontType::FB_SCRIPT,
+        6 => FontType::SYSTEM_BOLD,
+        7 => FontType::MORNINGBREEZE_REGULAR,
+        8 => FontType::CALISTOGA_REGULAR,
+        9 => FontType::EXO2_EXTRABOLD,
+        10 => FontType::COURIERPRIME_BOLD,
+        _ => FontType::SYSTEM,
+    }
+}
+
+/// Posts a text, photo or video status. [kind] is "text", "image" or "video"; [font_type] is
+/// the text status font code (see [status_font]).
 /// Returns JSON: {"id": "<status id>", "recipients": <count>}.
 #[allow(clippy::too_many_arguments)]
 pub async fn post_status(
@@ -119,6 +135,7 @@ pub async fn post_status(
     kind: &str,
     text: &str,
     background_argb: u32,
+    font_type: i32,
     file_path: &str,
     caption: &str,
     duration_sec: i32,
@@ -154,7 +171,7 @@ pub async fn post_status(
                 .send_text(
                     body,
                     background_argb,
-                    wa::message::extended_text_message::FontType::SYSTEM,
+                    status_font(font_type),
                     &recipients,
                     options,
                 )
@@ -196,6 +213,16 @@ pub async fn post_status(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn status_font_maps_codes_and_falls_back() {
+        use wa::message::extended_text_message::FontType;
+        assert_eq!(status_font(0), FontType::SYSTEM);
+        assert_eq!(status_font(2), FontType::FB_SCRIPT);
+        assert_eq!(status_font(10), FontType::COURIERPRIME_BOLD);
+        assert_eq!(status_font(3), FontType::SYSTEM);
+        assert_eq!(status_font(-1), FontType::SYSTEM);
+    }
 
     fn saved() -> Vec<(String, String)> {
         vec![

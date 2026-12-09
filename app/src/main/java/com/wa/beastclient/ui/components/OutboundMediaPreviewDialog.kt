@@ -128,7 +128,9 @@ fun OutboundMediaPreviewDialog(
     onDismiss: () -> Unit,
     onSendBatch: (items: List<Pair<StagedOutboundMedia, String>>, qualityMode: OutboundQualityMode, isViewOnce: Boolean) -> Unit,
     /** Opens the camera again to add more photos or videos; they come back as new [stagedItems]. */
-    onAddMore: (() -> Unit)? = null
+    onAddMore: (() -> Unit)? = null,
+    /** Shows the view-once button. Off for a status, which can't be view once. */
+    allowViewOnce: Boolean = true
 ) {
     if (stagedItems.isEmpty()) return
     val context = LocalContext.current
@@ -816,46 +818,48 @@ fun OutboundMediaPreviewDialog(
                     Spacer(modifier = Modifier.width(8.dp))
 
                     // Integrated View-Once (1) button inside right end of caption capsule
-                    val voInteraction = remember { MutableInteractionSource() }
-                    val voBg by animateColorAsState(
-                        targetValue = if (isViewOnce) Color.White else Color.Transparent,
-                        animationSpec = tween(160),
-                        label = "view_once_bg"
-                    )
-                    Box(
-                        modifier = Modifier
-                            .size(28.dp)
-                            .expressivePressScale(voInteraction, pressedScale = 0.88f)
-                            .clip(CircleShape)
-                            .background(voBg)
-                            .clickable(
-                                interactionSource = voInteraction,
-                                indication = null
-                            ) {
-                                isViewOnce = !isViewOnce
-                                if (isViewOnce && qualityMode == OutboundQualityMode.ORIGINAL) {
-                                    qualityMode = OutboundQualityMode.HD
-                                }
-                                showStatusNotice(
-                                    if (isViewOnce) appString(R.string.outbound_media_preview_media_set_to_view_once) else appString(R.string.outbound_media_preview_view_once_turned_off)
+                    if (allowViewOnce) {
+                        val voInteraction = remember { MutableInteractionSource() }
+                        val voBg by animateColorAsState(
+                            targetValue = if (isViewOnce) Color.White else Color.Transparent,
+                            animationSpec = tween(160),
+                            label = "view_once_bg"
+                        )
+                        Box(
+                            modifier = Modifier
+                                .size(28.dp)
+                                .expressivePressScale(voInteraction, pressedScale = 0.88f)
+                                .clip(CircleShape)
+                                .background(voBg)
+                                .clickable(
+                                    interactionSource = voInteraction,
+                                    indication = null
+                                ) {
+                                    isViewOnce = !isViewOnce
+                                    if (isViewOnce && qualityMode == OutboundQualityMode.ORIGINAL) {
+                                        qualityMode = OutboundQualityMode.HD
+                                    }
+                                    showStatusNotice(
+                                        if (isViewOnce) appString(R.string.outbound_media_preview_media_set_to_view_once) else appString(R.string.outbound_media_preview_view_once_turned_off)
+                                    )
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (isViewOnce) {
+                                Text(
+                                    text = "1",
+                                    color = Color(0xFF0A0D10),
+                                    fontSize = WuppTextSize.Body,
+                                    fontWeight = FontWeight.ExtraBold
                                 )
-                            },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        if (isViewOnce) {
-                            Text(
-                                text = "1",
-                                color = Color(0xFF0A0D10),
-                                fontSize = WuppTextSize.Body,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        } else {
-                            Icon(
-                                painter = painterResource(R.drawable.ic_view_once),
-                                contentDescription = com.wa.beastclient.core.i18n.appString(R.string.chat_view_once, ""),
-                                tint = Color.White.copy(alpha = 0.86f),
-                                modifier = Modifier.size(22.dp)
-                            )
+                            } else {
+                                Icon(
+                                    painter = painterResource(R.drawable.ic_view_once),
+                                    contentDescription = com.wa.beastclient.core.i18n.appString(R.string.chat_view_once, ""),
+                                    tint = Color.White.copy(alpha = 0.86f),
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
                         }
                     }
                 }

@@ -244,12 +244,10 @@
     <string name="status_viewers_empty">Les personnes qui voient votre statut apparaissent ici. Si vous avez désactivé les confirmations de lecture, vous ne verrez pas qui l’a vu.</string>
     <string name="status_add_update">Touchez pour ajouter un statut</string>
     <string name="status_composer_title">Publier un statut</string>
-    <string name="status_composer_text_tab">Texte</string>
-    <string name="status_composer_media_tab">Photo / vidéo</string>
     <string name="status_composer_placeholder">Écrivez un statut…</string>
-    <string name="status_composer_pick_media">Choisir une photo ou une vidéo</string>
+    <string name="status_text_change_font">Changer de police</string>
+    <string name="status_text_change_color">Changer de couleur</string>
     <string name="status_composer_no_wa_fallback">Impossible d’ouvrir WhatsApp directement. Choisissez-le dans le menu de partage.</string>
-    <string name="status_post_button">Publier le statut</string>
     <string name="status_post_share_instead">Partager via WhatsApp à la place</string>
     <string name="status_post_audience_note">Visible par les personnes choisies sur votre téléphone dans Paramètres › Confidentialité › Statut.</string>
     <string name="status_post_too_fast">Attendez quelques secondes avant de republier</string>

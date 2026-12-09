@@ -490,7 +490,7 @@ object Whatsbridge {
 
     /**
      * Posts a status from Wupp (#496) to the audience set on the phone. [kind] is "text",
-     * "image" or "video". Returns {"id", "recipients"} JSON; throws with a STATUS_* code
+     * "image" or "video"; [fontType] is the text status font code. Returns {"id", "recipients"} JSON; throws with a STATUS_* code
      * when the audience is unknown or empty.
      */
     @JvmStatic
@@ -498,10 +498,11 @@ object Whatsbridge {
         kind: String,
         text: String,
         backgroundArgb: Int,
+        fontType: Int,
         filePath: String,
         caption: String,
         durationSec: Int
-    ): String = nativePostStatus(kind, text, backgroundArgb, filePath, caption, durationSec) ?: "{}"
+    ): String = nativePostStatus(kind, text, backgroundArgb, fontType, filePath, caption, durationSec) ?: "{}"
 
     @JvmStatic
     fun pinChatMessage(
@@ -743,6 +744,7 @@ object Whatsbridge {
         kind: String,
         text: String,
         backgroundArgb: Int,
+        fontType: Int,
         filePath: String,
         caption: String,
         durationSec: Int

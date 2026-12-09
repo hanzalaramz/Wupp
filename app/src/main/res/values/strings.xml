@@ -247,12 +247,10 @@
     <string name="status_viewers_empty">Viewers appear here when people see your status. If you turned off read receipts, you won\'t see who viewed it.</string>
     <string name="status_add_update">Tap to add status update</string>
     <string name="status_composer_title">Post Status Update</string>
-    <string name="status_composer_text_tab">Text</string>
-    <string name="status_composer_media_tab">Photo / Video</string>
     <string name="status_composer_placeholder">Type a status…</string>
-    <string name="status_composer_pick_media">Choose photo or video</string>
+    <string name="status_text_change_font">Change font</string>
+    <string name="status_text_change_color">Change color</string>
     <string name="status_composer_no_wa_fallback">WhatsApp could not be opened directly; choose it from the share sheet.</string>
-    <string name="status_post_button">Post status</string>
     <string name="status_post_share_instead">Share via WhatsApp instead</string>
     <string name="status_post_audience_note">Goes to the people you picked on your phone in Settings › Privacy › Status.</string>
     <string name="status_post_too_fast">Wait a few seconds before posting again</string>

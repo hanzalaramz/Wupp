@@ -218,12 +218,10 @@
     <string name="status_viewers_empty">Durumunuzu görenler burada listelenir. Okundu bilgisini kapattıysanız kimin görüntülediğini göremezsiniz.</string>
     <string name="status_add_update">Durum güncellemesi eklemek için dokunun</string>
     <string name="status_composer_title">Durum Paylaş</string>
-    <string name="status_composer_text_tab">Metin</string>
-    <string name="status_composer_media_tab">Fotoğraf / Video</string>
     <string name="status_composer_placeholder">Bir durum yazın…</string>
-    <string name="status_composer_pick_media">Fotoğraf veya video seç</string>
+    <string name="status_text_change_font">Yazı tipini değiştir</string>
+    <string name="status_text_change_color">Rengi değiştir</string>
     <string name="status_composer_no_wa_fallback">WhatsApp doğrudan açılamadı; paylaşım menüsünden seçin.</string>
-    <string name="status_post_button">Durumu paylaş</string>
     <string name="status_post_share_instead">Bunun yerine WhatsApp ile paylaş</string>
     <string name="status_post_audience_note">Telefonunda Ayarlar › Gizlilik › Durum altında seçtiğin kişilere gider.</string>
     <string name="status_post_too_fast">Tekrar paylaşmadan önce birkaç saniye bekle</string>

@@ -7248,7 +7248,10 @@ class WaRealtimeService : Service() {
             backgroundArgb: Int,
             sourceFile: File?,
             mimeType: String,
-            caption: String
+            caption: String,
+            /** Status font code from WhatsApp's protocol (0 = the default font). Text only. */
+            fontType: Int = 0,
+            quality: OutboundQualityMode = OutboundQualityMode.HD
         ): Result<Int> = withContext(Dispatchers.IO) {
             runCatching {
                 ensureOnlineForOutbound()
@@ -7261,7 +7264,7 @@ class WaRealtimeService : Service() {
                 var outMime = ""
                 var durationSec = 0
                 if (sourceFile != null) {
-                    val prepared = EagerMediaVault.prepareOutboundMedia(context, sourceFile, mimeType, OutboundQualityMode.HD)
+                    val prepared = EagerMediaVault.prepareOutboundMedia(context, sourceFile, mimeType, quality)
                     outMime = prepared.mimeType
                     val isVideo = outMime.startsWith("video/", ignoreCase = true)
                     kind = if (isVideo) "video" else "image"
@@ -7276,7 +7279,7 @@ class WaRealtimeService : Service() {
                         }
                 }
                 val raw = try {
-                    Whatsbridge.postStatus(kind, text.trim(), backgroundArgb, filePath, caption.trim(), durationSec)
+                    Whatsbridge.postStatus(kind, text.trim(), backgroundArgb, fontType, filePath, caption.trim(), durationSec)
                 } catch (_: UnsatisfiedLinkError) {
                     error(appString(R.string.status_post_needs_update))
                 } catch (e: Exception) {

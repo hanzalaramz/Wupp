@@ -7,6 +7,7 @@
 - New messages show in Android Auto, read aloud with voice reply. Thanks to Mo7amed178.
 - Photos sent together go out as one album with the caption under it, like WhatsApp. Thanks to Mo7amed178.
 - Add more photos from the send preview. Thanks to Mo7amed178.
+- Posting a status looks like WhatsApp now: the camera opens right away, and text statuses get a full-screen color canvas with fonts.
 
 ### 🐛 Fixes
 - Messages to groups send again. A WhatsApp server change on Dec 7 made them fail while chats with one person still worked.
