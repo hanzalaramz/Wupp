@@ -286,6 +286,7 @@ import com.wa.beastclient.core.service.OutboxStatus
 import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.ui.components.NotSentRed
 import com.wa.beastclient.data.db.ChatEntity
+import com.wa.beastclient.data.db.ContactEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.MessageReactionEntity
 import com.wa.beastclient.data.media.OutboundQualityMode
@@ -549,9 +550,7 @@ fun ChatScreen(
     val allowUnsavedColdStartFlag = !isKnownChatOrContact || coldStartConfirmed
     var pendingGhostGuardAction by remember(chatJid) { mutableStateOf<(() -> Unit)?>(null) }
     var ghostGuardDontAskAgain by remember(chatJid) { mutableStateOf(false) }
-    var pendingStickerConfirmFile by remember(chatJid) { mutableStateOf<File?>(null) }
-    // The sticker message a pending sticker came from, so its sound goes along (#403).
-    var pendingStickerSource by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
+    var pendingStickerConfirm by remember(chatJid) { mutableStateOf<PendingStickerConfirm?>(null) }
     var pendingColdStartAction by remember(chatJid) { mutableStateOf<(() -> Unit)?>(null) }
     val runWithGhostGuardOnly: (() -> Unit) -> Unit = { action ->
         if (stealthConfig.ghostPresence && stealthConfig.ghostOutboundGuardPrompt) {
@@ -572,10 +571,15 @@ fun ChatScreen(
     }
     // Declared here (not further down) so stickers can be sent as a reply too.
     var replyTarget by remember { mutableStateOf<MessageEntity?>(null) }
-    val sendStickerWithConfirm: (File, MessageEntity?) -> Unit = { file, source ->
+    fun sendStickerWithConfirm(
+        file: File,
+        soundPath: String = "",
+        soundMimeType: String = "",
+        soundDurationSec: Int = 0,
+        source: MessageEntity? = null
+    ) {
         if (stealthConfig.confirmStickerSend) {
-            pendingStickerConfirmFile = file
-            pendingStickerSource = source
+            pendingStickerConfirm = PendingStickerConfirm(file, soundPath, soundMimeType, soundDurationSec, source)
         } else {
             runWithOutboundGuard {
                 viewModel.sendSticker(
@@ -583,6 +587,9 @@ fun ChatScreen(
                     file,
                     allowUnsavedColdStart = allowUnsavedColdStartFlag,
                     quoted = replyTarget,
+                    soundPath = soundPath,
+                    soundMimeType = soundMimeType,
+                    soundDurationSec = soundDurationSec,
                     source = source
                 )
                 replyTarget = null
@@ -1080,8 +1087,14 @@ fun ChatScreen(
     val participantMeta by viewModel.participantMeta.collectAsStateWithLifecycle()
     val quotedMsgMeta by viewModel.quotedMsgMeta.collectAsStateWithLifecycle()
     val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
-    val chatsByJid = remember(allChats) { allChats.associateBy { it.jid } }
-    val contactsByJid = remember(allContacts) { allContacts.associateBy { it.jid } }
+    val lidToPnMap by viewModel.lidToPnMap.collectAsStateWithLifecycle()
+    val forwardProgress by viewModel.forwardProgress.collectAsStateWithLifecycle()
+    val chatsByJid = remember(allChats) {
+        allChats.associateBy { ParticipantDisplayResolver.stripDevice(it.jid) }
+    }
+    val contactsByJid = remember(allContacts) {
+        allContacts.associateBy { ParticipantDisplayResolver.stripDevice(it.jid) }
+    }
     val loadedSnapshot = pagedItems.itemSnapshotList.items
     val loadedMessagesById = remember(loadedSnapshot) { loadedSnapshot.associateBy { it.id } }
     val prevOutgoingStatusById = remember(chatJid) { mutableStateMapOf<String, String>() }
@@ -2028,13 +2041,23 @@ fun ChatScreen(
                                     }
                                     val displayChatTitle = remember(
                                         chat?.name,
+                                        chat?.isGroup,
                                         chatJid,
                                         isSelfChat,
                                         isChannel,
+                                        chatsByJid,
+                                        contactsByJid,
+                                        lidToPnMap,
                                         stealthConfig.hidesNamesIn(chatJid)
                                     ) {
-                                        val base = chat?.name?.ifBlank { chatJid.substringBefore("@") }
-                                            ?: chatJid.substringBefore("@")
+                                        val base = ParticipantDisplayResolver.resolveDisplayName(
+                                            jid = chatJid,
+                                            explicitName = chat?.name.orEmpty(),
+                                            chatsByJid = chatsByJid,
+                                            contactsByJid = contactsByJid,
+                                            lidToPn = lidToPnMap,
+                                            isGroup = chat?.isGroup == true
+                                        )
                                         val rawTitle = if (isSelfChat && !base.contains("(You)", ignoreCase = true)) "$base (You)" else base
                                         StealthMatrixManager.maskChatTitleIfHidden(
                                             rawTitle = rawTitle,
@@ -2114,6 +2137,8 @@ fun ChatScreen(
                                                         isSelf = false,
                                                         participantMeta = participantMeta,
                                                         chatsByJid = chatsByJid,
+                                                        contactsByJid = contactsByJid,
+                                                        lidToPn = lidToPnMap,
                                                         senderPushByJid = senderPushByJid
                                                     ).primary.trim()
                                                 }
@@ -2150,6 +2175,8 @@ fun ChatScreen(
                                         groupMembers,
                                         participantMeta,
                                         chatsByJid,
+                                        contactsByJid,
+                                        lidToPnMap,
                                         senderPushByJid,
                                         bridgeStatus.ownJid,
                                         bridgeStatus.ownLid
@@ -2727,6 +2754,8 @@ fun ChatScreen(
                                     isSelf = msg.isFromMe || senderMeta?.isSelf == true,
                                     participantMeta = participantMeta,
                                     chatsByJid = chatsByJid,
+                                    contactsByJid = contactsByJid,
+                                    lidToPn = lidToPnMap,
                                     senderPushByJid = senderPushByJid,
                                     isGroupAnnounceLocked = isGroupComposerBlocked
                                 )
@@ -2739,6 +2768,8 @@ fun ChatScreen(
                                         quotedMsgMeta = quotedMsgMeta,
                                         participantMeta = participantMeta,
                                         chatsByJid = chatsByJid,
+                                        contactsByJid = contactsByJid,
+                                        lidToPn = lidToPnMap,
                                         senderPushByJid = senderPushByJid
                                     )
                                 } else null
@@ -2940,9 +2971,6 @@ fun ChatScreen(
                                         onPromptViewOnceDownload = { pendingViewOnceSheetTarget = msg },
                                         onOpenMedia = {
                                             mediaLightboxTarget = msg
-                                            if (msg.isViewOnce && msg.viewOnceState != "STRIPPED") {
-                                                viewModel.markViewOnceOpened(msg)
-                                            }
                                         },
                                         onOpenSticker = { activeStickerActionMsg = msg },
                                         onOpenDocument = handleOpenDocument,
@@ -3004,11 +3032,8 @@ fun ChatScreen(
                                             onRequestDownload = { viewModel.requestMediaDownload(msg, userInitiated = true) },
                                             onPromptViewOnceDownload = { pendingViewOnceSheetTarget = msg },
                                             onOpenMedia = {
-                                            mediaLightboxTarget = msg
-                                            if (msg.isViewOnce && msg.viewOnceState != "STRIPPED") {
-                                                viewModel.markViewOnceOpened(msg)
-                                            }
-                                        },
+                                                mediaLightboxTarget = msg
+                                            },
                                             onOpenSticker = { activeStickerActionMsg = msg },
                                             onOpenDocument = handleOpenDocument,
                                             onSaveDocument = handleSaveDocument,
@@ -3035,6 +3060,12 @@ fun ChatScreen(
                                 // Turned down several times while connected: one tap sends it again.
                                 if (msg.isFromMe && msg.deliveryStatus == OutboxStatus.FAILED) {
                                     NotSentRetryPill(onClick = { viewModel.retryUnsentMessage(msg.id) })
+                                } else if (
+                                    msg.isFromMe &&
+                                    msg.deliveryStatus == OutboxStatus.PENDING &&
+                                    (bridgeStatus.connectionState != "CONNECTED" || stealthConfig.offlineMode)
+                                ) {
+                                    WaitingForConnectionPill()
                                 }
                                 // Member replies to a community announcement fold under it (#395).
                                 val threadReplies = announcementReplies[msg.id].orEmpty()
@@ -3694,6 +3725,46 @@ fun ChatScreen(
                 }
 
                 // Settings → Notifications → Pop-up Position: bottom (default) or top.
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(horizontal = 24.dp, vertical = 12.dp)
+                ) {
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = forwardProgress != null,
+                        enter = fadeIn(tween(180)) + slideInVertically(tween(180)) { -it / 2 },
+                        exit = fadeOut(tween(180)) + slideOutVertically(tween(180)) { -it / 2 }
+                    ) {
+                        val fp = forwardProgress
+                        if (fp != null) {
+                            val toastBg = if (colors.isDark) Color(0xED15181C) else Color(0xF5FFFFFF)
+                            val toastBorder = if (colors.isDark) Color.White.copy(alpha = 0.11f) else Color.Black.copy(alpha = 0.08f)
+                            Row(
+                                modifier = Modifier
+                                    .clip(RoundedCornerShape(WuppRadius.XXLarge))
+                                    .background(toastBg)
+                                    .border(0.65.dp, toastBorder, RoundedCornerShape(WuppRadius.XXLarge))
+                                    .padding(horizontal = 14.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(14.dp),
+                                    color = colors.accentGreen,
+                                    strokeWidth = 2.dp
+                                )
+                                Text(
+                                    text = stringResource(R.string.forwarding_progress_toast, fp.sent, fp.total),
+                                    color = colors.textPrimary,
+                                    fontSize = WuppTextSize.BodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    maxLines = 1
+                                )
+                            }
+                        }
+                    }
+                }
+
                 val readPopupOnTop = stealthConfig.readPopupPosition == ReadPopupPosition.TOP
                 Box(
                     modifier = Modifier
@@ -4982,17 +5053,29 @@ fun ChatScreen(
                                     if (!path.isNullOrBlank()) {
                                         val file = File(path)
                                         if (file.exists() && file.length() > 0L) {
-                                            sendStickerWithConfirm(file, stickerMsg)
+                                            val (soundPath, soundMime, soundDur) = viewModel.resolveStickerSoundForSend(stickerMsg)
+                                            sendStickerWithConfirm(
+                                                file = file,
+                                                soundPath = soundPath.orEmpty(),
+                                                soundMimeType = soundMime.orEmpty(),
+                                                soundDurationSec = soundDur,
+                                                source = stickerMsg
+                                            )
                                         }
                                     }
                                 },
                                 onSendBuiltinSticker = { builtinSticker ->
-                                    sendStickerWithConfirm(builtinSticker.file, null)
+                                    sendStickerWithConfirm(builtinSticker.file)
                                 },
                                 onSendCustomSticker = { customSticker ->
                                     val file = File(customSticker.filePath)
                                     if (file.exists() && file.length() > 0L) {
-                                        sendStickerWithConfirm(file, null)
+                                        sendStickerWithConfirm(
+                                            file = file,
+                                            soundPath = customSticker.soundPath,
+                                            soundMimeType = customSticker.soundMimeType,
+                                            soundDurationSec = customSticker.soundDurationSec
+                                        )
                                     }
                                 },
                                 onDeleteCustomSticker = { customSticker ->
@@ -5046,6 +5129,8 @@ fun ChatScreen(
             onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(chatJid, mode) },
             onSetHideChatNamesAndDps = { enabled -> viewModel.setChatHideNamesAndDps(chatJid, enabled) },
             onSetKeepHistory = { keep -> viewModel.setChatKeepsHistory(chatJid, keep) },
+            contactsByJid = contactsByJid,
+            lidToPn = lidToPnMap,
             onDismiss = { showGhostOverrideSheet = false }
         )
     }
@@ -5053,15 +5138,18 @@ fun ChatScreen(
     if (showStickerStudioDialog) {
         StickerStudioDialog(
             canSendNow = canSendOutbound,
-            onSaveToPack = { bmp, label -> viewModel.saveCustomSticker(bmp, label) },
-            onSaveAndSend = { bmp, label ->
+            onSaveToPack = { bmp, label, soundUri -> viewModel.saveCustomSticker(bmp, label, soundUri) },
+            onSaveAndSend = { bmp, label, soundUri ->
                 runWithOutboundGuard {
                     viewModel.saveCustomStickerAndSend(
                         chatJid = chatJid,
                         bitmap = bmp,
                         label = label,
-                        allowUnsavedColdStart = allowUnsavedColdStartFlag
+                        soundUri = soundUri,
+                        allowUnsavedColdStart = allowUnsavedColdStartFlag,
+                        quoted = replyTarget
                     )
+                    replyTarget = null
                 }
             },
             onDismiss = { showStickerStudioDialog = false }
@@ -6178,7 +6266,7 @@ fun ChatScreen(
                     text = if (isStub) {
                         appString(R.string.chat_whatsapp_did_not_include_decryption_keys)
                     } else {
-                        appString(R.string.chat_download_this_view_once_media_to)
+                        appString(R.string.view_once_download_without_seen)
                     },
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Body
@@ -6187,12 +6275,12 @@ fun ChatScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        viewModel.downloadViewOnceAndMarkOpened(target)
+                        viewModel.downloadViewOnce(target)
                         pendingViewOnceSheetTarget = null
                     }
                 ) {
                     Text(
-                        text = if (isStub) appString(R.string.chat_try_download_amp_mark_opened) else appString(R.string.chat_download_amp_mark_opened),
+                        text = appString(R.string.view_once_download_only),
                         color = colors.brightGreen,
                         fontWeight = FontWeight.SemiBold
                     )
@@ -6232,8 +6320,9 @@ fun ChatScreen(
 
     // Full-screen Media / View Once Lightbox
     mediaLightboxTarget?.let { target ->
-        val galleryItems by remember(chatJid, target.isViewOnce) {
-            if (target.isViewOnce) kotlinx.coroutines.flow.flowOf(emptyList())
+        val liveTarget = loadedMessagesById[target.id] ?: target
+        val galleryItems by remember(chatJid, liveTarget.isViewOnce) {
+            if (liveTarget.isViewOnce) kotlinx.coroutines.flow.flowOf(emptyList())
             else viewModel.observeChatGalleryMedia(chatJid)
         }.collectAsStateWithLifecycle(initialValue = emptyList())
         val resolveSenderLabel: (MessageEntity) -> String = { item ->
@@ -6246,22 +6335,27 @@ fun ChatScreen(
                     isSelf = false,
                     participantMeta = participantMeta,
                     chatsByJid = chatsByJid,
+                    contactsByJid = contactsByJid,
+                    lidToPn = lidToPnMap,
                     senderPushByJid = senderPushByJid
                 ).primary.takeIf {
                     it.isNotBlank() && !DeviceContactFallbackResolver.isGroupJidLikeIdentifier(it, chatJid)
                 } ?: chat?.name?.takeIf { it.isNotBlank() }.orEmpty().ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_member) }
             } else {
-                chat?.name?.takeIf { it.isNotBlank() }
-                    ?: item.senderName.takeIf {
-                        it.isNotBlank() && !DeviceContactFallbackResolver.isGroupJidLikeIdentifier(it, chatJid)
-                    }
-                    ?: item.senderJid.substringBefore("@")
+                ParticipantDisplayResolver.resolveDisplayName(
+                    jid = item.senderJid.ifBlank { chatJid },
+                    explicitName = item.senderName.ifBlank { chat?.name.orEmpty() },
+                    chatsByJid = chatsByJid,
+                    contactsByJid = contactsByJid,
+                    lidToPn = lidToPnMap,
+                    isGroup = false
+                )
             }
         }
         FullScreenMediaViewer(
-            msg = target,
-            senderDisplayName = resolveSenderLabel(target),
-            originBounds = remember(target.id) { MediaOrigins.boundsOf(target.id) },
+            msg = liveTarget,
+            senderDisplayName = resolveSenderLabel(liveTarget),
+            originBounds = remember(liveTarget.id) { MediaOrigins.boundsOf(liveTarget.id) },
             onDismiss = { mediaLightboxTarget = null },
             onSaveToGallery = { item ->
                 val (ext, fallbackMime) = when {
@@ -6287,6 +6381,11 @@ fun ChatScreen(
                         viewModel.sendReaction(chatJid, item, emoji)
                     }
                 }
+            },
+            onMarkViewOnceSeen = { item ->
+                viewModel.markViewOnceOpened(item)
+                mediaLightboxTarget = item.copy(viewOnceState = "STRIPPED", deliveryStatus = "PLAYED")
+                Toast.makeText(context, appString(R.string.view_once_marked_seen_toast), Toast.LENGTH_SHORT).show()
             },
             gallery = galleryItems,
             senderDisplayNameFor = resolveSenderLabel
@@ -6395,20 +6494,17 @@ fun ChatScreen(
         )
     }
 
-    pendingStickerConfirmFile?.let { stickerFile ->
+    pendingStickerConfirm?.let { pending ->
         // #267: preview the sticker before it goes out.
         AlertDialog(
-            onDismissRequest = {
-                pendingStickerConfirmFile = null
-                pendingStickerSource = null
-            },
+            onDismissRequest = { pendingStickerConfirm = null },
             containerColor = colors.elevatedBar,
             titleContentColor = colors.textPrimary,
             title = { Text(stringResource(R.string.sticker_confirm_title), fontWeight = FontWeight.SemiBold) },
             text = {
                 Box(modifier = Modifier.fillMaxWidth(), contentAlignment = Alignment.Center) {
                     AnimatedStickerImage(
-                        file = stickerFile,
+                        file = pending.file,
                         contentDescription = appString(R.string.ui_chat_sticker),
                         maxDecodeDimPx = 320,
                         modifier = Modifier.size(150.dp)
@@ -6418,16 +6514,17 @@ fun ChatScreen(
             confirmButton = {
                 TextButton(
                     onClick = {
-                        val source = pendingStickerSource
-                        pendingStickerConfirmFile = null
-                        pendingStickerSource = null
+                        pendingStickerConfirm = null
                         runWithOutboundGuard {
                             viewModel.sendSticker(
                                 chatJid,
-                                stickerFile,
+                                pending.file,
                                 allowUnsavedColdStart = allowUnsavedColdStartFlag,
                                 quoted = replyTarget,
-                                source = source
+                                soundPath = pending.soundPath,
+                                soundMimeType = pending.soundMimeType,
+                                soundDurationSec = pending.soundDurationSec,
+                                source = pending.source
                             )
                             replyTarget = null
                         }
@@ -6437,10 +6534,7 @@ fun ChatScreen(
                 }
             },
             dismissButton = {
-                TextButton(onClick = {
-                    pendingStickerConfirmFile = null
-                    pendingStickerSource = null
-                }) {
+                TextButton(onClick = { pendingStickerConfirm = null }) {
                     Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
                 }
             }
@@ -6629,6 +6723,8 @@ fun ChatScreen(
             announceLockedGroups = lockedGroups,
             currentChatJid = chatJid,
             colors = colors,
+            contactsByJid = contactsByJid,
+            lidToPn = lidToPnMap,
             maxRecipients = WaRealtimeService.forwardRecipientLimit(listOf(target)),
             onDismiss = { forwardTarget = null },
             onConfirmForward = { targetJids ->
@@ -6646,6 +6742,8 @@ fun ChatScreen(
             announceLockedGroups = lockedGroups,
             currentChatJid = chatJid,
             colors = colors,
+            contactsByJid = contactsByJid,
+            lidToPn = lidToPnMap,
             maxRecipients = WaRealtimeService.forwardRecipientLimit(forwardTargets),
             onDismiss = { forwardTargets = emptyList() },
             onConfirmForward = { targetJids ->
@@ -6953,7 +7051,7 @@ internal fun MessageBubbleRow(
     val viewOnceDownloadAllowed = WaRealtimeService.isViewOnceDownloadAllowed(viewOnceBridgeStatus.isAndroidCompanion)
     val handleViewOnceTap: () -> Unit = {
         when {
-            !isViewOnceOpened && hasVaultFile -> onOpenMedia()
+            hasVaultFile -> onOpenMedia()
             !isViewOnceOpened && !viewOnceDownloadAllowed -> {
                 if (!com.wa.beastclient.core.calling.OfficialWhatsAppHelper.openChat(context, msg.chatJid)) {
                     Toast.makeText(
@@ -6969,11 +7067,6 @@ internal fun MessageBubbleRow(
                 Toast.LENGTH_SHORT
             ).show()
             !isViewOnceOpened -> onPromptViewOnceDownload()
-            hasVaultFile -> Toast.makeText(
-                context,
-                appString(R.string.chat_opened_saved_in_gallery_amp_media),
-                Toast.LENGTH_SHORT
-            ).show()
             else -> Toast.makeText(
                 context,
                 appString(R.string.chat_already_opened_on_phone),
@@ -7502,8 +7595,8 @@ internal fun MessageBubbleRow(
                 }
 
                 when {
-                    // Already opened / stripped View-Once: one slim line, like WhatsApp.
-                    isViewOnceOpened -> {
+                    // Already opened / stripped View-Once with no local file: one slim line, like WhatsApp.
+                    isViewOnceOpened && !hasVaultFile -> {
                         ViewOnceSlimRow(
                             text = appString(R.string.chat_opened, ""),
                             iconTint = colors.textSecondary,
@@ -7538,7 +7631,7 @@ internal fun MessageBubbleRow(
                         )
                     }
 
-                    // Active View-Once (Photo, Video, Voice message)
+                    // Active (or locally retained) View-Once (Photo, Video, Voice message)
                     msg.isViewOnce -> {
                         val voLabel = when (msg.msgType.uppercase()) {
                             "VIDEO" -> "Video"
@@ -7546,8 +7639,14 @@ internal fun MessageBubbleRow(
                             "IMAGE" -> appString(R.string.chat_photo)
                             else -> "View once"
                         }
-                        val tintColor = if (effectiveOutgoing) colors.textPrimary else colors.brightGreen
+                        val tintColor = when {
+                            isViewOnceOpened -> colors.textSecondary
+                            effectiveOutgoing -> colors.textPrimary
+                            else -> colors.brightGreen
+                        }
                         val subLabel = when {
+                            hasVaultFile && isViewOnceOpened ->
+                                appString(R.string.view_once_marked_seen_tap_to_view)
                             hasVaultFile && (msg.msgType == "PTT" || msg.msgType == "AUDIO") ->
                                 appString(R.string.chat_tap_to_play, formatVideoDuration(msg.durationSec))
                             hasVaultFile -> appString(R.string.chat_saved_in_gallery_tap_to_view)
@@ -9436,7 +9535,9 @@ private fun resolveSenderDisplayInfo(
     participantMeta: Map<String, ResolvedParticipantUi>,
     chatsByJid: Map<String, ChatEntity>,
     senderPushByJid: Map<String, String>,
-    isGroupAnnounceLocked: Boolean = false
+    isGroupAnnounceLocked: Boolean = false,
+    contactsByJid: Map<String, ContactEntity> = emptyMap(),
+    lidToPn: Map<String, String> = WaRealtimeService.persistedLidToPn
 ): SenderDisplayInfo {
     if (isSelf) return SenderDisplayInfo(primary = com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you), keyForColor = rawJidOrText)
     val jid = ParticipantDisplayResolver.stripDevice(rawJidOrText)
@@ -9445,21 +9546,27 @@ private fun resolveSenderDisplayInfo(
     ) {
         return SenderDisplayInfo(primary = "", keyForColor = jid.ifBlank { "group" })
     }
-    val lidToPn = WaRealtimeService.persistedLidToPn
     val meta = ParticipantDisplayResolver.lookupMeta(jid, participantMeta, lidToPn)
     val canonicalJid = ParticipantDisplayResolver.resolveCanonicalJid(jid, meta, lidToPn)
     val altJid = ParticipantDisplayResolver.resolveAltJid(jid, canonicalJid, meta, lidToPn)
     val chatMatch = chatsByJid[canonicalJid]
         ?: chatsByJid[jid]
         ?: altJid.takeIf { it.isNotBlank() }?.let { chatsByJid[it] }
+    val contactMatch = contactsByJid[canonicalJid]
+        ?: contactsByJid[jid]
+        ?: altJid.takeIf { it.isNotBlank() }?.let { contactsByJid[it] }
 
-    val savedName = meta?.savedName?.takeIf { isMeaningfulDisplayName(it, canonicalJid) && isMeaningfulDisplayName(it, jid) }.orEmpty()
+    val savedName = sequenceOf(
+        meta?.savedName,
+        contactMatch?.takeIf { it.isSaved }?.name
+    ).firstOrNull { !it.isNullOrBlank() && isMeaningfulDisplayName(it, canonicalJid) && isMeaningfulDisplayName(it, jid) }.orEmpty()
     val pushName = sequenceOf(
         explicitName.takeIf { isMeaningfulDisplayName(it, canonicalJid) && isMeaningfulDisplayName(it, jid) },
         meta?.pushName?.takeIf { isMeaningfulDisplayName(it, canonicalJid) && isMeaningfulDisplayName(it, jid) },
         senderPushByJid[canonicalJid]?.takeIf { isMeaningfulDisplayName(it, canonicalJid) },
         senderPushByJid[jid]?.takeIf { isMeaningfulDisplayName(it, jid) },
         altJid.takeIf { it.isNotBlank() }?.let { senderPushByJid[it]?.takeIf { n -> isMeaningfulDisplayName(n, it) } },
+        contactMatch?.name?.takeIf { isMeaningfulDisplayName(it, canonicalJid) && isMeaningfulDisplayName(it, jid) },
         chatMatch?.name?.takeIf { isMeaningfulDisplayName(it, canonicalJid) && isMeaningfulDisplayName(it, jid) }
     ).firstOrNull().orEmpty()
 
@@ -9507,7 +9614,9 @@ private fun resolveQuotedBannerSender(
     quotedMsgMeta: Map<String, QuotedSenderMeta>,
     participantMeta: Map<String, ResolvedParticipantUi>,
     chatsByJid: Map<String, ChatEntity>,
-    senderPushByJid: Map<String, String>
+    senderPushByJid: Map<String, String>,
+    contactsByJid: Map<String, ContactEntity> = emptyMap(),
+    lidToPn: Map<String, String> = WaRealtimeService.persistedLidToPn
 ): SenderDisplayInfo {
     val rawQuoted = msg.quotedSender.orEmpty().trim()
     if (isChannel && (rawQuoted.isBlank() || rawQuoted == msg.chatJid || rawQuoted.endsWith("@newsletter"))) {
@@ -9544,7 +9653,9 @@ private fun resolveQuotedBannerSender(
         isSelf = isSelf,
         participantMeta = participantMeta,
         chatsByJid = chatsByJid,
-        senderPushByJid = senderPushByJid
+        senderPushByJid = senderPushByJid,
+        contactsByJid = contactsByJid,
+        lidToPn = lidToPn
     )
 }
 
@@ -10263,6 +10374,39 @@ private fun NotSentRetryPill(onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun WaitingForConnectionPill() {
+    val colors = LocalWaColors.current
+    Box(
+        modifier = Modifier.fillMaxWidth().padding(top = 3.dp, bottom = 2.dp),
+        contentAlignment = Alignment.CenterEnd
+    ) {
+        Row(
+            modifier = Modifier
+                .padding(horizontal = 6.dp)
+                .clip(CircleShape)
+                .background(if (colors.isDark) Color(0xCC1E2327) else Color(0xE6FFFFFF))
+                .border(0.6.dp, colors.divider.copy(alpha = 0.7f), CircleShape)
+                .padding(horizontal = 10.dp, vertical = 4.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.Schedule,
+                contentDescription = null,
+                tint = colors.textSecondary,
+                modifier = Modifier.size(13.dp)
+            )
+            Text(
+                text = stringResource(R.string.message_waiting_for_connection),
+                color = colors.textSecondary,
+                fontSize = WuppTextSize.Caption,
+                fontWeight = FontWeight.Medium
+            )
+        }
+    }
+}
+
 /** Where the bridge keeps a sticker's small preview (same name rule as its file names). */
 private fun stickerPreviewFile(context: android.content.Context, messageId: String): java.io.File =
     MediaThumbs.stickerFile(context, messageId)
@@ -10568,3 +10712,11 @@ private fun MediaAlbumPage(
         }
     }
 }
+
+private data class PendingStickerConfirm(
+    val file: File,
+    val soundPath: String = "",
+    val soundMimeType: String = "",
+    val soundDurationSec: Int = 0,
+    val source: MessageEntity? = null
+)

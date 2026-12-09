@@ -641,6 +641,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    val lidToPnMap: StateFlow<Map<String, String>> = WaRealtimeService.lidToPnFlow
+    val forwardProgress: StateFlow<WaRealtimeService.ForwardProgress?> = WaRealtimeService.forwardProgress
+
     /**
      * Groups whose last message came from someone you haven't saved. The Home list puts
      * "~ " before their name, like WhatsApp. Worked out on the phone; nothing is asked
@@ -1442,8 +1445,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         StealthMatrixManager.updateConfig { it.copy(autoRecordCalls = enabled) }
     }
 
-    fun saveCustomSticker(bitmap: android.graphics.Bitmap, label: String): CustomStickerItem? {
-        val result = customStickerStore.saveStickerBitmap(bitmap, label)
+    fun saveCustomSticker(
+        bitmap: android.graphics.Bitmap,
+        label: String,
+        soundUri: Uri? = null
+    ): CustomStickerItem? {
+        val result = customStickerStore.saveStickerBitmap(bitmap, label, soundUri)
         result.onSuccess { showToast(appString(R.string.main_view_model_saved_sticker_to_my_stickers)) }
             .onFailure { showToast(appString(R.string.main_view_model_failed_to_save_sticker, it.message)) }
         return result.getOrNull()
@@ -1453,10 +1460,36 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         chatJid: String,
         bitmap: android.graphics.Bitmap,
         label: String,
-        allowUnsavedColdStart: Boolean = false
+        soundUri: Uri? = null,
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
     ) {
-        val saved = saveCustomSticker(bitmap, label) ?: return
-        sendSticker(chatJid, File(saved.filePath), allowUnsavedColdStart = allowUnsavedColdStart)
+        viewModelScope.launch(Dispatchers.IO) {
+            val saved = saveCustomSticker(bitmap, label, soundUri) ?: return@launch
+            sendCustomSticker(
+                chatJid = chatJid,
+                custom = saved,
+                allowUnsavedColdStart = allowUnsavedColdStart,
+                quoted = quoted
+            )
+        }
+    }
+
+    fun sendCustomSticker(
+        chatJid: String,
+        custom: CustomStickerItem,
+        allowUnsavedColdStart: Boolean = false,
+        quoted: MessageEntity? = null
+    ) {
+        sendSticker(
+            chatJid = chatJid,
+            stickerFile = File(custom.filePath),
+            allowUnsavedColdStart = allowUnsavedColdStart,
+            quoted = quoted,
+            soundPath = custom.soundPath,
+            soundMimeType = custom.soundMimeType,
+            soundDurationSec = custom.soundDurationSec
+        )
     }
 
     fun deleteCustomSticker(id: String) {
@@ -2527,6 +2560,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         WaRealtimeService.markViewOnceOpened(appContext, msg)
     }
 
+    fun downloadViewOnce(msg: MessageEntity) {
+        WaRealtimeService.downloadViewOnce(appContext, msg)
+    }
+
     fun downloadViewOnceAndMarkOpened(msg: MessageEntity) {
         WaRealtimeService.downloadViewOnceAndMarkOpened(appContext, msg)
     }
@@ -2857,6 +2894,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         stickerFile: File,
         allowUnsavedColdStart: Boolean = false,
         quoted: MessageEntity? = null,
+        soundPath: String = "",
+        soundMimeType: String = "",
+        soundDurationSec: Int = 0,
         source: MessageEntity? = null
     ) {
         viewModelScope.launch {
@@ -2873,8 +2913,11 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 caption = "",
                 qualityMode = OutboundQualityMode.STICKER,
                 isVoiceNote = false,
-                durationSec = source?.durationSec ?: 0,
+                durationSec = if (soundDurationSec > 0) soundDurationSec else (source?.durationSec ?: 0),
                 allowUnsavedColdStart = allowUnsavedColdStart,
+                soundPath = soundPath,
+                soundMimeType = soundMimeType,
+                soundDurationSec = soundDurationSec,
                 reuseMediaFromId = source?.id.orEmpty()
             ).onFailure { err ->
                 showToast(err.message ?: appString(R.string.main_view_model_failed_to_send_sticker))
@@ -2947,12 +2990,41 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleFavoriteSticker(msg: MessageEntity): Boolean =
-        stickerFavoritesStore.toggleFavoriteSticker(
+    fun toggleFavoriteSticker(msg: MessageEntity): Boolean {
+        val knownSoundPath = WaRealtimeService.stickerSoundPaths.value[msg.id]
+            ?.takeIf { path -> path.isNotBlank() && File(path).let { it.exists() && it.length() > 0L } }
+        val soundMime = knownSoundPath?.let { com.wa.beastclient.data.media.inferStickerAudioMimeType(it) }
+        val favorited = stickerFavoritesStore.toggleFavoriteSticker(
+            sha256 = msg.mediaSha256,
+            localPath = msg.localMediaPath,
+            messageId = msg.id,
+            soundPath = knownSoundPath,
+            soundMimeType = soundMime,
+            soundDurationSec = msg.durationSec
+        )
+        if (favorited && knownSoundPath == null && msg.durationSec > 0) {
+            WaRealtimeService.requestStickerSoundDownload(appContext, msg)
+        }
+        return favorited
+    }
+
+    fun resolveStickerSoundForSend(msg: MessageEntity): Triple<String?, String?, Int> {
+        stickerFavoritesStore.findFavoriteSound(
             sha256 = msg.mediaSha256,
             localPath = msg.localMediaPath,
             messageId = msg.id
+        )?.let { (path, mime, dur) ->
+            return Triple(path, mime, dur)
+        }
+        val sessionPath = WaRealtimeService.stickerSoundPaths.value[msg.id]
+            ?.takeIf { path -> path.isNotBlank() && File(path).let { it.exists() && it.length() > 0L } }
+            ?: return Triple(null, null, 0)
+        return Triple(
+            sessionPath,
+            com.wa.beastclient.data.media.inferStickerAudioMimeType(sessionPath),
+            msg.durationSec.coerceAtLeast(1)
         )
+    }
 
     fun isStickerFavorite(msg: MessageEntity): Boolean =
         stickerFavoritesStore.isFavoriteAny(
@@ -4009,7 +4081,8 @@ internal fun resolveFavoriteStickerEntities(
             matchedDb.copy(
                 id = uniqueId,
                 localMediaPath = resolvedPath,
-                mediaSha256 = matchedDb.mediaSha256?.takeIf { it.isNotBlank() } ?: rec.sha256.takeIf { it.isNotBlank() }
+                mediaSha256 = matchedDb.mediaSha256?.takeIf { it.isNotBlank() } ?: rec.sha256.takeIf { it.isNotBlank() },
+                durationSec = matchedDb.durationSec.takeIf { it > 0 } ?: rec.soundDurationSec
             )
         } else {
             MessageEntity(
@@ -4023,7 +4096,8 @@ internal fun resolveFavoriteStickerEntities(
                 msgType = "STICKER",
                 mimeType = "image/webp",
                 localMediaPath = resolvedPath,
-                mediaSha256 = rec.sha256.takeIf { it.isNotBlank() }
+                mediaSha256 = rec.sha256.takeIf { it.isNotBlank() },
+                durationSec = rec.soundDurationSec
             )
         }
         result.add(entity)

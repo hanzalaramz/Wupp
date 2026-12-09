@@ -8,6 +8,10 @@
 ## [1.1.3-pre.2] - 2026-12-07
 
 ### ✨ New
+- Attach, preview, and send stickers with sound from Sticker Studio. Thanks to PABLO-EXT0.
+- Auto-archive HD contact profile pictures in Media Vault on app open, keeping old and new photos when someone changes theirs, with All, Selected, and Excluded contact filters. Thanks to PABLO-EXT0.
+- Extract and import `.webp` stickers from WhatsApp's sticker folder. Thanks to PABLO-EXT0.
+- Mute and unmute individual contacts' statuses from the Updates tab or status viewer, and hide muted statuses by default with a Show/Hide Muted toggle. Thanks to PABLO-EXT0.
 - Stickers you star on your phone now show up in your sticker favorites.
 - Turn off the update popup in Settings. New versions still show there.
 - Show names and messages in notifications while Wupp is locked, if you want (App Lock settings).
@@ -15,10 +19,18 @@
 - Wupp can follow your phone's light or dark mode (Settings, Theme).
 - Post text and polls to channels you own or admin.
 
+### ⚡ Improvements
+- Forward messages to up to 50 chats at once in batched waves with live progress. Thanks to PABLO-EXT0.
+- Show speaker badges on stickers with sound across Custom, Recent, and Favorite sections in the sticker picker. Thanks to PABLO-EXT0.
+- Queue outgoing messages offline with a "Waiting for connection…" indicator and flush automatically on reconnect. Thanks to PABLO-EXT0.
+- Add handshake-stage diagnostics and cleaner credential recovery on `516` disconnects. Thanks to PABLO-EXT0.
+
 ### 🐛 Fixes
 - The star in the sticker panel now always opens your favorites, with a hint when there are none yet.
 - Replying to a status no longer sends the person's number as an extra message first.
 - Stickers with sound keep their sound when you send them from recents, favorites or forward them.
+- Keep saved favorite stickers' audio when re-sending them. Thanks to PABLO-EXT0.
+- Resolve `@lid` contact names reactively across chats, forwarding, quick controls, and chat peek popups. Thanks to PABLO-EXT0.
 - Sharing a PDF or any other file into Wupp from other apps now works.
 - Files you send keep their real name instead of a random one.
 - Calls to some contacts no longer fail with a "cannot derive media keys" error.
