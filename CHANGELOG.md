@@ -1,5 +1,36 @@
 # Changelog
 
+## [1.1.3] - 2026-12-10
+
+Everything from the 1.1.3 test builds, now stable.
+
+### ✨ New
+- Post a status right from Wupp, with a WhatsApp-style camera and a full-screen text canvas with colors and fonts.
+- A cleaner Settings, with every option on a clear page.
+- Messages show in Android Auto, read aloud with voice reply. Thanks to Mo7amed178.
+- Photos sent together go out as one album. Thanks to Mo7amed178.
+- Post text and polls to channels you run, and delete or edit your posts.
+- Wupp can follow your phone's light or dark mode.
+- Mute a chat straight from its notification.
+- Stickers with sound, and import stickers from WhatsApp's folder. Thanks to PABLO-EXT0.
+- Mute statuses from people you don't want to see. Thanks to PABLO-EXT0.
+- Forward to up to 50 chats, sent slowly to keep your account safer. Thanks to PABLO-EXT0.
+- Messages you send offline wait and go out when you're back online. Thanks to PABLO-EXT0.
+
+### ⚡ Improvements
+- New chat lists all your contacts.
+- Volume or power silences a ringing call, even on the lock screen.
+- Smoother scrolling on budget phones, and the back swipe follows your finger.
+- Very long messages fold with "Read more".
+
+### 🐛 Fixes
+- Messages to groups send again after WhatsApp's Dec 7 server change.
+- Calls to some contacts no longer fail, and the volume keys keep working after a call.
+- Chats with username-only people no longer show up as your own "(You)" chat.
+- Sharing files into Wupp works, and files keep their real names.
+- Business chats show the business name instead of the number.
+- Replying to a status no longer sends the person's number first.
+
 ## [1.1.3-pre.3] - 2026-12-09
 
 ### ✨ New
