@@ -70,7 +70,10 @@ class ReadMoreStepsTest {
         val at = layout.layoutInput.text.text.lastIndexOf("Read more")
         assertTrue("Read more is shown", at >= 0)
         val box = layout.getBoundingBox(at + 2)
-        textNode.performTouchInput { click(box.center) }
+        // Touch input counts from the node's visible part; the text may start above the screen.
+        val node = textNode.fetchSemanticsNode()
+        val hidden = node.positionInRoot - node.boundsInRoot.topLeft
+        textNode.performTouchInput { click(box.center + hidden) }
         composeRule.waitForIdle()
     }
 
