@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.3-pre.3] - 2026-12-09
+
+### 🐛 Fixes
+- Messages to groups send again. A WhatsApp server change on Dec 7 made them fail while chats with one person still worked.
+
 ## [1.1.3-pre.2] - 2026-12-07
 
 ### ✨ New
