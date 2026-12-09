@@ -3018,15 +3018,34 @@ pub async fn edit_message(
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
     let chat = parse_jid_flexible(chat_jid_str)?;
-    let mid = MessageId::new(message_id).map_err(|e| format!("invalid message id: {e}"))?;
-    let target = MessageRef::new(&chat, mid, None, true).map_err(|e| format!("{e}"))?;
     let mut msg = wa::Message::default();
     msg.conversation = Some(new_text.to_string());
+    // Channel posts aren't end-to-end encrypted, so they're edited through the channel API.
+    if chat.is_newsletter() {
+        let id = channel_message_id(message_id)?;
+        return client
+            .newsletter()
+            .edit_message_raw(&chat, id, msg)
+            .await
+            .map_err(|e| format!("edit failed: {e}"));
+    }
+    let mid = MessageId::new(message_id).map_err(|e| format!("invalid message id: {e}"))?;
+    let target = MessageRef::new(&chat, mid, None, true).map_err(|e| format!("{e}"))?;
     client
         .edit_message(EditRequest::new(target, msg))
         .await
         .map_err(|e| format!("edit failed: {e}"))?;
     Ok(())
+}
+
+/// The id to edit or delete a channel post by. Posts loaded from channel history without their
+/// own id get a made-up "nl_" id in Wupp, which the server wouldn't know.
+fn channel_message_id(message_id: &str) -> Result<String, String> {
+    let id = message_id.trim();
+    if id.is_empty() || id.starts_with("nl_") {
+        return Err("CHANNEL_POST_NO_ID".to_string());
+    }
+    Ok(id.to_string())
 }
 
 pub async fn revoke_message(
@@ -3038,6 +3057,15 @@ pub async fn revoke_message(
         .client_arc()
         .ok_or_else(|| "client not connected".to_string())?;
     let chat = parse_jid_flexible(chat_jid_str)?;
+    // Deleting a channel post goes through the channel API; the chat path refuses channels.
+    if chat.is_newsletter() {
+        let id = channel_message_id(message_id)?;
+        return client
+            .newsletter()
+            .revoke_message_raw(&chat, id)
+            .await
+            .map_err(|e| format!("revoke failed: {e}"));
+    }
     client
         .revoke_message_raw(chat, message_id.to_string(), RevokeType::Sender)
         .await
@@ -3530,6 +3558,13 @@ fn resolve_outbound_media_type(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn channel_message_id_refuses_made_up_ids() {
+        assert_eq!(channel_message_id("3EB0ABC123").unwrap(), "3EB0ABC123");
+        assert_eq!(channel_message_id("nl_120363_42").unwrap_err(), "CHANNEL_POST_NO_ID");
+        assert_eq!(channel_message_id("  ").unwrap_err(), "CHANNEL_POST_NO_ID");
+    }
 
     fn album_photo(kind: wa::message_association::AssociationType, parent: &str) -> wa::Message {
         let mut key = wa::MessageKey::default();

@@ -2278,4 +2278,5 @@
     <string name="applock_notif_content_title">Kilitliyken bildirimlerde mesajları göster</string>
     <string name="applock_notif_content_subtitle">Wupp kilitliyken bile bildirimlerde adlar ve mesaj metni görünür. Kilitli sohbetler gizli kalır.</string>
     <string name="share_nothing_readable">Wupp paylaşılan içeriği okuyamadı. Yeniden paylaşmayı dene.</string>
+    <string name="channel_post_cant_change">Bu kanal gönderisi Wupp’tan değiştirilemez. Telefonunu kullan.</string>
 </resources>

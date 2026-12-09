@@ -7776,13 +7776,26 @@ class WaRealtimeService : Service() {
                     if (MessageOutbox.editQueuedText(context, messageId, newText)) return@runCatching
                     ensureOnlineForOutbound()
                     val dao = WaUiDatabase.getInstance(context).waDao()
-                    dao.applyMessageEdit(messageId, newText, System.currentTimeMillis())
                     if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                        Whatsbridge.editMessage(chatJid, messageId, newText)
+                        withChannelPostError { Whatsbridge.editMessage(chatJid, messageId, newText) }
                     }
+                    // Only after the server took it, so a refused edit doesn't change the text here.
+                    dao.applyMessageEdit(messageId, newText, System.currentTimeMillis())
                     Unit
                 }
             }
+
+        /** Turns the bridge's "channel post has no id" error into plain words. */
+        private inline fun withChannelPostError(block: () -> Unit) {
+            try {
+                block()
+            } catch (e: Exception) {
+                if (e.message.orEmpty().contains("CHANNEL_POST_NO_ID")) {
+                    error(appString(R.string.channel_post_cant_change))
+                }
+                throw e
+            }
+        }
 
         suspend fun revokeMessageForEveryone(
             context: Context,
@@ -7799,7 +7812,7 @@ class WaRealtimeService : Service() {
                 }
                 ensureOnlineForOutbound()
                 if (runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) {
-                    Whatsbridge.revokeMessage(chatJid, messageId)
+                    withChannelPostError { Whatsbridge.revokeMessage(chatJid, messageId) }
                 }
                 if (StealthMatrixManager.config.value.antiDeleteEnabled) {
                     dao.markMessageRevoked(messageId, System.currentTimeMillis())

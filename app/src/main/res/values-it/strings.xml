@@ -2289,4 +2289,5 @@
     <string name="applock_notif_content_title">Mostra i messaggi nelle notifiche quando è bloccato</string>
     <string name="applock_notif_content_subtitle">Nomi e testo compaiono negli avvisi anche con Wupp bloccato. Le chat bloccate restano nascoste.</string>
     <string name="share_nothing_readable">Wupp non è riuscito a leggere ciò che è stato condiviso. Prova a condividerlo di nuovo.</string>
+    <string name="channel_post_cant_change">Questo post del canale non si può modificare da Wupp. Usa il telefono.</string>
 </resources>

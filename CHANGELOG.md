@@ -14,6 +14,7 @@
 - If a call ends while you're answering it, Wupp now says so in plain words instead of showing a technical error.
 - Business chats show the business name instead of the number. Thanks to Mo7amed178.
 - The edit box lines up right-to-left text like the message box. Thanks to Mo7amed178.
+- You can delete and edit your own posts in channels you run.
 
 ## [1.1.3-pre.2] - 2026-12-07
 

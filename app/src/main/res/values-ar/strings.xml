@@ -2293,4 +2293,5 @@
     <string name="applock_notif_content_title">عرض الرسائل في الإشعارات أثناء القفل</string>
     <string name="applock_notif_content_subtitle">تظهر الأسماء ونص الرسائل في التنبيهات حتى عندما يكون Wupp مقفلًا. تبقى الدردشات المقفلة مخفية.</string>
     <string name="share_nothing_readable">تعذّر على Wupp قراءة ما تمت مشاركته. حاول مشاركته مرة أخرى.</string>
+    <string name="channel_post_cant_change">لا يمكن تغيير منشور القناة هذا من Wupp. استخدم هاتفك.</string>
 </resources>

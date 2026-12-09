@@ -2289,4 +2289,5 @@
     <string name="applock_notif_content_title">Afficher les messages dans les notifications verrouillé</string>
     <string name="applock_notif_content_subtitle">Les noms et le texte s’affichent dans les alertes même quand Wupp est verrouillé. Les discussions verrouillées restent masquées.</string>
     <string name="share_nothing_readable">Wupp n\'a pas pu lire ce qui a été partagé. Réessayez de le partager.</string>
+    <string name="channel_post_cant_change">Cette publication de la chaîne ne peut pas être modifiée depuis Wupp. Utilisez votre téléphone.</string>
 </resources>

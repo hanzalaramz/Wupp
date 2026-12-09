@@ -2285,4 +2285,5 @@
     <string name="applock_notif_content_title">Mostrar mensajes en notificaciones con bloqueo</string>
     <string name="applock_notif_content_subtitle">Los nombres y el texto aparecen en las alertas aunque Wupp esté bloqueado. Los chats bloqueados siguen ocultos.</string>
     <string name="share_nothing_readable">Wupp no pudo leer lo que se compartió. Intenta compartirlo de nuevo.</string>
+    <string name="channel_post_cant_change">Esta publicación del canal no se puede cambiar desde Wupp. Usa tu teléfono.</string>
 </resources>
