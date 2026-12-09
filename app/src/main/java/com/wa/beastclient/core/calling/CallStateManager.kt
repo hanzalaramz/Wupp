@@ -458,8 +458,17 @@ object CallStateManager {
                 }
             }.onFailure { err ->
                 Log.w(TAG, "acceptIncomingCall failed: ${err.message}", err)
+                AppLogManager.log("WARN", TAG, "acceptIncomingCall failed: ${err.message}", err)
+                // The engine text stays in the log; the screen gets a short, translated line (#616).
+                val endedFirst = isCallEndedBeforeConnect(err.message)
                 mainScope.launch {
-                    failCall(err.message?.ifBlank { null } ?: appString(R.string.call_state_couldn_t_answer_call))
+                    failCall(
+                        appString(
+                            if (endedFirst) R.string.call_state_ended_before_connect
+                            else R.string.call_state_couldn_t_answer_call
+                        ),
+                        telecomDisconnectCause = if (endedFirst) DisconnectCause.REMOTE else DisconnectCause.ERROR
+                    )
                 }
             }
         }
@@ -1370,6 +1379,15 @@ internal fun shouldPersistLocalCallLog(
     val clean = targetChatJid.trim()
     if (clean.isEmpty()) return false
     return !isGroup || clean.endsWith("@g.us")
+}
+
+/**
+ * True when answering failed only because the call was already over: the caller hung up,
+ * or it was answered or ended on another device while Wupp was still connecting (#616).
+ */
+internal fun isCallEndedBeforeConnect(message: String?): Boolean {
+    val m = message?.lowercase() ?: return false
+    return "call ended during" in m || "no pending call offer" in m
 }
 
 /** Saved call log text is fixed English; CallLogKit translates it when shown (#407). */

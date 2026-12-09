@@ -1629,6 +1629,7 @@
     <string name="call_state_missed_video_call">Appel vidéo manqué</string>
     <string name="call_state_ended">Terminé</string>
     <string name="call_state_couldn_t_answer_call">Impossible de répondre à l’appel</string>
+    <string name="call_state_ended_before_connect">L’appel s’est terminé avant la connexion</string>
     <string name="call_state_incoming_voice_call">Appel audio entrant…</string>
     <string name="call_state_incoming_video_call">Appel vidéo entrant…</string>
     <string name="call_state_whatsapp_call">Appel WhatsApp</string>

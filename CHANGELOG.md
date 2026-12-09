@@ -7,6 +7,7 @@
 
 ### 🐛 Fixes
 - Messages to groups send again. A WhatsApp server change on Dec 7 made them fail while chats with one person still worked.
+- If a call ends while you're answering it, Wupp now says so in plain words instead of showing a technical error.
 
 ## [1.1.3-pre.2] - 2026-12-07
 
