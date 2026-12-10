@@ -86,7 +86,7 @@ fun VoiceTranscriptSetupDialog(
     ) {
         Surface(
             modifier = Modifier.fillMaxSize(),
-            color = colors.background
+            color = colors.appSurface
         ) {
             Column(
                 modifier = Modifier
@@ -212,7 +212,7 @@ fun VoiceTranscriptSetupDialog(
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .background(colors.background)
+                        .background(colors.appSurface)
                         .padding(horizontal = 24.dp, vertical = 16.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
