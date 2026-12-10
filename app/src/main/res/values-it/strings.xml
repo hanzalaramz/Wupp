@@ -2290,4 +2290,26 @@
     <string name="applock_notif_content_subtitle">Nomi e testo compaiono negli avvisi anche con Wupp bloccato. Le chat bloccate restano nascoste.</string>
     <string name="share_nothing_readable">Wupp non è riuscito a leggere ciò che è stato condiviso. Prova a condividerlo di nuovo.</string>
     <string name="channel_post_cant_change">Questo post del canale non si può modificare da Wupp. Usa il telefono.</string>
+
+    <!-- Voice message transcripts -->
+    <string name="voice_transcript_settings_title">Trascrizioni dei messaggi vocali</string>
+    <string name="voice_transcript_settings_subtitle">Leggi i messaggi vocali come testo. Le trascrizioni vengono create sul tuo telefono così nessun altro può ascoltarle o leggerle.</string>
+    <string name="voice_transcript_language_title">Lingua trascrizione</string>
+    <string name="voice_transcript_language_prompt">Qual è la lingua della maggior parte dei messaggi vocali che ricevi?</string>
+    <string name="voice_transcript_device_language">(lingua del dispositivo)</string>
+    <string name="voice_transcript_language_auto">Rilevamento automatico</string>
+    <string name="voice_transcript_language_auto_subtitle">Rileva automaticamente la lingua</string>
+    <string name="voice_transcript_setup_now_mb">Configura ora (%1$d MB)</string>
+    <string name="voice_transcript_retry_setup">Riprova (%1$d MB)</string>
+    <string name="voice_transcript_downloading_percent">Download… %1$d%%</string>
+    <string name="voice_transcript_download_mb">%1$d / %2$d MB</string>
+    <string name="voice_transcript_download_failed">Impossibile scaricare il modello linguistico. Controlla la connessione e riprova.</string>
+    <string name="voice_transcript_remove_model">Rimuovi modello scaricato (%1$d MB)</string>
+    <string name="voice_transcript_language_downloaded">%1$s · Scaricato (%2$d MB)</string>
+    <string name="voice_transcript_language_not_downloaded">Non configurato (%1$d MB)</string>
+    <string name="voice_transcript_action">Trascrivi</string>
+    <string name="voice_transcript_transcribing">Trascrizione…</string>
+    <string name="voice_transcript_unavailable">Trascrizione non disponibile</string>
+    <string name="voice_transcript_expand">Mostra trascrizione completa</string>
+    <string name="voice_transcript_collapse">Mostra meno</string>
 </resources>

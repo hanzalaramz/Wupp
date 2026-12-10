@@ -142,4 +142,32 @@ class MessageSelectionBarLayoutTest {
             layout.overflowActions
         )
     }
+
+    @Test
+    fun voiceNoteShowsTranscribeBeforeTranscriptAndCopyAfter() {
+        val untranscribed = msg(isFromMe = false, msgType = "PTT", body = "", localMediaPath = "/tmp/v.ogg")
+        val beforeLayout = resolveSelectionBarLayout(
+            msg = untranscribed,
+            isChannel = false,
+            isGroupAnnounceLocked = false,
+            isGroup = false,
+            isDocument = false
+        )
+        assertTrue(SelectionBarAction.TRANSCRIBE in beforeLayout.directActions)
+
+        val transcribed = untranscribed.copy(audioTranscript = "See you at seven.")
+        val afterLayout = resolveSelectionBarLayout(
+            msg = transcribed,
+            isChannel = false,
+            isGroupAnnounceLocked = false,
+            isGroup = false,
+            isDocument = false
+        )
+        assertTrue(SelectionBarAction.TRANSCRIBE !in afterLayout.directActions)
+        assertTrue(SelectionBarAction.TRANSCRIBE !in afterLayout.overflowActions)
+        assertTrue(
+            SelectionBarAction.COPY in afterLayout.directActions ||
+                SelectionBarAction.COPY in afterLayout.overflowActions
+        )
+    }
 }

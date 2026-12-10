@@ -2286,4 +2286,26 @@
     <string name="applock_notif_content_subtitle">Los nombres y el texto aparecen en las alertas aunque Wupp esté bloqueado. Los chats bloqueados siguen ocultos.</string>
     <string name="share_nothing_readable">Wupp no pudo leer lo que se compartió. Intenta compartirlo de nuevo.</string>
     <string name="channel_post_cant_change">Esta publicación del canal no se puede cambiar desde Wupp. Usa tu teléfono.</string>
+
+    <!-- Voice message transcripts -->
+    <string name="voice_transcript_settings_title">Transcripciones de mensajes de voz</string>
+    <string name="voice_transcript_settings_subtitle">Lee los mensajes de voz como texto. Las transcripciones se crean en tu teléfono para que nadie más pueda escucharlas ni leerlas.</string>
+    <string name="voice_transcript_language_title">Idioma de transcripción</string>
+    <string name="voice_transcript_language_prompt">¿En qué idioma está la mayoría de los mensajes de voz que recibes?</string>
+    <string name="voice_transcript_device_language">(idioma del dispositivo)</string>
+    <string name="voice_transcript_language_auto">Detección automática</string>
+    <string name="voice_transcript_language_auto_subtitle">Detectar el idioma automáticamente</string>
+    <string name="voice_transcript_setup_now_mb">Configurar ahora (%1$d MB)</string>
+    <string name="voice_transcript_retry_setup">Reintentar (%1$d MB)</string>
+    <string name="voice_transcript_downloading_percent">Descargando… %1$d%%</string>
+    <string name="voice_transcript_download_mb">%1$d / %2$d MB</string>
+    <string name="voice_transcript_download_failed">No se pudo descargar el modelo de idioma. Comprueba tu conexión e inténtalo de nuevo.</string>
+    <string name="voice_transcript_remove_model">Eliminar modelo descargado (%1$d MB)</string>
+    <string name="voice_transcript_language_downloaded">%1$s · Descargado (%2$d MB)</string>
+    <string name="voice_transcript_language_not_downloaded">Sin configurar (%1$d MB)</string>
+    <string name="voice_transcript_action">Transcribir</string>
+    <string name="voice_transcript_transcribing">Transcribiendo…</string>
+    <string name="voice_transcript_unavailable">Transcripción no disponible</string>
+    <string name="voice_transcript_expand">Mostrar transcripción completa</string>
+    <string name="voice_transcript_collapse">Mostrar menos</string>
 </resources>

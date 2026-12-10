@@ -7592,6 +7592,7 @@ private fun ToolsVaultTab(
     var showAppLockDialog by remember { mutableStateOf(false) }
     var showLanguageDialog by remember { mutableStateOf(false) }
     var showClockFormatDialog by remember { mutableStateOf(false) }
+    var showVoiceTranscriptSetupDialog by remember { mutableStateOf(false) }
     var showStatusKeepDialog by remember { mutableStateOf(false) }
     var showMetaAiPlaceDialog by remember { mutableStateOf(false) }
     var showHideNotifGuide by remember { mutableStateOf(false) }
@@ -7864,6 +7865,12 @@ private fun ToolsVaultTab(
             "seconds", "time format", "time", "clock", "24", "12",
             stringResource(R.string.settings_group_time)
         )
+        val showChatsTranscripts = groupVisible(
+            SettingsCategory.CHATS,
+            "transcript", "voice", "transcribe", "whisper", "speech", "language", "audio",
+            stringResource(R.string.voice_transcript_settings_title),
+            stringResource(R.string.voice_transcript_language_title)
+        )
         val showHomeList = groupVisible(
             SettingsCategory.HOME_SCREEN,
             "classic", "compact", "chat preview", "peek", "long press", "camera", "meta ai", "badges", "separate groups",
@@ -7958,7 +7965,7 @@ private fun ToolsVaultTab(
         )
         val hasAnyVisibleSection = showAccountMain || showAccountBackup || showPrivacyAccount || showPrivacyLock ||
             showStealthOffline || showStealthOthers || showStealthKeeps || showStealthScreen ||
-            showChatsTheme || showChatsDisplay || showChatsBar || showChatsTime ||
+            showChatsTheme || showChatsDisplay || showChatsBar || showChatsTime || showChatsTranscripts ||
             showHomeList || showHomeStatus || showHomeContacts || showHomeMotion ||
             showNotifBackground || showNotifMessages || showNotifRead ||
             showCallsSetup || showCallsMode || showCallsIncoming || showCallsDuring ||
@@ -8768,6 +8775,65 @@ private fun ToolsVaultTab(
                             onCheckedChange = {
                                 viewModel.updateGlobalStealth { c -> c.copy(showSecondsInTimestamps = it) }
                             }
+                        )
+                    }
+                }
+            }
+
+            if (showChatsTranscripts) {
+                item(key = "settings_chats_transcripts") {
+                    val transcriptState by com.wa.beastclient.data.media.VoiceTranscriptionManager.state
+                        .collectAsStateWithLifecycle()
+                    val selectedLang = remember(transcriptState.languageCode) {
+                        com.wa.beastclient.data.media.VoiceTranscriptionManager.languageForCode(
+                            transcriptState.languageCode
+                        )
+                    }
+                    val langDisplay = if (selectedLang.code == "auto") {
+                        stringResource(R.string.voice_transcript_language_auto)
+                    } else {
+                        selectedLang.nativeName
+                    }
+                    val langSubtitle = if (transcriptState.isModelDownloaded) {
+                        val sizeMb = (transcriptState.modelSizeBytes / (1024L * 1024L))
+                            .toInt()
+                            .coerceAtLeast(com.wa.beastclient.data.media.VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB)
+                        stringResource(R.string.voice_transcript_language_downloaded, langDisplay, sizeMb)
+                    } else {
+                        stringResource(
+                            R.string.voice_transcript_language_not_downloaded,
+                            com.wa.beastclient.data.media.VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB
+                        )
+                    }
+                    ExpressiveSegmentedGroup(
+                        title = groupTitle(
+                            SettingsCategory.CHATS,
+                            stringResource(R.string.voice_transcript_settings_title)
+                        )
+                    ) {
+                        ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.AttachAudio,
+                            title = stringResource(R.string.voice_transcript_settings_title),
+                            checked = transcriptState.enabled,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.voice_transcript_settings_title) to
+                                    context.getString(R.string.voice_transcript_settings_subtitle)
+                            },
+                            onCheckedChange = { enable ->
+                                if (enable && !transcriptState.isModelDownloaded) {
+                                    showVoiceTranscriptSetupDialog = true
+                                } else {
+                                    com.wa.beastclient.data.media.VoiceTranscriptionManager.setEnabled(context, enable)
+                                }
+                            }
+                        )
+                        ExpressiveSegmentedActionRow(
+                            icon = WuppGlyphs.Language,
+                            title = stringResource(R.string.voice_transcript_language_title),
+                            subtitle = langSubtitle,
+                            position = ExpressiveSegmentPosition.BOTTOM,
+                            onClick = { showVoiceTranscriptSetupDialog = true }
                         )
                     }
                 }
@@ -10171,6 +10237,12 @@ private fun ToolsVaultTab(
                     Text(stringResource(R.string.common_close), color = colors.accentGreen)
                 }
             }
+        )
+    }
+
+    if (showVoiceTranscriptSetupDialog) {
+        com.wa.beastclient.ui.components.VoiceTranscriptSetupDialog(
+            onDismiss = { showVoiceTranscriptSetupDialog = false }
         )
     }
 

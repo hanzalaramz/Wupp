@@ -150,6 +150,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Star
 import androidx.compose.material.icons.rounded.StarBorder
 import androidx.compose.material.icons.rounded.Stop
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material.icons.rounded.Verified
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
@@ -1679,14 +1680,59 @@ fun ChatScreen(
 
     var selectTextTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
     selectTextTarget?.let { target ->
+        val selectableText = target.body.ifBlank { target.audioTranscript.orEmpty() }
         com.wa.beastclient.ui.components.SelectMessageTextSheet(
-            text = target.body,
+            text = selectableText,
             onCopyAll = {
-                clipboard.setText(AnnotatedString(target.body))
+                clipboard.setText(AnnotatedString(selectableText))
                 Toast.makeText(context, appString(R.string.chat_message_copied), Toast.LENGTH_SHORT).show()
                 selectTextTarget = null
             },
             onDismiss = { selectTextTarget = null }
+        )
+    }
+
+    var pendingTranscribeSetupTarget by remember(chatJid) { mutableStateOf<MessageEntity?>(null) }
+    val requestTranscribeVoiceNote: (MessageEntity) -> Unit = { target ->
+        val transcriptState = com.wa.beastclient.data.media.VoiceTranscriptionManager.state.value
+        if (!transcriptState.isModelDownloaded) {
+            pendingTranscribeSetupTarget = target
+        } else {
+            val path = target.localMediaPath
+            val fileReady = !path.isNullOrBlank() && File(path).let { it.exists() && it.length() > 0L }
+            if (fileReady && path != null) {
+                com.wa.beastclient.data.media.VoiceTranscriptionManager.transcribeMessage(
+                    context = context,
+                    messageId = target.id,
+                    localMediaPath = path
+                )
+            } else {
+                Toast.makeText(
+                    context,
+                    appString(R.string.voice_note_bubble_downloading_voice_message),
+                    Toast.LENGTH_SHORT
+                ).show()
+                viewModel.requestMediaDownload(target, userInitiated = true)
+            }
+        }
+    }
+    pendingTranscribeSetupTarget?.let { pendingTarget ->
+        com.wa.beastclient.ui.components.VoiceTranscriptSetupDialog(
+            onDismiss = { pendingTranscribeSetupTarget = null },
+            onSetupReady = {
+                val path = pendingTarget.localMediaPath
+                val fileReady = !path.isNullOrBlank() && File(path).let { it.exists() && it.length() > 0L }
+                if (fileReady && path != null) {
+                    com.wa.beastclient.data.media.VoiceTranscriptionManager.transcribeMessage(
+                        context = context,
+                        messageId = pendingTarget.id,
+                        localMediaPath = path
+                    )
+                } else {
+                    viewModel.requestMediaDownload(pendingTarget, userInitiated = true)
+                }
+                pendingTranscribeSetupTarget = null
+            }
         )
     }
 
@@ -1728,8 +1774,14 @@ fun ChatScreen(
                 showMoreReactionEmojis = false
             }
             SelectionBarAction.COPY -> {
-                clipboard.setText(AnnotatedString(selectedMsg.body))
+                val copyText = selectedMsg.body.ifBlank { selectedMsg.audioTranscript.orEmpty() }
+                clipboard.setText(AnnotatedString(copyText))
                 Toast.makeText(context, appString(R.string.chat_message_copied), Toast.LENGTH_SHORT).show()
+                actionMenuTarget = null
+                showMoreReactionEmojis = false
+            }
+            SelectionBarAction.TRANSCRIBE -> {
+                requestTranscribeVoiceNote(selectedMsg)
                 actionMenuTarget = null
                 showMoreReactionEmojis = false
             }
@@ -1801,6 +1853,7 @@ fun ChatScreen(
             SelectionBarAction.PIN_UNPIN -> Icons.Rounded.PushPin
             SelectionBarAction.EDIT -> Icons.Rounded.Edit
             SelectionBarAction.COPY -> Icons.Rounded.ContentCopy
+            SelectionBarAction.TRANSCRIBE -> Icons.Rounded.Subtitles
             SelectionBarAction.SAVE_MEDIA -> Icons.Rounded.Download
             SelectionBarAction.MESSAGE_INFO -> Icons.Rounded.Info
             SelectionBarAction.EDIT_HISTORY -> Icons.Rounded.History
@@ -1821,6 +1874,7 @@ fun ChatScreen(
             }
             SelectionBarAction.EDIT -> appString(R.string.scheduled_messages_edit)
             SelectionBarAction.COPY -> appString(R.string.ui_git_hub_copy)
+            SelectionBarAction.TRANSCRIBE -> appString(R.string.voice_transcript_action)
             SelectionBarAction.SAVE_MEDIA -> if (isSelectedDoc) {
                 context.getString(R.string.chat_doc_save_downloads)
             } else {
@@ -3008,7 +3062,8 @@ fun ChatScreen(
                                         onOpenAlbumItem = { item -> mediaLightboxTarget = item },
                                         onDownloadAlbumItem = { item, user -> viewModel.requestMediaDownload(item, userInitiated = user) },
                                         onOpenAlbum = { albumPageIds = albumItems.map { it.id } },
-                                        onLongPressAlbum = { toggleAlbumSelection(albumItems) }
+                                        onLongPressAlbum = { toggleAlbumSelection(albumItems) },
+                                        onRequestTranscribe = { requestTranscribeVoiceNote(msg) }
                                     )
                                 } else {
                                     SwipeToReplyBox(onReply = { startReplyTo(msg) }) {
@@ -3070,7 +3125,8 @@ fun ChatScreen(
                                             onOpenAlbumItem = { item -> mediaLightboxTarget = item },
                                             onDownloadAlbumItem = { item, user -> viewModel.requestMediaDownload(item, userInitiated = user) },
                                             onOpenAlbum = { albumPageIds = albumItems.map { it.id } },
-                                            onLongPressAlbum = { toggleAlbumSelection(albumItems) }
+                                            onLongPressAlbum = { toggleAlbumSelection(albumItems) },
+                                            onRequestTranscribe = { requestTranscribeVoiceNote(msg) }
                                         )
                                     }
                                 }
@@ -6848,6 +6904,7 @@ internal enum class SelectionBarAction {
     FORWARD,
     PIN_UNPIN,
     EDIT,
+    TRANSCRIBE,
     SAVE_MEDIA,
     COPY,
     MESSAGE_INFO,
@@ -6871,10 +6928,15 @@ internal fun resolveSelectionBarLayout(
     isDocument: Boolean,
     maxDirectWithoutOverflow: Int = 6
 ): SelectionBarLayout {
+    val isVoiceNote = (msg.msgType == "PTT" || msg.msgType == "AUDIO") && !msg.isDeletedBySender
+    val hasCopyableText = msg.body.isNotBlank() || !msg.audioTranscript.isNullOrBlank()
     val available = buildList {
         if (!isChannel && !isGroupAnnounceLocked) add(SelectionBarAction.REPLY)
         if (com.wa.beastclient.core.service.WaRealtimeService.isForwardableMessageType(msg)) {
             add(SelectionBarAction.FORWARD)
+        }
+        if (isVoiceNote && msg.audioTranscript.isNullOrBlank()) {
+            add(SelectionBarAction.TRANSCRIBE)
         }
         add(SelectionBarAction.MESSAGE_INFO)
         add(SelectionBarAction.PIN_UNPIN)
@@ -6882,7 +6944,7 @@ internal fun resolveSelectionBarLayout(
         if (!msg.localMediaPath.isNullOrBlank()) {
             add(SelectionBarAction.SAVE_MEDIA)
         }
-        if (msg.body.isNotBlank()) add(SelectionBarAction.COPY)
+        if (hasCopyableText) add(SelectionBarAction.COPY)
         if (!msg.localMediaPath.isNullOrBlank() && isDocument) {
             add(SelectionBarAction.OPEN_DOCUMENT)
         }
@@ -6908,12 +6970,17 @@ internal fun resolveFloatingContextActions(
     isGroupAnnounceLocked: Boolean,
     isDocument: Boolean
 ): Pair<List<SelectionBarAction>, List<SelectionBarAction>> {
+    val isVoiceNote = (msg.msgType == "PTT" || msg.msgType == "AUDIO") && !msg.isDeletedBySender
+    val hasCopyableText = msg.body.isNotBlank() || !msg.audioTranscript.isNullOrBlank()
     val primary = buildList {
         if (!isChannel && !isGroupAnnounceLocked) add(SelectionBarAction.REPLY)
         if (com.wa.beastclient.core.service.WaRealtimeService.isForwardableMessageType(msg)) {
             add(SelectionBarAction.FORWARD)
         }
-        if (msg.body.isNotBlank()) add(SelectionBarAction.COPY)
+        if (isVoiceNote && msg.audioTranscript.isNullOrBlank()) {
+            add(SelectionBarAction.TRANSCRIBE)
+        }
+        if (hasCopyableText) add(SelectionBarAction.COPY)
         if (msg.isFromMe && msg.msgType == "TEXT") add(SelectionBarAction.EDIT)
         add(SelectionBarAction.DELETE)
         add(SelectionBarAction.MESSAGE_INFO)
@@ -6927,7 +6994,7 @@ internal fun resolveFloatingContextActions(
             add(SelectionBarAction.OPEN_DOCUMENT)
         }
         if (msg.isEdited) add(SelectionBarAction.EDIT_HISTORY)
-        if (msg.body.isNotBlank()) add(SelectionBarAction.SELECT_TEXT)
+        if (hasCopyableText) add(SelectionBarAction.SELECT_TEXT)
     }
     return primary to secondary
 }
@@ -7009,7 +7076,8 @@ internal fun MessageBubbleRow(
     onOpenAlbumItem: (MessageEntity) -> Unit = {},
     onDownloadAlbumItem: (MessageEntity, Boolean) -> Unit = { _, _ -> },
     onOpenAlbum: () -> Unit = {},
-    onLongPressAlbum: () -> Unit = onLongPress
+    onLongPressAlbum: () -> Unit = onLongPress,
+    onRequestTranscribe: (() -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -7772,6 +7840,8 @@ internal fun MessageBubbleRow(
                             !msg.localMediaPath.isNullOrBlank() &&
                                 File(msg.localMediaPath).let { it.exists() && it.length() > 0L }
                         }
+                        val transcriptState by com.wa.beastclient.data.media.VoiceTranscriptionManager.state
+                            .collectAsStateWithLifecycle()
                         LaunchedEffect(msg.id, hasAudioFile) {
                             if (!hasAudioFile && !isDownloadingMedia && mediaDownloadError == null) {
                                 onAutoRequestDownload()
@@ -7787,7 +7857,11 @@ internal fun MessageBubbleRow(
                                 mediaDownloadError = mediaDownloadError,
                                 avatarPath = if (msg.isFromMe) null else senderAvatarPath,
                                 onClickAvatar = if (msg.isFromMe) null else onClickSenderAvatar,
-                                resolvedSenderLabel = senderDisplay?.primary
+                                resolvedSenderLabel = senderDisplay?.primary,
+                                transcriptEnabled = transcriptState.isReady,
+                                isTranscribing = msg.id in transcriptState.activeMessageIds,
+                                transcriptError = transcriptState.failedMessageIds[msg.id],
+                                onRequestTranscribe = onRequestTranscribe
                             )
                             if (isSelectionMode) {
                                 Box(

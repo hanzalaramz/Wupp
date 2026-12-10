@@ -2290,4 +2290,26 @@
     <string name="applock_notif_content_subtitle">Les noms et le texte s’affichent dans les alertes même quand Wupp est verrouillé. Les discussions verrouillées restent masquées.</string>
     <string name="share_nothing_readable">Wupp n\'a pas pu lire ce qui a été partagé. Réessayez de le partager.</string>
     <string name="channel_post_cant_change">Cette publication de la chaîne ne peut pas être modifiée depuis Wupp. Utilisez votre téléphone.</string>
+
+    <!-- Voice message transcripts -->
+    <string name="voice_transcript_settings_title">Transcriptions de messages vocaux</string>
+    <string name="voice_transcript_settings_subtitle">Lisez vos messages vocaux sous forme de texte. Les transcriptions sont créées sur votre téléphone afin que personne d\'autre ne puisse les entendre ou les lire.</string>
+    <string name="voice_transcript_language_title">Langue de transcription</string>
+    <string name="voice_transcript_language_prompt">Quelle est la langue de la plupart des messages vocaux que vous recevez ?</string>
+    <string name="voice_transcript_device_language">(langue de l\'appareil)</string>
+    <string name="voice_transcript_language_auto">Détection automatique</string>
+    <string name="voice_transcript_language_auto_subtitle">Détecter la langue automatiquement</string>
+    <string name="voice_transcript_setup_now_mb">Configurer maintenant (%1$d Mo)</string>
+    <string name="voice_transcript_retry_setup">Réessayer (%1$d Mo)</string>
+    <string name="voice_transcript_downloading_percent">Téléchargement… %1$d%%</string>
+    <string name="voice_transcript_download_mb">%1$d / %2$d Mo</string>
+    <string name="voice_transcript_download_failed">Impossible de télécharger le modèle de langue. Vérifiez votre connexion et réessayez.</string>
+    <string name="voice_transcript_remove_model">Supprimer le modèle téléchargé (%1$d Mo)</string>
+    <string name="voice_transcript_language_downloaded">%1$s · Téléchargé (%2$d Mo)</string>
+    <string name="voice_transcript_language_not_downloaded">Non configuré (%1$d Mo)</string>
+    <string name="voice_transcript_action">Transcrire</string>
+    <string name="voice_transcript_transcribing">Transcription…</string>
+    <string name="voice_transcript_unavailable">Transcription indisponible</string>
+    <string name="voice_transcript_expand">Afficher toute la transcription</string>
+    <string name="voice_transcript_collapse">Afficher moins</string>
 </resources>

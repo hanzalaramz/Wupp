@@ -2399,4 +2399,26 @@
     <string name="applock_notif_content_subtitle">Names and message text appear in alerts even when Wupp is locked. Locked chats stay hidden.</string>
     <string name="share_nothing_readable">Wupp couldn\'t read what was shared. Try sharing it again.</string>
     <string name="channel_post_cant_change">This channel post can’t be changed from Wupp. Use your phone.</string>
+
+    <!-- Voice message transcripts -->
+    <string name="voice_transcript_settings_title">Voice message transcripts</string>
+    <string name="voice_transcript_settings_subtitle">Read voice messages as text. Transcripts are created on your phone so no one else can hear or read them.</string>
+    <string name="voice_transcript_language_title">Transcript language</string>
+    <string name="voice_transcript_language_prompt">What is the language of most voice messages that you receive?</string>
+    <string name="voice_transcript_device_language">(device\'s language)</string>
+    <string name="voice_transcript_language_auto">Auto-detect</string>
+    <string name="voice_transcript_language_auto_subtitle">Detect language automatically</string>
+    <string name="voice_transcript_setup_now_mb">Set up now (%1$d MB)</string>
+    <string name="voice_transcript_retry_setup">Try again (%1$d MB)</string>
+    <string name="voice_transcript_downloading_percent">Downloading… %1$d%%</string>
+    <string name="voice_transcript_download_mb">%1$d / %2$d MB</string>
+    <string name="voice_transcript_download_failed">Couldn\'t download language model. Check your connection and try again.</string>
+    <string name="voice_transcript_remove_model">Remove downloaded model (%1$d MB)</string>
+    <string name="voice_transcript_language_downloaded">%1$s · Downloaded (%2$d MB)</string>
+    <string name="voice_transcript_language_not_downloaded">Not set up (%1$d MB)</string>
+    <string name="voice_transcript_action">Transcribe</string>
+    <string name="voice_transcript_transcribing">Transcribing…</string>
+    <string name="voice_transcript_unavailable">Transcript unavailable</string>
+    <string name="voice_transcript_expand">Show full transcript</string>
+    <string name="voice_transcript_collapse">Show less</string>
 </resources>

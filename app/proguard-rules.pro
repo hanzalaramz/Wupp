@@ -4,6 +4,9 @@
 -keepclasseswithmembers class com.wa.beastclient.core.calling.NativeVoipAudioPipeline { *; }
 -keepclasseswithmembers class com.wa.beastclient.core.calling.NativeVoipVideoPipeline { *; }
 
+# Keep whisper.cpp JNI bindings for on-device voice transcription
+-keep class dev.ffmpegkit.whisper.** { *; }
+
 # Keep Room database & entities
 -keep class * extends androidx.room.RoomDatabase
 -keep @androidx.room.Entity class *

@@ -2279,4 +2279,26 @@
     <string name="applock_notif_content_subtitle">Wupp kilitliyken bile bildirimlerde adlar ve mesaj metni görünür. Kilitli sohbetler gizli kalır.</string>
     <string name="share_nothing_readable">Wupp paylaşılan içeriği okuyamadı. Yeniden paylaşmayı dene.</string>
     <string name="channel_post_cant_change">Bu kanal gönderisi Wupp’tan değiştirilemez. Telefonunu kullan.</string>
+
+    <!-- Voice message transcripts -->
+    <string name="voice_transcript_settings_title">Sesli mesaj dökümleri</string>
+    <string name="voice_transcript_settings_subtitle">Sesli mesajları metin olarak oku. Dökümler telefonunda oluşturulur, bu yüzden başka kimse dinleyemez veya okuyamaz.</string>
+    <string name="voice_transcript_language_title">Döküm dili</string>
+    <string name="voice_transcript_language_prompt">Aldığın sesli mesajların çoğu hangi dilde?</string>
+    <string name="voice_transcript_device_language">(cihazın dili)</string>
+    <string name="voice_transcript_language_auto">Otomatik algıla</string>
+    <string name="voice_transcript_language_auto_subtitle">Dili otomatik olarak algıla</string>
+    <string name="voice_transcript_setup_now_mb">Şimdi kur (%1$d MB)</string>
+    <string name="voice_transcript_retry_setup">Tekrar dene (%1$d MB)</string>
+    <string name="voice_transcript_downloading_percent">İndiriliyor… %%%1$d</string>
+    <string name="voice_transcript_download_mb">%1$d / %2$d MB</string>
+    <string name="voice_transcript_download_failed">Dil modeli indirilemedi. Bağlantını kontrol edip tekrar dene.</string>
+    <string name="voice_transcript_remove_model">İndirilen modeli kaldır (%1$d MB)</string>
+    <string name="voice_transcript_language_downloaded">%1$s · İndirildi (%2$d MB)</string>
+    <string name="voice_transcript_language_not_downloaded">Kurulmadı (%1$d MB)</string>
+    <string name="voice_transcript_action">Metne dök</string>
+    <string name="voice_transcript_transcribing">Metne dökülüyor…</string>
+    <string name="voice_transcript_unavailable">Döküm kullanılamıyor</string>
+    <string name="voice_transcript_expand">Tüm dökümü göster</string>
+    <string name="voice_transcript_collapse">Daha az göster</string>
 </resources>

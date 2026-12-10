@@ -54,7 +54,10 @@ class WaBeastApp : Application(), SingletonImageLoader.Factory {
         // Loading the six UI sounds decodes audio files. Do it off the main thread so the first
         // frame isn't waiting on it; play calls before it finishes are simply silent.
         val appCtx = applicationContext
-        Thread({ SoundPoolManager.init(appCtx) }, "wupp-sound-init").apply { priority = Thread.MIN_PRIORITY }.start()
+        Thread({
+            SoundPoolManager.init(appCtx)
+            com.wa.beastclient.data.media.VoiceTranscriptionManager.init(appCtx)
+        }, "wupp-sound-init").apply { priority = Thread.MIN_PRIORITY }.start()
         com.wa.beastclient.domain.scheduling.ScheduledMessageManager.init(this)
         WaUiDatabase.getInstance(this)
     }

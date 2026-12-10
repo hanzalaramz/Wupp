@@ -4,6 +4,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -33,9 +34,13 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Download
+import androidx.compose.material.icons.rounded.KeyboardArrowDown
+import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.PlayArrow
+import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
+import androidx.compose.material3.HorizontalDivider
 import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
@@ -106,7 +111,11 @@ fun VoiceNoteBubble(
     modifier: Modifier = Modifier,
     avatarPath: String? = null,
     onClickAvatar: (() -> Unit)? = null,
-    resolvedSenderLabel: String? = null
+    resolvedSenderLabel: String? = null,
+    transcriptEnabled: Boolean = false,
+    isTranscribing: Boolean = false,
+    transcriptError: String? = null,
+    onRequestTranscribe: (() -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -510,6 +519,161 @@ fun VoiceNoteBubble(
                 isFromMe = msg.isFromMe,
                 deliveryStatus = msg.deliveryStatus
             )
+        }
+
+        // Official-WhatsApp-style inline voice note transcript below the waveform row.
+        val transcriptText = msg.audioTranscript?.trim().orEmpty()
+        val showTranscriptBlock = isTranscribing ||
+            transcriptText.isNotEmpty() ||
+            !transcriptError.isNullOrBlank() ||
+            (transcriptEnabled && mediaFileExists && onRequestTranscribe != null)
+
+        if (showTranscriptBlock) {
+            val dividerColor = if (msg.isFromMe && colors.isDark) {
+                Color.White.copy(alpha = 0.14f)
+            } else {
+                colors.divider.copy(alpha = 0.55f)
+            }
+            val mutedColor = if (msg.isFromMe && colors.isDark) {
+                Color.White.copy(alpha = 0.72f)
+            } else {
+                colors.textSecondary
+            }
+
+            Spacer(modifier = Modifier.height(6.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
+            Spacer(modifier = Modifier.height(5.dp))
+
+            when {
+                isTranscribing -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        @OptIn(ExperimentalMaterial3ExpressiveApi::class)
+                        LoadingIndicator(
+                            modifier = Modifier.size(14.dp),
+                            color = mutedColor
+                        )
+                        Text(
+                            text = appString(R.string.voice_transcript_transcribing),
+                            fontSize = WuppTextSize.BodySmall,
+                            color = mutedColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+
+                transcriptText.isNotEmpty() -> {
+                    var expanded by remember(msg.id, transcriptText) { mutableStateOf(false) }
+                    var hasOverflow by remember(msg.id, transcriptText) { mutableStateOf(false) }
+
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .animateContentSize()
+                            .clickable(enabled = hasOverflow || expanded) { expanded = !expanded }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.Bottom
+                    ) {
+                        Text(
+                            text = transcriptText,
+                            fontSize = WuppTextSize.Body,
+                            lineHeight = 19.sp,
+                            color = if (msg.isFromMe && colors.isDark) {
+                                Color.White.copy(alpha = 0.94f)
+                            } else {
+                                colors.textPrimary
+                            },
+                            maxLines = if (expanded) Int.MAX_VALUE else 3,
+                            overflow = TextOverflow.Ellipsis,
+                            onTextLayout = { layout ->
+                                if (!expanded && layout.hasVisualOverflow) {
+                                    hasOverflow = true
+                                }
+                            },
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (hasOverflow || expanded) {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                imageVector = if (expanded) {
+                                    Icons.Rounded.KeyboardArrowUp
+                                } else {
+                                    Icons.Rounded.KeyboardArrowDown
+                                },
+                                contentDescription = appString(
+                                    if (expanded) R.string.voice_transcript_collapse
+                                    else R.string.voice_transcript_expand
+                                ),
+                                tint = mutedColor,
+                                modifier = Modifier.size(18.dp)
+                            )
+                        }
+                    }
+                }
+
+                !transcriptError.isNullOrBlank() -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable(enabled = onRequestTranscribe != null) {
+                                onRequestTranscribe?.invoke()
+                            }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = appString(R.string.voice_transcript_unavailable),
+                            fontSize = WuppTextSize.BodySmall,
+                            color = mutedColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f)
+                        )
+                        if (onRequestTranscribe != null) {
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                text = appString(R.string.blocked_contacts_retry),
+                                fontSize = WuppTextSize.BodySmall,
+                                fontWeight = FontWeight.SemiBold,
+                                color = colors.accentGreen
+                            )
+                        }
+                    }
+                }
+
+                transcriptEnabled && mediaFileExists && onRequestTranscribe != null -> {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { onRequestTranscribe() }
+                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Rounded.Subtitles,
+                            contentDescription = null,
+                            tint = mutedColor,
+                            modifier = Modifier.size(15.dp)
+                        )
+                        Text(
+                            text = appString(R.string.voice_transcript_action),
+                            fontSize = WuppTextSize.BodySmall,
+                            fontWeight = FontWeight.Medium,
+                            color = mutedColor,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
         }
     }
 }

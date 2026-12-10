@@ -2294,4 +2294,26 @@
     <string name="applock_notif_content_subtitle">تظهر الأسماء ونص الرسائل في التنبيهات حتى عندما يكون Wupp مقفلًا. تبقى الدردشات المقفلة مخفية.</string>
     <string name="share_nothing_readable">تعذّر على Wupp قراءة ما تمت مشاركته. حاول مشاركته مرة أخرى.</string>
     <string name="channel_post_cant_change">لا يمكن تغيير منشور القناة هذا من Wupp. استخدم هاتفك.</string>
+
+    <!-- Voice message transcripts -->
+    <string name="voice_transcript_settings_title">نصوص الرسائل الصوتية</string>
+    <string name="voice_transcript_settings_subtitle">اقرأ الرسائل الصوتية كنص. تُنشأ النصوص على هاتفك حتى لا يتمكن أي شخص آخر من سماعها أو قراءتها.</string>
+    <string name="voice_transcript_language_title">لغة النسخ النصي</string>
+    <string name="voice_transcript_language_prompt">ما هي لغة معظم الرسائل الصوتية التي تتلقاها؟</string>
+    <string name="voice_transcript_device_language">(لغة الجهاز)</string>
+    <string name="voice_transcript_language_auto">كشف تلقائي</string>
+    <string name="voice_transcript_language_auto_subtitle">اكتشاف اللغة تلقائيًا</string>
+    <string name="voice_transcript_setup_now_mb">الإعداد الآن (%1$d ميغابايت)</string>
+    <string name="voice_transcript_retry_setup">إعادة المحاولة (%1$d ميغابايت)</string>
+    <string name="voice_transcript_downloading_percent">جارٍ التنزيل… %1$d%%</string>
+    <string name="voice_transcript_download_mb">%1$d / %2$d ميغابايت</string>
+    <string name="voice_transcript_download_failed">تعذّر تنزيل نموذج اللغة. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="voice_transcript_remove_model">حذف النموذج المنزّل (%1$d ميغابايت)</string>
+    <string name="voice_transcript_language_downloaded">%1$s · تم التنزيل (%2$d ميغابايت)</string>
+    <string name="voice_transcript_language_not_downloaded">غير مُعدّ (%1$d ميغابايت)</string>
+    <string name="voice_transcript_action">تحويل إلى نص</string>
+    <string name="voice_transcript_transcribing">جارٍ التحويل إلى نص…</string>
+    <string name="voice_transcript_unavailable">النص غير متاح</string>
+    <string name="voice_transcript_expand">عرض النص كاملًا</string>
+    <string name="voice_transcript_collapse">عرض أقل</string>
 </resources>
