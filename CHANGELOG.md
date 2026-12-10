@@ -1,5 +1,10 @@
 # Changelog
 
+## [1.1.4-pre.1] - 2026-12-10
+
+### ✨ New
+- Read voice messages as text with offline voice transcripts, set up right from Settings > Chats or by tapping Transcribe on any voice note.
+
 ## [1.1.3] - 2026-12-10
 
 Everything from the 1.1.3 test builds, now stable.
