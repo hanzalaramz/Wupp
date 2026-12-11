@@ -740,6 +740,8 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSubscrib
             .client_arc()
             .ok_or_else(|| "client not connected".to_string())?;
         let jid = parse_jid_flexible(&js)?;
+        // WhatsApp ignores presence asked for by phone number, so ask by the contact's LID.
+        let jid = presence_target_jid(&client, jid).await;
         client
             .presence()
             .subscribe(jid)
@@ -1717,4 +1719,30 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativePostStat
             std::ptr::null_mut()
         }
     }
+}
+
+/// The JID to ask presence for. A phone-number JID is swapped for the contact's LID, from the
+/// known mappings first, else from one "is this number on WhatsApp" lookup (which also saves
+/// the mapping, so it runs once per contact). Keeps the number only when WhatsApp has no LID
+/// for it.
+async fn presence_target_jid(
+    client: &Arc<whatsapp_rust::Client>,
+    jid: whatsapp_rust::wacore_binary::Jid,
+) -> whatsapp_rust::wacore_binary::Jid {
+    if !jid.is_pn() {
+        return jid;
+    }
+    if let Ok(Some(entry)) = client.get_lid_pn_entry(&jid).await {
+        if !entry.lid.is_empty() {
+            if let Ok(lid) = parse_jid_flexible(&format!("{}@lid", entry.lid)) {
+                return lid;
+            }
+        }
+    }
+    if let Ok(found) = client.contacts().is_on_whatsapp(std::slice::from_ref(&jid)).await {
+        if let Some(lid) = found.into_iter().find_map(|r| r.lid) {
+            return lid;
+        }
+    }
+    jid
 }
