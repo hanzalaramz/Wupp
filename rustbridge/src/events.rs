@@ -1719,7 +1719,7 @@ async fn process_history_sync(runtime: Arc<BridgeRuntime>, lazy: LazyHistorySync
                         .filter(|known| known.len() > def.options.len())
                         .map(|options| crate::polls::PollDefinition { options, selectable: def.selectable })
                         .unwrap_or(def);
-                    crate::polls::apply_history_votes(&runtime, &poll_chat, &msg_id, &def, &web_msg.poll_updates);
+                    crate::polls::apply_history_votes(&runtime, &poll_chat, &msg_id, &def, &web_msg.poll_updates).await;
                 }
             }
 

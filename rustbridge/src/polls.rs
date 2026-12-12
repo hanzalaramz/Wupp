@@ -357,7 +357,7 @@ pub async fn handle_vote(runtime: &Arc<BridgeRuntime>, info: &MessageInfo, updat
 /// Votes that came with a poll in history sync (cast before this device was linked, or while
 /// it was away). WhatsApp sends them already readable, so nothing needs decrypting and nothing
 /// is sent. `own_jid` stands in for votes the account itself cast.
-pub fn apply_history_votes(
+pub async fn apply_history_votes(
     runtime: &BridgeRuntime,
     chat_jid: &str,
     poll_id: &str,
