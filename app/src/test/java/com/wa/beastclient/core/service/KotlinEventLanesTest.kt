@@ -61,8 +61,8 @@ class KotlinEventLanesTest {
         assertEquals(0, snap.bulkInFlight)
         assertEquals(0L, snap.closedDrops)
         assertTrue(
-            "expected Bulk peak depth to stay bounded <= 65 (64 buffered + 1 suspended sender), was ${snap.bulkPeak}",
-            snap.bulkPeak <= KotlinEventLaneCapacities.DEFAULT_BULK_CAPACITY + 1
+            "expected Bulk peak depth to stay bounded <= 66 (64 buffered + 1 suspended sender + 1 in-flight receive), was ${snap.bulkPeak}",
+            snap.bulkPeak <= KotlinEventLaneCapacities.DEFAULT_BULK_CAPACITY + 2
         )
         assertTrue(
             "expected backpressure waits during 500-batch flood over 64-batch lane",
@@ -94,11 +94,11 @@ class KotlinEventLanesTest {
 
         assertEquals("CALL_INCOMING" to """{"callId":"c1"}""", callEvent)
         assertEquals("MESSAGE_UPSERT" to """{"id":"m1"}""", critEvent)
-        lanes.close()
+        lanes.cancel()
     }
 
     @Test
-    fun closeUnblocksProducerWaitingInSendBlocking() {
+    fun cancelUnblocksProducerWaitingInSendBlocking() {
         val lanes = KotlinEventLanes(
             KotlinEventLaneCapacities(call = 4, critical = 4, normal = 4, bulk = 2)
         )
@@ -118,10 +118,10 @@ class KotlinEventLanesTest {
 
         assertTrue(entered.await(2, TimeUnit.SECONDS))
         Thread.sleep(30)
-        lanes.close()
+        lanes.cancel()
 
         assertTrue(
-            "close() must unblock sendBlocking() promptly",
+            "cancel() must unblock sendBlocking() promptly",
             finished.await(2, TimeUnit.SECONDS)
         )
         assertFalse(result.get())

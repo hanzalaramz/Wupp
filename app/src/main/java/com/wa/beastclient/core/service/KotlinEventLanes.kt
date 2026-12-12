@@ -224,12 +224,26 @@ internal class KotlinEventLanes(
         }
     }
 
-    /** Closes all four channels, immediately unblocking any producer waiting on backpressure. */
+    /**
+     * Gracefully closes all four channels so no new items are accepted while consumers finish
+     * draining any items already buffered.
+     */
     fun close() {
         callChannel.close()
         criticalChannel.close()
         normalChannel.close()
         bulkChannel.close()
+    }
+
+    /**
+     * Immediately cancels all four channels, discarding buffered items and unblocking any producer
+     * suspended on backpressure (used during service teardown).
+     */
+    fun cancel() {
+        callChannel.cancel()
+        criticalChannel.cancel()
+        normalChannel.cancel()
+        bulkChannel.cancel()
     }
 
     fun snapshot(): KotlinEventLaneSnapshot = KotlinEventLaneSnapshot(

@@ -1092,7 +1092,7 @@ class WaRealtimeService : Service() {
         unregisterNetworkWatcher()
         releaseSyncWakeLock()
         runCatching { Whatsbridge.disconnectClient() }
-        eventLanes.close()
+        eventLanes.cancel()
         serviceScope.cancel()
         isForegroundActive = false
         if (instance === this) instance = null
