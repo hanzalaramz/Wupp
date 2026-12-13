@@ -195,7 +195,7 @@ fun VoiceNoteBubble(
                     messageId = msg.id,
                     chatJid = msg.chatJid,
                     senderLabel = senderLabel,
-                    filePath = msg.localMediaPath,
+                    filePath = msg.localMediaPath.orEmpty(),
                     durationHintSec = msg.durationSec,
                     initialSeekFraction = scrubFraction
                 )
@@ -308,7 +308,7 @@ fun VoiceNoteBubble(
                             messageId = msg.id,
                             chatJid = msg.chatJid,
                             senderLabel = senderLabel,
-                            filePath = msg.localMediaPath,
+                            filePath = msg.localMediaPath.orEmpty(),
                             durationHintSec = msg.durationSec,
                             initialSeekFraction = scrubFraction,
                             onStartedPlaying = {
