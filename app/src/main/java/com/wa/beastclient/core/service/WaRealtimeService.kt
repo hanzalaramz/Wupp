@@ -6557,7 +6557,7 @@ class WaRealtimeService : Service() {
             isAndroidCompanion
 
         internal fun isViewOnceBlockedDownload(
-            msg: MessageEntity,
+            msg: ChatMessage,
             userInitiated: Boolean = false,
             viewOnceDownloadAllowed: Boolean = isViewOnceDownloadAllowed(_bridgeStatus.value.isAndroidCompanion)
         ): Boolean =
@@ -6566,12 +6566,12 @@ class WaRealtimeService : Service() {
                 (msg.msgType == "VIEW_ONCE_STRIPPED" && msg.viewOnceState == "STRIPPED") ||
                 (!userInitiated && isViewOnceStubWithoutKeys(msg))
 
-        fun downloadViewOnce(context: Context, msg: MessageEntity) {
+        fun downloadViewOnce(context: Context, msg: ChatMessage) {
             if (msg.id.isBlank() || !msg.isViewOnce) return
             requestMediaDownload(context, msg, userInitiated = true)
         }
 
-        fun downloadViewOnceAndMarkOpened(context: Context, msg: MessageEntity) {
+        fun downloadViewOnceAndMarkOpened(context: Context, msg: ChatMessage) {
             if (msg.id.isBlank() || !msg.isViewOnce) return
             if (!isViewOnceDownloadAllowed(_bridgeStatus.value.isAndroidCompanion)) return
             markOpenedAfterDownloadIds.add(msg.id)
@@ -6668,7 +6668,7 @@ class WaRealtimeService : Service() {
          * one sticker at a time, like the official app. If the file is already on the phone the
          * bridge answers straight away without any server traffic.
          */
-        fun requestStickerSoundDownload(context: Context, msg: MessageEntity) {
+        fun requestStickerSoundDownload(context: Context, msg: ChatMessage) {
             if (msg.id.isBlank() || msg.msgType != "STICKER" || msg.durationSec <= 0) return
             val soundId = stickerSoundId(msg.id)
             val nowMs = System.currentTimeMillis()
@@ -6700,7 +6700,7 @@ class WaRealtimeService : Service() {
             }
         }
 
-        fun requestMediaDownload(context: Context, msg: MessageEntity, userInitiated: Boolean = true) {
+        fun requestMediaDownload(context: Context, msg: ChatMessage, userInitiated: Boolean = true) {
             if (msg.id.isBlank()) return
             if (isViewOnceBlockedDownload(msg, userInitiated = userInitiated)) return
             val nowMs = System.currentTimeMillis()
@@ -6773,12 +6773,13 @@ class WaRealtimeService : Service() {
                     while (System.currentTimeMillis() < giveUpAtMs &&
                         _downloadingMediaIds.value.contains(msg.id) &&
                         downloadingStartedAtMs[msg.id] == nowMs &&
-                        dao.getMessage(msg.id)?.localMediaPath.isNullOrBlank() &&
+                        dao.getMessageCapped(msg.id)?.localMediaPath.isNullOrBlank() &&
                         runCatching { Whatsbridge.isMediaDownloadInFlight(msg.id) }.getOrDefault(false)
                     ) {
                         delay(2_000L)
                     }
-                    val refreshed = dao.getMessage(msg.id)
+                    // Only the file path and view-once state are read here, so the capped row is enough.
+                    val refreshed = dao.getMessageCapped(msg.id)
                     if (refreshed?.localMediaPath.isNullOrBlank() &&
                         _downloadingMediaIds.value.contains(msg.id) &&
                         downloadingStartedAtMs[msg.id] == nowMs
@@ -6847,7 +6848,7 @@ class WaRealtimeService : Service() {
             }
         }
 
-        private suspend fun triggerMediaDownloadWithAnchor(dao: WaDao, msg: MessageEntity) {
+        private suspend fun triggerMediaDownloadWithAnchor(dao: WaDao, msg: ChatMessage) {
             val now = System.currentTimeMillis()
             if (lastChatHistoryAnchorMs.size > 256) {
                 lastChatHistoryAnchorMs.entries.removeIf { now - it.value >= 300_000L }
@@ -8028,7 +8029,7 @@ class WaRealtimeService : Service() {
                 }
             }
 
-        suspend fun sendManualPlayedReceipt(context: Context, msg: MessageEntity): Result<Unit> =
+        suspend fun sendManualPlayedReceipt(context: Context, msg: ChatMessage): Result<Unit> =
             withContext(Dispatchers.IO) {
                 runCatching {
                     if (StealthMatrixManager.config.value.offlineMode) return@runCatching
@@ -8042,7 +8043,7 @@ class WaRealtimeService : Service() {
                 }
             }
 
-        fun markViewOnceOpened(context: Context, msg: MessageEntity) {
+        fun markViewOnceOpened(context: Context, msg: ChatMessage) {
             if (msg.id.isBlank() || !msg.isViewOnce) return
             val appCtx = context.applicationContext
             companionScope.launch {

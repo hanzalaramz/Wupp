@@ -920,6 +920,13 @@ interface WaDao {
      */
     suspend fun getMessage(messageId: String): MessageEntity? {
         val capped = getMessageCapped(messageId) ?: return null
+        // A Kotlin string is never shorter than its SQLite character count, so anything under a cap
+        // here wasn't cut. Most messages stop here with a single read (history sync calls this a lot).
+        val maybeCut = capped.body.length >= CURSOR_WINDOW_SAFE_BODY_CHARS ||
+            (capped.audioTranscript?.length ?: 0) >= CURSOR_WINDOW_SAFE_BODY_CHARS ||
+            (capped.quotedBody?.length ?: 0) >= SAFE_QUOTED_BODY_CHARS ||
+            capped.interactiveJson.length >= CURSOR_WINDOW_SAFE_BODY_CHARS
+        if (!maybeCut) return capped
         val lengths = getMessageTextLengths(messageId) ?: return capped
         var full = capped
         if (lengths.body > CURSOR_WINDOW_SAFE_BODY_CHARS) {

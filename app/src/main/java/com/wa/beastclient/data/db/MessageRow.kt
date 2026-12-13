@@ -183,6 +183,10 @@ data class MessageRow(
     override val isBodyCut: Boolean
 ) : ChatMessage
 
+/** Same test as the chat's contact card check: a CONTACT message or a vCard by mime type. */
+internal const val IS_CONTACT_CARD_SQL: String =
+    "(upper(messages.msg_type) = 'CONTACT' OR lower(messages.mime_type) IN ('text/vcard', 'text/x-vcard'))"
+
 /** SELECT list for [MessageRow]. Table-qualified like [SAFE_MESSAGE_COLUMNS]. */
 internal const val MESSAGE_ROW_COLUMNS: String =
     "messages.id, " +
@@ -191,8 +195,8 @@ internal const val MESSAGE_ROW_COLUMNS: String =
         "substr(messages.sender_name, 1, 256) AS sender_name, " +
         "messages.is_from_me, " +
         "messages.timestamp, " +
-        "CASE WHEN messages.msg_type = 'CONTACT' THEN substr(messages.body, 1, $MESSAGE_ROW_CONTACT_BODY_CHARS) ELSE substr(messages.body, 1, $MESSAGE_ROW_BODY_PREVIEW_CHARS) END AS body, " +
-        "(CASE WHEN messages.msg_type = 'CONTACT' THEN length(messages.body) > $MESSAGE_ROW_CONTACT_BODY_CHARS ELSE length(messages.body) > $MESSAGE_ROW_BODY_PREVIEW_CHARS END) AS body_cut, " +
+        "CASE WHEN $IS_CONTACT_CARD_SQL THEN substr(messages.body, 1, $MESSAGE_ROW_CONTACT_BODY_CHARS) ELSE substr(messages.body, 1, $MESSAGE_ROW_BODY_PREVIEW_CHARS) END AS body, " +
+        "(CASE WHEN $IS_CONTACT_CARD_SQL THEN length(messages.body) > $MESSAGE_ROW_CONTACT_BODY_CHARS ELSE length(messages.body) > $MESSAGE_ROW_BODY_PREVIEW_CHARS END) AS body_cut, " +
         "messages.msg_type, " +
         "messages.mime_type, " +
         "messages.local_media_path, " +
@@ -282,9 +286,17 @@ fun ChatMessage.displayCopy(
     body: String = this.body,
     isEdited: Boolean = this.isEdited,
     viewOnceState: String = this.viewOnceState,
-    deliveryStatus: String = this.deliveryStatus
+    deliveryStatus: String = this.deliveryStatus,
+    /** Only a row can be cut; set false when [body] isn't this message's own text. */
+    isBodyCut: Boolean = this.isBodyCut
 ): ChatMessage = when (this) {
-    is MessageRow -> copy(body = body, isEdited = isEdited, viewOnceState = viewOnceState, deliveryStatus = deliveryStatus)
+    is MessageRow -> copy(
+        body = body,
+        isEdited = isEdited,
+        viewOnceState = viewOnceState,
+        deliveryStatus = deliveryStatus,
+        isBodyCut = isBodyCut
+    )
     is MessageEntity -> copy(body = body, isEdited = isEdited, viewOnceState = viewOnceState, deliveryStatus = deliveryStatus)
     else -> this
 }

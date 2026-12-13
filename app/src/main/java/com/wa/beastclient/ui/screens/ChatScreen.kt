@@ -1826,7 +1826,7 @@ fun ChatScreen(
                 showMoreReactionEmojis = false
             }
             SelectionBarAction.MESSAGE_INFO -> {
-                groupReceiptsTarget = selectedMsg
+                withWholeMessage(selectedMsg) { groupReceiptsTarget = it }
                 actionMenuTarget = null
                 showMoreReactionEmojis = false
             }
@@ -7943,7 +7943,11 @@ internal fun MessageBubbleRow(
                             if (albumCaption.isNotBlank()) {
                                 Box(modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)) {
                                     InlineTimestampMessage(
-                                        msg = msg.displayCopy(body = albumCaption),
+                                        // The caption may come from another photo in the album: only load more text when it's this one's.
+                                        msg = msg.displayCopy(
+                                            body = albumCaption,
+                                            isBodyCut = msg.isBodyCut && msg.body == albumCaption
+                                        ),
                                         mentionDisplayResolver = mentionDisplayResolver
                                     )
                                 }

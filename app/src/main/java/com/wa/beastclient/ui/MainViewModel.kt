@@ -1100,17 +1100,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     /** [loadFullMessage] for a reply target; null stays null. */
     private suspend fun fullQuote(quoted: ChatMessage?): MessageEntity? = quoted?.let { loadFullMessage(it) }
 
-    /** Runs [block] with a stored message: right away for one, after a quick load for a row. */
-    private fun withStoredMessage(msg: ChatMessage, block: (MessageEntity) -> Unit) {
-        if (msg is MessageEntity) {
-            block(msg)
-            return
-        }
-        viewModelScope.launch { loadFullMessage(msg)?.let(block) }
-    }
-
     fun requestMediaDownload(msg: ChatMessage, userInitiated: Boolean = true) {
-        withStoredMessage(msg) { WaRealtimeService.requestMediaDownload(appContext, it, userInitiated) }
+        WaRealtimeService.requestMediaDownload(appContext, msg, userInitiated)
     }
 
     fun requestStatusMediaDownload(status: StatusEntity, userInitiated: Boolean = true) {
@@ -2609,22 +2600,21 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun markAudioPlayedExplicitly(msg: ChatMessage) {
         viewModelScope.launch {
-            val stored = loadFullMessage(msg) ?: return@launch
-            WaRealtimeService.sendManualPlayedReceipt(appContext, stored)
+            WaRealtimeService.sendManualPlayedReceipt(appContext, msg)
                 .onSuccess { showToast(appString(R.string.main_view_model_sent_manual_played_receipt)) }
         }
     }
 
     fun markViewOnceOpened(msg: ChatMessage) {
-        withStoredMessage(msg) { WaRealtimeService.markViewOnceOpened(appContext, it) }
+        WaRealtimeService.markViewOnceOpened(appContext, msg)
     }
 
     fun downloadViewOnce(msg: ChatMessage) {
-        withStoredMessage(msg) { WaRealtimeService.downloadViewOnce(appContext, it) }
+        WaRealtimeService.downloadViewOnce(appContext, msg)
     }
 
     fun downloadViewOnceAndMarkOpened(msg: ChatMessage) {
-        withStoredMessage(msg) { WaRealtimeService.downloadViewOnceAndMarkOpened(appContext, it) }
+        WaRealtimeService.downloadViewOnceAndMarkOpened(appContext, msg)
     }
 
     fun deleteMessageHistoryItem(msg: ChatMessage) {
@@ -3096,7 +3086,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             soundDurationSec = msg.durationSec
         )
         if (favorited && knownSoundPath == null && msg.durationSec > 0) {
-            withStoredMessage(msg) { WaRealtimeService.requestStickerSoundDownload(appContext, it) }
+            WaRealtimeService.requestStickerSoundDownload(appContext, msg)
         }
         return favorited
     }
