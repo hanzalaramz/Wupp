@@ -307,6 +307,32 @@ fun FullScreenMediaViewer(
             }
             Unit
         }
+        androidx.activity.compose.PredictiveBackHandler(enabled = !closing) { progress ->
+            val startProgress = openProgress.value
+            try {
+                progress.collect { event ->
+                    openProgress.snapTo(
+                        com.wa.beastclient.ui.motion.interruptibleBackProgress(startProgress, event.progress)
+                    )
+                }
+                closing = true
+                if (zoomFromBubble && currentId == msg.id && originBounds != null) {
+                    openProgress.animateTo(
+                        0f,
+                        androidx.compose.animation.core.tween(MEDIA_ZOOM_CLOSE_MS, easing = WuppMotion.ScreenEasing)
+                    )
+                }
+                onDismiss()
+            } catch (e: kotlin.coroutines.cancellation.CancellationException) {
+                zoomScope.launch {
+                    openProgress.animateTo(
+                        1f,
+                        WuppMotion.orNone(WuppMotion.springGesture(), zoomReducedMotion)
+                    )
+                }
+                throw e
+            }
+        }
         Box(
             modifier = Modifier
                 .fillMaxSize()

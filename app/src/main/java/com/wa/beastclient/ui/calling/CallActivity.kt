@@ -686,9 +686,13 @@ private fun CallScreenContent(
                 )
                 .pointerInput(state.callId, pipReducedMotion) {
                     val velocityTracker = VelocityTracker()
+                    var dragX = 0f
+                    var dragY = 0f
                     detectDragGestures(
                         onDragStart = {
                             isDraggingPip = true
+                            dragX = pipOffsetX.value
+                            dragY = pipOffsetY.value
                             velocityTracker.resetTracking()
                             pipScope.launch {
                                 pipOffsetX.stop()
@@ -708,8 +712,8 @@ private fun CallScreenContent(
                             val container = latestRootSize
                             if (container.width > 0 && container.height > 0) {
                                 val (clampedX, clampedY) = clampPipOffsetPx(
-                                    x = pipOffsetX.value + dragAmount.x,
-                                    y = pipOffsetY.value + dragAmount.y,
+                                    x = dragX + dragAmount.x,
+                                    y = dragY + dragAmount.y,
                                     containerWidthPx = container.width.toFloat(),
                                     containerHeightPx = container.height.toFloat(),
                                     cardWidthPx = latestPipWidthPx,
@@ -719,6 +723,8 @@ private fun CallScreenContent(
                                     marginTopPx = latestMarginTopPx,
                                     marginBottomPx = latestMarginBottomPx
                                 )
+                                dragX = clampedX
+                                dragY = clampedY
                                 pipScope.launch {
                                     pipOffsetX.snapTo(clampedX)
                                     pipOffsetY.snapTo(clampedY)

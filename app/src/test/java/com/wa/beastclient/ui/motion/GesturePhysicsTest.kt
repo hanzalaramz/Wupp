@@ -45,4 +45,17 @@ class GesturePhysicsTest {
 
         assertEquals(100f, projectGesturePosition(positionPx = 100f, velocityPxPerSec = 0f), 0.001f)
     }
+
+    @Test
+    fun predictiveBackStartsFromInterruptedValueNeverJumpsToFullOpen() {
+        // Fully open (1f) shrinks smoothly to 0f.
+        assertEquals(1f, interruptibleBackProgress(1f, 0f), 0.001f)
+        assertEquals(0.5f, interruptibleBackProgress(1f, 0.5f), 0.001f)
+        assertEquals(0f, interruptibleBackProgress(1f, 1f), 0.001f)
+
+        // Interrupted halfway through opening (0.5f): starts at 0.5f, never jumps back to 1f.
+        assertEquals(0.5f, interruptibleBackProgress(0.5f, 0f), 0.001f)
+        assertEquals(0.25f, interruptibleBackProgress(0.5f, 0.5f), 0.001f)
+        assertEquals(0f, interruptibleBackProgress(0.5f, 1f), 0.001f)
+    }
 }

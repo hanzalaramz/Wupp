@@ -77,16 +77,18 @@ fun SwipeToReplyBox(
         modifier = modifier
             .pointerInput(forward, thresholdPx, maxDragPx, reducedMotion) {
                 val velocityTracker = VelocityTracker()
+                var dragOffset = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
-                        triggered = false
+                        dragOffset = offsetX.value
+                        triggered = dragOffset >= thresholdPx
                         velocityTracker.resetTracking()
                         scope.launch { offsetX.stop() }
                     },
                     onDragEnd = {
                         val forwardVelocity = velocityTracker.calculateVelocity().x * forward
                         val commit = triggered || shouldCommitSwipeReply(
-                            offsetPx = offsetX.value,
+                            offsetPx = dragOffset,
                             thresholdPx = thresholdPx,
                             forwardVelocityPx = forwardVelocity,
                             flingVelocityPx = flingVelocityPx
@@ -107,11 +109,12 @@ fun SwipeToReplyBox(
                 ) { change, dragAmount ->
                     velocityTracker.addPosition(change.uptimeMillis, change.position)
                     val forwardDrag = dragAmount * forward
-                    if (offsetX.value > 0f || forwardDrag > 0f) {
+                    if (dragOffset > 0f || forwardDrag > 0f) {
                         change.consume()
-                        val next = swipeReplyNextOffset(offsetX.value, forwardDrag, thresholdPx, maxDragPx)
-                        scope.launch { offsetX.snapTo(next) }
-                        if (!triggered && next >= thresholdPx) {
+                        dragOffset = swipeReplyNextOffset(dragOffset, forwardDrag, thresholdPx, maxDragPx)
+                        val target = dragOffset
+                        scope.launch { offsetX.snapTo(target) }
+                        if (!triggered && target >= thresholdPx) {
                             triggered = true
                             haptic.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
                         }

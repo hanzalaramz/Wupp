@@ -71,3 +71,10 @@ fun applyRubberBandDrag(
         (safeThreshold + overshoot * pastThresholdResistance).coerceIn(0f, maxPx)
     }
 }
+
+/**
+ * Scales a predictive-back swipe ([backProgress] in `0..1`) down from whatever [startOpenProgress]
+ * the viewer was currently at when interrupted, so swiping back mid-open never jumps to `1f`.
+ */
+fun interruptibleBackProgress(startOpenProgress: Float, backProgress: Float): Float =
+    (startOpenProgress.coerceIn(0f, 1f) * (1f - backProgress.coerceIn(0f, 1f))).coerceIn(0f, 1f)

@@ -293,6 +293,7 @@ fun FullScreenStatusViewer(
                         var totalDx = 0f
                         var totalDy = 0f
                         var isDismissDrag = false
+                        var dragY = 0f
                         while (true) {
                             val event = awaitPointerEvent(PointerEventPass.Initial)
                             val change = event.changes.firstOrNull { it.id == pointerId } ?: break
@@ -309,6 +310,7 @@ fun FullScreenStatusViewer(
                             if (!isDismissDrag) {
                                 if (totalDy > touchSlop && totalDy > abs(totalDx) * 1.25f) {
                                     isDismissDrag = true
+                                    dragY = verticalDragOffset.value
                                     scope.launch { verticalDragOffset.stop() }
                                 } else if (abs(totalDx) > touchSlop && abs(totalDx) > abs(totalDy)) {
                                     // Horizontal swipe owns the gesture (pager/tap zones)
@@ -317,14 +319,15 @@ fun FullScreenStatusViewer(
                             }
                             if (isDismissDrag) {
                                 change.consume()
-                                val nextY = (verticalDragOffset.value + delta.y).coerceAtLeast(0f)
-                                scope.launch { verticalDragOffset.snapTo(nextY) }
+                                dragY = (dragY + delta.y).coerceAtLeast(0f)
+                                val targetY = dragY
+                                scope.launch { verticalDragOffset.snapTo(targetY) }
                             }
                         }
                         if (isDismissDrag) {
                             val velocityY = velocityTracker.calculateVelocity().y
-                            val shouldDismiss = verticalDragOffset.value >= dismissThresholdPx ||
-                                (verticalDragOffset.value > 0f && velocityY >= flingVelocityPx)
+                            val shouldDismiss = dragY >= dismissThresholdPx ||
+                                (dragY > 0f && velocityY >= flingVelocityPx)
                             if (shouldDismiss) {
                                 scope.launch {
                                     verticalDragOffset.settleGesture(
@@ -543,23 +546,25 @@ private fun StatusGroupPage(
             .graphicsLayer { translationX = singleGroupDragX.value }
             .pointerInput(current.id, storyIndex, statuses.size, statusReducedMotion) {
                 val velocityTracker = VelocityTracker()
+                var dragX = 0f
                 detectHorizontalDragGestures(
                     onDragStart = {
+                        dragX = singleGroupDragX.value
                         velocityTracker.resetTracking()
                         statusScope.launch { singleGroupDragX.stop() }
                     },
                     onHorizontalDrag = { change, dragAmount ->
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
-                        val next = singleGroupDragX.value + dragAmount
-                        statusScope.launch { singleGroupDragX.snapTo(next) }
+                        dragX += dragAmount
+                        val target = dragX
+                        statusScope.launch { singleGroupDragX.snapTo(target) }
                     },
                     onDragEnd = {
                         val velocityX = velocityTracker.calculateVelocity().x
-                        val offset = singleGroupDragX.value
-                        if (offset < -statusSwipeThresholdPx || (offset < 0f && velocityX <= -statusFlingVelocityPx)) {
+                        if (dragX < -statusSwipeThresholdPx || (dragX < 0f && velocityX <= -statusFlingVelocityPx)) {
                             statusScope.launch { singleGroupDragX.snapTo(0f) }
                             onAdvanceNext()
-                        } else if (offset > statusSwipeThresholdPx || (offset > 0f && velocityX >= statusFlingVelocityPx)) {
+                        } else if (dragX > statusSwipeThresholdPx || (dragX > 0f && velocityX >= statusFlingVelocityPx)) {
                             statusScope.launch { singleGroupDragX.snapTo(0f) }
                             onStepPrevious { progress = 0f }
                         } else {

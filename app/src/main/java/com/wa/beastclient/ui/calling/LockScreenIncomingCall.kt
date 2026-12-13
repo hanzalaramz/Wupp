@@ -367,16 +367,18 @@ private fun CallSlideBar(
                 }
                 .pointerInput(travelPx, isRtl, flingVelocityPx, reducedMotion) {
                     var crossed = false
+                    var dragOffset = 0f
                     val velocityTracker = VelocityTracker()
                     detectHorizontalDragGestures(
                         onDragStart = {
-                            crossed = false
+                            dragOffset = offset.value
+                            crossed = abs(dragOffset / travelPx) >= CALL_SLIDE_TRIGGER
                             velocityTracker.resetTracking()
                             scope.launch { offset.stop() }
                         },
                         onDragEnd = {
                             val forwardVelocity = velocityTracker.calculateVelocity().x * dir
-                            when (resolveCallSlide(offset.value / travelPx, forwardVelocity, flingVelocityPx)) {
+                            when (resolveCallSlide(dragOffset / travelPx, forwardVelocity, flingVelocityPx)) {
                                 CallSlideResult.ANSWER -> {
                                     settled = true
                                     scope.launch { offset.settleGesture(travelPx, forwardVelocity, reducedMotion) }
@@ -399,9 +401,10 @@ private fun CallSlideBar(
                         if (settled) return@detectHorizontalDragGestures
                         change.consume()
                         velocityTracker.addPosition(change.uptimeMillis, change.position)
-                        val next = (offset.value + dragAmount * dir).coerceIn(-travelPx, travelPx)
-                        scope.launch { offset.snapTo(next) }
-                        val past = abs(next / travelPx) >= CALL_SLIDE_TRIGGER
+                        dragOffset = (dragOffset + dragAmount * dir).coerceIn(-travelPx, travelPx)
+                        val target = dragOffset
+                        scope.launch { offset.snapTo(target) }
+                        val past = abs(target / travelPx) >= CALL_SLIDE_TRIGGER
                         if (past != crossed) {
                             crossed = past
                             haptics.performHapticFeedback(HapticFeedbackType.LongPress)
