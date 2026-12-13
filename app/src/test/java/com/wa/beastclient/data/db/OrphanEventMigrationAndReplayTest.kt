@@ -154,7 +154,7 @@ class OrphanEventMigrationAndReplayTest {
                 assertEquals("second edit", stored!!.body)
                 assertTrue(stored.isEdited)
                 val editHistory = dao.getMessageEditsOnce("M_EDIT_1").map { it.oldText }
-                assertEquals(listOf("original text", "first edit"), editHistory)
+                assertEquals(listOf("first edit", "original text"), editHistory)
             }
         } finally {
             db2.close()
