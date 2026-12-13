@@ -197,6 +197,21 @@ fun FullScreenMediaViewer(
     val openProgress = remember(msg.id) { androidx.compose.animation.core.Animatable(if (zoomFromBubble) 0f else 1f) }
     LaunchedEffect(msg.id) {
         if (openProgress.value < 1f) {
+            val initialPath = msg.localMediaPath?.takeIf { it.isNotBlank() }
+            val initialIsVideo = msg.mimeType.startsWith("video/", ignoreCase = true) ||
+                msg.msgType.equals("VIDEO", ignoreCase = true)
+            if (initialPath != null) {
+                WuppMotion.awaitDestinationReady(
+                    isAlreadyReady = {
+                        com.wa.beastclient.ui.screens.cachedMediaPreviewBitmap(initialPath, initialIsVideo) != null
+                    },
+                    prepare = {
+                        withContext(Dispatchers.IO) {
+                            com.wa.beastclient.ui.screens.prewarmMediaPreviewBitmap(initialPath, initialIsVideo)
+                        }
+                    }
+                )
+            }
             openProgress.animateTo(1f, androidx.compose.animation.core.tween(MEDIA_ZOOM_OPEN_MS, easing = WuppMotion.ScreenEasing))
         }
     }

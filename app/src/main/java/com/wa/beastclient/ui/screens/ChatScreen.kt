@@ -6189,7 +6189,9 @@ fun ChatScreen(
 
     // Message info page (DMs & groups)
     groupReceiptsTarget?.let { target ->
-        val receipts by viewModel.observeGroupReceipts(target.id).collectAsStateWithLifecycle(initialValue = emptyList())
+        val rawReceipts by viewModel.observeGroupReceipts(target.id).collectAsStateWithLifecycle(initialValue = null)
+        val receipts = rawReceipts.orEmpty()
+        val receiptsLoaded = rawReceipts != null
         LaunchedEffect(target.id, receipts) {
             val jidsToResolve = buildSet {
                 if (target.senderJid.contains("@")) add(target.senderJid)
@@ -6216,6 +6218,7 @@ fun ChatScreen(
             showSeconds = showSeconds,
             use24Hour = use24Hour,
             onDismiss = { groupReceiptsTarget = null },
+            isDestinationReady = !infoIsGroup || receiptsLoaded,
             wallpaper = { mod ->
                 DoodleBackground(
                     wallpaperUriOverride = effectiveWallpaper.uri,
@@ -9489,6 +9492,10 @@ internal object GroupSubtitleCache {
  */
 internal fun cachedMediaPreviewBitmap(path: String, isVideo: Boolean): ImageBitmap? =
     MediaPreviewCache.get(mediaPreviewCacheKey(path, isVideo))?.bitmap
+
+/** Decodes and caches a preview bitmap off the main thread so a media viewer opens ready (Part C2.5). */
+internal fun prewarmMediaPreviewBitmap(path: String, isVideo: Boolean): ImageBitmap? =
+    runCatching { loadMediaPreviewMeta(path, isVideo).bitmap }.getOrNull()
 
 /** Decodes a preview (on the caller's thread, so call it off main) and caches it. */
 private fun loadMediaPreviewMeta(path: String, isVideo: Boolean): MediaPreviewMeta {
