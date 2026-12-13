@@ -73,7 +73,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.R
-import com.wa.beastclient.data.db.MessageEntity
+import com.wa.beastclient.data.db.ChatMessage
 import com.wa.beastclient.data.media.VoiceNotePlaybackManager
 import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
@@ -102,7 +102,7 @@ private val FLAT_WAVEFORM = List(VOICE_WAVEFORM_BARS) { 0f }
  */
 @Composable
 fun VoiceNoteBubble(
-    msg: MessageEntity,
+    msg: ChatMessage,
     ghostPlayedActive: Boolean,
     onManualSendPlayedReceipt: () -> Unit,
     onRequestDownload: () -> Unit = {},
