@@ -5342,7 +5342,6 @@ internal fun ChatListRow(
                                             scaleX = badgeScale.value
                                             scaleY = badgeScale.value
                                         }
-                                        .animateContentSize()
                                         .defaultMinSize(minWidth = 21.dp, minHeight = 21.dp)
                                         .clip(CircleShape)
                                         .background(homeAccent)
@@ -5383,7 +5382,6 @@ internal fun ChatListRow(
                                             scaleX = badgeScale.value
                                             scaleY = badgeScale.value
                                         }
-                                        .animateContentSize()
                                         .clip(RoundedCornerShape(WuppRadius.Medium))
                                         .background(homeAccent.copy(alpha = 0.18f))
                                         .padding(horizontal = 7.dp, vertical = 2.dp),

@@ -61,6 +61,42 @@ class ListMotionScanTest {
         assertEquals(3, violations.size)
     }
 
+    @Test
+    fun noLayoutSizeAnimationsInsideListFiles() {
+        val root = locateMainJavaDir()
+        val listFiles = listOf(
+            "com/wa/beastclient/ui/screens/HomeScreen.kt",
+            "com/wa/beastclient/ui/screens/ChatScreen.kt",
+            "com/wa/beastclient/ui/components/VoiceNoteBubble.kt",
+            "com/wa/beastclient/ui/components/InlineTimestampMessage.kt"
+        )
+        val problems = mutableListOf<String>()
+        for (rel in listFiles) {
+            val file = File(root, rel)
+            assertTrue("Expected $rel to exist", file.isFile)
+            val lines = file.readLines()
+            lines.forEachIndexed { idx, line ->
+                val trimmed = line.trimStart()
+                if (trimmed.startsWith("//") || trimmed.startsWith("*") || trimmed.startsWith("import ")) {
+                    return@forEachIndexed
+                }
+                if (trimmed.contains(".animateContentSize(")) {
+                    problems += "$rel:${idx + 1} animates layout size with animateContentSize()"
+                }
+                if (rel.endsWith("InlineTimestampMessage.kt") &&
+                    (trimmed.contains("expandHorizontally(") || trimmed.contains("shrinkHorizontally("))
+                ) {
+                    problems += "$rel:${idx + 1} animates layout width inside a message bubble"
+                }
+            }
+        }
+        assertTrue(
+            "Found layout-size animations inside list files (Part C2, rule 8):\n" +
+                problems.joinToString("\n") { "  $it" },
+            problems.isEmpty()
+        )
+    }
+
     companion object {
         private val ANIMATE_ITEM = Regex("""\.animateItem\s*\(""")
         private val FADE_IN_NULL = Regex("""\bfadeInSpec\s*=\s*null\b""")
