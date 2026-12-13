@@ -140,8 +140,8 @@ class OrphanEventMigrationAndReplayTest {
                 val replayed = buffer2.drainForMessage(dao, "M_EDIT_1") { eventType, payload ->
                     assertEquals("MESSAGE_EDIT", eventType)
                     dao.applyMessageEdit(
-                        messageId = payload.getString("targetMessageId"),
-                        newBody = payload.getString("newBody"),
+                        targetId = payload.getString("targetMessageId"),
+                        newText = payload.getString("newBody"),
                         editedAt = payload.getLong("editedAt"),
                         keepHistory = true
                     )
