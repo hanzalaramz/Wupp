@@ -31,7 +31,7 @@ class WritePathTest {
         app.deleteDatabase(file.absolutePath)
         return Room.databaseBuilder(app, WaUiDatabase::class.java, file.absolutePath)
             .setJournalMode(RoomDatabase.JournalMode.WRITE_AHEAD_LOGGING)
-            .addCallback(WaUiDatabase.ConnectionSetupCallback)
+            .addCallback(WaUiDatabase.Companion.ConnectionSetupCallback)
             .allowMainThreadQueries()
             .build()
             .also { db = it }
@@ -39,7 +39,7 @@ class WritePathTest {
 
     private fun memoryDb(): WaUiDatabase =
         Room.inMemoryDatabaseBuilder(app, WaUiDatabase::class.java)
-            .addCallback(WaUiDatabase.ConnectionSetupCallback)
+            .addCallback(WaUiDatabase.Companion.ConnectionSetupCallback)
             .allowMainThreadQueries()
             .build()
             .also { db = it }
