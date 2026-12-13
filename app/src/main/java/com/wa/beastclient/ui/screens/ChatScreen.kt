@@ -350,6 +350,7 @@ import com.wa.beastclient.ui.components.StickerStudioDialog
 import com.wa.beastclient.ui.components.SwipeToReplyBox
 import com.wa.beastclient.ui.components.VoiceNoteBubble
 import com.wa.beastclient.ui.components.WallpaperPickerDialog
+import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.ui.graphics.TransformOrigin
 import com.wa.beastclient.domain.appearance.HomeAppearanceManager
 import com.wa.beastclient.ui.components.TypingDots
@@ -2806,11 +2807,14 @@ fun ChatScreen(
                         Column(
                             modifier = Modifier
                                 .reportRowHeight(readingKeeper, msg.id, index)
-                                // New messages fade in instead of popping in.
-                                .animateItem(
-                                    fadeInSpec = tween(durationMillis = MESSAGE_FADE_IN_MS),
-                                    placementSpec = null,
-                                    fadeOutSpec = null
+                                // Lists animate placement only: no per-item fade-ins while scrolling (Part C2.7).
+                                .then(
+                                    if (chatReducedMotion) Modifier
+                                    else Modifier.animateItem(
+                                        fadeInSpec = null,
+                                        placementSpec = WuppMotion.springLayout(IntOffset.VisibilityThreshold),
+                                        fadeOutSpec = null
+                                    )
                                 )
                                 .fillMaxWidth()
                                 // Read while drawing, so the highlight fade only redraws the row.
@@ -3849,15 +3853,8 @@ fun ChatScreen(
                 ) {
                     androidx.compose.animation.AnimatedVisibility(
                         visible = forwardProgress != null,
-<<<<<<< HEAD
-                        enter = fadeIn(WuppMotion.fade(WuppMotion.MEDIUM_MS)) +
-                            slideInVertically(WuppMotion.enter(WuppMotion.MEDIUM_MS)) { -it / 2 },
-                        exit = fadeOut(WuppMotion.fade(WuppMotion.exitMs(WuppMotion.MEDIUM_MS))) +
-                            slideOutVertically(WuppMotion.exit(WuppMotion.MEDIUM_MS)) { -it / 2 }
-=======
                         enter = WuppMotion.dropFromTopEnter(WuppMotion.MEDIUM_MS, chatReducedMotion),
                         exit = WuppMotion.liftToTopExit(WuppMotion.MEDIUM_MS, chatReducedMotion)
->>>>>>> ab94b86 (feat(motion): make exits faster than enters and anchor enter/exit motion to origin (Part C2.3, C2.4))
                     ) {
                         val fp = forwardProgress
                         if (fp != null) {
@@ -9184,9 +9181,6 @@ private fun SystemNoticePill(text: String) {
         }
     }
 }
-
-/** How long a new message takes to fade in. */
-private const val MESSAGE_FADE_IN_MS = WuppMotion.MEDIUM_MS
 
 /** How long a jump waits for the stretch around its target to load (Part A3.5). */
 private const val JUMP_LOAD_TIMEOUT_MS = 4_000L
