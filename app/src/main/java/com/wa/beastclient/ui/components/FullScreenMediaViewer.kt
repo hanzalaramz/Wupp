@@ -166,7 +166,7 @@ internal fun resolveLightboxStartIndex(pages: List<ChatMessage>, targetId: Strin
 internal fun resolveLightboxPageKey(pages: List<ChatMessage>, index: Int): String =
     pages.getOrNull(index)?.id ?: "page_$index"
 
-@OptIn(ExperimentalTelephotoApi::class)
+@kotlin.OptIn(ExperimentalTelephotoApi::class)
 @Composable
 fun FullScreenMediaViewer(
     msg: ChatMessage,
