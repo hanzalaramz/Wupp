@@ -159,7 +159,6 @@ object WuppMotion {
     fun <T> orNone(spec: FiniteAnimationSpec<T>, reducedMotion: Boolean): FiniteAnimationSpec<T> =
         if (reducedMotion) none() else spec
 
-<<<<<<< HEAD
     // ---- Bottom tab switch (Part C3 N4) ----
 
     /** Tiny vertical rise when tapping a bottom tab (Material 3 nav bar switch). */
@@ -176,7 +175,7 @@ object WuppMotion {
     fun tabIndicatorScaleX(progress: Float, reducedMotion: Boolean): Float =
         if (reducedMotion) 1f
         else TAB_INDICATOR_COLLAPSED_SCALE + (1f - TAB_INDICATOR_COLLAPSED_SCALE) * progress.coerceIn(0f, 1f)
-=======
+
     /**
      * Max time to wait for a destination (decoded photo preview, local receipts) before starting
      * its enter animation (Part C2, rule 5). Keeps the first frame ready without ever freezing UI.
@@ -198,7 +197,6 @@ object WuppMotion {
             true
         } ?: isAlreadyReady()
     }
->>>>>>> dccb2bb (feat(motion): ensure destination is ready before starting enter animations (Part C2.5))
 
     // ---- Directional enter / exit (Part C2, rules 3, 4, 6) ----
 
