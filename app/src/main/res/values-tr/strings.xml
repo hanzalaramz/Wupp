@@ -2250,4 +2250,8 @@
     <string name="home_archive_undo">Geri al</string>
     <string name="settings_auto_download_voice_messages_always">Sesli mesajlar her zaman otomatik olarak indirilir.</string>
     <string name="home_connecting">Bağlanıyor</string>
+    <plurals name="contact_info_groups_in_common">
+        <item quantity="one">%1$d ortak grup</item>
+        <item quantity="other">%1$d ortak grup</item>
+    </plurals>
 </resources>

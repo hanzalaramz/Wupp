@@ -2263,4 +2263,9 @@
     <string name="home_archive_undo">Annuler</string>
     <string name="settings_auto_download_voice_messages_always">Les messages vocaux sont toujours téléchargés automatiquement.</string>
     <string name="home_connecting">Connexion</string>
+    <plurals name="contact_info_groups_in_common">
+        <item quantity="one">%1$d groupe en commun</item>
+        <item quantity="many">%1$d groupes en commun</item>
+        <item quantity="other">%1$d groupes en commun</item>
+    </plurals>
 </resources>

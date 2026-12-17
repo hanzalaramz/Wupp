@@ -428,6 +428,9 @@ object Whatsbridge {
         nativeGetGroupParticipantsJson(groupJid) ?: "[]"
 
     /** Group members saved on this device only; never asks the server. "[]" if not saved. */
+    /** Member lists of these groups (comma-separated), one server request. Blocking. */
+    fun groupMembersJson(groupsCsv: String): String = nativeGroupMembersJson(groupsCsv) ?: "{}"
+
     fun getCachedGroupParticipantsJson(groupJid: String): String =
         nativeGetCachedGroupParticipantsJson(groupJid) ?: "[]"
 
@@ -796,6 +799,7 @@ object Whatsbridge {
     private external fun nativeResolveLocalDmAliasesJson(jidsCsv: String): String?
     private external fun nativeGetGroupParticipantsJson(groupJid: String): String?
     private external fun nativeGetCachedGroupParticipantsJson(groupJid: String): String?
+    private external fun nativeGroupMembersJson(groupsCsv: String): String?
     private external fun nativeHasCachedMediaMeta(messageId: String): Boolean
     private external fun nativeIsMediaDownloadInFlight(messageId: String): Boolean
     private external fun nativeDownloadSyncedFavoriteSticker(stickerId: String): String?

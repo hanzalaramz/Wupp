@@ -141,6 +141,7 @@ import java.io.File
 import java.util.Locale
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import com.wa.beastclient.R
 
@@ -343,6 +344,14 @@ fun ContactInfoScreen(
     val allChats by viewModel.allChats.collectAsStateWithLifecycle()
     val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
     val contact = remember(chatJid, allContacts) { allContacts.firstOrNull { it.jid == chatJid } }
+    // Groups in common (1:1 chats only), like WhatsApp.
+    val groupChats = remember(allChats) { allChats.filter { it.isGroup && it.jid.endsWith("@g.us") } }
+    var commonGroups by remember(chatJid) { mutableStateOf<List<com.wa.beastclient.data.db.ChatEntity>>(emptyList()) }
+    LaunchedEffect(chatJid, groupChats.size) {
+        if (chatJid.endsWith("@g.us") || chatJid.endsWith("@newsletter")) return@LaunchedEffect
+        val found = com.wa.beastclient.core.groups.CommonGroups.find(chatJid, groupChats.map { it.jid }).toSet()
+        commonGroups = groupChats.filter { it.jid in found }.sortedBy { it.name.lowercase() }
+    }
     val stealthConfig by viewModel.stealthConfig.collectAsStateWithLifecycle()
     val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
     val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
@@ -1053,6 +1062,38 @@ fun ContactInfoScreen(
                                 colors = colors,
                                 onClick = { selectedTab = 1 }
                             )
+                        }
+
+                        if (commonGroups.isNotEmpty()) {
+                            item(key = "dm_overview_common_groups_header") {
+                                Text(
+                                    text = pluralStringResource(R.plurals.contact_info_groups_in_common, commonGroups.size, commonGroups.size),
+                                    color = colors.textSecondary,
+                                    fontSize = WuppTextSize.BodySmall,
+                                    fontWeight = FontWeight.Medium,
+                                    modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 14.dp, bottom = 4.dp)
+                                )
+                            }
+                            items(commonGroups, key = { "dm_overview_common_group_${it.jid}" }) { g ->
+                                Row(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .clickable { onOpenChat(g.jid) }
+                                        .padding(horizontal = 16.dp, vertical = 8.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    ContactAvatar(jid = g.jid, avatarPath = g.avatarPath, isGroup = true, size = 44.dp)
+                                    Spacer(modifier = Modifier.width(14.dp))
+                                    Text(
+                                        text = g.name.ifBlank { g.jid.substringBefore("@") },
+                                        color = colors.textPrimary,
+                                        fontSize = WuppTextSize.BodyLarge,
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                        modifier = Modifier.weight(1f)
+                                    )
+                                }
+                            }
                         }
 
                         item(key = "dm_overview_stealth") {

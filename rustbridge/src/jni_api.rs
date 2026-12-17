@@ -887,6 +887,21 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGetGroup
     new_jstr(&mut env, &out)
 }
 
+/// Member lists of several groups in one request, for "Groups in common" (blocking).
+#[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGroupMembersJson<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    groups_csv: JString<'a>,
+) -> jstring {
+    let csv = jstr(&mut env, &groups_csv);
+    let out = match BridgeRuntime::get() {
+        Some(rt) => rt.rt.block_on(contacts_groups::group_members_json(&rt, &csv)),
+        None => "{\"ok\":false,\"error\":\"offline\"}".to_string(),
+    };
+    new_jstr(&mut env, &out)
+}
+
 #[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeGetCachedGroupParticipantsJson<'a>(
     mut env: JNIEnv<'a>,

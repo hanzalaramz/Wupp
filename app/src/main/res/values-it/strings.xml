@@ -2263,4 +2263,9 @@
     <string name="home_archive_undo">Annulla</string>
     <string name="settings_auto_download_voice_messages_always">I messaggi vocali vengono sempre scaricati automaticamente.</string>
     <string name="home_connecting">Connessione</string>
+    <plurals name="contact_info_groups_in_common">
+        <item quantity="one">%1$d gruppo in comune</item>
+        <item quantity="many">%1$d gruppi in comune</item>
+        <item quantity="other">%1$d gruppi in comune</item>
+    </plurals>
 </resources>

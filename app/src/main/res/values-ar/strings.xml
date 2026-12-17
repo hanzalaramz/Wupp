@@ -2273,4 +2273,12 @@
     <string name="home_archive_undo">تراجع</string>
     <string name="settings_auto_download_voice_messages_always">تُنزَّل الرسائل الصوتية تلقائيًا دائمًا.</string>
     <string name="home_connecting">جارٍ الاتصال</string>
+    <plurals name="contact_info_groups_in_common">
+        <item quantity="zero">لا توجد مجموعات مشتركة</item>
+        <item quantity="one">مجموعة واحدة مشتركة</item>
+        <item quantity="two">مجموعتان مشتركتان</item>
+        <item quantity="few">%1$d مجموعات مشتركة</item>
+        <item quantity="many">%1$d مجموعة مشتركة</item>
+        <item quantity="other">%1$d مجموعة مشتركة</item>
+    </plurals>
 </resources>
