@@ -1237,7 +1237,9 @@ fn classify_message(
         };
         return (
             "DOCUMENT".into(),
-            if cap.is_empty() { fname.clone() } else { cap.clone() },
+            // File name on the first line, caption below, the same way a sent document is
+            // stored, so the document card keeps the real name when there is a caption.
+            if cap.is_empty() { fname.clone() } else { format!("{fname}\n{cap}") },
             cap,
             mime,
             fname,
@@ -4314,6 +4316,27 @@ mod tests {
         assert!(is_sticker_sound_id(&row.message_id));
         assert!(!is_sticker_sound_id("ABC"));
         assert!(!is_sticker_sound_id(STICKER_SOUND_SUFFIX));
+    }
+
+    #[test]
+    fn document_with_caption_keeps_its_file_name() {
+        let mut msg = wa::Message::default();
+        let mut doc = wa::message::DocumentMessage::default();
+        doc.file_name = Some("report.pdf".into());
+        doc.caption = Some("Line one\nLine two".into());
+        msg.document_message = MessageField::some(doc);
+        let (kind, body, caption, _, fname, _, _, _, _) = classify_message(&msg, "ABC", "c@s.whatsapp.net", "s@lid", false);
+        assert_eq!(kind, "DOCUMENT");
+        assert_eq!(body, "report.pdf\nLine one\nLine two");
+        assert_eq!(caption, "Line one\nLine two");
+        assert_eq!(fname, "report.pdf");
+
+        let mut plain = wa::Message::default();
+        let mut plain_doc = wa::message::DocumentMessage::default();
+        plain_doc.file_name = Some("report.pdf".into());
+        plain.document_message = MessageField::some(plain_doc);
+        let (_, body, _, _, _, _, _, _, _) = classify_message(&plain, "ABC", "c@s.whatsapp.net", "s@lid", false);
+        assert_eq!(body, "report.pdf");
     }
 
     #[test]
