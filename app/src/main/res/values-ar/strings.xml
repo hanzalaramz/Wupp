@@ -1466,7 +1466,6 @@
     <string name="main_view_model_unable_to_switch_linking_mode">تعذر تبديل وضع الربط</string>
     <string name="main_view_model_switched_back_to_standard_linking">تمت العودة إلى الربط العادي</string>
     <string name="main_view_model_view_once_mode_ready_scan_qr">وضع العرض لمرة واحدة جاهز — امسح رمز QR للربط</string>
-    <string name="main_view_model_pair_error">خطأ في الربط: %1$s</string>
     <string name="main_view_model_pairing_code">رمز الربط: %1$s</string>
     <string name="main_view_model_enter_country_code_phone_digits">أدخل رمز الدولة + أرقام الهاتف</string>
     <string name="main_view_model_switch_to_another_account_first">انتقل إلى حساب آخر أولًا</string>
@@ -2274,4 +2273,11 @@
     <string name="home_archive_undo">تراجع</string>
     <string name="settings_auto_download_voice_messages_always">تُنزَّل الرسائل الصوتية تلقائيًا دائمًا.</string>
     <string name="home_connecting">جارٍ الاتصال</string>
+    <string name="pair_code_no_connection">تعذّر الوصول إلى واتساب. تحقق من اتصالك وحاول مرة أخرى.</string>
+    <string name="pair_code_refused">لم يرسل واتساب رمزًا. تحقق من الرقم أو انتظر قليلًا قبل المحاولة مجددًا.</string>
+    <string name="pair_code_not_available">لا يمكن ربط هذا الرقم برمز. امسح رمز QR بدلًا من ذلك.</string>
+    <string name="pair_code_bad_number">أدخل الرقم مع رمز الدولة ودون صفر في البداية.</string>
+    <string name="pair_code_view_once_mode">وضع العرض لمرة واحدة يعمل برمز QR فقط.</string>
+    <string name="pair_code_failed">تعذّر الحصول على رمز الربط. حاول مرة أخرى أو امسح رمز QR.</string>
+    <string name="link_device_still_connecting">ما زال الاتصال بواتساب جاريًا. تحقق من الإنترنت ثم اضغط على إعادة تحميل رمز QR.</string>
 </resources>

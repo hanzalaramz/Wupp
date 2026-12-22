@@ -40,6 +40,40 @@ class ConnectionModeConfigTest {
     }
 
     @Test
+    fun reloadOnlyWipesASessionWhatsAppSignedOut() {
+        assertTrue(WaRealtimeService.shouldWipeOnUnlinkedReload("LOGGED_OUT", loggedIn = false))
+        // The phone has accepted this device: keep its keys and just restart (#815).
+        assertFalse(WaRealtimeService.shouldWipeOnUnlinkedReload("PAIRED", loggedIn = false))
+        assertFalse(WaRealtimeService.shouldWipeOnUnlinkedReload("QR_EXPIRED", loggedIn = false))
+        assertFalse(WaRealtimeService.shouldWipeOnUnlinkedReload("LOGGED_OUT", loggedIn = true))
+    }
+
+    @Test
+    fun askingAgainForTheSameNumberKeepsItsCode() {
+        fun reuse(age: Long = 10_000L, digits: String = "923001234567", shown: String? = "ABCD1234") =
+            WaRealtimeService.canReusePairCode("923001234567", "ABCD1234", age, digits, shown)
+        assertTrue(reuse())
+        assertFalse(reuse(age = WaRealtimeService.PAIR_CODE_REUSE_MS))
+        assertFalse(reuse(digits = "923001234568"))
+        // The engine restarted, so the code on it is gone.
+        assertFalse(reuse(shown = null))
+    }
+
+    @Test
+    fun pairingFailuresAreReadFromTheBridgeText() {
+        assertEquals(PairCodeFailure.NO_CONNECTION, PairCodeFailure.of("pair_error/no_connection: timed out"))
+        assertEquals(PairCodeFailure.REFUSED, PairCodeFailure.of("java.lang.RuntimeException: pair_error/refused: code=400"))
+        assertEquals(PairCodeFailure.OTHER, PairCodeFailure.of("something else"))
+        assertEquals(PairCodeFailure.OTHER, PairCodeFailure.of(null))
+    }
+
+    @Test
+    fun pairingNumbersDropTheInternationalPrefix() {
+        assertEquals("923001234567", com.wa.beastclient.ui.pairingDigits("+92 300 1234567"))
+        assertEquals("923001234567", com.wa.beastclient.ui.pairingDigits("0092-300-1234567"))
+    }
+
+    @Test
     fun shouldReinitForUnlinkedReloadCoversTerminalAndExpiredStates() {
         assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("QR_EXPIRED"))
         assertTrue(WaRealtimeService.shouldReinitForUnlinkedReload("CLIENT_OUTDATED"))

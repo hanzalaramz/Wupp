@@ -1482,7 +1482,6 @@
     <string name="main_view_model_unable_to_switch_linking_mode">Impossibile cambiare la modalità di collegamento</string>
     <string name="main_view_model_switched_back_to_standard_linking">Tornato al collegamento standard</string>
     <string name="main_view_model_view_once_mode_ready_scan_qr">Modalità Visualizza una volta pronta: scansiona il QR per collegarti</string>
-    <string name="main_view_model_pair_error">Errore di abbinamento: %1$s</string>
     <string name="main_view_model_pairing_code">Codice di abbinamento: %1$s</string>
     <string name="main_view_model_enter_country_code_phone_digits">Inserisci il prefisso internazionale e il numero</string>
     <string name="main_view_model_switch_to_another_account_first">Passa prima a un altro account</string>
@@ -2264,4 +2263,11 @@
     <string name="home_archive_undo">Annulla</string>
     <string name="settings_auto_download_voice_messages_always">I messaggi vocali vengono sempre scaricati automaticamente.</string>
     <string name="home_connecting">Connessione</string>
+    <string name="pair_code_no_connection">Impossibile raggiungere WhatsApp. Controlla la connessione e riprova.</string>
+    <string name="pair_code_refused">WhatsApp non ha fornito un codice. Controlla il numero o aspetta un po\' prima di riprovare.</string>
+    <string name="pair_code_not_available">Questo numero non può essere collegato con un codice. Scansiona il codice QR.</string>
+    <string name="pair_code_bad_number">Inserisci il numero con il prefisso internazionale, senza 0 davanti.</string>
+    <string name="pair_code_view_once_mode">La modalità Visualizza una volta si collega solo con il codice QR.</string>
+    <string name="pair_code_failed">Impossibile ottenere un codice. Riprova o scansiona il codice QR.</string>
+    <string name="link_device_still_connecting">Connessione a WhatsApp ancora in corso. Controlla internet, poi tocca Ricarica QR.</string>
 </resources>

@@ -21,6 +21,7 @@ import com.wa.beastclient.core.service.BridgeStatus
 import com.wa.beastclient.core.service.GroupMemberSync
 import com.wa.beastclient.data.db.displayJid
 import com.wa.beastclient.core.service.OutboundReservation
+import com.wa.beastclient.core.service.PairCodeFailure
 import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.ui.components.OutboundAlbumSlot
 import com.wa.beastclient.core.update.AppReleaseInfo
@@ -2300,9 +2301,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun pairWithPhoneNumber(phone: String, onResult: (String) -> Unit) {
         viewModelScope.launch {
-            val digits = phone.filter { it.isDigit() }
+            val digits = pairingDigits(phone)
             if (digits.length < 7) {
                 showToast(appString(R.string.main_view_model_enter_country_code_phone_digits))
+                onResult("")
                 return@launch
             }
             WaRealtimeService.pairWithPhoneNumber(digits)
@@ -2311,7 +2313,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     onResult(code)
                 }
                 .onFailure { err ->
-                    showToast(appString(R.string.main_view_model_pair_error, err.message))
+                    showToast(appString(PairCodeFailure.of(err.message).message))
                     onResult("")
                 }
         }
@@ -4523,6 +4525,10 @@ internal fun unsavedPersonChats(
         .filter { jid -> jid !in savedJids && aliases[jid]?.let { normalizeSenderJid(it) in savedJids } != true }
         .toSet()
 }
+
+/** The digits WhatsApp wants for a linking code: "+92 300…" and "0092 300…" are the same number. */
+internal fun pairingDigits(phone: String): String =
+    phone.filter { it in '0'..'9' }.removePrefix("00")
 
 /** Group jids whose last sender is neither saved nor known under a saved alias (lid ↔ phone). */
 internal fun groupsWithUnsavedSender(

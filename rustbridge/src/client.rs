@@ -5,7 +5,7 @@ use std::time::Duration;
 
 use whatsapp_rust::bot::Bot;
 use whatsapp_rust::features::{PresencePolicy, PresenceStatus};
-use whatsapp_rust::pair_code::PairCodeOptions;
+use whatsapp_rust::pair_code::{PairCodeError, PairCodeOptions, PairCodeRejection, PairError};
 use whatsapp_rust::runtime_impl::TokioRuntime;
 use whatsapp_rust::store::{SqliteDatabase, SqliteDatabaseConfig};
 use whatsapp_rust::wacore::client_profile::ClientProfile;
@@ -799,32 +799,125 @@ pub fn get_own_jid(runtime: &BridgeRuntime) -> String {
         .unwrap_or_default()
 }
 
+/// How long a linking code waits for a connection that is already on its way, before asking the
+/// engine to dial again.
+const PAIR_SOCKET_PATIENCE: Duration = Duration::from_secs(6);
+/// How long it waits after that second dial.
+const PAIR_SOCKET_WAIT: Duration = Duration::from_secs(20);
+
+/// Why no linking code came back, as `pair_error/<kind>: <detail>`. The app shows its own
+/// translated text for the kind; the detail is for the log.
+fn pair_error(kind: &str, detail: impl std::fmt::Display) -> String {
+    format!("pair_error/{kind}: {detail}")
+}
+
+/// The kind of a refused or failed linking code. WhatsApp answers both a wrong number and too many
+/// codes for one number with the same 400, so those share one kind.
+fn pair_error_kind(rejection: Option<PairCodeRejection>, error: &PairError) -> &'static str {
+    match rejection {
+        Some(PairCodeRejection::FeatureNotAvailable) => "not_available",
+        Some(r) if r.is_throttled() => "refused",
+        Some(_) => "failed",
+        None => match error {
+            PairError::PairCode(
+                PairCodeError::PhoneNumberRequired
+                | PairCodeError::PhoneNumberTooShort
+                | PairCodeError::PhoneNumberNotInternational,
+            ) => "bad_number",
+            _ => "failed",
+        },
+    }
+}
+
+/// A linking code can only be asked for over an open socket. Right after the app opens, or while
+/// the engine is redialing, there is none yet (#818), so wait for it instead of failing.
+async fn wait_for_pairing_socket(client: &Arc<whatsapp_rust::client::Client>) -> Result<(), String> {
+    if client.is_socket_ready() {
+        return Ok(());
+    }
+    client.resume();
+    if client.wait_for_socket_ready(PAIR_SOCKET_PATIENCE).await.is_ok() {
+        return Ok(());
+    }
+    client.reconnect_immediately().await;
+    client
+        .wait_for_socket_ready(PAIR_SOCKET_WAIT)
+        .await
+        .map_err(|e| pair_error("no_connection", e))
+}
+
 pub async fn pair_with_phone_number(runtime: &BridgeRuntime, phone: &str) -> Result<String, String> {
     if runtime.is_android_companion() {
-        return Err(
-            "Phone number pairing is unavailable in View Once mode — link with QR code"
-                .to_string(),
-        );
+        return Err(pair_error("view_once_mode", "link with the QR code"));
+    }
+    let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
+    if digits.len() < 7 {
+        return Err(pair_error("bad_number", "too short"));
     }
     runtime.terminal_stop.store(false, Ordering::SeqCst);
     runtime.rate_limit_until_unix.store(0, Ordering::SeqCst);
+    if !runtime.runner_alive.load(Ordering::Acquire) {
+        return Err(pair_error("restart_needed", "bot runner exited"));
+    }
     let client = runtime
         .client_arc()
-        .ok_or_else(|| "client not initialized".to_string())?;
-    let digits: String = phone.chars().filter(|c| c.is_ascii_digit()).collect();
-    if digits.len() < 7 {
-        return Err("invalid phone number".to_string());
-    }
+        .ok_or_else(|| pair_error("restart_needed", "client not initialized"))?;
     let opts = PairCodeOptions {
         phone_number: digits,
         show_push_notification: true,
         custom_code: None,
         ..Default::default()
     };
-    client
-        .pair_with_code(opts)
-        .await
-        .map_err(|e| format!("pair_with_code failed: {e}"))
+    let mut retried = false;
+    loop {
+        wait_for_pairing_socket(&client).await?;
+        let error = match client.pair_with_code(opts.clone()).await {
+            Ok(code) => return Ok(code),
+            Err(e) => e,
+        };
+        if retried {
+            return Err(pair_error(pair_error_kind(error.rejection(), &error), error));
+        }
+        retried = true;
+        match &error {
+            // The person asked for a new code, so the old one is given up first: WhatsApp can't
+            // finish a link with two codes in play.
+            PairError::PairCode(PairCodeError::CodeAlreadyOutstanding { .. }) => {
+                client.cancel_pair_code().await;
+            }
+            // The socket dropped under the request. Once it is back, ask one more time.
+            _ if !client.is_socket_ready() => {}
+            _ => return Err(pair_error(pair_error_kind(error.rejection(), &error), error)),
+        }
+    }
+}
+
+#[cfg(test)]
+mod pairing_tests {
+    use super::{pair_error, pair_error_kind};
+    use whatsapp_rust::pair_code::{PairCodeError, PairCodeRejection, PairError};
+
+    #[test]
+    fn a_failed_code_names_its_kind_first() {
+        assert_eq!(pair_error("bad_number", "too short"), "pair_error/bad_number: too short");
+    }
+
+    #[test]
+    fn refusals_and_bad_numbers_get_their_own_kinds() {
+        let other = || PairError::PairCode(PairCodeError::NotWaiting);
+        assert_eq!(pair_error_kind(Some(PairCodeRejection::BadRequest), &other()), "refused");
+        assert_eq!(pair_error_kind(Some(PairCodeRejection::RateOverlimit), &other()), "refused");
+        assert_eq!(
+            pair_error_kind(Some(PairCodeRejection::FeatureNotAvailable), &other()),
+            "not_available"
+        );
+        assert_eq!(pair_error_kind(Some(PairCodeRejection::Forbidden), &other()), "failed");
+        assert_eq!(pair_error_kind(None, &other()), "failed");
+        assert_eq!(
+            pair_error_kind(None, &PairError::PairCode(PairCodeError::PhoneNumberNotInternational)),
+            "bad_number"
+        );
+    }
 }
 
 #[cfg(test)]

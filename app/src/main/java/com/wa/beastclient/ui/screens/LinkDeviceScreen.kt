@@ -84,6 +84,10 @@ import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
+import kotlinx.coroutines.delay
+
+/** How long the QR box spins before it says the connection is slow. */
+private const val QR_SLOW_HINT_MS = 20_000L
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -427,15 +431,24 @@ fun LinkDeviceScreen(
                                         indicatorColor = Color(0xFF0FA58A),
                                         modifier = Modifier.size(48.dp)
                                     )
+                                    val finishing = bridgeStatus.connectionState == "CONNECTED" || bridgeStatus.connectionState == "PAIRED"
+                                    // A spinner that never ends says nothing; after a while, say what is wrong.
+                                    var slow by remember(finishing) { mutableStateOf(false) }
+                                    LaunchedEffect(finishing) {
+                                        delay(QR_SLOW_HINT_MS)
+                                        slow = true
+                                    }
                                     Text(
-                                        text = if (bridgeStatus.connectionState == "CONNECTED" || bridgeStatus.connectionState == "PAIRED") {
-                                            appString(R.string.link_device_finishing_link)
-                                        } else {
-                                            appString(R.string.link_device_generating_qr_code)
+                                        text = when {
+                                            finishing -> appString(R.string.link_device_finishing_link)
+                                            slow -> stringResource(R.string.link_device_still_connecting)
+                                            else -> appString(R.string.link_device_generating_qr_code)
                                         },
                                         color = Color(0xFF3D4A52),
                                         fontSize = WuppTextSize.BodySmall,
-                                        fontWeight = FontWeight.Medium
+                                        fontWeight = FontWeight.Medium,
+                                        textAlign = TextAlign.Center,
+                                        modifier = Modifier.padding(horizontal = 10.dp)
                                     )
                                 }
                             }

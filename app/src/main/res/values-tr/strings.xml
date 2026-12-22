@@ -1136,7 +1136,6 @@
     <string name="main_view_model_unable_to_switch_linking_mode">Bağlantı modu değiştirilemedi</string>
     <string name="main_view_model_switched_back_to_standard_linking">Standart bağlantıya geri dönüldü</string>
     <string name="main_view_model_view_once_mode_ready_scan_qr">Tek Seferlik modu hazır: bağlamak için QR\'ı tarayın</string>
-    <string name="main_view_model_pair_error">Eşleştirme hatası: %1$s</string>
     <string name="main_view_model_pairing_code">Eşleştirme kodu: %1$s</string>
     <string name="main_view_model_enter_country_code_phone_digits">Ülke kodu ve telefon numarasını girin</string>
     <string name="main_view_model_switch_to_another_account_first">Önce başka bir hesaba geçin</string>
@@ -2251,4 +2250,11 @@
     <string name="home_archive_undo">Geri al</string>
     <string name="settings_auto_download_voice_messages_always">Sesli mesajlar her zaman otomatik olarak indirilir.</string>
     <string name="home_connecting">Bağlanıyor</string>
+    <string name="pair_code_no_connection">WhatsApp\'a ulaşılamıyor. Bağlantınızı kontrol edip tekrar deneyin.</string>
+    <string name="pair_code_refused">WhatsApp kod vermedi. Numarayı kontrol edin veya tekrar denemeden önce biraz bekleyin.</string>
+    <string name="pair_code_not_available">Bu numara kodla bağlanamıyor. Bunun yerine QR kodunu tarayın.</string>
+    <string name="pair_code_bad_number">Numarayı ülke koduyla, başında 0 olmadan girin.</string>
+    <string name="pair_code_view_once_mode">Tek seferlik görüntüleme modu yalnızca QR koduyla bağlanır.</string>
+    <string name="pair_code_failed">Bağlantı kodu alınamadı. Tekrar deneyin veya QR kodunu tarayın.</string>
+    <string name="link_device_still_connecting">WhatsApp\'a hâlâ bağlanılıyor. İnternetinizi kontrol edip QR\'ı yenile\'ye dokunun.</string>
 </resources>

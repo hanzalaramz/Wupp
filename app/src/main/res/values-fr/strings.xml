@@ -1482,7 +1482,6 @@
     <string name="main_view_model_unable_to_switch_linking_mode">Impossible de changer le mode d’association</string>
     <string name="main_view_model_switched_back_to_standard_linking">Retour à l’association standard</string>
     <string name="main_view_model_view_once_mode_ready_scan_qr">Mode Vue unique prêt : scannez le QR pour associer</string>
-    <string name="main_view_model_pair_error">Erreur d’association : %1$s</string>
     <string name="main_view_model_pairing_code">Code d’association : %1$s</string>
     <string name="main_view_model_enter_country_code_phone_digits">Saisissez l’indicatif du pays et le numéro</string>
     <string name="main_view_model_switch_to_another_account_first">Passez d’abord à un autre compte</string>
@@ -2264,4 +2263,11 @@
     <string name="home_archive_undo">Annuler</string>
     <string name="settings_auto_download_voice_messages_always">Les messages vocaux sont toujours téléchargés automatiquement.</string>
     <string name="home_connecting">Connexion</string>
+    <string name="pair_code_no_connection">Impossible de joindre WhatsApp. Vérifiez votre connexion et réessayez.</string>
+    <string name="pair_code_refused">WhatsApp n’a pas donné de code. Vérifiez le numéro ou patientez avant de réessayer.</string>
+    <string name="pair_code_not_available">Ce numéro ne peut pas être associé avec un code. Scannez plutôt le code QR.</string>
+    <string name="pair_code_bad_number">Saisissez le numéro avec l’indicatif du pays, sans 0 devant.</string>
+    <string name="pair_code_view_once_mode">Le mode Vue unique s’associe uniquement avec le code QR.</string>
+    <string name="pair_code_failed">Impossible d’obtenir un code. Réessayez ou scannez le code QR.</string>
+    <string name="link_device_still_connecting">Connexion à WhatsApp toujours en cours. Vérifiez votre internet, puis touchez Recharger le QR.</string>
 </resources>

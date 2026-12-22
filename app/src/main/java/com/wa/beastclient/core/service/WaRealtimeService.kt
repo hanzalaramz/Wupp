@@ -896,6 +896,31 @@ class WaRealtimeService : Service() {
         }
     }
 
+    private var finishLinkWatchdogJob: Job? = null
+
+    /**
+     * After the phone accepts the link, WhatsApp closes the socket and Wupp signs in on a new one.
+     * That normally takes a few seconds. When it doesn't happen, the screen stayed on "Finishing
+     * link" until the app was force-closed (#815, #797). Do that restart here instead: same saved
+     * session, new engine, once per link.
+     */
+    private fun watchFinishingLink() {
+        if (finishLinkWatchdogJob?.isActive == true) return
+        finishLinkWatchdogJob = serviceScope.launch(Dispatchers.IO) {
+            delay(FINISH_LINK_TIMEOUT_MS)
+            while (_bridgeStatus.value.connectionState == "PAIRED" && !hasValidatedInternet()) delay(3_000L)
+            bridgeLifecycleMutex.withLock {
+                if (_bridgeStatus.value.connectionState != "PAIRED" || _bridgeStatus.value.isLoggedIn) return@withLock
+                com.wa.beastclient.core.logging.AppLogManager.log(
+                    "WARN",
+                    "ConnectionMode",
+                    "[DIAG] Link accepted but not signed in after ${FINISH_LINK_TIMEOUT_MS / 1000}s — restarting the engine with the same session"
+                )
+                reinitBridgeLocked()
+            }
+        }
+    }
+
     private suspend fun reinitBridgeLocked(wipeSessionFiles: Boolean = false) {
         terminalSyncHalted = false
         rateLimitedUntilElapsedMs = 0L
@@ -1117,7 +1142,7 @@ class WaRealtimeService : Service() {
                     )
                     if (forceUnlinkedReset || shouldReinitForUnlinkedReload(curState)) {
                         bridgeLifecycleMutex.withLock {
-                            reinitBridgeLocked(wipeSessionFiles = forceUnlinkedReset)
+                            reinitBridgeLocked(wipeSessionFiles = shouldWipeOnUnlinkedReload(curState, statusLoggedIn))
                         }
                     } else {
                         runCatching { Whatsbridge.connectClient() }
@@ -1826,7 +1851,9 @@ class WaRealtimeService : Service() {
                     else -> appString(R.string.wa_realtime_real_time_sync, effectiveState)
                 }
                 promoteForeground(statusLine)
+                if (st == "PAIRED") watchFinishingLink()
                 if (st == "CONNECTED") {
+                    finishLinkWatchdogJob?.cancel()
                     watchdogConsecutiveFailures = 0
                     // Messages written while offline go out now; their clocks turn into ticks.
                     MessageOutbox.kick(applicationContext)
@@ -4636,11 +4663,23 @@ class WaRealtimeService : Service() {
             "https://raw.githubusercontent.com/hanzalaramz/Wupp/main/exp_android_version.json"
         private const val EXP_VERSION_CHECK_COOLDOWN_MS = 6L * 60L * 60L * 1000L
         private const val WEB_OUTDATED_RETRY_COOLDOWN_MS = 10L * 60L * 1000L
+        /** How long "Finishing link" may take before the engine is restarted. */
+        private const val FINISH_LINK_TIMEOUT_MS = 30_000L
+        /** A linking code works for about 3 minutes; reuse it only while there is time to type it. */
+        internal const val PAIR_CODE_REUSE_MS = 120_000L
         private val bridgeLifecycleMutex = Mutex()
         @Volatile
         private var lastExpVersionAutoCheckElapsedMs: Long = 0L
         @Volatile
         private var lastWebOutdatedRetryElapsedMs: Long = 0L
+
+        /**
+         * Whether Reload throws the saved session away. Only one WhatsApp has already signed out:
+         * on "Finishing link" the phone has accepted this device, and wiping it there left a dead
+         * entry in Linked devices and made people link again (#815).
+         */
+        internal fun shouldWipeOnUnlinkedReload(connectionState: String, loggedIn: Boolean): Boolean =
+            !loggedIn && connectionState == "LOGGED_OUT"
 
         internal fun shouldReinitForUnlinkedReload(connectionState: String): Boolean {
             return connectionState in setOf(
@@ -7017,13 +7056,50 @@ class WaRealtimeService : Service() {
             Whatsbridge.requestMediaDownload(msg.chatJid, msg.senderJid, msg.id, msg.timestamp)
         }
 
+        private class PairRequest(val digits: String, val code: String, val atElapsedMs: Long)
+
+        @Volatile
+        private var lastPairRequest: PairRequest? = null
+
+        /**
+         * Gets a linking code for [phoneDigits]. Asking again for the same number while its code
+         * still works gives that code back: WhatsApp allows only a few codes per number, and a new
+         * one would break the one the person may be typing.
+         */
         suspend fun pairWithPhoneNumber(phoneDigits: String): Result<String> = withContext(Dispatchers.IO) {
+            val last = lastPairRequest
+            if (last != null && canReusePairCode(
+                    last.digits, last.code, SystemClock.elapsedRealtime() - last.atElapsedMs,
+                    phoneDigits, _bridgeStatus.value.latestPairCode
+                )
+            ) {
+                return@withContext Result.success(last.code)
+            }
             runCatching {
-                val code = Whatsbridge.pairWithPhoneNumber(phoneDigits)
+                val code = try {
+                    Whatsbridge.pairWithPhoneNumber(phoneDigits)
+                } catch (e: Exception) {
+                    // The engine stopped (an expired QR code, a refused session): start it, then ask again.
+                    val service = instance
+                    if (PairCodeFailure.of(e.message) != PairCodeFailure.RESTART_NEEDED || service == null) throw e
+                    bridgeLifecycleMutex.withLock { service.reinitBridgeLocked() }
+                    Whatsbridge.pairWithPhoneNumber(phoneDigits)
+                }
+                lastPairRequest = PairRequest(phoneDigits, code, SystemClock.elapsedRealtime())
                 _bridgeStatus.value = _bridgeStatus.value.copy(latestPairCode = code, connectionState = "PAIR_CODE_READY")
                 code
+            }.onFailure {
+                com.wa.beastclient.core.logging.AppLogManager.log("WARN", "ConnectionMode", "Linking code failed: ${it.message}")
             }
         }
+
+        internal fun canReusePairCode(
+            lastDigits: String,
+            lastCode: String,
+            ageMs: Long,
+            digits: String,
+            shownCode: String?
+        ): Boolean = lastDigits == digits && lastCode.isNotBlank() && lastCode == shownCode && ageMs in 0 until PAIR_CODE_REUSE_MS
 
         suspend fun setGhostPresence(enabled: Boolean) = withContext(Dispatchers.IO) {
             StealthMatrixManager.updateConfig { it.copy(ghostPresence = enabled) }
