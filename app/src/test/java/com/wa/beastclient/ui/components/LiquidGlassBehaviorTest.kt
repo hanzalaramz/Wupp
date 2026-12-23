@@ -18,13 +18,16 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.semantics.ProgressBarRangeInfo
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.assertRangeInfoEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -33,6 +36,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipe
 import androidx.compose.ui.unit.LayoutDirection
@@ -134,6 +138,44 @@ class LiquidGlassBehaviorTest {
         show(classic = true) { Toggle() }
         composeRule.onNodeWithTag("switch").performClick().assertIsOn()
     }
+
+    private fun sliderWorks(classic: Boolean, rtl: Boolean) {
+        var value by mutableStateOf(10f)
+        val finished = mutableListOf<Float>()
+        show(classic, rtl) {
+            WuppSlider(
+                value = value,
+                onValueChange = { value = it },
+                onValueChangeFinished = { finished += value },
+                valueRange = 10f..20f,
+                steps = 9,
+                modifier = Modifier.testTag("slider")
+            )
+        }
+        val slider = composeRule.onNodeWithTag("slider")
+        slider.assertRangeInfoEquals(ProgressBarRangeInfo(10f, 10f..20f, 9))
+        slider.performTouchInput {
+            val (from, to) = if (rtl) centerRight to centerLeft else centerLeft to centerRight
+            swipe(from + (to - from) * 0.06f, to, durationMillis = 300)
+        }
+        composeRule.waitForIdle()
+        assertEquals(20f, value, 0.01f)
+        assertEquals("finished once, with the last value", listOf(20f), finished)
+
+        // TalkBack's volume-key steps, landing on whole numbers.
+        slider.performSemanticsAction(SemanticsActions.SetProgress) { it(14.2f) }
+        composeRule.waitForIdle()
+        assertEquals(14f, value, 0.01f)
+    }
+
+    @Test
+    fun sliderDragsAndSteps() = sliderWorks(classic = false, rtl = false)
+
+    @Test
+    fun sliderIsMirroredInRightToLeft() = sliderWorks(classic = false, rtl = true)
+
+    @Test
+    fun classicSliderDragsAndSteps() = sliderWorks(classic = true, rtl = false)
 
     @Test
     fun glassMenuOpensAndItsRowsWork() = menuWorks(classic = false)
