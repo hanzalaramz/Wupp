@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.ui.theme.WuppChatColors
 import com.wa.beastclient.ui.camera.WuppCameraLauncher
 import com.wa.beastclient.domain.stealth.ChatTextDirection
 import android.Manifest
@@ -61,7 +62,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -565,7 +565,7 @@ internal fun AnnouncementThreadPopup(
         val threadUse24h = android.text.format.DateFormat.is24HourFormat(LocalContext.current)
         ModalBottomSheet(
             onDismissRequest = { ui.announcementThreadTarget = null },
-            containerColor = if (colors.isDark) Color(0xFF121518) else colors.elevatedBar
+            containerColor = if (colors.isDark) WuppChatColors.SheetDark else colors.elevatedBar
         ) {
             Column(
                 modifier = Modifier
@@ -616,7 +616,7 @@ internal fun AnnouncementThreadPopup(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clip(RoundedCornerShape(WuppRadius.Large))
-                                .background(if (colors.isDark) Color(0xFF1E2327) else colors.pillInactiveBg)
+                                .background(if (colors.isDark) WuppChatColors.SheetCardDark else colors.pillInactiveBg)
                                 .padding(horizontal = 12.dp, vertical = 8.dp)
                         ) {
                             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -767,9 +767,9 @@ internal fun ReactionDetailsPopup(
                 selectedEmojiFilter = null
             }
         }
-        val sheetBg = if (colors.isDark) Color(0xFF121518) else colors.elevatedBar
-        val chipBg = if (colors.isDark) Color(0xFF252A2E) else colors.pillInactiveBg
-        val chipSelectedBg = if (colors.isDark) Color(0xFF353C42) else colors.pillActiveBg
+        val sheetBg = if (colors.isDark) WuppChatColors.SheetDark else colors.elevatedBar
+        val chipBg = if (colors.isDark) WuppChatColors.ChipDark else colors.pillInactiveBg
+        val chipSelectedBg = if (colors.isDark) WuppChatColors.ChipSelectedDark else colors.pillActiveBg
 
         // The reactor list loads a moment after the sheet opens, so a half-open first stop
         // would leave it cut off. Open straight to full content height, like WhatsApp.
@@ -1265,7 +1265,7 @@ internal fun CallMessagePopups(
         val defaultVideo = resolveCallMessageIsVideo(callMsg.body)
         ModalBottomSheet(
             onDismissRequest = { ui.callMessageActionTarget = null },
-            containerColor = if (colors.isDark) Color(0xFF14181B) else colors.elevatedBar
+            containerColor = if (colors.isDark) WuppChatColors.CallSheetDark else colors.elevatedBar
         ) {
             Column(
                 modifier = Modifier

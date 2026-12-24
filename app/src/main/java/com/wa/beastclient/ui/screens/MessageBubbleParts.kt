@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.ui.theme.WuppChatColors
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -119,7 +120,7 @@ internal fun BubbleSenderLine(
     onClickSenderAvatar: () -> Unit
 ) {
     val colors = LocalWaColors.current
-    val palette = listOf(Color(0xFF4FB3E8), Color(0xFFFFB74D), Color(0xFF7CE8A5), Color(0xFFF48FB1))
+    val palette = WuppChatColors.SenderNames
     val colorKey = senderDisplay?.keyForColor?.takeIf {
         it.isNotBlank() && it != "participant" && it != "group"
     } ?: cleanSenderJid.takeIf { it.isNotBlank() } ?: msg.senderName.ifBlank { msg.id }
@@ -241,12 +242,7 @@ internal fun BubbleQuote(
     val qPhone = if (hideContactNames) "" else quotedDisplay?.secondaryPhone.orEmpty()
     val qAccent = when {
         isChannel || qPrimary == com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.ui_call_you) -> colors.brightGreen
-        else -> listOf(
-            Color(0xFF4FB3E8),
-            Color(0xFFFFB74D),
-            Color(0xFF7CE8A5),
-            Color(0xFFF48FB1)
-        )[abs((quotedDisplay?.keyForColor ?: rawQuoted).hashCode()) % 4]
+        else -> WuppChatColors.SenderNames[abs((quotedDisplay?.keyForColor ?: rawQuoted).hashCode()) % 4]
     }
     // Type from the stored quoted message, else from the reply itself (#481).
     val qTypeUpper = QuotedPreview.type(quotedMsgType, msg.quotedType, msg.quotedBody)
@@ -357,7 +353,7 @@ internal fun BubbleQuote(
             val displayQuotedText = resolvedQuotedBody.ifBlank {
                 mediaTypeFallback.ifBlank { appString(R.string.chat_input_placeholder) }
             }
-            val quotedTint = if (colors.isDark) Color(0xFFBDC5CC) else colors.textSecondary
+            val quotedTint = if (colors.isDark) WuppChatColors.QuoteTextDark else colors.textSecondary
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -422,7 +418,7 @@ internal fun BubbleQuote(
                         modifier = Modifier
                             .size(20.dp)
                             .clip(CircleShape)
-                            .background(Color(0x9912171B)),
+                            .background(WuppChatColors.QuotePlayDisc),
                         contentAlignment = Alignment.Center
                     ) {
                         Icon(
@@ -888,7 +884,7 @@ internal fun PhotoOrVideoBody(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color(0xFF1A2228), Color(0xFF0E1418))
+                                WuppChatColors.PhotoWaiting
                             )
                         )
                 )
@@ -1013,7 +1009,7 @@ internal fun PhotoOrVideoBody(
                         }
                         Text(
                             text = pillLabel,
-                            color = if (showRetryColor) Color(0xFFFFB74D) else Color.White,
+                            color = if (showRetryColor) WuppChatColors.Retry else Color.White,
                             fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Medium,
                             maxLines = 2,
@@ -1029,7 +1025,7 @@ internal fun PhotoOrVideoBody(
                             modifier = Modifier
                                 .size(48.dp)
                                 .clip(CircleShape)
-                                .background(Color(0x73000000)),
+                                .background(WuppChatColors.PhotoDisc),
                             contentAlignment = Alignment.Center
                         ) {
                             if (isDownloadingMedia) {
@@ -1049,7 +1045,7 @@ internal fun PhotoOrVideoBody(
                         }
                         Text(
                             text = stateLabel,
-                            color = if (showRetryColor) Color(0xFFFFB74D) else colors.textSecondary,
+                            color = if (showRetryColor) WuppChatColors.Retry else colors.textSecondary,
                             fontSize = WuppTextSize.BodySmall
                         )
                     }
@@ -1399,7 +1395,7 @@ internal fun ReactionPill(
             .padding(horizontal = 8.dp)
             .expressivePressScale(reactInteraction, pressedScale = 0.88f)
             .clip(CircleShape)
-            .background(if (colors.isDark) Color(0xFF23282C) else colors.elevatedBar)
+            .background(if (colors.isDark) WuppChatColors.ReactionPillDark else colors.elevatedBar)
             .border(1.4.dp, colors.chatCanvas, CircleShape)
             .then(
                 if (onClickReaction != null && !isSelectionMode) {
@@ -1431,7 +1427,7 @@ internal fun QuickForwardButton(onQuickForward: () -> Unit, modifier: Modifier) 
         modifier = modifier
             .size(QUICK_FORWARD_BUTTON_DP.dp)
             .clip(CircleShape)
-            .background(if (colors.isDark) Color(0xD41F2428) else Color(0xE0FFFFFF))
+            .background(if (colors.isDark) WuppChatColors.ForwardButtonDark else WuppChatColors.ForwardButtonLight)
             .clickable(onClick = onQuickForward),
         contentAlignment = Alignment.Center
     ) {
