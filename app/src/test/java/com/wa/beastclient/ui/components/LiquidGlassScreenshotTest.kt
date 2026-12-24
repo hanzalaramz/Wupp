@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.layout.offset
 import android.app.Application
@@ -185,6 +186,9 @@ class LiquidGlassScreenshotTest(private val look: Look, private val theme: WuppT
                 Column(
                     Modifier
                         .fillMaxSize()
+                        // The chat's list ends at the phone's own navigation bar.
+                        .padding(bottom = gestureBar)
+                        .clipToBounds()
                         .then(
                             if (floating) {
                                 Modifier
