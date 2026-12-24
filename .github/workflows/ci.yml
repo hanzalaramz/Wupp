@@ -127,7 +127,7 @@ jobs:
           done
           echo "$SO LOAD alignments OK: $(echo "$ALIGNS" | tr '\n' ' ')"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.6.1"
 
@@ -163,7 +163,7 @@ jobs:
       - name: Install Android SDK & Build Tools
         run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.6.1"
 
@@ -190,7 +190,7 @@ jobs:
       - name: Install Android SDK & Build Tools
         run: sdkmanager "platforms;android-37.2" "build-tools;36.0.0"
 
-      - uses: gradle/actions/setup-gradle@v4
+      - uses: gradle/actions/setup-gradle@v6
         with:
           gradle-version: "9.6.1"
 
