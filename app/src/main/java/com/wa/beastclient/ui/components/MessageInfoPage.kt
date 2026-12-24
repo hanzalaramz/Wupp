@@ -105,6 +105,7 @@ internal fun MessageInfoPage(
     senderPushByJid: Map<String, String> = emptyMap(),
     ownJid: String = "",
     ownLid: String = "",
+    showSentFrom: Boolean = true,
     isDestinationReady: Boolean = true
 ) {
     Dialog(
@@ -256,7 +257,8 @@ internal fun MessageInfoPage(
                     contactsByJid = contactsByJid,
                     senderPushByJid = senderPushByJid,
                     ownJid = ownJid,
-                    ownLid = ownLid
+                    ownLid = ownLid,
+                    showSentFrom = showSentFrom
                 )
             }
         }
@@ -280,7 +282,8 @@ internal fun MessageInfoContent(
     contactsByJid: Map<String, ContactEntity> = emptyMap(),
     senderPushByJid: Map<String, String> = emptyMap(),
     ownJid: String = "",
-    ownLid: String = ""
+    ownLid: String = "",
+    showSentFrom: Boolean = true
 ) {
     val colors = LocalWaColors.current
     val context = LocalContext.current
@@ -431,6 +434,20 @@ internal fun MessageInfoContent(
                 icon = { DeletedMark(description = "") },
                 label = stringResource(R.string.message_history_deleted),
                 value = if (msg.deletedAt > 0L) whenText(msg.deletedAt) else null
+            )
+        }
+
+        val sentFrom = if (showSentFrom) {
+            remember(msg.id, msg.isFromMe) { MessageSentFrom.guess(msg.id, msg.isFromMe) }
+        } else {
+            null
+        }
+        if (sentFrom != null) {
+            InfoDivider(dividerColor)
+            InfoStatusRow(
+                icon = null,
+                label = stringResource(R.string.message_info_sent_from),
+                value = stringResource(R.string.message_info_sent_from_likely, stringResource(sentFrom.labelRes))
             )
         }
 

@@ -1109,6 +1109,7 @@ internal fun MessageDetailsPopups(
             showSeconds = showSeconds,
             use24Hour = use24Hour,
             onDismiss = { ui.groupReceiptsTarget = null },
+            showSentFrom = stealthConfig.showSentFrom,
             isDestinationReady = !infoIsGroup || receiptsLoaded,
             wallpaper = { mod ->
                 DoodleBackground(

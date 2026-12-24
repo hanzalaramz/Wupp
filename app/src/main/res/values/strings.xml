@@ -175,6 +175,8 @@
     <string name="settings_wallpaper_title">Chat Wallpaper &amp; Position</string>
     <string name="settings_system_font_title">Use System Font</string>
     <string name="settings_system_font_subtitle">Follow Android device font instead of bundled Roboto</string>
+    <string name="settings_sent_from_title">Show Device in Message Info</string>
+    <string name="settings_sent_from_subtitle">Shows the device a message was likely sent from, such as iPhone or Android. It\'s a guess and can be wrong.</string>
     <string name="settings_reactions_title">Quick Reaction Emojis</string>
     <string name="settings_language_title">App Language</string>
 
@@ -775,6 +777,16 @@
     <!-- Moved out of MessageInfoSheet.kt -->
     <string name="message_info_message_id_copied">Message ID copied</string>
     <string name="message_info_received">Received</string>
+    <string name="message_info_sent_from">Sent from</string>
+    <!-- %1$s is a device, such as iPhone or "Web or desktop". -->
+    <string name="message_info_sent_from_likely">%1$s (likely)</string>
+    <string name="message_info_sent_from_android" translatable="false">Android</string>
+    <string name="message_info_sent_from_iphone" translatable="false">iPhone</string>
+    <string name="message_info_sent_from_ipad" translatable="false">iPad</string>
+    <string name="message_info_sent_from_mac" translatable="false">Mac</string>
+    <string name="message_info_sent_from_windows" translatable="false">Windows</string>
+    <string name="message_info_sent_from_web_or_desktop">Web or desktop</string>
+    <string name="message_info_sent_from_wupp_web_or_desktop">Wupp, web or desktop</string>
     <string name="message_info_sent">Sent</string>
     <string name="message_info_played">Played</string>
     <string name="message_info_read">Read</string>

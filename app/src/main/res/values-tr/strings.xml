@@ -151,6 +151,8 @@
     <string name="settings_wallpaper_title">Sohbet Duvar Kağıdı ve Konumu</string>
     <string name="settings_system_font_title">Sistem Yazı Tipini Kullan</string>
     <string name="settings_system_font_subtitle">Paket içi Roboto yerine cihazınızın Android yazı tipini kullanır</string>
+    <string name="settings_sent_from_title">Mesaj Bilgisinde Cihazı Göster</string>
+    <string name="settings_sent_from_subtitle">Mesajın büyük olasılıkla hangi cihazdan gönderildiğini gösterir, örneğin iPhone veya Android. Bu bir tahmindir ve yanlış olabilir.</string>
     <string name="settings_reactions_title">Hızlı Tepki Emojileri</string>
     <string name="settings_language_title">Uygulama Dili</string>
 
@@ -411,6 +413,10 @@
     <string name="git_hub_bug">Hata</string>
     <string name="message_info_message_id_copied">Mesaj kimliği kopyalandı</string>
     <string name="message_info_received">Alındı</string>
+    <string name="message_info_sent_from">Gönderildiği cihaz</string>
+    <string name="message_info_sent_from_likely">%1$s (muhtemelen)</string>
+    <string name="message_info_sent_from_web_or_desktop">Web veya masaüstü</string>
+    <string name="message_info_sent_from_wupp_web_or_desktop">Wupp, web veya masaüstü</string>
     <string name="message_info_sent">Gönderildi</string>
     <string name="message_info_played">Oynatıldı</string>
     <string name="message_info_read">Okundu</string>

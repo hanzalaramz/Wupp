@@ -160,6 +160,8 @@
     <string name="settings_wallpaper_title">خلفية الدردشة وموضعها</string>
     <string name="settings_system_font_title">استخدام خط النظام</string>
     <string name="settings_system_font_subtitle">اتباع خط جهاز أندرويد بدلًا من خط Roboto المدمج</string>
+    <string name="settings_sent_from_title">إظهار جهاز الإرسال في معلومات الرسالة</string>
+    <string name="settings_sent_from_subtitle">يعرض الجهاز الذي أُرسلت منه الرسالة على الأرجح، مثل iPhone أو Android. هذا تخمين وقد يكون خاطئًا.</string>
     <string name="settings_reactions_title">رموز التفاعل السريع</string>
     <string name="settings_language_title">لغة التطبيق</string>
     <string name="settings_look_vertical_status_title">عرض الحالات عموديًا</string>
@@ -736,6 +738,10 @@
     <string name="git_hub_bug">خطأ</string>
     <string name="message_info_message_id_copied">تم نسخ معرّف الرسالة</string>
     <string name="message_info_received">مستلمة</string>
+    <string name="message_info_sent_from">أُرسلت من</string>
+    <string name="message_info_sent_from_likely">%1$s (على الأرجح)</string>
+    <string name="message_info_sent_from_web_or_desktop">الويب أو الكمبيوتر</string>
+    <string name="message_info_sent_from_wupp_web_or_desktop">Wupp أو الويب أو الكمبيوتر</string>
     <string name="message_info_sent">مرسلة</string>
     <string name="message_info_played">تم تشغيلها</string>
     <string name="message_info_read">مقروءة</string>

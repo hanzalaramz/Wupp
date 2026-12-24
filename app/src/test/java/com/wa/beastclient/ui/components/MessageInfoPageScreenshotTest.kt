@@ -49,8 +49,8 @@ class MessageInfoPageScreenshotTest {
         set(Calendar.MILLISECOND, 0)
     }.timeInMillis
 
-    private fun page(msg: MessageEntity, isGroup: Boolean, receipts: List<GroupReceiptEntity>, name: String, dark: Boolean = true) {
-        RuntimeEnvironment.setQualifiers("en-w411dp-h860dp-xxhdpi")
+    private fun page(msg: MessageEntity, isGroup: Boolean, receipts: List<GroupReceiptEntity>, name: String, dark: Boolean = true, showSentFrom: Boolean = true, locale: String = "en") {
+        RuntimeEnvironment.setQualifiers("$locale-w411dp-h860dp-xxhdpi")
         composeRule.setContent {
             WuppTheme(
                 themeMode = if (dark) WuppThemeMode.AMOLED else WuppThemeMode.LIGHT,
@@ -65,6 +65,7 @@ class MessageInfoPageScreenshotTest {
                         showSeconds = false,
                         use24Hour = false,
                         onBack = {},
+                        showSentFrom = showSentFrom,
                         wallpaper = { mod -> DoodleBackground(modifier = mod) {} },
                         bubble = {
                             Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
@@ -123,6 +124,50 @@ class MessageInfoPageScreenshotTest {
         composeRule.onNodeWithText("Read by").assertExists()
         composeRule.onNodeWithText("Delivered to").assertExists()
         composeRule.onNodeWithText("Maaz").assertExists()
+    }
+
+    private fun theirs(id: String) = MessageEntity(
+        id = id,
+        chatJid = "1@s.whatsapp.net",
+        senderJid = "1@s.whatsapp.net",
+        isFromMe = false,
+        timestamp = yesterday,
+        body = "Running late, start without me"
+    )
+
+    @Test
+    fun saysWhereAMessageWasSentFrom() {
+        page(theirs("3A" + "7".repeat(18)), isGroup = false, receipts = emptyList(), name = "message_info_sent_from")
+        composeRule.onNodeWithText("Sent from").assertExists()
+        composeRule.onNodeWithText("iPhone (likely)").assertExists()
+    }
+
+    @Test
+    fun sentFromInArabic() {
+        page(theirs("3EB0" + "7".repeat(18)), isGroup = false, receipts = emptyList(), name = "message_info_sent_from_ar", dark = false, locale = "ar-ldrtl")
+        composeRule.onNodeWithText("أُرسلت من").assertExists()
+        composeRule.onNodeWithText("الويب أو الكمبيوتر (على الأرجح)").assertExists()
+    }
+
+    @Test
+    fun ownMessageMayBeFromWupp() {
+        val msg = mine("Acha", "READ").copy(id = "3EB0" + "7".repeat(18))
+        page(msg, isGroup = false, receipts = emptyList(), name = "message_info_sent_from_own")
+        composeRule.onNodeWithText("Wupp, web or desktop (likely)").assertExists()
+    }
+
+    @Test
+    fun noSentFromWhenItIsUnknown() {
+        page(theirs("B1" + "7".repeat(30)), isGroup = false, receipts = emptyList(), name = "message_info_sent_from_unknown")
+        composeRule.onNodeWithText("Received").assertExists()
+        composeRule.onNodeWithText("Sent from").assertDoesNotExist()
+    }
+
+    @Test
+    fun noSentFromWhenTurnedOff() {
+        page(theirs("3A" + "7".repeat(18)), isGroup = false, receipts = emptyList(), name = "message_info_sent_from_off", showSentFrom = false)
+        composeRule.onNodeWithText("Received").assertExists()
+        composeRule.onNodeWithText("Sent from").assertDoesNotExist()
     }
 
     @Test

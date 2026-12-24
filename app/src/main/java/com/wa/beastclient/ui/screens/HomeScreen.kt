@@ -7694,8 +7694,10 @@ private fun ToolsVaultTab(
         val showChatsDisplay = groupVisible(
             SettingsCategory.CHATS,
             "wallpaper", "font", "text size", "sticker", "size", "emoji", "system font", "reactions",
+            "sent from", "device", "message info",
             stringResource(R.string.settings_group_display), stringResource(R.string.settings_wallpaper_title),
-            stringResource(R.string.settings_font_size_title), stringResource(R.string.settings_reactions_title)
+            stringResource(R.string.settings_font_size_title), stringResource(R.string.settings_reactions_title),
+            stringResource(R.string.settings_sent_from_title)
         )
         val showChatsBar = groupVisible(
             SettingsCategory.CHATS,
@@ -8492,6 +8494,19 @@ private fun ToolsVaultTab(
                                     context.getString(R.string.settings_system_font_subtitle)
                             },
                             onCheckedChange = { viewModel.setUseSystemFont(it) }
+                        )
+                        ExpressiveSegmentedSwitchRow(
+                            icon = WuppGlyphs.IdCard,
+                            title = stringResource(R.string.settings_sent_from_title),
+                            checked = stealth.showSentFrom,
+                            position = ExpressiveSegmentPosition.MIDDLE,
+                            onInfoClick = {
+                                infoDialogContent = context.getString(R.string.settings_sent_from_title) to
+                                    context.getString(R.string.settings_sent_from_subtitle)
+                            },
+                            onCheckedChange = {
+                                viewModel.updateGlobalStealth { c -> c.copy(showSentFrom = it) }
+                            }
                         )
                     }
                 }

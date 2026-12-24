@@ -174,6 +174,8 @@
     <string name="settings_wallpaper_title">Fondo de chat y posición</string>
     <string name="settings_system_font_title">Usar fuente del sistema</string>
     <string name="settings_system_font_subtitle">Usa la fuente de tu dispositivo Android en lugar de la Roboto incluida</string>
+    <string name="settings_sent_from_title">Mostrar el dispositivo en la info del mensaje</string>
+    <string name="settings_sent_from_subtitle">Muestra el dispositivo desde el que probablemente se envió un mensaje, como iPhone o Android. Es una suposición y puede fallar.</string>
     <string name="settings_reactions_title">Emojis de reacción rápida</string>
     <string name="settings_language_title">Idioma de la app</string>
 
@@ -754,6 +756,10 @@
     <string name="git_hub_bug">Error</string>
     <string name="message_info_message_id_copied">ID del mensaje copiado</string>
     <string name="message_info_received">Recibido</string>
+    <string name="message_info_sent_from">Enviado desde</string>
+    <string name="message_info_sent_from_likely">%1$s (probable)</string>
+    <string name="message_info_sent_from_web_or_desktop">Web o escritorio</string>
+    <string name="message_info_sent_from_wupp_web_or_desktop">Wupp, web o escritorio</string>
     <string name="message_info_sent">Enviado</string>
     <string name="message_info_played">Reproducido</string>
     <string name="message_info_read">Leído</string>
