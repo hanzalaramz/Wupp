@@ -211,6 +211,8 @@ data class GlobalStealthConfig(
     val alwaysShowContactBio: Boolean = true,
     val compactChatRows: Boolean = false,
     val showSecondsInTimestamps: Boolean = false,
+    /** Message info says which kind of device a message was probably sent from (#812). */
+    val showSentFrom: Boolean = true,
     val highRefreshRate: Boolean = true,
     val clockFormat: WuppClockFormat = WuppClockFormat.SYSTEM,
     val hideHomeCameraShortcut: Boolean = false,
@@ -459,6 +461,7 @@ object StealthMatrixManager {
     private const val KEY_ALWAYS_SHOW_BIO = "always_show_contact_bio"
     private const val KEY_COMPACT_CHAT_ROWS = "compact_chat_rows"
     private const val KEY_SHOW_SECONDS_TIME = "show_seconds_timestamps"
+    private const val KEY_SHOW_SENT_FROM = "show_sent_from"
     private const val KEY_HIGH_REFRESH_RATE = "high_refresh_rate"
     private const val KEY_CLOCK_FORMAT = "clock_format_mode"
     private const val KEY_HIDE_HOME_CAMERA = "hide_home_camera_shortcut"
@@ -683,6 +686,7 @@ object StealthMatrixManager {
             alwaysShowContactBio = prefs.getBoolean(KEY_ALWAYS_SHOW_BIO, true),
             compactChatRows = prefs.getBoolean(KEY_COMPACT_CHAT_ROWS, false),
             showSecondsInTimestamps = prefs.getBoolean(KEY_SHOW_SECONDS_TIME, false),
+            showSentFrom = prefs.getBoolean(KEY_SHOW_SENT_FROM, true),
             highRefreshRate = prefs.getBoolean(KEY_HIGH_REFRESH_RATE, true),
             clockFormat = WuppClockFormat.fromStorageKey(prefs.getString(KEY_CLOCK_FORMAT, null)),
             hideHomeCameraShortcut = prefs.getBoolean(KEY_HIDE_HOME_CAMERA, false),
@@ -849,6 +853,7 @@ object StealthMatrixManager {
                 .putBoolean(KEY_ALWAYS_SHOW_BIO, updated.alwaysShowContactBio)
                 .putBoolean(KEY_COMPACT_CHAT_ROWS, updated.compactChatRows)
                 .putBoolean(KEY_SHOW_SECONDS_TIME, updated.showSecondsInTimestamps)
+                .putBoolean(KEY_SHOW_SENT_FROM, updated.showSentFrom)
                 .putBoolean(KEY_HIGH_REFRESH_RATE, updated.highRefreshRate)
                 .putString(KEY_CLOCK_FORMAT, updated.clockFormat.storageKey)
                 .putBoolean(KEY_HIDE_HOME_CAMERA, updated.hideHomeCameraShortcut)

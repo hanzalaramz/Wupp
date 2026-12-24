@@ -178,6 +178,7 @@ class SettingsRedesignScreenshotTest {
             )
             Entry(WuppGlyphs.ReactionAdd, R.string.settings_reactions_title, "👍  ❤️  😂  😮  😢  🙏")
             Switch(WuppGlyphs.Typeface, R.string.settings_system_font_title, false)
+            Switch(WuppGlyphs.IdCard, R.string.settings_sent_from_title, true)
         }
         ExpressiveSegmentedGroup(title = stringResource(R.string.settings_group_message_bar)) {
             Switch(WuppGlyphs.EnterKey, R.string.settings_enter_sends_title, false)
@@ -206,4 +207,7 @@ class SettingsRedesignScreenshotTest {
 
     @Test
     fun chatsLight() = shoot("3_chats_light", WuppThemeMode.LIGHT) { ChatsPage() }
+
+    @Test
+    fun chatsFrench() = shoot("3_chats_fr_light", WuppThemeMode.LIGHT, locale = "fr") { ChatsPage() }
 }
