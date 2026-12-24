@@ -391,12 +391,13 @@ import com.wa.beastclient.ui.components.voiceHoldGesture
     ExperimentalLayoutApi::class
 )
 @Composable
-fun ChatScreen(
+internal fun ChatScreen(
     chatJid: String,
     viewModel: MainViewModel,
     onBack: () -> Unit,
     onOpenContactInfo: (String) -> Unit = {},
-    onNavigateToChat: (String) -> Unit = {}
+    onNavigateToChat: (String) -> Unit = {},
+    ui: ChatScreenState = rememberChatScreenState(chatJid, viewModel)
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -409,7 +410,6 @@ fun ChatScreen(
     }
     val clipboard = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
-    val ui = rememberChatScreenState(chatJid, viewModel)
 
     val isAppLocked by viewModel.isAppLocked.collectAsStateWithLifecycle()
     val lifecycleOwner = LocalLifecycleOwner.current
