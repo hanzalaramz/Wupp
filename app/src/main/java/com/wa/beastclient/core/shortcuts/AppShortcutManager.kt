@@ -433,7 +433,8 @@ object AppShortcutManager {
             .build()
     }
 
-    private fun buildChatShortcutIcon(name: String, jid: String, avatarPath: String?): IconCompat {
+    /** Round picture for a notification or shortcut, or a coloured initial when there is none. */
+    internal fun buildChatShortcutIcon(name: String, jid: String, avatarPath: String?): IconCompat {
         val loaded = decodeCircularAvatarBitmap(avatarPath)
         val bitmap = loaded ?: createMonogramBitmap(name, jid)
         return IconCompat.createWithBitmap(bitmap)

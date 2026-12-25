@@ -60,6 +60,7 @@ import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.data.db.runChunkedBulkWrites
 import com.wa.beastclient.data.db.withChunkedBulkTransactions
 import com.wa.beastclient.data.media.CustomStickerStore
+import com.wa.beastclient.data.media.AvatarDirIndex
 import com.wa.beastclient.data.media.EagerMediaVault
 import com.wa.beastclient.data.media.VoiceWaveform
 import com.wa.beastclient.data.media.OutboundQualityMode
@@ -3039,11 +3040,15 @@ class WaRealtimeService : Service() {
             chatTitle
         }
 
+        val showSenderPicture = isGroup && stealthCfg.notifyShowPreview && !stealthCfg.hidesDpsIn(msg.chatJid)
+        val senderPicture = if (showSenderPicture) savedPictureFor(msg.senderJid) else null
         val entry = NotificationHistoryEntry(
             senderName = senderLabel,
             text = bodyPreview,
             timestamp = msg.timestamp,
-            isSelf = false
+            isSelf = false,
+            senderJid = stripJidDevice(msg.senderJid),
+            senderPicture = senderPicture
         )
         val state = notificationThreads.compute(msg.chatJid) { _, existing ->
             val updated = (existing?.entries.orEmpty() + entry).takeLast(6)
@@ -3062,6 +3067,27 @@ class WaRealtimeService : Service() {
             alertOnce = false,
             alertWhileOpen = alertMode == IncomingAlertMode.FULL_ALERT
         )
+        // Not on this phone yet: ask once, like opening the chat does. handleProfileUpdate adds it.
+        if (showSenderPicture && senderPicture == null) {
+            requestSingleAvatarIfNeeded(stripJidDevice(msg.senderJid))
+        }
+    }
+
+    /**
+     * The picture this phone already has of someone, or null. People in groups are often not
+     * contacts, so they have no row in the database, only a saved file.
+     */
+    private suspend fun savedPictureFor(jid: String): String? {
+        val clean = stripJidDevice(jid)
+        if (clean.isBlank()) return null
+        val ids = linkedSetOf(clean).apply { addAll(getAliasesForJid(clean)) }
+        fun usable(path: String?) = path?.takeIf { it.isNotBlank() && File(it).length() > 0L }
+        for (id in ids) {
+            (usable(dao.getContact(id)?.avatarPath) ?: usable(dao.getChat(id)?.avatarPath))?.let { return it }
+        }
+        return ids.firstNotNullOfOrNull { id ->
+            AvatarDirIndex.find(applicationContext, id.substringBefore("@"))?.absolutePath
+        }
     }
 
     private suspend fun buildMergedStatusEntity(
@@ -4366,6 +4392,11 @@ class WaRealtimeService : Service() {
             if (altJid.isNotBlank()) {
                 dao.updateChatAvatar(altJid, avatarPath)
                 dao.updateContactAvatar(altJid, avatarPath)
+            }
+            if (hasMessageNotifications()) {
+                val ids = setOf(jid, rawJid, altJid).filterTo(HashSet()) { it.isNotBlank() }
+                ids += getAliasesForJid(jid)
+                addSenderPictureToNotifications(applicationContext, ids, avatarPath)
             }
         }
         if (aboutText.isNotBlank()) {
@@ -5978,13 +6009,6 @@ class WaRealtimeService : Service() {
         @Volatile
         var isUiForeground: Boolean = false
 
-        private data class NotificationHistoryEntry(
-            val senderName: String,
-            val text: String,
-            val timestamp: Long,
-            val isSelf: Boolean
-        )
-
         private data class NotificationChatState(
             val chatTitle: String,
             val isGroup: Boolean,
@@ -6016,6 +6040,30 @@ class WaRealtimeService : Service() {
                 current.copy(entries = (current.entries + entry).takeLast(6))
             } ?: return
             dispatchChatNotification(appCtx, chatJid, state, alertOnce = true)
+        }
+
+        private fun hasMessageNotifications(): Boolean = notificationThreads.isNotEmpty()
+
+        /** A group sender's picture just arrived: add it to notifications that are still showing. */
+        private suspend fun addSenderPictureToNotifications(context: Context, senderJids: Set<String>, picture: String) {
+            val appCtx = context.applicationContext
+            val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
+            for (chatJid in notificationThreads.keys.toList()) {
+                if (StealthMatrixManager.config.value.hidesDpsIn(chatJid)) continue
+                var changed = false
+                val state = notificationThreads.computeIfPresent(chatJid) { _, current ->
+                    val entries = if (current.isGroup) current.entries.withSenderPicture(senderJids, picture) else null
+                    changed = entries != null
+                    if (entries != null) current.copy(entries = entries) else current
+                } ?: continue
+                // Never bring back one that was swiped away.
+                val notifId = notificationIdForChat(chatJid)
+                val stillShowing = changed &&
+                    runCatching { mgr.activeNotifications.any { it.id == notifId } }.getOrDefault(false)
+                // Not "silent": Android would then close the banner if it's still on screen.
+                // alertOnce already keeps it from ringing again.
+                if (stillShowing) dispatchChatNotification(appCtx, chatJid, state, alertOnce = true, silent = false)
+            }
         }
 
         suspend fun refreshMessageNotificationAfterAction(context: Context, chatJid: String) {
@@ -6058,7 +6106,8 @@ class WaRealtimeService : Service() {
             state: NotificationChatState,
             alertOnce: Boolean,
             /** Play sound / vibrate / show the banner even though Wupp is on screen (another chat is open). */
-            alertWhileOpen: Boolean = false
+            alertWhileOpen: Boolean = false,
+            silent: Boolean = alertOnce || (isUiForeground && !alertWhileOpen)
         ) {
             val mgr = appCtx.getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager ?: return
             val dao = WaUiDatabase.getInstance(appCtx).waDao()
@@ -6132,7 +6181,7 @@ class WaRealtimeService : Service() {
                 .setPriority(NotificationCompat.PRIORITY_HIGH)
                 .setAutoCancel(true)
                 .setOnlyAlertOnce(alertOnce)
-                .setSilent(alertOnce || (isUiForeground && !alertWhileOpen))
+                .setSilent(silent)
                 .setWhen(latest?.timestamp ?: System.currentTimeMillis())
                 .setShowWhen(true)
                 .setGroup(MESSAGE_GROUP_KEY)
@@ -6176,11 +6225,14 @@ class WaRealtimeService : Service() {
                 if (state.isGroup) {
                     style.setConversationTitle(state.chatTitle)
                 }
+                val groupSenders = if (state.isGroup) notificationSenders(entriesSnapshot, state.chatTitle) else emptyMap()
                 entriesSnapshot.forEach { item ->
                     val sender = if (item.isSelf) {
                         null
                     } else if (!state.isGroup && conversationHandle != null) {
                         conversationHandle.person
+                    } else if (state.isGroup) {
+                        groupSenders[item.senderKey]
                     } else {
                         Person.Builder().setName(item.senderName.ifBlank { state.chatTitle }).build()
                     }
