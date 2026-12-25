@@ -13,6 +13,7 @@
 - Photos and videos shrink back into their own bubble when you close them, also after swiping.
 
 ### 🐛 Fixes
+- Group notifications show the sender's profile picture.
 - Videos open with their picture instead of a black box.
 - Turning your phone no longer closes a video.
 - Videos stop when you leave the app, pause other music, and keep the screen on while they play.
