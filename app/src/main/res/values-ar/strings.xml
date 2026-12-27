@@ -147,6 +147,7 @@
     <string name="language_spanish">Español (الإسبانية)</string>
     <string name="language_french">Français (الفرنسية)</string>
     <string name="language_italian">Italiano (الإيطالية)</string>
+    <string name="language_german">Deutsch (الألمانية)</string>
     <string name="language_arabic">العربية</string>
     <string name="settings_applock_row_title">قفل التطبيق والدردشات المقفلة</string>
     <string name="settings_applock_row_subtitle_off">معطّل · انقر لتعيين قفل التطبيق أو الرمز السري</string>

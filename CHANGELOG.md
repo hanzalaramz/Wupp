@@ -5,6 +5,7 @@
 ### ✨ New
 - A full screen button for videos.
 - Message info shows which device a message was likely sent from, such as iPhone or Android. You can turn it off in Settings › Chats.
+- Wupp is now available in German.
 
 ### ⚡ Improvements
 - With chat preview on, holding a chat opens the same menu as holding a message.

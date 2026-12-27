@@ -54,7 +54,7 @@ class NavBarLabelFitScreenshotTest(
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_seven={1}_dark={2}_largeFont={3}_classic={4}")
-        fun params(): List<Array<Any>> = listOf("en", "ar", "es", "fr", "it", "tr").flatMap { lang ->
+        fun params(): List<Array<Any>> = listOf("en", "ar", "de", "es", "fr", "it", "tr").flatMap { lang ->
             listOf(
                 arrayOf<Any>(lang, false, false, false, false),
                 arrayOf<Any>(lang, true, true, false, false),

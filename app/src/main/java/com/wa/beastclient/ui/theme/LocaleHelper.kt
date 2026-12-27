@@ -16,10 +16,11 @@ object LocaleHelper {
     const val LANG_ES = "es"
     const val LANG_FR = "fr"
     const val LANG_IT = "it"
+    const val LANG_DE = "de"
     const val LANG_AR = "ar"
 
     /** Languages the in-app picker offers, besides following the system. */
-    val SUPPORTED_LANGUAGES = setOf(LANG_EN, LANG_TR, LANG_ES, LANG_FR, LANG_IT, LANG_AR)
+    val SUPPORTED_LANGUAGES = setOf(LANG_EN, LANG_TR, LANG_ES, LANG_FR, LANG_IT, LANG_DE, LANG_AR)
 
     /**
      * App language lives in one app-wide place. It used to be read from the first account's

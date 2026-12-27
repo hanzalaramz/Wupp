@@ -43,6 +43,7 @@ fun AppLanguageDialog(
         LocaleHelper.LANG_ES to stringResource(R.string.language_spanish),
         LocaleHelper.LANG_FR to stringResource(R.string.language_french),
         LocaleHelper.LANG_IT to stringResource(R.string.language_italian),
+        LocaleHelper.LANG_DE to stringResource(R.string.language_german),
         LocaleHelper.LANG_AR to stringResource(R.string.language_arabic)
     )
 
