@@ -68,7 +68,7 @@ index 5936b1f..e724c6e 100644
          self.vote(
              &PollRef::new(message, poll_creator_jid, &secret)?,
 diff --git a/src/send/tests/creation_tests.rs b/src/send/tests/creation_tests.rs
-index b1fdc23..275e868 100644
+index b1fdc23..ae74884 100644
 --- a/src/send/tests/creation_tests.rs
 +++ b/src/send/tests/creation_tests.rs
 @@ -578,3 +578,68 @@ async fn malformed_raw_inputs_fail_before_wire_and_debug_has_negative_controls()
@@ -81,7 +81,7 @@ index b1fdc23..275e868 100644
 +    let fixture = GroupSendFixture::new().await;
 +    let own_pn = fixture.client.pn().unwrap().to_non_ad();
 +    let own_lid = fixture.client.lid().unwrap().to_non_ad();
-+    let secret = MessageSecret::from_bytes([7; 32]);
++    let secret = [7u8; 32];
 +    // (creator, expected from_me)
 +    let cases = [
 +        (Jid::pn(own_lid.user.as_str()), false),
