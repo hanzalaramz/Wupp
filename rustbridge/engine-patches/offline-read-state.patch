@@ -5083,7 +5083,7 @@ index 0000000..192ffcd
 +    );
 +}
 diff --git a/src/message/commit_batch.rs b/src/message/commit_batch.rs
-index 5911332..66801c0 100644
+index 5911332..2c808f5 100644
 --- a/src/message/commit_batch.rs
 +++ b/src/message/commit_batch.rs
 @@ -94,9 +94,21 @@ where
@@ -6024,7 +6024,15 @@ index 5911332..66801c0 100644
                  client.process_node(node_to_owned_ref(&node)),
              )
              .await
-@@ -3351,7 +4010,7 @@ mod tests {
+@@ -3098,6 +3757,7 @@ mod tests {
+             wacore::handshake::NoiseCipher::new(&[0; 32]).unwrap(),
+             wacore::handshake::NoiseCipher::new(&[0; 32]).unwrap(),
+         );
++        client.reset_connection_shutdown();
+         *client.noise_socket.lock().unwrap() = Some(Arc::new(socket));
+         client.set_connected_for_test(true);
+         super::super::tests::seed_test_pn(client).await;
+@@ -3351,7 +4011,7 @@ mod tests {
                  }
              });
              if cancel {
@@ -6033,7 +6041,7 @@ index 5911332..66801c0 100644
                      .await
                      .unwrap();
                  worker.abort();
-@@ -3466,7 +4125,7 @@ mod tests {
+@@ -3466,7 +4126,7 @@ mod tests {
                      .await
              }
          });
@@ -6042,7 +6050,7 @@ index 5911332..66801c0 100644
              .await
              .unwrap();
          worker.abort();
-@@ -3636,7 +4295,7 @@ mod tests {
+@@ -3636,7 +4296,7 @@ mod tests {
                          .await
                  }
              });
@@ -6051,7 +6059,7 @@ index 5911332..66801c0 100644
                  .await
                  .unwrap();
              worker.abort();
-@@ -3994,6 +4653,161 @@ mod tests {
+@@ -3994,6 +4654,161 @@ mod tests {
          );
      }
  
@@ -6213,7 +6221,7 @@ index 5911332..66801c0 100644
      #[tokio::test]
      async fn raw_pending_origin_preserves_parts_but_collapses_retry_projection() {
          let client = create_test_client_with_failing_http("raw_origin_dedup").await;
-@@ -4484,7 +5298,7 @@ mod tests {
+@@ -4484,7 +5299,7 @@ mod tests {
              if !client.inbound_commit_batch.is_active() {
                  break;
              }
@@ -6222,7 +6230,7 @@ index 5911332..66801c0 100644
          }
          assert!(
              !client.inbound_commit_batch.is_active(),
-@@ -4668,7 +5482,7 @@ mod tests {
+@@ -4668,7 +5483,7 @@ mod tests {
          );
          assert!(client.inbound_commit_batch.live_transition_pending());
          assert!(client.inbound_commit_batch.is_active());
@@ -6231,7 +6239,7 @@ index 5911332..66801c0 100644
          client
              .inbound_commit_batch
              .fail_flushes
-@@ -4680,37 +5494,7 @@ mod tests {
+@@ -4680,37 +5495,7 @@ mod tests {
          );
          assert!(!client.inbound_commit_batch.live_transition_pending());
          assert!(!client.inbound_commit_batch.is_active());
