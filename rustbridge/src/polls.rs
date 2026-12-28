@@ -577,7 +577,7 @@ mod tests {
     #[test]
     fn options_map_back_from_hashes() {
         let options = vec!["Yes".to_string(), "No".to_string(), "Maybe".to_string()];
-        let hashes = vec![compute_option_hash("Maybe").to_vec(), compute_option_hash("Yes").to_vec()];
+        let hashes = vec![compute_option_hash("Maybe").as_slice().to_vec(), compute_option_hash("Yes").as_slice().to_vec()];
         assert_eq!(options_from_hashes(&options, &hashes), vec!["Yes".to_string(), "Maybe".to_string()]);
         assert!(options_from_hashes(&options, &[]).is_empty());
     }

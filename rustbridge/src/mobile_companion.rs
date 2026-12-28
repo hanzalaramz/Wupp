@@ -650,7 +650,7 @@ mod tests {
         let primary = KeyPair::generate(&mut rng);
         let signed = build_signed_companion_identity(
             &primary,
-            legacy.identity_key.public_key.public_key_bytes(),
+            &(*legacy.identity_key.public_key.public_key_bytes()).into(),
             &legacy.adv_secret_key,
             &IdentityParameters {
                 raw_id: 42,
@@ -668,7 +668,7 @@ mod tests {
                 noise_key: legacy.noise_key.clone(),
                 adv_secret_key: legacy.adv_secret_key,
             },
-            &signed.device_identity,
+            signed.device_identity.as_slice(),
         )
         .expect("pair crypto");
         let account: wa::ADVSignedDeviceIdentity =
