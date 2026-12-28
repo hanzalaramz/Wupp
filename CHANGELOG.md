@@ -1,5 +1,40 @@
 # Changelog
 
+## [1.1.5] - 2026-12-28
+
+### ✨ New
+- Liquid glass on headers, the message box, menus, buttons, switches and sliders.
+- Messages fade softly into the blur behind the chat header and message box.
+- Pick from ten app icons in Settings › Chats.
+- Full-screen button for videos.
+- Message info shows which device a message was likely sent from (toggle in Settings › Chats).
+- Voice transcripts support 70+ languages with auto-detect and live sentence-by-sentence text.
+- Tap an @mention in a message to open that person.
+
+### ⚡ Improvements
+- Voice transcripts are more accurate, use a smaller ~35 MB download (one-time re-setup), and finish long notes.
+- Wupp is open source again under GPL-3.0.
+- Holding a chat in preview opens the full message menu, and Select picks it right away.
+- Smoother chats, scrolling, typing, photo statuses, and back navigation.
+- Photos and videos shrink back into their own bubble when closed.
+
+### 🐛 Fixes
+- Phone-number linking gives working codes, survives drops, and no longer hangs after linking.
+- Chats read on your phone offline sync their read state without losing ticks or hiding newer unread messages.
+- Status videos you post play in WhatsApp.
+- GIFs play in chats, send moving, forward properly, and appear in the GIF tab.
+- Videos open with a picture instead of a black box, survive rotation, pause other music, and stop when you leave.
+- Turning your phone keeps you on the same screen.
+- Chats keep their place when older messages load or when you return.
+- "Read more" and long press work all the way down very long messages.
+- Meta AI answers with code, tables or links show in full.
+- Group notifications show the sender's profile picture.
+- Archiving a pinned chat unpins it, and pinning an archived chat brings it back.
+- Deleting or clearing a chat in WhatsApp keeps newer or starred messages, and Wupp deletes the right chat.
+- More reliable delivery to new contacts and fewer "Waiting for this message" errors.
+- Clear notice when a group blocks linked devices, plus safer retry waits when WhatsApp is busy.
+- Fixed a rare bug where someone else's message, poll or event counted as yours.
+
 ## [1.1.5-pre.3] - 2026-12-28
 
 ### ✨ New
