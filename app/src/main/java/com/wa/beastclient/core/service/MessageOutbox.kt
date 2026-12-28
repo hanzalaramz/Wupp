@@ -1,6 +1,8 @@
 package com.wa.beastclient.core.service
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
 import android.widget.Toast
@@ -993,12 +995,13 @@ object MessageOutbox {
     private val blockedNoticeAt = ConcurrentHashMap<String, Long>()
 
     /** Says why the message stays "Not sent". Once per chat for a while, not for every message. */
-    private suspend fun tellLinkedDeviceBlocked(context: Context, chatJid: String) {
+    private fun tellLinkedDeviceBlocked(context: Context, chatJid: String) {
         val now = nowMs()
         val last = blockedNoticeAt[chatJid]
         if (last != null && now - last < BLOCKED_NOTICE_GAP_MS) return
         blockedNoticeAt[chatJid] = now
-        withContext(Dispatchers.Main) {
+        // Posted, not awaited: sending must never wait for the screen.
+        Handler(Looper.getMainLooper()).post {
             Toast.makeText(
                 context.applicationContext,
                 appString(R.string.send_blocked_on_linked_devices),
