@@ -2266,7 +2266,7 @@
     <string name="voice_transcript_language_prompt">ما هي لغة معظم الرسائل الصوتية التي تتلقاها؟</string>
     <string name="voice_transcript_device_language">(لغة الجهاز)</string>
     <string name="voice_transcript_language_auto">كشف تلقائي</string>
-    <string name="voice_transcript_language_auto_subtitle">اكتشاف اللغة تلقائيًا</string>
+    <string name="voice_transcript_language_auto_subtitle">يحدد لغة كل رسالة، وهو الأنسب إذا كانت تصلك رسائل صوتية بأكثر من لغة</string>
     <string name="voice_transcript_setup_now_mb">الإعداد الآن (%1$d ميغابايت)</string>
     <string name="voice_transcript_retry_setup">إعادة المحاولة (%1$d ميغابايت)</string>
     <string name="voice_transcript_downloading_percent">جارٍ التنزيل… %1$d%%</string>
@@ -2278,6 +2278,8 @@
     <string name="voice_transcript_action">تحويل إلى نص</string>
     <string name="voice_transcript_transcribing">جارٍ التحويل إلى نص…</string>
     <string name="voice_transcript_unavailable">النص غير متاح</string>
+    <string name="voice_transcript_language_needed">هذه الرسالة باللغة: %1$s</string>
+    <string name="voice_transcript_download_language">تنزيل (%1$d ميغابايت)</string>
     <string name="voice_transcript_expand">عرض النص كاملًا</string>
     <string name="voice_transcript_collapse">عرض أقل</string>
     <string name="voice_hold_tip">اضغط مطولًا للتسجيل، وارفع إصبعك للإرسال</string>

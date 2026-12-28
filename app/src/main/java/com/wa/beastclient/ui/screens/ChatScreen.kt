@@ -1410,7 +1410,8 @@ internal fun ChatScreen(
                 com.wa.beastclient.data.media.VoiceTranscriptionManager.transcribeMessage(
                     context = context,
                     messageId = target.id,
-                    localMediaPath = path
+                    localMediaPath = path,
+                    names = listOf(chat?.name.orEmpty(), target.senderName)
                 )
             } else {
                 Toast.makeText(
@@ -1432,7 +1433,8 @@ internal fun ChatScreen(
                     com.wa.beastclient.data.media.VoiceTranscriptionManager.transcribeMessage(
                         context = context,
                         messageId = pendingTarget.id,
-                        localMediaPath = path
+                        localMediaPath = path,
+                        names = listOf(chat?.name.orEmpty(), pendingTarget.senderName)
                     )
                 } else {
                     viewModel.requestMediaDownload(pendingTarget, userInitiated = true)

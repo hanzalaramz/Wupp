@@ -2251,7 +2251,7 @@
     <string name="voice_transcript_language_prompt">Aldığın sesli mesajların çoğu hangi dilde?</string>
     <string name="voice_transcript_device_language">(cihazın dili)</string>
     <string name="voice_transcript_language_auto">Otomatik algıla</string>
-    <string name="voice_transcript_language_auto_subtitle">Dili otomatik olarak algıla</string>
+    <string name="voice_transcript_language_auto_subtitle">Her mesajın dilini kendisi bulur; birden fazla dilde sesli mesaj alıyorsan en iyisi</string>
     <string name="voice_transcript_setup_now_mb">Şimdi kur (%1$d MB)</string>
     <string name="voice_transcript_retry_setup">Tekrar dene (%1$d MB)</string>
     <string name="voice_transcript_downloading_percent">İndiriliyor… %%%1$d</string>
@@ -2263,6 +2263,8 @@
     <string name="voice_transcript_action">Metne dök</string>
     <string name="voice_transcript_transcribing">Metne dökülüyor…</string>
     <string name="voice_transcript_unavailable">Döküm kullanılamıyor</string>
+    <string name="voice_transcript_language_needed">Bu mesajın dili: %1$s</string>
+    <string name="voice_transcript_download_language">İndir (%1$d MB)</string>
     <string name="voice_transcript_expand">Tüm dökümü göster</string>
     <string name="voice_transcript_collapse">Daha az göster</string>
     <string name="voice_hold_tip">Kaydetmek için basılı tut, göndermek için bırak</string>

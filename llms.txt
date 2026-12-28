@@ -1,12 +1,12 @@
 # Wupp
 
-> Wupp is a free, source-available Android app that links to an existing WhatsApp account as a companion device, like WhatsApp Web. It adds privacy controls, a customizable AMOLED interface and encrypted in-app calls. It is an independent project, not made by or affiliated with WhatsApp or Meta.
+> Wupp is a free, open-source Android app that links to an existing WhatsApp account as a companion device, like WhatsApp Web. It adds privacy controls, a customizable AMOLED interface and encrypted in-app calls. It is an independent project, not made by or affiliated with WhatsApp or Meta.
 
 Key facts:
 
 - Platform: Android 8.0 (API 26) and newer. APKs for arm64-v8a and universal.
 - Price: free. No ads, no analytics, no tracking.
-- License: PolyForm Strict 1.0.0 since December 7, 2026 (source is public to read; copying, changing and redistributing are not allowed). Earlier versions were MIT. Source: https://github.com/hanzalaramz/Wupp
+- License: GPL-3.0-or-later. You may use, change and share it if your version stays under the GPL with public source. The Wupp name and logo are not licensed. Source: https://github.com/hanzalaramz/Wupp
 - Engine: the open-source whatsapp-rust library, called from Kotlin through a Rust JNI bridge.
 - Requires the official WhatsApp app to stay installed on the phone; the linked session expires after 14 days without it.
 - No root, Xposed or modified WhatsApp needed; it does not patch the official app.

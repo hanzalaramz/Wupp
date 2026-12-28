@@ -48,6 +48,7 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.R
+import com.wa.beastclient.data.media.TranscriptCatalog
 import com.wa.beastclient.data.media.TranscriptModelDownloadState
 import com.wa.beastclient.data.media.VoiceTranscriptionManager
 import com.wa.beastclient.ui.icons.Icon
@@ -69,7 +70,7 @@ fun VoiceTranscriptSetupDialog(
     val colors = LocalWaColors.current
     val context = LocalContext.current
     val state by VoiceTranscriptionManager.state.collectAsStateWithLifecycle()
-    val deviceCode = remember { VoiceTranscriptionManager.resolveDeviceLanguageCode(Locale.getDefault()) }
+    val deviceCode = remember { TranscriptCatalog.deviceLanguage(Locale.getDefault()).code }
     val languages = remember { VoiceTranscriptionManager.orderedLanguages(Locale.getDefault()) }
     var selectedCode by remember(state.languageCode) { mutableStateOf(state.languageCode) }
     val downloadState = state.downloadState
@@ -149,17 +150,18 @@ fun VoiceTranscriptSetupDialog(
                         Spacer(modifier = Modifier.height(14.dp))
                     }
 
-                    items(languages, key = { it.code }) { lang ->
-                        val isSelected = selectedCode == lang.code
-                        val isDeviceLang = lang.code == deviceCode
-                        val primaryLabel = if (lang.code == "auto") {
+                    items(languages, key = { it?.code ?: TranscriptCatalog.AUTO }) { lang ->
+                        val code = lang?.code ?: TranscriptCatalog.AUTO
+                        val isSelected = selectedCode == code
+                        val isDeviceLang = code == deviceCode
+                        val primaryLabel = if (lang == null) {
                             stringResource(R.string.voice_transcript_language_auto)
                         } else {
                             lang.nativeName
                         }
                         val secondaryLabel = when {
                             isDeviceLang -> stringResource(R.string.voice_transcript_device_language)
-                            lang.code == "auto" -> stringResource(R.string.voice_transcript_language_auto_subtitle)
+                            lang == null -> stringResource(R.string.voice_transcript_language_auto_subtitle)
                             lang.nativeName == lang.englishName -> null
                             else -> lang.englishName
                         }
@@ -168,7 +170,7 @@ fun VoiceTranscriptSetupDialog(
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .clickable(enabled = !isDownloading) {
-                                    selectedCode = lang.code
+                                    selectedCode = code
                                 }
                                 .padding(horizontal = 16.dp, vertical = 12.dp),
                             verticalAlignment = Alignment.CenterVertically
@@ -176,7 +178,7 @@ fun VoiceTranscriptSetupDialog(
                             RadioButton(
                                 selected = isSelected,
                                 onClick = if (!isDownloading) {
-                                    { selectedCode = lang.code }
+                                    { selectedCode = code }
                                 } else null,
                                 colors = RadioButtonDefaults.colors(
                                     selectedColor = colors.accentGreen,
@@ -199,7 +201,7 @@ fun VoiceTranscriptSetupDialog(
                                         text = secondaryLabel,
                                         color = colors.textSecondary,
                                         fontSize = WuppTextSize.Body,
-                                        maxLines = 1,
+                                        maxLines = 3,
                                         overflow = TextOverflow.Ellipsis
                                     )
                                 }
@@ -222,7 +224,7 @@ fun VoiceTranscriptSetupDialog(
                             val doneMb = (downloadState.downloadedBytes / (1024L * 1024L)).toInt()
                             val totalMb = (downloadState.totalBytes / (1024L * 1024L))
                                 .toInt()
-                                .coerceAtLeast(VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB)
+                                .coerceAtLeast(1)
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.SpaceBetween,
@@ -261,18 +263,23 @@ fun VoiceTranscriptSetupDialog(
                             }
                         }
 
-                        is TranscriptModelDownloadState.Error -> {
-                            Text(
-                                text = stringResource(R.string.voice_transcript_download_failed),
-                                color = colors.antiDeleteRed,
-                                fontSize = WuppTextSize.BodySmall,
-                                modifier = Modifier.padding(bottom = 10.dp)
-                            )
+                        else -> {
+                            val sizeMb = VoiceTranscriptionManager.downloadMb(selectedCode, state)
+                            val isReady = sizeMb == 0
+                            val hasFailed = downloadState is TranscriptModelDownloadState.Error && !isReady
+                            if (hasFailed) {
+                                Text(
+                                    text = stringResource(R.string.voice_transcript_download_failed),
+                                    color = colors.antiDeleteRed,
+                                    fontSize = WuppTextSize.BodySmall,
+                                    modifier = Modifier.padding(bottom = 10.dp)
+                                )
+                            }
                             Button(
                                 onClick = {
                                     VoiceTranscriptionManager.startModelDownload(
                                         context = context,
-                                        selectedLanguageCode = selectedCode,
+                                        languageCode = selectedCode,
                                         onComplete = {
                                             onSetupReady()
                                             onDismiss()
@@ -289,84 +296,30 @@ fun VoiceTranscriptSetupDialog(
                                 )
                             ) {
                                 Text(
-                                    text = stringResource(
-                                        R.string.voice_transcript_retry_setup,
-                                        VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB
-                                    ),
+                                    text = when {
+                                        isReady -> stringResource(R.string.common_save)
+                                        hasFailed -> stringResource(R.string.voice_transcript_retry_setup, sizeMb)
+                                        else -> stringResource(R.string.voice_transcript_setup_now_mb, sizeMb)
+                                    },
                                     fontSize = WuppTextSize.BodyLarge,
                                     fontWeight = FontWeight.SemiBold
                                 )
                             }
-                        }
-
-                        TranscriptModelDownloadState.Idle -> {
-                            if (state.isModelDownloaded) {
-                                Button(
-                                    onClick = {
-                                        VoiceTranscriptionManager.setLanguage(context, selectedCode)
-                                        VoiceTranscriptionManager.setEnabled(context, true)
-                                        onSetupReady()
-                                        onDismiss()
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp),
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.accentGreen,
-                                        contentColor = if (colors.isDark) WuppFixedColors.OnAccent else Color.White
-                                    )
-                                ) {
-                                    Text(
-                                        text = stringResource(R.string.common_save),
-                                        fontSize = WuppTextSize.BodyLarge,
-                                        fontWeight = FontWeight.SemiBold
-                                    )
-                                }
+                            if (isReady) {
                                 Spacer(modifier = Modifier.height(6.dp))
                                 TextButton(
                                     onClick = {
-                                        VoiceTranscriptionManager.deleteModel(context)
+                                        VoiceTranscriptionManager.deleteModel(context, selectedCode)
                                         onDismiss()
                                     }
                                 ) {
-                                    val sizeMb = (state.modelSizeBytes / (1024L * 1024L))
-                                        .toInt()
-                                        .coerceAtLeast(VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB)
-                                    Text(
-                                        text = stringResource(R.string.voice_transcript_remove_model, sizeMb),
-                                        color = colors.textSecondary,
-                                        fontSize = WuppTextSize.BodySmall
-                                    )
-                                }
-                            } else {
-                                Button(
-                                    onClick = {
-                                        VoiceTranscriptionManager.startModelDownload(
-                                            context = context,
-                                            selectedLanguageCode = selectedCode,
-                                            onComplete = {
-                                                onSetupReady()
-                                                onDismiss()
-                                            }
-                                        )
-                                    },
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .height(48.dp),
-                                    shape = RoundedCornerShape(50),
-                                    colors = ButtonDefaults.buttonColors(
-                                        containerColor = colors.accentGreen,
-                                        contentColor = if (colors.isDark) WuppFixedColors.OnAccent else Color.White
-                                    )
-                                ) {
                                     Text(
                                         text = stringResource(
-                                            R.string.voice_transcript_setup_now_mb,
-                                            VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB
+                                            R.string.voice_transcript_remove_model,
+                                            VoiceTranscriptionManager.removableMb(selectedCode, state)
                                         ),
-                                        fontSize = WuppTextSize.BodyLarge,
-                                        fontWeight = FontWeight.SemiBold
+                                        color = colors.textSecondary,
+                                        fontSize = WuppTextSize.BodySmall
                                     )
                                 }
                             }

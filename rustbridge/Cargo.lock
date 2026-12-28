@@ -2603,6 +2603,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "tinyasr"
+version = "0.1.0"
+
+[[package]]
 name = "tinystr"
 version = "0.8.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3142,11 +3146,13 @@ dependencies = [
  "diesel",
  "futures",
  "jni",
+ "libc",
  "log",
  "rand",
  "serde",
  "serde_json",
  "sha2",
+ "tinyasr",
  "tokio",
  "whatsapp-rust",
  "whatsapp-rust-sqlite-storage",

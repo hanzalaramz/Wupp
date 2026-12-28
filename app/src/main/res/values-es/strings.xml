@@ -2258,7 +2258,7 @@
     <string name="voice_transcript_language_prompt">¿En qué idioma está la mayoría de los mensajes de voz que recibes?</string>
     <string name="voice_transcript_device_language">(idioma del dispositivo)</string>
     <string name="voice_transcript_language_auto">Detección automática</string>
-    <string name="voice_transcript_language_auto_subtitle">Detectar el idioma automáticamente</string>
+    <string name="voice_transcript_language_auto_subtitle">Detecta el idioma de cada mensaje; ideal si recibes mensajes de voz en más de uno</string>
     <string name="voice_transcript_setup_now_mb">Configurar ahora (%1$d MB)</string>
     <string name="voice_transcript_retry_setup">Reintentar (%1$d MB)</string>
     <string name="voice_transcript_downloading_percent">Descargando… %1$d%%</string>
@@ -2270,6 +2270,8 @@
     <string name="voice_transcript_action">Transcribir</string>
     <string name="voice_transcript_transcribing">Transcribiendo…</string>
     <string name="voice_transcript_unavailable">Transcripción no disponible</string>
+    <string name="voice_transcript_language_needed">Este mensaje está en %1$s</string>
+    <string name="voice_transcript_download_language">Descargar (%1$d MB)</string>
     <string name="voice_transcript_expand">Mostrar transcripción completa</string>
     <string name="voice_transcript_collapse">Mostrar menos</string>
     <string name="voice_hold_tip">Mantén pulsado para grabar, suelta para enviar</string>

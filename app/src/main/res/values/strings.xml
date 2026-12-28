@@ -2376,7 +2376,7 @@
     <string name="voice_transcript_language_prompt">What is the language of most voice messages that you receive?</string>
     <string name="voice_transcript_device_language">(device\'s language)</string>
     <string name="voice_transcript_language_auto">Auto-detect</string>
-    <string name="voice_transcript_language_auto_subtitle">Detect language automatically</string>
+    <string name="voice_transcript_language_auto_subtitle">Works out the language of each message, best if you get voice messages in more than one</string>
     <string name="voice_transcript_setup_now_mb">Set up now (%1$d MB)</string>
     <string name="voice_transcript_retry_setup">Try again (%1$d MB)</string>
     <string name="voice_transcript_downloading_percent">Downloading… %1$d%%</string>
@@ -2388,6 +2388,8 @@
     <string name="voice_transcript_action">Transcribe</string>
     <string name="voice_transcript_transcribing">Transcribing…</string>
     <string name="voice_transcript_unavailable">Transcript unavailable</string>
+    <string name="voice_transcript_language_needed">This message is in %1$s</string>
+    <string name="voice_transcript_download_language">Download (%1$d MB)</string>
     <string name="voice_transcript_expand">Show full transcript</string>
     <string name="voice_transcript_collapse">Show less</string>
     <string name="voice_hold_tip">Hold to record, release to send</string>

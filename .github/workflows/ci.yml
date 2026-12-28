@@ -22,6 +22,7 @@ jobs:
       pull-requests: read
     outputs:
       code: ${{ github.event_name != 'pull_request' && 'true' || steps.filter.outputs.code }}
+      transcripts: ${{ steps.transcripts.outputs.transcripts }}
     steps:
       - id: filter
         if: github.event_name == 'pull_request'
@@ -37,6 +38,16 @@ jobs:
               - '!.github/ISSUE_TEMPLATE/**'
               - '!.github/DISCUSSION_TEMPLATE/**'
               - '!.github/PULL_REQUEST_TEMPLATE.md'
+      - id: transcripts
+        if: github.event_name == 'pull_request'
+        uses: dorny/paths-filter@v4
+        with:
+          filters: |
+            transcripts:
+              - 'rustbridge/tinyasr/**'
+              - 'rustbridge/src/transcribe.rs'
+              - 'app/src/main/java/com/wa/beastclient/data/media/TranscriptCatalog.kt'
+              - '.github/scripts/fetch-transcript-models.py'
 
   rust-bridge-check:
     name: Rust Bridge Check & Build Check
@@ -61,6 +72,30 @@ jobs:
           cargo test --lib event_lanes::tests
           cargo test --lib event_journal::tests
           cargo test --lib runtime::tests
+          cargo test --lib transcribe::tests
+
+  # Downloads every model the app offers (about 1.3 GB), checks that each one loads and knows its
+  # languages, and turns a real recording into text. Only when that code or the list changed.
+  transcript-models:
+    name: Voice transcript models
+    needs: changes
+    if: ${{ !cancelled() && needs.changes.outputs.transcripts == 'true' }}
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: rustbridge
+          prefix-key: ci-host-v1
+          save-if: false
+      - name: Download the models
+        run: python3 .github/scripts/fetch-transcript-models.py "$RUNNER_TEMP/models"
+      - name: Transcribe a real recording
+        working-directory: rustbridge
+        env:
+          WUPP_TRANSCRIBE_MODELS: ${{ runner.temp }}/models
+        run: cargo test --lib transcribe::tests -- --include-ignored --nocapture
 
   android-build:
     name: Android Build (Rust + Gradle)

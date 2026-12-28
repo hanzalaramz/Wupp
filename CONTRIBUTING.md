@@ -20,4 +20,4 @@ Thanks for helping out. [Wupp](README.md) is a free Android companion app for Wh
 
 ## Licensing of contributions
 
-Wupp is licensed under the [PolyForm Strict License 1.0.0](LICENSE). By sending a pull request, you confirm that you wrote the change (or have the right to submit it) and you grant the Wupp maintainers a perpetual, worldwide, royalty-free license to use, change and distribute it as part of Wupp under Wupp's license, including any future license. Forking on GitHub to prepare a pull request is fine; publishing your own build of Wupp is not.
+Wupp is licensed under the [GNU General Public License v3.0 or later](LICENSE). By sending a pull request, you confirm that you wrote the change (or have the right to submit it) and you grant the Wupp maintainers a perpetual, worldwide, royalty-free license to use, change and distribute it as part of Wupp under Wupp's license, including any future license. You can fork Wupp and publish your own version under the GPL, as long as its source is public and it uses its own name and icon.
