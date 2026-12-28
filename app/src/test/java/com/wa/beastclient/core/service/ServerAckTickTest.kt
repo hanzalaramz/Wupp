@@ -21,7 +21,7 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
-import java.util.Collections
+import java.util.concurrent.CopyOnWriteArrayList
 
 /**
  * True one tick: a message keeps its clock until WhatsApp confirms it has it (the server's ack),
@@ -34,7 +34,7 @@ class ServerAckTickTest {
 
     private lateinit var app: Application
     private lateinit var dao: WaDao
-    private val tries: MutableList<String> = Collections.synchronizedList(ArrayList())
+    private val tries: MutableList<String> = CopyOnWriteArrayList()
     @Volatile private var connected = true
 
     /** What the fake WhatsApp answers inside the send call, before it returns (null = later). */

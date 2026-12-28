@@ -4193,10 +4193,10 @@ index 9755ffd..2c7abde 100644
          (outcome, events)
      }
 diff --git a/src/flush_scope.rs b/src/flush_scope.rs
-index 74b6951..de548fe 100644
+index 74b6951..bebc53a 100644
 --- a/src/flush_scope.rs
 +++ b/src/flush_scope.rs
-@@ -4,9 +4,10 @@
+@@ -4,9 +4,11 @@
  //! the transport is torn down (issue #571). The decrement runs via a Drop
  //! guard so the counter can't leak if the task future is cancelled mid-await.
  
@@ -4204,11 +4204,12 @@ index 74b6951..de548fe 100644
  use std::future::Future;
  use std::sync::Arc;
 -use std::sync::atomic::{AtomicUsize, Ordering};
++#[cfg(test)]
 +use std::sync::atomic::AtomicUsize;
  use std::time::Duration;
  
  use futures::FutureExt;
-@@ -27,17 +28,55 @@ pub enum DrainOutcome {
+@@ -27,17 +29,55 @@ pub enum DrainOutcome {
  }
  
  /// Bit 0 of [`FlushScope::state`]: the scope is closed to new work.
@@ -4273,7 +4274,7 @@ index 74b6951..de548fe 100644
      idle: event_listener::Event,
      #[cfg(test)]
      track_rejections: AtomicUsize,
-@@ -52,7 +91,7 @@ impl Default for FlushScope {
+@@ -52,7 +92,7 @@ impl Default for FlushScope {
  impl FlushScope {
      pub fn new() -> Self {
          Self {
@@ -4282,7 +4283,7 @@ index 74b6951..de548fe 100644
              idle: event_listener::Event::new(),
              #[cfg(test)]
              track_rejections: AtomicUsize::new(0),
-@@ -72,7 +111,16 @@ impl FlushScope {
+@@ -72,7 +112,16 @@ impl FlushScope {
      }
  
      pub fn reopen(&self) {
@@ -4300,7 +4301,7 @@ index 74b6951..de548fe 100644
      }
  
      /// Track a unit of outbound work without spawning a task (e.g. an item
-@@ -80,18 +128,24 @@ impl FlushScope {
+@@ -80,18 +129,24 @@ impl FlushScope {
      /// closed — the work must be dropped, mirroring `spawn`. Dropping the
      /// guard marks the work as finished for `flush`.
      pub fn try_track(self: &Arc<Self>) -> Option<FlushGuard> {
@@ -4323,17 +4324,17 @@ index 74b6951..de548fe 100644
 +                    && (state & SEALED != 0
 +                        || CHILD_SCOPE.get() != std::ptr::from_ref(self.as_ref()) as usize)
 +                {
-+                    return None;
-+                }
-+                if state & COUNT_MASK == COUNT_MASK {
                      return None;
                  }
 -                state.checked_add(ONE_TRACKED)
++                if state & COUNT_MASK == COUNT_MASK {
++                    return None;
++                }
 +                Some(state + ONE_TRACKED)
              })
              .is_err()
          {
-@@ -104,26 +158,36 @@ impl FlushScope {
+@@ -104,26 +159,36 @@ impl FlushScope {
          })
      }
  
@@ -4373,7 +4374,7 @@ index 74b6951..de548fe 100644
          let deadline = rt.monotonic_time() + timeout;
          loop {
              let listener = self.idle.listen();
-@@ -137,6 +201,19 @@ impl FlushScope {
+@@ -137,6 +202,19 @@ impl FlushScope {
                      .await
                      .is_err()
              {
@@ -4393,7 +4394,7 @@ index 74b6951..de548fe 100644
                  log::warn!(
                      "FlushScope timed out with {} pending task(s)",
                      self.tracked()
-@@ -150,7 +227,7 @@ impl FlushScope {
+@@ -150,7 +228,7 @@ impl FlushScope {
      /// caller that tears the transport down once this reads zero has observed
      /// everything the tracked work did.
      fn tracked(&self) -> usize {
@@ -4402,7 +4403,7 @@ index 74b6951..de548fe 100644
      }
  
      #[cfg(test)]
-@@ -182,7 +259,7 @@ impl Drop for FlushGuard {
+@@ -182,7 +260,7 @@ impl Drop for FlushGuard {
      fn drop(&mut self) {
          // Release so the finished work is visible to whoever reads the counter
          // down to zero; the flusher's acquire load closes the pair.
@@ -4411,7 +4412,7 @@ index 74b6951..de548fe 100644
              self.scope.idle.notify(usize::MAX);
          }
      }
-@@ -352,6 +429,78 @@ mod tests {
+@@ -352,6 +430,78 @@ mod tests {
          assert_eq!(verdict, DrainOutcome::TimedOut);
      }
  
@@ -4490,7 +4491,7 @@ index 74b6951..de548fe 100644
      #[tokio::test]
      async fn try_track_guard_blocks_flush_until_dropped() {
          let scope = Arc::new(FlushScope::new());
-@@ -460,24 +609,25 @@ mod tests {
+@@ -460,24 +610,25 @@ mod tests {
          }
      }
  
@@ -4759,19 +4760,23 @@ index c52c152..6783801 100644
 +    }
  }
 diff --git a/src/history_sync.rs b/src/history_sync.rs
-index 77689d7..d194a33 100644
+index 77689d7..5e9e0c7 100644
 --- a/src/history_sync.rs
 +++ b/src/history_sync.rs
-@@ -1138,6 +1138,8 @@ impl Client {
+@@ -1138,6 +1138,12 @@ impl Client {
                  let identity = self.persistence_manager.get_device_snapshot();
                  let identity_known = identity.pn.is_some() || identity.lid.is_some();
  
++                let stopped = || {
++                    publication
++                        .stopped(|| self.is_shutting_down(), || self.is_permanently_stopped())
++                };
 +                let mut section = self.core.event_bus.begin_guaranteed_section();
 +                let mut drain_failed = false;
                  // No interest pre-check: dispatch() evaluates handler interest
                  // against a single bus snapshot (and skips materializing the
                  // Arc when nobody listens), so deferring to it removes the
-@@ -1159,10 +1161,7 @@ impl Client {
+@@ -1159,10 +1165,7 @@ impl Client {
                          .dispatch(Event::HistorySync(Box::new(lazy_hs)));
                  }
  
@@ -4783,7 +4788,7 @@ index 77689d7..d194a33 100644
                      // A handler may request shutdown during inline dispatch;
                      // stop the remaining callbacks and report the existing
                      // Failed outcome.
-@@ -1199,6 +1198,15 @@ impl Client {
+@@ -1199,6 +1202,15 @@ impl Client {
                              .maybe_chunk_order(notification.chunk_order)
                              .build(),
                      ));
@@ -4799,7 +4804,7 @@ index 77689d7..d194a33 100644
                  }
              }
              Some((Err(e), _)) => {
-@@ -2171,6 +2179,66 @@ mod tests {
+@@ -2171,6 +2183,66 @@ mod tests {
          assert_eq!(client.history_sync_activity.snapshot().tasks, 0);
      }
  
@@ -4866,7 +4871,7 @@ index 77689d7..d194a33 100644
      #[tokio::test]
      async fn call_history_aliases_unknown_fields_and_replayed_chunk_boundaries() {
          let client = crate::test_utils::create_test_client_with_name("call_history_aliases").await;
-@@ -2317,7 +2385,10 @@ mod tests {
+@@ -2317,7 +2389,10 @@ mod tests {
              .event_bus
              .subscribe_handler(handler.clone())
              .detach();
@@ -4878,7 +4883,7 @@ index 77689d7..d194a33 100644
              &client,
              (0..300)
                  .map(|n| {
-@@ -2327,12 +2398,19 @@ mod tests {
+@@ -2327,12 +2402,19 @@ mod tests {
                  })
                  .collect(),
              4,
@@ -4902,7 +4907,7 @@ index 77689d7..d194a33 100644
                  Event::HistorySync(lazy) => {
                      assert!(calls.is_empty());
                      assert_eq!(lazy.get().unwrap().call_log_records.len(), 300);
-@@ -2346,11 +2424,11 @@ mod tests {
+@@ -2346,11 +2428,11 @@ mod tests {
              }
          }
          assert!(saw_history);
