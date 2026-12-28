@@ -2619,9 +2619,9 @@ pub async fn send_media_message(
                 let mut aud = wa::message::AudioMessage::default();
                 aud.url = Some(audio_upload.url);
                 aud.direct_path = Some(audio_upload.direct_path);
-                aud.media_key = Some(audio_upload.media_key.as_slice().to_vec());
-                aud.file_enc_sha256 = Some(audio_upload.file_enc_sha256.as_slice().to_vec());
-                aud.file_sha256 = Some(audio_upload.file_sha256.as_slice().to_vec());
+                aud.media_key = Some(audio_upload.media_key.as_bytes().to_vec());
+                aud.file_enc_sha256 = Some(audio_upload.file_enc_sha256.as_bytes().to_vec());
+                aud.file_sha256 = Some(audio_upload.file_sha256.as_bytes().to_vec());
                 aud.file_length = Some(audio_upload.file_length);
                 aud.media_key_timestamp = Some(audio_upload.media_key_timestamp);
                 aud.mimetype = Some(if sound.mime_type.is_empty() {
@@ -2943,9 +2943,9 @@ impl From<UploadResponse> for ServerCopy {
         ServerCopy {
             url: upload.url,
             direct_path: upload.direct_path,
-            media_key: upload.media_key.as_slice().to_vec(),
-            file_enc_sha256: upload.file_enc_sha256.as_slice().to_vec(),
-            file_sha256: upload.file_sha256.as_slice().to_vec(),
+            media_key: upload.media_key.as_bytes().to_vec(),
+            file_enc_sha256: upload.file_enc_sha256.as_bytes().to_vec(),
+            file_sha256: upload.file_sha256.as_bytes().to_vec(),
             file_length: upload.file_length,
             media_key_timestamp: Some(upload.media_key_timestamp),
             streaming_sidecar: upload.streaming_sidecar.map(|sidecar| sidecar.into_vec()),
