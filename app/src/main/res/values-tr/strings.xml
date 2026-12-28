@@ -1216,6 +1216,7 @@
     <string name="wa_realtime_real_time_sync">Gerçek zamanlı senkronizasyon (%1$s)</string>
     <string name="wa_realtime_replaced_by_another_active_session">Başka bir etkin oturum tarafından değiştirildi</string>
     <string name="wa_realtime_rate_limited_cooling_down">İstek sınırı (%1$s): bekleniyor</string>
+    <string name="wa_realtime_server_busy">WhatsApp şu anda meşgul. Birazdan yeniden denenecek.</string>
     <string name="wa_realtime_update_required_405_clientoutdated">Güncelleme gerekli (405 ClientOutdated)</string>
     <string name="wa_realtime_temporary_ban">Geçici yasak (%1$s)</string>
     <string name="wa_realtime_keeps_whatsapp_syncing_in_real_time">WhatsApp\'ı gerçek zamanlı senkronize tutar. Buradan \"Bildirimleri göster\"i kapatmak, senkronizasyonu veya sohbet bildirimlerini durdurmadan sabit bildirimi gizler.</string>

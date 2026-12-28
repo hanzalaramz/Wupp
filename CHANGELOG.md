@@ -26,6 +26,10 @@
 - Turning your phone no longer closes a video.
 - Videos stop when you leave the app, pause other music, and keep the screen on while they play.
 - Photo statuses open without a stutter.
+- Archiving a pinned chat also unpins it, and pinning an archived chat brings it back, like WhatsApp.
+- When WhatsApp's servers are busy, Wupp waits a minute before trying again.
+- Group members who couldn't read a message can get it again more reliably.
+- In rare cases, someone else's message, poll or event no longer counts as yours.
 
 ## [1.1.5-pre.2] - 2026-12-24
 

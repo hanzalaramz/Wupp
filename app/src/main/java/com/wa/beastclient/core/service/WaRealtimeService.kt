@@ -1800,7 +1800,11 @@ class WaRealtimeService : Service() {
                     }
                     "TEMPORARY_BAN" -> appString(R.string.wa_realtime_temporary_ban, reason)
                     "CLIENT_OUTDATED" -> appString(R.string.wa_realtime_update_required_405_clientoutdated)
-                    "RATE_LIMITED" -> appString(R.string.wa_realtime_rate_limited_cooling_down, reason)
+                    "RATE_LIMITED" -> if (reason == "503") {
+                        appString(R.string.wa_realtime_server_busy)
+                    } else {
+                        appString(R.string.wa_realtime_rate_limited_cooling_down, reason)
+                    }
                     "CONNECT_FAILURE" -> json.optString("message").ifBlank { reason }
                     "STREAM_REPLACED" -> appString(R.string.wa_realtime_replaced_by_another_active_session)
                     else -> null
@@ -8694,11 +8698,24 @@ class WaRealtimeService : Service() {
             }
         }
 
-        suspend fun syncChatArchive(chatJid: String, archived: Boolean) = withContext(Dispatchers.IO) {
+        /**
+         * Sends an archive change to WhatsApp. Archiving also unpins there, in the same update, so a
+         * pinned chat ([wasPinned]) needs no second send. If it can't be sent now, the unpin is kept
+         * and retried on reconnect like any other pin change.
+         */
+        suspend fun syncChatArchive(
+            context: Context,
+            chatJid: String,
+            archived: Boolean,
+            wasPinned: Boolean = false
+        ) = withContext(Dispatchers.IO) {
+            val appContext = context.applicationContext
+            if (archived && wasPinned) ChatPinSync.recordLocal(appContext, chatJid, pinned = false)
             runCatching {
                 if (StealthMatrixManager.config.value.offlineMode) return@runCatching
                 if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) return@runCatching
                 Whatsbridge.archiveChat(chatJid, archived)
+                if (archived && wasPinned) ChatPinSync.markUploaded(appContext, chatJid)
             }
         }
 

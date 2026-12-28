@@ -1545,6 +1545,7 @@
     <string name="wa_realtime_real_time_sync">المزامنة الفورية (%1$s)</string>
     <string name="wa_realtime_replaced_by_another_active_session">تم الاستبدال بجلسة نشطة أخرى</string>
     <string name="wa_realtime_rate_limited_cooling_down">تجاوز حد الطلبات (%1$s) — فترة تهدئة</string>
+    <string name="wa_realtime_server_busy">واتساب مشغول الآن. ستتم إعادة المحاولة قريبًا.</string>
     <string name="wa_realtime_update_required_405_clientoutdated">يلزم التحديث (405 إصدار قديم)</string>
     <string name="wa_realtime_temporary_ban">حظر مؤقت (%1$s)</string>
     <string name="wa_realtime_keeps_whatsapp_syncing_in_real_time">يُبقي واتساب متزامنًا لحظيًا. إيقاف \'إظهار الإشعارات\' هنا يخفي الإشعار الدائم دون إيقاف المزامنة أو تنبيهات الدردشات.</string>

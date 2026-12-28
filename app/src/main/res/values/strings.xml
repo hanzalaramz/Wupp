@@ -1628,6 +1628,7 @@
     <string name="wa_realtime_real_time_sync">Real-time sync (%1$s)</string>
     <string name="wa_realtime_replaced_by_another_active_session">Replaced by another active session</string>
     <string name="wa_realtime_rate_limited_cooling_down">Rate limited (%1$s) — cooling down</string>
+    <string name="wa_realtime_server_busy">WhatsApp is busy right now. Trying again soon.</string>
     <string name="wa_realtime_update_required_405_clientoutdated">Update required (405 ClientOutdated)</string>
     <string name="wa_realtime_temporary_ban">Temporary ban (%1$s)</string>
     <string name="wa_realtime_keeps_whatsapp_syncing_in_real_time">Keeps WhatsApp syncing in real time. Turning off \'Show notifications\' here hides the constant banner without stopping sync or chat alerts.</string>

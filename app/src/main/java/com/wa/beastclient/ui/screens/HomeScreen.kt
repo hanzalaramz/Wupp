@@ -698,7 +698,7 @@ fun HomeScreen(
                     actionLabel = undoLabel,
                     duration = SnackbarDuration.Short
                 )
-                if (result == SnackbarResult.ActionPerformed) viewModel.archiveChats(jids, !archive)
+                if (result == SnackbarResult.ActionPerformed) viewModel.undoArchiveChats(jids, archive)
             }
         }
     }

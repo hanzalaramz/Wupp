@@ -1561,6 +1561,7 @@
     <string name="wa_realtime_real_time_sync">Sincronizzazione in tempo reale (%1$s)</string>
     <string name="wa_realtime_replaced_by_another_active_session">Sostituita da un’altra sessione attiva</string>
     <string name="wa_realtime_rate_limited_cooling_down">Limite di richieste (%1$s): in attesa</string>
+    <string name="wa_realtime_server_busy">WhatsApp è occupato al momento. Nuovo tentativo a breve.</string>
     <string name="wa_realtime_update_required_405_clientoutdated">Aggiornamento richiesto (405 ClientOutdated)</string>
     <string name="wa_realtime_temporary_ban">Ban temporaneo (%1$s)</string>
     <string name="wa_realtime_keeps_whatsapp_syncing_in_real_time">Mantiene WhatsApp sincronizzato in tempo reale. Disattivare «Mostra notifiche» qui nasconde la notifica fissa senza fermare la sincronizzazione o gli avvisi delle chat.</string>

@@ -1,0 +1,684 @@
+Tell the app when WhatsApp closes the connection because it is busy (503).
+
+The engine only wrote it to its own log, so the app never started its 60 second pause.
+
+Taken from oxidezap/whatsapp-rust#2506 (MIT license), fitted to whatsapp-rust 42d44661.
+Delete this file once the pinned engine includes the change.
+
+diff --git a/src/client.rs b/src/client.rs
+index 3b13ab5..976c881 100644
+--- a/src/client.rs
++++ b/src/client.rs
+@@ -2089,7 +2089,7 @@ impl SessionState {
+         if snapshot.needs_cleanup() {
+             bits |= Self::ORPHANED;
+         }
+-        if snapshot.close_cause() == wacore::session_engine::lifecycle::CloseCause::Unexpected {
++        if snapshot.close_cause() != wacore::session_engine::lifecycle::CloseCause::Unmarked {
+             bits |= Self::UNEXPECTED_CLOSE;
+         }
+         bits
+diff --git a/src/client/lifecycle.rs b/src/client/lifecycle.rs
+index baa7b1c..d9553c3 100644
+--- a/src/client/lifecycle.rs
++++ b/src/client/lifecycle.rs
+@@ -1536,7 +1536,7 @@ impl Client {
+         let intentional = self.consume_intentional_session_disconnect();
+         // Consumed on every exit, like intentional above: a close cause left
+         // standing would be inherited by the next connection.
+-        let close_cause = self.take_close_cause();
++        let (close_cause, stream_error_code) = self.take_close_cause_with_stream_error();
+         // Some(reason) = unexpected disconnect worth a `Disconnected` event; the
+         // reason distinguishes a routine server recycle from a real failure so
+         // consumers don't have to.
+@@ -1569,14 +1569,20 @@ impl Client {
+         } else {
+             match loop_result {
+                 Ok(node_io::ReadLoopExit::Expected) => {
+-                    if close_cause == wacore::session_engine::lifecycle::CloseCause::Unexpected
++                    if close_cause != wacore::session_engine::lifecycle::CloseCause::Unmarked
+                         && !self.expected_session_disconnect(Ordering::Relaxed)
+                         && !intentional
+                     {
+                         // The loop exits through the per-connection shutdown
+-                        // the stream-error handler fired, but a 5xx close is
+-                        // unexpected: report it instead of swallowing it.
+-                        Some(DisconnectReason::Unknown)
++                        // the stream-error handler or watchdog fired, so
++                        // report it instead of swallowing it, with the
++                        // stream error code when that is what retired it.
++                        Some(match stream_error_code {
++                            Some(code) => DisconnectReason::StreamError {
++                                code: code.map(|code| code.to_string()),
++                            },
++                            None => DisconnectReason::Unknown,
++                        })
+                     } else {
+                         debug!("Message loop exited gracefully (expected disconnect).");
+                         None
+@@ -3773,7 +3779,12 @@ mod tests {
+         .await
+         .expect("a 429 must end the driven connection without waiting for the peer");
+ 
+-        assert_eq!(end.unexpected, Some(DisconnectReason::Unknown));
++        assert_eq!(
++            end.unexpected,
++            Some(DisconnectReason::StreamError {
++                code: Some("429".to_string()),
++            })
++        );
+         assert_eq!(end.terminal_reason, None);
+         assert!(!client.is_socket_connected(), "cleanup retires the socket");
+         assert!(!client.is_logged_in());
+@@ -3809,14 +3820,24 @@ mod tests {
+             "only the first 429 in the batch is processed, got {events:?}"
+         );
+         assert_eq!(stream_errors[0].code, "429");
++        let disconnects: Vec<_> = events
++            .iter()
++            .filter_map(|event| match &**event {
++                Event::Disconnected(disconnected) => Some(disconnected),
++                _ => None,
++            })
++            .collect();
+         assert_eq!(
+-            events
+-                .iter()
+-                .filter(|event| matches!(***event, Event::Disconnected(_)))
+-                .count(),
++            disconnects.len(),
+             1,
+             "the driven connection reports its unexpected end once, got {events:?}"
+         );
++        assert_eq!(
++            disconnects[0].reason,
++            DisconnectReason::StreamError {
++                code: Some("429".to_string()),
++            }
++        );
+         assert!(
+             !events
+                 .iter()
+@@ -3825,6 +3846,99 @@ mod tests {
+         );
+     }
+ 
++    #[tokio::test]
++    async fn closing_stream_errors_report_stream_error_disconnect_reason_and_event() {
++        let cases = [
++            (
++                NodeBuilder::new("stream:error").attr("code", "503").build(),
++                "503",
++                Some("503"),
++            ),
++            (
++                NodeBuilder::new("stream:error").attr("code", "500").build(),
++                "500",
++                Some("500"),
++            ),
++            (
++                NodeBuilder::new("stream:error")
++                    .children([NodeBuilder::new("xml-not-well-formed").build()])
++                    .build(),
++                "",
++                None,
++            ),
++        ];
++
++        for (node, expected_event_code, expected_reason_code) in cases {
++            let (client, transport) = crate::test_utils::create_iq_test_client().await;
++            let collector = Arc::new(crate::test_utils::TestEventCollector::default());
++            client
++                .core
++                .event_bus
++                .subscribe_handler(collector.clone())
++                .detach();
++            client.set_logged_in_for_test(true, Ordering::Relaxed);
++            client
++                .send_node(node)
++                .await
++                .expect("stream error fixture frame must reach mock transport");
++            let frame = transport
++                .sent()
++                .into_iter()
++                .next()
++                .expect("mock transport must capture the frame");
++            let (events_tx, receiver) = async_channel::bounded(2);
++            *client.transport_events.lock().await = Some(receiver);
++            events_tx
++                .send(crate::transport::TransportEvent::DataReceived(frame))
++                .await
++                .expect("fixture channel must accept the stream error frame");
++
++            let end = tokio::time::timeout(
++                Duration::from_secs(5),
++                client
++                    .connection_for_test()
++                    .read_until_disconnected_with_outcome(),
++            )
++            .await
++            .expect("closing stream error must end the driven connection");
++
++            let expected_reason = DisconnectReason::StreamError {
++                code: expected_reason_code.map(str::to_string),
++            };
++            assert_eq!(end.unexpected, Some(expected_reason.clone()));
++            assert_eq!(end.terminal_reason, None);
++
++            let events = collector.events();
++            let stream_errors: Vec<_> = events
++                .iter()
++                .filter_map(|event| match &**event {
++                    Event::StreamError(stream_error) => Some(stream_error),
++                    _ => None,
++                })
++                .collect();
++            assert_eq!(
++                stream_errors.len(),
++                1,
++                "expected one StreamError for {expected_reason_code:?}, got {events:?}"
++            );
++            assert_eq!(stream_errors[0].code, expected_event_code);
++
++            let disconnects: Vec<_> = events
++                .iter()
++                .filter_map(|event| match &**event {
++                    Event::Disconnected(disconnected) => Some(disconnected),
++                    _ => None,
++                })
++                .collect();
++            assert_eq!(
++                disconnects.len(),
++                1,
++                "expected one Disconnected for {expected_reason_code:?}, got {events:?}"
++            );
++            assert_eq!(disconnects[0].reason, expected_reason);
++        }
++    }
++
+     #[tokio::test]
+     async fn stream_conflicts_survive_reader_cleanup_and_keep_their_events() {
+         for (conflict_type, kind) in [
+diff --git a/src/client/node_io.rs b/src/client/node_io.rs
+index 4494cbf..60801e1 100644
+--- a/src/client/node_io.rs
++++ b/src/client/node_io.rs
+@@ -3760,9 +3760,11 @@ impl Client {
+ 
+         // Whether to proactively disconnect the transport after handling.
+         let mut should_disconnect = false;
+-        // CLOSE_SOCKET closes that are not expected disconnects (5xx,
+-        // xml-not-well-formed) still owe the consumer a Disconnected event.
+-        let mut close_cause = wacore::session_engine::lifecycle::CloseCause::Unmarked;
++        // CLOSE_SOCKET closes that are not expected disconnects (429, 5xx,
++        // xml-not-well-formed) still owe the consumer a Disconnected event
++        // carrying the stream error code. Outer None: no such close; inner
++        // None: the stanza carried no code (xml-not-well-formed).
++        let mut stream_error_close: Option<Option<u16>> = None;
+ 
+         if !conflict_type.is_empty() {
+             let kind = match conflict_type.as_str() {
+@@ -3880,7 +3882,7 @@ impl Client {
+                     // that backoff after this connection ends, exactly as
+                     // for 503. Not expected, so no immediate redial.
+                     should_disconnect = true;
+-                    close_cause = wacore::session_engine::lifecycle::CloseCause::Unexpected;
++                    stream_error_close = Some(Some(429));
+                 }
+                 "503" => {
+                     // Server is going down/restarting: mark logged-out so sends
+@@ -3890,8 +3892,14 @@ impl Client {
+                     // an expected disconnect: the reconnect owes its backoff.
+                     info!("Got 503 service unavailable, closing socket to auto-reconnect.");
+                     self.invalidate_session_authentication();
++                    self.core.event_bus.dispatch(Event::StreamError(
++                        crate::types::events::StreamError::builder()
++                            .code(code.to_string())
++                            .raw(node.to_owned())
++                            .build(),
++                    ));
+                     should_disconnect = true;
+-                    close_cause = wacore::session_engine::lifecycle::CloseCause::Unexpected;
++                    stream_error_close = Some(Some(503));
+                 }
+                 _ => {
+                     // Server wraps per-stanza routing failures in <stream:error> without a
+@@ -3903,9 +3911,8 @@ impl Client {
+                     // WA Web (StreamError.js) knows <stream:error><ack/> (type "ack");
+                     // name it instead of "Unknown". Root cause is usually an un-acked
+                     // offline stanza; the server's <xmlstreamend/> drives the reconnect.
+-                    if code
+-                        .parse::<u32>()
+-                        .is_ok_and(|code| (500..600).contains(&code))
++                    if let Ok(parsed) = code.parse::<u16>()
++                        && (500..600).contains(&parsed)
+                     {
+                         // 515/516 have their own arms above; every other 5xx
+                         // is WA Web's CLOSE_SOCKET range. Code-less and
+@@ -3915,7 +3922,7 @@ impl Client {
+                         warn!("Stream error {code}: closing socket to recycle the stream");
+                         self.invalidate_session_authentication();
+                         should_disconnect = true;
+-                        close_cause = wacore::session_engine::lifecycle::CloseCause::Unexpected;
++                        stream_error_close = Some(Some(parsed));
+                     } else if node.get_optional_child("xml-not-well-formed").is_some() {
+                         // WA Web (Handle/StreamError.js): "bad xml, closing socket"
+                         // → CLOSE_SOCKET. A malformed frame desyncs the stream, so
+@@ -3928,7 +3935,7 @@ impl Client {
+                         );
+                         self.invalidate_session_authentication();
+                         should_disconnect = true;
+-                        close_cause = wacore::session_engine::lifecycle::CloseCause::Unexpected;
++                        stream_error_close = Some(None);
+                     } else if let Some(ack) = node.get_optional_child("ack") {
+                         warn!(
+                             "Stream error carrying {}: the server is \
+@@ -3954,8 +3961,8 @@ impl Client {
+         // Unknown/ack-shaped errors fall through so the socket layer
+         // notices a real teardown without us forcing one.
+         if should_disconnect {
+-            if close_cause == wacore::session_engine::lifecycle::CloseCause::Unexpected {
+-                self.mark_unexpected_close();
++            if let Some(code) = stream_error_close {
++                self.mark_stream_error_close(code);
+             }
+             self.invalidate_session_authentication();
+             let transport_opt = self.transport.lock().await.clone();
+diff --git a/src/client/session_state.rs b/src/client/session_state.rs
+index af60214..70c14f5 100644
+--- a/src/client/session_state.rs
++++ b/src/client/session_state.rs
+@@ -156,21 +156,52 @@ impl Client {
+             .transition(Ordering::SeqCst, |state| state.mark_unexpected_close());
+     }
+ 
++    pub(crate) fn mark_stream_error_close(&self, code: Option<u16>) {
++        self.session_state.transition(Ordering::SeqCst, |state| {
++            state.mark_stream_error_close(code)
++        });
++    }
++
+     #[cfg(test)]
+     pub(crate) fn close_cause(&self) -> wacore::session_engine::lifecycle::CloseCause {
+-        use wacore::session_engine::lifecycle::CloseCause;
+-        if self.session_state.status.load(Ordering::Acquire) & SessionState::UNEXPECTED_CLOSE != 0 {
+-            CloseCause::Unexpected
+-        } else {
+-            CloseCause::Unmarked
+-        }
++        self.session_state
++            .lifecycle_state
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .snapshot()
++            .close_cause()
+     }
+ 
++    #[cfg(test)]
+     pub(crate) fn take_close_cause(&self) -> wacore::session_engine::lifecycle::CloseCause {
+         self.session_state
+             .transition(Ordering::SeqCst, |state| state.take_close_cause())
+     }
+ 
++    /// The cause and, when a stream error retired the socket, its code,
++    /// taken in one transition so neither can be stranded or inherited.
++    pub(crate) fn take_close_cause_with_stream_error(
++        &self,
++    ) -> (
++        wacore::session_engine::lifecycle::CloseCause,
++        Option<Option<u16>>,
++    ) {
++        self.session_state.transition(Ordering::SeqCst, |state| {
++            let code = state.snapshot().stream_error_code();
++            (state.take_close_cause(), code)
++        })
++    }
++
++    #[cfg(test)]
++    pub(crate) fn stream_error_code(&self) -> Option<Option<u16>> {
++        self.session_state
++            .lifecycle_state
++            .lock()
++            .unwrap_or_else(std::sync::PoisonError::into_inner)
++            .snapshot()
++            .stream_error_code()
++    }
++
+     pub(crate) fn forfeit_stable_connection(&self) {
+         self.session_state
+             .transition(Ordering::SeqCst, |state| state.forfeit_stability_anchor());
+diff --git a/src/client/tests.rs b/src/client/tests.rs
+index 3c52598..0cf202e 100644
+--- a/src/client/tests.rs
++++ b/src/client/tests.rs
+@@ -3410,8 +3410,8 @@ async fn test_stream_error_429_keeps_reconnect_with_backoff() {
+          that may keep answering pings on the logged-out session"
+     );
+     assert_eq!(
+-        client.close_cause(),
+-        wacore::session_engine::lifecycle::CloseCause::Unexpected,
++        client.stream_error_code(),
++        Some(Some(429)),
+         "429 must report as an unexpected disconnect so the reconnect owes its backoff"
+     );
+     let after = client.reconnect_errors(Ordering::Relaxed);
+@@ -3513,8 +3513,15 @@ async fn test_stream_error_neighbours_keep_their_events() {
+ 
+ #[tokio::test]
+ async fn test_stream_error_503_keeps_reconnect() {
++    use wacore::types::events::{Event, EventHandler};
++
+     let client = create_offline_sync_test_client().await;
+     client.set_logged_in_for_test(true, Ordering::Relaxed);
++    let collector = Arc::new(crate::test_utils::TestEventCollector::default());
++    client
++        .subscribe_handler(collector.clone() as Arc<dyn EventHandler>)
++        .detach();
++
+     let node = NodeBuilder::new("stream:error").attr("code", "503").build();
+     client.handle_stream_error(&node.as_node_ref()).await;
+     assert!(
+@@ -3535,10 +3542,29 @@ async fn test_stream_error_503_keeps_reconnect() {
+          not wait for a teardown that may never come"
+     );
+     assert_eq!(
+-        client.close_cause(),
+-        wacore::session_engine::lifecycle::CloseCause::Unexpected,
++        client.stream_error_code(),
++        Some(Some(503)),
+         "503 must report as an unexpected disconnect, not swallow the event"
+     );
++    let events = collector.events();
++    let stream_errors: Vec<_> = events
++        .iter()
++        .filter_map(|event| match &**event {
++            Event::StreamError(stream_error) => Some(stream_error),
++            _ => None,
++        })
++        .collect();
++    assert_eq!(
++        stream_errors.len(),
++        1,
++        "503 must dispatch exactly one StreamError, got {events:?}"
++    );
++    assert_eq!(stream_errors[0].code, "503");
++    let raw = stream_errors[0]
++        .raw
++        .as_ref()
++        .expect("503 StreamError must include the raw stanza");
++    assert_eq!(raw.tag, "stream:error");
+ }
+ 
+ /// Every 5xx outside 515/516 closes the socket; the penalty for a repeated
+diff --git a/wacore/src/net.rs b/wacore/src/net.rs
+index eae610d..376f731 100644
+--- a/wacore/src/net.rs
++++ b/wacore/src/net.rs
+@@ -103,6 +103,12 @@ pub enum DisconnectReason {
+     PrimaryAppStateInitializationFailed,
+     /// The reason was not reported by this transport (e.g. local shutdown).
+     Unknown,
++    /// The client closed the socket itself after a `<stream:error>` in WA
++    /// Web's CLOSE_SOCKET range (`429`, `503`, other `5xx` outside
++    /// `515`/`516`). `code` is the stanza's code; `xml-not-well-formed`
++    /// carries none, so it is `None` rather than a synthetic string.
++    /// Appended last so existing serialized variant indices keep meaning.
++    StreamError { code: Option<String> },
+ }
+ 
+ impl std::fmt::Display for DisconnectReason {
+@@ -116,6 +122,10 @@ impl std::fmt::Display for DisconnectReason {
+             },
+             Self::StreamEnded => write!(f, "stream ended (EOF)"),
+             Self::ReadError(e) => write!(f, "read error: {e}"),
++            Self::StreamError { code } => match code {
++                Some(code) => write!(f, "stream error: {code}"),
++                None => write!(f, "stream error"),
++            },
+             Self::PrimaryAppStateInitializationFailed => {
+                 write!(f, "primary app-state initialization failed")
+             }
+@@ -140,8 +150,10 @@ impl DisconnectReason {
+             // A Close frame with a normal / going-away / no code is graceful; any
+             // other code (protocol/server error, restart, etc.) stays loud.
+             Self::ServerClose { code, .. } => matches!(code, None | Some(1000) | Some(1001)),
+-            // A transport read/IO error is a real failure — never quiet.
+-            Self::ReadError(_) | Self::PrimaryAppStateInitializationFailed => false,
++            // A transport read/IO error or client-retired stream error is a real failure — never quiet.
++            Self::ReadError(_)
++            | Self::StreamError { .. }
++            | Self::PrimaryAppStateInitializationFailed => false,
+             // Unknown reason: stay loud, don't assume it was benign.
+             Self::Unknown => false,
+         }
+@@ -608,6 +620,27 @@ mod tests {
+         );
+     }
+ 
++    #[test]
++    fn stream_error_disconnect_reason_is_not_clean_and_serializes_code() {
++        let reason = DisconnectReason::StreamError {
++            code: Some("503".to_string()),
++        };
++        assert!(!reason.is_clean_shutdown());
++        assert_eq!(reason.to_string(), "stream error: 503");
++        assert_eq!(
++            serde_json::to_string(&reason).unwrap(),
++            r#"{"stream_error":{"code":"503"}}"#
++        );
++
++        let codeless = DisconnectReason::StreamError { code: None };
++        assert!(!codeless.is_clean_shutdown());
++        assert_eq!(codeless.to_string(), "stream error");
++        assert_eq!(
++            serde_json::to_string(&codeless).unwrap(),
++            r#"{"stream_error":{"code":null}}"#
++        );
++    }
++
+     #[test]
+     fn clean_shutdowns_are_classified_clean() {
+         assert!(DisconnectReason::StreamEnded.is_clean_shutdown());
+diff --git a/wacore/src/session_engine/lifecycle.rs b/wacore/src/session_engine/lifecycle.rs
+index 519b5bb..16c67e5 100644
+--- a/wacore/src/session_engine/lifecycle.rs
++++ b/wacore/src/session_engine/lifecycle.rs
+@@ -140,6 +140,48 @@ pub enum CloseCause {
+     Unexpected,
+ }
+ 
++/// The stored form of [`CloseCause`], packed into two bytes so carrying
++/// the stream-error code does not grow `LifecycleSnapshot` past its
++/// alignment boundary inline in the live client. Private: the public
++/// surface is the enum above plus `stream_error_code()` accessors.
++#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
++struct PackedCloseCause(u16);
++
++impl PackedCloseCause {
++    const UNMARKED: Self = Self(0);
++    const UNEXPECTED: Self = Self(1);
++    const STREAM_ERROR_NO_CODE: Self = Self(2);
++
++    fn stream_error(code: Option<u16>) -> Self {
++        match code {
++            // The offset keeps codes clear of the sentinels above.
++            Some(code) if code <= u16::MAX - 3 => Self(code + 3),
++            // A code past the packed range is dropped, never changed into
++            // a different code: the close still reports a stream error.
++            Some(_) | None => Self::STREAM_ERROR_NO_CODE,
++        }
++    }
++
++    fn close_cause(self) -> CloseCause {
++        if self == Self::UNMARKED {
++            CloseCause::Unmarked
++        } else {
++            CloseCause::Unexpected
++        }
++    }
++
++    /// `Some(code)` when a stream error retired the socket, with the
++    /// stanza's numeric code when it carried one (`xml-not-well-formed`
++    /// has none).
++    fn stream_error_code(self) -> Option<Option<u16>> {
++        match self {
++            Self::UNMARKED | Self::UNEXPECTED => None,
++            Self::STREAM_ERROR_NO_CODE => Some(None),
++            Self(code) => Some(Some(code - 3)),
++        }
++    }
++}
++
+ /// Why the reconnect backoff must not be forgiven. Typed because the two
+ /// sources re-arm differently: a rate limit is paid once per connection
+ /// attempt, while a manual reconnect's penalty only preserves the delay.
+@@ -233,7 +275,7 @@ pub struct LifecycleSnapshot {
+     penalty: BackoffPenalty,
+     ready_reached: bool,
+     orphaned: bool,
+-    close_cause: CloseCause,
++    close_cause: PackedCloseCause,
+ }
+ 
+ impl LifecycleSnapshot {
+@@ -280,7 +322,13 @@ impl LifecycleSnapshot {
+         self.orphaned
+     }
+     pub fn close_cause(self) -> CloseCause {
+-        self.close_cause
++        self.close_cause.close_cause()
++    }
++
++    /// `Some(code)` when a stream error retired the socket, with the
++    /// stanza's numeric code when it carried one.
++    pub fn stream_error_code(self) -> Option<Option<u16>> {
++        self.close_cause.stream_error_code()
+     }
+ 
+     pub fn driving(self) -> bool {
+@@ -356,7 +404,7 @@ impl Lifecycle {
+                 penalty: BackoffPenalty::None,
+                 ready_reached: false,
+                 orphaned: false,
+-                close_cause: CloseCause::Unmarked,
++                close_cause: PackedCloseCause::UNMARKED,
+             },
+             next_operation: 0,
+             attempt: None,
+@@ -518,6 +566,9 @@ impl Lifecycle {
+         self.snapshot.authentication = AuthenticationPhase::LoggedOut;
+         self.snapshot.ready_reached = false;
+         self.snapshot.intent = DisconnectIntent::Unexpected;
++        // A cancelled reader never took the previous connection's cause;
++        // the new attempt must not inherit its disconnect reason.
++        self.snapshot.close_cause = PackedCloseCause::UNMARKED;
+         if let DriveState::Supervisor { lease, .. } = self.snapshot.drive {
+             self.snapshot.drive = DriveState::Supervisor {
+                 lease,
+@@ -618,7 +669,7 @@ impl Lifecycle {
+             return false;
+         }
+         self.snapshot.authentication = AuthenticationPhase::Admitted(ticket);
+-        self.snapshot.close_cause = CloseCause::Unmarked;
++        self.snapshot.close_cause = PackedCloseCause::UNMARKED;
+         self.connected_at = Some(now);
+         self.snapshot.penalty = BackoffPenalty::None;
+         true
+@@ -873,7 +924,7 @@ impl Lifecycle {
+     }
+ 
+     pub fn reset_backoff(&mut self) {
+-        self.snapshot.close_cause = CloseCause::Unmarked;
++        self.snapshot.close_cause = PackedCloseCause::UNMARKED;
+         self.snapshot.backoff_attempt = 0;
+         self.connected_at = None;
+         self.backoff = None;
+@@ -889,13 +940,28 @@ impl Lifecycle {
+     /// watchdog recycling a silenced socket), so the consumer is owed the
+     /// `Disconnected` event the expected exit would swallow.
+     pub fn mark_unexpected_close(&mut self) {
+-        self.snapshot.close_cause = CloseCause::Unexpected;
++        // The watchdog can race a stream error that already retired this
++        // socket; its generic mark must not erase the specific reason.
++        if self.snapshot.close_cause == PackedCloseCause::UNMARKED {
++            self.snapshot.close_cause = PackedCloseCause::UNEXPECTED;
++        }
++    }
++
++    /// The stream error is the specific reason this socket was retired, so
++    /// it upgrades a watchdog mark; a second stream error in the same batch
++    /// does not replace the one that retired the socket. A code above
++    /// `u16::MAX - 3` does not fit the packed storage and is reported
++    /// without a code rather than as a different one.
++    pub fn mark_stream_error_close(&mut self, code: Option<u16>) {
++        if self.snapshot.close_cause.stream_error_code().is_none() {
++            self.snapshot.close_cause = PackedCloseCause::stream_error(code);
++        }
+     }
+ 
+     /// Consume the mark at classification time: left standing, the next
+     /// connection would inherit this one's close cause.
+     pub fn take_close_cause(&mut self) -> CloseCause {
+-        std::mem::take(&mut self.snapshot.close_cause)
++        std::mem::take(&mut self.snapshot.close_cause).close_cause()
+     }
+ 
+     pub fn forfeit_stability_anchor(&mut self) {
+@@ -1247,4 +1313,57 @@ mod tests {
+         );
+         assert!(WorkerGeneration::new(u64::MAX).is_err());
+     }
++
++    #[test]
++    fn a_stream_error_reason_survives_the_watchdog_in_either_order() {
++        let mut state = Lifecycle::default();
++        state.mark_stream_error_close(Some(503));
++        state.mark_unexpected_close();
++        assert_eq!(state.snapshot().stream_error_code(), Some(Some(503)));
++        assert_eq!(state.take_close_cause(), CloseCause::Unexpected);
++        assert_eq!(state.snapshot().stream_error_code(), None);
++        assert_eq!(state.take_close_cause(), CloseCause::Unmarked);
++
++        let mut state = Lifecycle::default();
++        state.mark_unexpected_close();
++        state.mark_stream_error_close(None);
++        state.mark_stream_error_close(Some(500));
++        assert_eq!(state.snapshot().stream_error_code(), Some(None));
++        assert_eq!(state.take_close_cause(), CloseCause::Unexpected);
++
++        let mut state = Lifecycle::default();
++        state.mark_unexpected_close();
++        assert_eq!(state.take_close_cause(), CloseCause::Unexpected);
++    }
++
++    #[test]
++    fn a_new_attempt_does_not_inherit_the_previous_close_cause() {
++        let mut state = Lifecycle::default();
++        state.start_drive(DriveKind::Supervisor).unwrap();
++        state.mark_stream_error_close(Some(503));
++        state.begin_attempt().unwrap();
++        assert_eq!(state.take_close_cause(), CloseCause::Unmarked);
++    }
++
++    #[test]
++    fn an_unpackable_stream_error_code_is_dropped_not_changed() {
++        let mut state = Lifecycle::default();
++        state.mark_stream_error_close(Some(u16::MAX - 3));
++        assert_eq!(
++            state.snapshot().stream_error_code(),
++            Some(Some(u16::MAX - 3))
++        );
++        assert_eq!(state.take_close_cause(), CloseCause::Unexpected);
++
++        state.mark_stream_error_close(Some(u16::MAX));
++        assert_eq!(state.snapshot().stream_error_code(), Some(None));
++        assert_eq!(state.take_close_cause(), CloseCause::Unexpected);
++    }
++
++    #[test]
++    fn the_close_cause_stays_packed_inside_the_snapshot() {
++        assert_eq!(size_of::<PackedCloseCause>(), 2);
++        #[cfg(target_pointer_width = "64")]
++        assert!(size_of::<LifecycleSnapshot>() <= 64);
++    }
+ }

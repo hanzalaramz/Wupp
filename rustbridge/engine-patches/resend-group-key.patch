@@ -1,0 +1,430 @@
+Remember who a group message went to as soon as WhatsApp accepts it.
+
+The list was only kept for some kinds of accept reply. Without it, a member who could not read the
+message and asked for it again could be turned away.
+
+Taken from oxidezap/whatsapp-rust#2510 (MIT license), fitted to whatsapp-rust 42d44661.
+Delete this file once the pinned engine includes the change.
+
+diff --git a/src/client/node_io.rs b/src/client/node_io.rs
+index 60801e1..32dcd27 100644
+--- a/src/client/node_io.rs
++++ b/src/client/node_io.rs
+@@ -3315,37 +3315,32 @@ impl Client {
+                 crate::send::GroupRollbackCompletion::Waiting,
+             );
+         }
+-        let Some(server) = node.get_attr("phash") else {
+-            return crate::send::GroupRollbackCompletion::NotRequired;
+-        };
+-        // An acked group stanza confirms the SKDM delivery its
+-        // marking recorded, match or mismatch alike; that is the
+-        // settlement an older owed cleanup waits for. A nack code
+-        // confirms nothing.
+-        if group_devices.is_some()
++        // Acceptance, not phash agreement, admits the addressed
++        // devices for this exact message: the ack's phash only says
++        // whether the server knows of other devices, and WA Web
++        // reads it as optional, so a missing or disagreeing value
++        // must not leave an addressed member unable to retry. The
++        // same ack confirms the SKDM delivery its marking recorded,
++        // the settlement an older owed cleanup waits for. A nack
++        // code confirms and binds nothing.
++        if let Some(sent) = group_devices.as_ref()
+             && node.get_attr("code").is_none()
+             && node.get_attr("error").is_none()
+         {
+             self.confirm_sender_key_delivery(
+                 &waiter.jid.to_string(),
+                 &waiter.ack_devices,
+-                group_devices.as_ref().and_then(|group| group.chain),
+-                group_devices.as_ref().map_or(0, |group| group.pending_seq),
++                sent.chain,
++                sent.pending_seq,
+             );
+-        }
+-        if server.as_str() == waiter.expected {
+-            // An agreeing ack with no error is the only settlement that
+-            // admits the addressed devices for this exact message, so
+-            // it alone binds their evidence to the retry record. A
+-            // rejection, a mismatch, or no ack never reaches this write.
+-            if group_devices.is_some()
+-                && node.get_attr("code").is_none()
+-                && node.get_attr("error").is_none()
+-                && let Some(id) = node.get_attr("id").map(|id| id.as_str().to_string())
+-            {
+-                let sent = group_devices.as_ref().expect("checked above");
++            if let Some(id) = node.get_attr("id").map(|id| id.as_str().to_string()) {
+                 self.spawn_audience_bind(sent, &waiter.jid, &id);
+             }
++        }
++        let Some(server) = node.get_attr("phash") else {
++            return crate::send::GroupRollbackCompletion::NotRequired;
++        };
++        if server.as_str() == waiter.expected {
+             return crate::send::GroupRollbackCompletion::NotRequired;
+         }
+         let generation = group_devices.as_ref().map_or_else(
+@@ -3356,8 +3351,8 @@ impl Client {
+             return crate::send::GroupRollbackCompletion::NotRequired;
+         }
+         let ack_at = self.runtime.monotonic_time();
+-        // The record is written only on agreement, so a mismatch
+-        // repair falls back to the payload retained in the snapshot.
++        // The record write races this repair, so it falls back to
++        // the payload retained in the snapshot.
+         let resend_payload = resend_payload.or_else(|| {
+             group_devices
+                 .as_ref()
+diff --git a/src/client/sender_keys.rs b/src/client/sender_keys.rs
+index db0690f..61ad16a 100644
+--- a/src/client/sender_keys.rs
++++ b/src/client/sender_keys.rs
+@@ -991,15 +991,15 @@ impl Client {
+         }
+     }
+ 
+-    /// Write the one retry record for an ordinary group send whose
+-    /// ack agreed with our phash: the already serialized payload
+-    /// bytes plus the exact admitted device list, in a single unit.
+-    /// Called only from that ack path. For a scheduled publish the
+-    /// caller passes the exact stored scheduled bytes captured
+-    /// before publication, wrapped whole so classification and
+-    /// bytes are reused as stored. A store failure propagates as
+-    /// `false` and leaves no new record, so the gate fails closed
+-    /// instead of presuming admission.
++    /// Write the one retry record for a group send whose ack was
++    /// accepted: the already serialized payload bytes plus the
++    /// exact admitted device list, in a single unit. Called only
++    /// from that ack path. For a scheduled publish the caller
++    /// passes the exact stored scheduled bytes captured before
++    /// publication, wrapped whole so classification and bytes are
++    /// reused as stored. A store failure propagates as `false`
++    /// and leaves no new record, so the gate fails closed instead
++    /// of presuming admission.
+     pub(crate) async fn store_group_audience_record(
+         &self,
+         chat: &Jid,
+@@ -1007,12 +1007,35 @@ impl Client {
+         payload: &[u8],
+         devices: &[Jid],
+     ) -> bool {
++        // A same-id resend of the same payload addresses devices
++        // the first stanza missed, so its bind unions into the
++        // bound list instead of reporting success over it. A
++        // different payload under the same id is not this send's
++        // record to rewrite.
++        let mut devices = devices.to_vec();
+         if let Some(existing) = self.recent_message_bytes(chat, id).await
+-            && crate::retry::strip_group_audience(&existing).is_some()
++            && let Some(inner) = crate::retry::strip_group_audience(&existing)
+         {
+-            return true;
++            if inner != payload {
++                return true;
++            }
++            let Some(bound) = crate::retry::group_audience_devices(&existing) else {
++                return false;
++            };
++            if devices.iter().all(|device| bound.contains(device)) {
++                return true;
++            }
++            // Bound order is the order devices were first
++            // admitted; only genuinely new devices append.
++            let mut union = bound;
++            for device in devices {
++                if !union.contains(&device) {
++                    union.push(device);
++                }
++            }
++            devices = union;
+         }
+-        let Some(encoded) = crate::retry::wrap_group_audience(payload, devices) else {
++        let Some(encoded) = crate::retry::wrap_group_audience(payload, &devices) else {
+             log::warn!("Audience evidence exceeds encoding limits");
+             return false;
+         };
+diff --git a/src/features/scheduled.rs b/src/features/scheduled.rs
+index d037e68..04bde11 100644
+--- a/src/features/scheduled.rs
++++ b/src/features/scheduled.rs
+@@ -685,11 +685,11 @@ fn settle_scheduled_ack(
+     {
+         rollback_done = client.check_scheduled_phash(ack, repair, None);
+     }
+-    // An agreeing scheduled ack binds audience evidence through
+-    // the same owning writer as ordinary group acks. Admission is
+-    // independent of SKDM marking: a warm publish that distributed
+-    // to no new device still binds. Mismatch and rejection keep
+-    // their existing handling below.
++    // An accepted scheduled ack binds audience evidence through
++    // the same owning writer as ordinary group acks, whatever its
++    // phash says. Admission is independent of SKDM marking: a warm
++    // publish that distributed to no new device still binds.
++    // Mismatch and rejection keep their existing handling below.
+     if to.is_group()
+         && matches!(result, ScheduledAcknowledgement::Accepted)
+         && let Some(client) = client
+@@ -697,12 +697,6 @@ fn settle_scheduled_ack(
+             .repair
+             .as_ref()
+             .and_then(|repair| repair.group.as_ref())
+-        && ack.attrs().optional_string("phash").is_some_and(|phash| {
+-            context
+-                .expected_phash
+-                .as_deref()
+-                .is_some_and(|expected| expected == phash.as_ref())
+-        })
+     {
+         client.spawn_audience_bind(snapshot, to, message_id);
+     }
+diff --git a/src/retry.rs b/src/retry.rs
+index 914fee7..7e8f3ca 100644
+--- a/src/retry.rs
++++ b/src/retry.rs
+@@ -357,6 +357,77 @@ fn group_audience_envelope_roundtrips_and_keeps_legacy_records_absent() {
+     );
+ }
+ 
++/// A same-id resend of the same payload addresses devices the
++/// first stanza missed; its accepted ack must admit them too,
++/// not report success over the first send's list. A different
++/// payload under the same id never rewrites the bound record.
++#[cfg(test)]
++#[tokio::test]
++async fn audience_rebind_unions_devices_for_the_same_payload_only() {
++    use wacore::proto_helpers::MessageBuilderExt;
++
++    let client = crate::test_utils::create_test_client().await;
++    let group: Jid = "120363000000000001@g.us".parse().unwrap();
++    let first = Jid::pn_device("10001", 2);
++    let added = Jid::pn_device("10002", 3);
++    let other = Jid::pn_device("10003", 4);
++    let payload = waproto::codec::message_to_vec(&wa::Message::text("synthetic"));
++
++    assert!(
++        client
++            .store_group_audience_record(
++                &group,
++                "REBIND001",
++                &payload,
++                std::slice::from_ref(&first)
++            )
++            .await
++    );
++    assert!(
++        client
++            .store_group_audience_record(
++                &group,
++                "REBIND001",
++                &payload,
++                std::slice::from_ref(&added)
++            )
++            .await
++    );
++    let bytes = client
++        .recent_message_bytes(&group, "REBIND001")
++        .await
++        .unwrap();
++    assert_eq!(
++        group_audience_hit(&bytes, &[&first, &added]).map(|(hit, inner)| (hit, inner.to_vec())),
++        Some((true, payload.clone()))
++    );
++    assert_eq!(
++        group_audience_devices(&bytes),
++        Some(vec![first.clone(), added])
++    );
++
++    let different = waproto::codec::message_to_vec(&wa::Message::text("different"));
++    assert!(
++        client
++            .store_group_audience_record(
++                &group,
++                "REBIND001",
++                &different,
++                std::slice::from_ref(&other)
++            )
++            .await
++    );
++    let bytes = client
++        .recent_message_bytes(&group, "REBIND001")
++        .await
++        .unwrap();
++    assert_eq!(strip_group_audience(&bytes), Some(payload.as_slice()));
++    assert_eq!(
++        group_audience_hit(&bytes, &[&other]).map(|(hit, _)| hit),
++        Some(false)
++    );
++}
++
+ /// A LID requester whose verified PN alias is the roster form must
+ /// pass the single participation decision, while the exact-device
+ /// hit and content match remain mandatory. Without the verified
+@@ -1004,6 +1075,20 @@ pub(crate) fn strip_group_audience(bytes: &[u8]) -> Option<&[u8]> {
+     Some(rest)
+ }
+ 
++/// Materialize the envelope's device list. Only the cold
++/// same-id rebind pays for it; admission checks scan raw bytes.
++pub(crate) fn group_audience_devices(bytes: &[u8]) -> Option<Vec<Jid>> {
++    let (count, mut rest) = group_audience_entries(bytes)?;
++    let mut devices = Vec::with_capacity(count);
++    for _ in 0..count {
++        let (&len, after_len) = rest.split_first()?;
++        let (text, remaining) = after_len.split_at_checked(usize::from(len))?;
++        devices.push(std::str::from_utf8(text).ok()?.parse().ok()?);
++        rest = remaining;
++    }
++    Some(devices)
++}
++
+ /// Point verification over the raw envelope: validates entry bounds
+ /// and compares entry bytes without materializing the list. Returns
+ /// whether any needle is listed, plus the payload slice.
+@@ -2371,7 +2456,7 @@ impl Client {
+         })
+     }
+ 
+-    /// Spawn the owning audience writer for one agreeing ack. The
++    /// Spawn the owning audience writer for one accepted ack. The
+     /// exclusive claim is taken synchronously here; without it no
+     /// writer runs. The permit is held until the store future
+     /// completes, so capacity is released only at the real end of
+diff --git a/src/send/group_repair.rs b/src/send/group_repair.rs
+index a5ffe65..868aace 100644
+--- a/src/send/group_repair.rs
++++ b/src/send/group_repair.rs
+@@ -82,9 +82,9 @@ pub(crate) struct GroupSendSnapshot {
+     pub(crate) pending_seq: u64,
+     /// Canonical proto bytes already serialized for this send,
+     /// retained for phash repair and for the single retry-record
+-    /// write on agreeing ack.
++    /// write on the accepted ack.
+     pub(crate) retry_payload: Option<Arc<Vec<u8>>>,
+-    /// Capacity permit reserved before publication; the agreeing
++    /// Capacity permit reserved before publication; the accepted
+     /// ack transfers it to the single owning writer.
+     pub(crate) audience_permit: Option<crate::retry::AudiencePermit>,
+ }
+diff --git a/src/send/mod.rs b/src/send/mod.rs
+index 72692bf..289ba82 100644
+--- a/src/send/mod.rs
++++ b/src/send/mod.rs
+@@ -634,10 +634,10 @@ struct SendBranchOutput {
+     dm_unreached: Vec<Jid>,
+     /// Group branch only: canonical proto bytes already serialized for
+     /// the wire, retained for the phash repair fallback and written
+-    /// once as the retry record when the ack agrees.
++    /// once as the retry record when the ack accepts.
+     retry_payload: Option<std::sync::Arc<Vec<u8>>>,
+     /// Group branch only: capacity reserved before preparation for
+-    /// the single audience write on agreeing ack.
++    /// the single audience write on the accepted ack.
+     audience_permit: Option<crate::retry::AudiencePermit>,
+ }
+ 
+@@ -4590,7 +4590,7 @@ impl Client {
+             .message_context_info
+             .is_unset()
+             .then(|| std::sync::Arc::new(waproto::codec::message_to_vec(message)));
+-        // The retry record is written once, by the agreeing ack,
++        // The retry record is written once, by the accepted ack,
+         // reusing these already serialized bytes. A borrowed id
+         // (edit) keeps the original send's record untouched and
+         // reserves nothing.
+@@ -4939,7 +4939,7 @@ impl Client {
+         };
+         let caller_handles_ack = caller_ack.is_some();
+         // Capture a scheduled publish's exact stored bytes before
+-        // publication; the agreeing ack registers the write handoff
++        // publication; the accepted ack registers the write handoff
+         // and transfers ownership to its detached writer.
+         let snapshot_payload = if to.is_group()
+             && ack_phash.is_some()
+@@ -12190,7 +12190,11 @@ mod tests {
+             )
+             .await;
+ 
+-        for (text, offset) in [("first future", 10u64), ("second future", 12)] {
++        // The second publish is acked without a phash: acceptance
++        // alone must bind, as on the ordinary group path.
++        for (text, offset, ack_phash) in
++            [("first future", 10u64, true), ("second future", 12, false)]
++        {
+             let scheduled_at = client.runtime.wall_time_secs_u64() + offset;
+             let mut prepared = client
+                 .scheduled()
+@@ -12209,7 +12213,11 @@ mod tests {
+                     .optional_string("phash")
+                     .expect("group stanza carries a phash")
+                     .into_owned();
+-                assert!(fixture.deliver_ack(&id, Some(phash.as_str())).await);
++                assert!(
++                    fixture
++                        .deliver_ack(&id, ack_phash.then_some(phash.as_str()))
++                        .await
++                );
+                 (id, stanza)
+             });
+             let result = result.unwrap();
+@@ -12217,7 +12225,7 @@ mod tests {
+             let (id, _stanza) = stanza;
+             assert!(
+                 client.wait_for_audience_commit(&fixture.group, &id).await,
+-                "publish {text} must bind audience evidence on its agreeing ack"
++                "publish {text} must bind audience evidence on its accepted ack"
+             );
+             let bytes = client
+                 .recent_message_bytes(&fixture.group, &id)
+@@ -12504,6 +12512,51 @@ mod tests {
+         );
+     }
+ 
++    /// A member the stanza addressed may ask again whatever the
++    /// ack's phash said: acceptance binds the addressed devices,
++    /// and a disagreeing phash only starts the repair for the
++    /// devices the stanza missed. The second receipt pins that
++    /// serving one retry does not consume the record.
++    async fn resent_after_ack_phash(phash: impl FnOnce(String) -> Option<String>) {
++        let fixture = GroupSendFixture::new().await;
++        let sent = fixture
++            .client
++            .send_message(fixture.group.clone(), wa::Message::text("hello"))
++            .await
++            .unwrap();
++        let id = sent.message_id.as_str().to_owned();
++        let stanza = fixture.stanza(0).await;
++        let ours = attr_value(&stanza, "phash").expect("group stanza carries a phash");
++        assert!(fixture.deliver_ack(&id, phash(ours).as_deref()).await);
++        assert!(
++            fixture
++                .client
++                .wait_for_audience_commit(&fixture.group, &id)
++                .await,
++            "an accepted ack binds the addressed devices"
++        );
++        for _ in 0..2 {
++            let retry =
++                capture_message_retry(&fixture.client, &fixture.group, &fixture.member, &id).await;
++            assert!(retry.get_optional_child("enc").is_some());
++        }
++    }
++
++    #[tokio::test]
++    async fn a_retry_is_served_after_an_agreeing_ack() {
++        resent_after_ack_phash(Some).await;
++    }
++
++    #[tokio::test]
++    async fn a_retry_is_served_after_an_ack_without_a_phash() {
++        resent_after_ack_phash(|_| None).await;
++    }
++
++    #[tokio::test]
++    async fn a_retry_is_served_after_a_disagreeing_ack() {
++        resent_after_ack_phash(|_| Some("2:AAAAAAAA".to_owned())).await;
++    }
++
+     /// The repair has to act on the membership the server returns, not on the
+     /// snapshot that produced the divergence. The task is scheduled after the
+     /// metadata invalidation and reads the list authoritatively, so a member the
