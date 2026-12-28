@@ -1,6 +1,6 @@
 # Changelog
 
-## [Unreleased]
+## [1.1.5-pre.3] - 2026-12-28
 
 ### ✨ New
 - A full screen button for videos.
