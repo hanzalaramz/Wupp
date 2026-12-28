@@ -29,6 +29,8 @@
 - Archiving a pinned chat also unpins it, and pinning an archived chat brings it back, like WhatsApp.
 - When WhatsApp's servers are busy, Wupp waits a minute before trying again.
 - Group members who couldn't read a message can get it again more reliably.
+- Wupp tells you when a group doesn't allow sending from linked devices.
+- New contacts and people who reinstalled WhatsApp get your messages more reliably.
 - In rare cases, someone else's message, poll or event no longer counts as yours.
 
 ## [1.1.5-pre.2] - 2026-12-24

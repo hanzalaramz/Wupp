@@ -2585,6 +2585,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val raw = err.message.orEmpty()
         return when {
             raw.startsWith("ERROR_463_GUARD") -> appString(R.string.poll_error_first_message)
+            com.wa.beastclient.core.service.isLinkedDeviceBlocked(raw) -> appString(R.string.send_blocked_on_linked_devices)
             raw.contains("key was not received") -> appString(R.string.poll_error_cannot_vote_here)
             raw.isNotBlank() && !raw.contains("failed") -> raw
             else -> appString(R.string.poll_error_generic)

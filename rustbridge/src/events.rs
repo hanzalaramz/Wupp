@@ -1033,7 +1033,7 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                 Some(&sync.call_creator_jid),
                 Some(sync.call_id.as_str()),
                 sync.timestamp.as_millis(),
-                sync.from_full_sync,
+                sync.sync_origin.is_full_sync(),
             )
             .await;
         }

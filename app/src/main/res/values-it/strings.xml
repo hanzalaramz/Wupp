@@ -1018,6 +1018,7 @@
     <string name="call_connecting">Connessione…</string>
     <string name="call_state_reconnecting">Riconnessione…</string>
     <string name="message_not_sent">Non inviato</string>
+    <string name="send_blocked_on_linked_devices">Questo gruppo non consente l’invio dai dispositivi collegati. Usa il tuo telefono.</string>
     <string name="message_not_sent_tap_to_retry">Non inviato. Tocca per riprovare</string>
     <string name="call_call">Chiamata</string>
     <string name="call_minimize">Riduci</string>

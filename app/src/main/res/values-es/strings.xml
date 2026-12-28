@@ -1017,6 +1017,7 @@
     <string name="call_connecting">Conectando…</string>
     <string name="call_state_reconnecting">Reconectando…</string>
     <string name="message_not_sent">No enviado</string>
+    <string name="send_blocked_on_linked_devices">Este grupo no permite enviar desde dispositivos vinculados. Usa tu teléfono.</string>
     <string name="message_not_sent_tap_to_retry">No enviado. Toca para reintentar</string>
     <string name="call_call">Llamada</string>
     <string name="call_minimize">Minimizar</string>

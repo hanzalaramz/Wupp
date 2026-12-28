@@ -214,6 +214,24 @@ class RetryBackoffTest {
     }
 
     @Test
+    fun aGroupThatBlocksLinkedDevicesIsNotTriedAgain() = runBlocking {
+        MessageOutbox.retryDelay = { 30L }
+        MessageOutbox.sender = { _: Context, _: WaDao, id: String, _: OutboxSend ->
+            tries += id
+            throw IllegalStateException(
+                "send text failed: restricted chat prevents linked devices from sending to this group"
+            )
+        }
+        queue("3EB0A1", ts = 1_000)
+
+        MessageOutbox.flush(app)
+        delay(150)
+
+        assertEquals(OutboxStatus.FAILED, dao.getMessage("3EB0A1")?.deliveryStatus)
+        assertEquals("tried once, not five times: $tries", 1, triesOf("3EB0A1"))
+    }
+
+    @Test
     fun aGoneFileCountsEvenIfTheConnectionDroppedToo() {
         assertEquals(SendFailure.Rejected(1, giveUp = true), classifySendFailure(0, stillConnected = false, permanent = true))
         assertEquals(SendFailure.ConnectionLost, classifySendFailure(0, stillConnected = false))

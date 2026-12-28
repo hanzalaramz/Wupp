@@ -999,6 +999,7 @@
     <string name="call_connecting">جارٍ الاتصال…</string>
     <string name="call_state_reconnecting">جارٍ إعادة الاتصال…</string>
     <string name="message_not_sent">لم تُرسَل</string>
+    <string name="send_blocked_on_linked_devices">لا تسمح هذه المجموعة بالإرسال من الأجهزة المرتبطة. استخدم هاتفك بدلًا من ذلك.</string>
     <string name="message_not_sent_tap_to_retry">لم تُرسَل. انقر لإعادة المحاولة</string>
     <string name="call_call">مكالمة</string>
     <string name="call_minimize">تصغير</string>

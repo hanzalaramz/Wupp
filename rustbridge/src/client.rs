@@ -70,7 +70,7 @@ pub async fn init_client(runtime: Arc<BridgeRuntime>, files_dir: String) -> Resu
             prepare_mobile_companion_session(Arc::clone(&backend), cfg, &*clock).await?;
         prepare_outcome = Some(outcome);
 
-        let clocked_runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new(
+        let clocked_runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new_erased(
             Arc::new(TokioRuntime),
             Arc::clone(&clock),
         ));
@@ -408,7 +408,7 @@ pub async fn logout_session_at_dir(runtime: &BridgeRuntime, session_dir: String)
                 return false;
             }
         };
-        let clocked_runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new(
+        let clocked_runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new_erased(
             Arc::new(TokioRuntime),
             Arc::clone(&clock),
         ));

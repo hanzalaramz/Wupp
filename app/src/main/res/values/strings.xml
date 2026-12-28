@@ -1080,6 +1080,7 @@
     <string name="call_connecting">Connecting…</string>
     <string name="call_state_reconnecting">Reconnecting…</string>
     <string name="message_not_sent">Not sent</string>
+    <string name="send_blocked_on_linked_devices">This group doesn\'t allow sending from linked devices. Use your phone instead.</string>
     <string name="message_not_sent_tap_to_retry">Not sent. Tap to retry</string>
     <string name="call_call">Call</string>
     <string name="call_minimize">Minimize</string>

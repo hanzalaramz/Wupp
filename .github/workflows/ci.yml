@@ -83,6 +83,7 @@ jobs:
           cargo test --lib runtime::tests
           cargo test --lib transcribe::tests
           cargo test --lib delete_range_tests
+          cargo test --lib restricted_chat_tests
 
   # Downloads every model the app offers (about 1.3 GB), checks that each one loads and knows its
   # languages, and turns a real recording into text. Only when that code or the list changed.

@@ -29,7 +29,7 @@ serde_json = "1.0"
 # Voice messages to text on the phone (see tinyasr/Cargo.toml for where it comes from).
 tinyasr = { path = "tinyasr" }
 tokio = { version = "1.50", features = ["rt-multi-thread", "sync", "time", "macros", "net"] }
-whatsapp-rust = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev = "42d44661f1d430f9277df7d6afff939e4a70ede7", default-features = false, features = [
+whatsapp-rust = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev = "ad931556f7cda0a263401807dd7f00a6fbddd7a1", default-features = false, features = [
     "sqlite-storage-bundled",
     "tokio-transport",
     "tokio-native",
@@ -42,7 +42,7 @@ whatsapp-rust = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev 
     # TLS for the WebSocket and HTTP clients. The engine made this its own feature.
     "ring",
 ] }
-whatsapp-rust-sqlite-storage = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev = "42d44661f1d430f9277df7d6afff939e4a70ede7", default-features = false, features = [
+whatsapp-rust-sqlite-storage = { git = "https://github.com/hanzalaramz/whatsapp-rust.git", rev = "ad931556f7cda0a263401807dd7f00a6fbddd7a1", default-features = false, features = [
     "bundled-sqlite",
     "mobile",
     "instance-clock",
