@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicBoolean
 /**
  * Durable orphan-event buffer backed by Room's `orphan_events` table (Part A2.8).
  *
- * When an edit, delete/revoke, reaction, or pin arrives before its target message is stored
+ * When an edit, delete/revoke, reaction, pin, or receipt arrives before its target message is stored
  * (for example, a live edit arriving ahead of a history-sync batch or across a process restart),
  * it is persisted in `orphan_events` in arrival order and replayed as soon as the message lands.
  *
@@ -34,7 +34,9 @@ internal class OrphanEventBuffer(
         eventType: String,
         payload: JSONObject,
         eventTs: Long = 0L,
-        nowMs: Long = System.currentTimeMillis()
+        nowMs: Long = System.currentTimeMillis(),
+        /** How many events of this type may wait, so a flood of them can't push out the others. */
+        maxOfType: Int = maxRows
     ) {
         if (targetMessageId.isBlank()) return
         dao.enqueueOrphanEventBounded(
@@ -46,7 +48,8 @@ internal class OrphanEventBuffer(
                 createdAt = nowMs
             ),
             maxRows = maxRows,
-            retentionMs = retentionMs
+            retentionMs = retentionMs,
+            maxOfType = maxOfType
         )
         hasPendingOrphans.set(true)
     }
@@ -125,6 +128,7 @@ internal class OrphanEventBuffer(
 
     companion object {
         const val DEFAULT_MAX_ROWS = 2000
+        const val MAX_WAITING_RECEIPTS = 1000
         const val DEFAULT_RETENTION_MS = 7L * 24 * 60 * 60 * 1000
     }
 }

@@ -1689,7 +1689,7 @@ interface WaDao {
     @Query("UPDATE outbox SET payload_json = :payloadJson WHERE message_id = :messageId")
     suspend fun updateOutboxPayload(messageId: String, payloadJson: String)
 
-    // Durable orphan table for edits, deletes, reactions, and pins arriving before their message (Part A2.8).
+    // Durable orphan table for edits, deletes, reactions, pins, and receipts arriving before their message (Part A2.8).
     @Insert
     suspend fun insertOrphanEvent(event: OrphanEventEntity): Long
 
@@ -1715,13 +1715,27 @@ interface WaDao {
     )
     suspend fun trimOldestOrphanEvents(maxRows: Int)
 
+    @Query("SELECT COUNT(*) FROM orphan_events WHERE event_type = :eventType")
+    suspend fun countOrphanEventsOfType(eventType: String): Int
+
+    @Query(
+        "DELETE FROM orphan_events WHERE event_type = :eventType AND id NOT IN (" +
+            "SELECT id FROM orphan_events WHERE event_type = :eventType ORDER BY id DESC LIMIT :maxRows" +
+            ")"
+    )
+    suspend fun trimOldestOrphanEventsOfType(eventType: String, maxRows: Int)
+
     @Transaction
     suspend fun enqueueOrphanEventBounded(
         event: OrphanEventEntity,
         maxRows: Int = 2000,
-        retentionMs: Long = 7L * 24 * 60 * 60 * 1000
+        retentionMs: Long = 7L * 24 * 60 * 60 * 1000,
+        maxOfType: Int = maxRows
     ) {
         insertOrphanEvent(event)
+        if (maxOfType < maxRows && countOrphanEventsOfType(event.eventType) > maxOfType) {
+            trimOldestOrphanEventsOfType(event.eventType, maxOfType)
+        }
         val count = countOrphanEvents()
         if (count > maxRows) {
             val cutoff = event.createdAt - retentionMs

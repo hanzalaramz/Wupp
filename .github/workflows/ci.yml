@@ -82,6 +82,7 @@ jobs:
           cargo test --lib event_journal::tests
           cargo test --lib runtime::tests
           cargo test --lib transcribe::tests
+          cargo test --lib delete_range_tests
 
   # Downloads every model the app offers (about 1.3 GB), checks that each one loads and knows its
   # languages, and turns a real recording into text. Only when that code or the list changed.
@@ -126,10 +127,11 @@ jobs:
           git fetch -q --depth 1 "$URL" "$REV"
           git checkout -q FETCH_HEAD
           git apply "$GITHUB_WORKSPACE"/rustbridge/engine-patches/*.patch
-      - name: Test linking and direct messages
+      # All of them: the patches reach message, receipt and settings sync code all over the engine.
+      - name: Run the engine's tests
         run: |
           cd "$RUNNER_TEMP/engine"
-          cargo test --locked -p whatsapp-rust --lib -- key_wait key_arrival key_request dm_
+          cargo test --locked -p whatsapp-rust -p wacore --lib --no-fail-fast
 
   android-build:
     name: Android Build (Rust + Gradle)

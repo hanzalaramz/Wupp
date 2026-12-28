@@ -51,6 +51,20 @@ fn delete_range_json(
     json!({ "upToMs": up_to, "noticesUpToMs": notices_up_to, "messageIds": ids })
 }
 
+/// How far "mark as read" goes: the last message the phone listed, else when it was marked.
+/// 0 if WhatsApp gave neither. It can arrive days later, so newer messages must stay unread.
+fn read_up_to_ms(
+    range: Option<&wa::sync_action_value::SyncActionMessageRange>,
+    marked_at_ms: Option<i64>,
+) -> i64 {
+    range
+        .and_then(|r| r.last_message_timestamp)
+        .filter(|ts| *ts > 0)
+        .map(end_of_second_ms)
+        .or(marked_at_ms.filter(|ms| *ms > 0))
+        .unwrap_or(0)
+}
+
 /// Last millisecond of a unix second. Some apps put milliseconds in these fields; those stay.
 fn end_of_second_ms(ts: i64) -> i64 {
     const FIRST_MS_VALUE: i64 = 100_000_000_000;
@@ -794,6 +808,10 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                     "altJid": alt_jid,
                     "read": read.action.read.unwrap_or(true),
                     "timestamp": read.timestamp.as_millis(),
+                    "upToMs": read_up_to_ms(
+                        read.action.message_range.as_option(),
+                        read.action_timestamp.map(|t| t.as_millis()),
+                    ),
                 }),
             ).await;
         }
@@ -2014,6 +2032,20 @@ mod delete_range_tests {
     #[test]
     fn milliseconds_are_not_multiplied_again() {
         assert_eq!(end_of_second_ms(1_700_000_000_123), 1_700_000_000_123);
+    }
+
+    #[test]
+    fn a_read_stops_at_the_last_message_the_phone_listed() {
+        let mut range = SyncActionMessageRange::default();
+        range.last_message_timestamp = Some(1_700_000_000);
+        assert_eq!(read_up_to_ms(Some(&range), Some(1_800_000_000_000)), 1_700_000_000_999);
+    }
+
+    #[test]
+    fn a_read_without_a_range_stops_when_it_was_marked() {
+        assert_eq!(read_up_to_ms(None, Some(5_000)), 5_000);
+        assert_eq!(read_up_to_ms(Some(&SyncActionMessageRange::default()), Some(5_000)), 5_000);
+        assert_eq!(read_up_to_ms(None, None), 0);
     }
 
     #[test]

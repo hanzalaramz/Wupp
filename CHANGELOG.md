@@ -19,6 +19,8 @@
 
 ### 🐛 Fixes
 - The app no longer gets stuck right after linking.
+- After a long time offline, chats you read on your phone no longer stay unread, and ticks are no longer lost.
+- Messages newer than what you read on your phone stay unread.
 - Group notifications show the sender's profile picture.
 - Videos open with their picture instead of a black box.
 - Turning your phone no longer closes a video.
