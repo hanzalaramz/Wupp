@@ -674,7 +674,7 @@ fun VoiceNoteBubble(
         }
 
         // Official-WhatsApp-style inline voice note transcript below the waveform row.
-        val transcriptText = (liveTranscript?.takeIf { isTranscribing } ?: msg.audioTranscript)?.trim().orEmpty()
+        val transcriptText = (msg.audioTranscript?.takeIf { it.isNotBlank() } ?: liveTranscript)?.trim().orEmpty()
         val showTranscriptBlock = isTranscribing ||
             transcriptText.isNotEmpty() ||
             !transcriptError.isNullOrBlank() ||
@@ -726,6 +726,16 @@ fun VoiceNoteBubble(
                     // Not tied to the text: opened while it's still being written, it stays open.
                     var expanded by remember(msg.id) { mutableStateOf(false) }
                     var hasOverflow by remember(msg.id) { mutableStateOf(false) }
+                    // The chat holds only the start of a very long one. The rest is read once it's opened.
+                    val wholeText by produceState<String?>(null, msg.id, msg.isBodyCut, expanded) {
+                        if (expanded && msg.isBodyCut) {
+                            value = runCatching {
+                                WaUiDatabase.getInstance(context).waDao().getMessage(msg.id)?.audioTranscript
+                            }.getOrNull()
+                        }
+                    }
+                    val shownText = wholeText?.trim()?.takeIf { expanded && it.length > transcriptText.length }
+                        ?: transcriptText
 
                     Row(
                         modifier = Modifier
@@ -735,7 +745,7 @@ fun VoiceNoteBubble(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Text(
-                            text = if (isTranscribing) "$transcriptText …" else transcriptText,
+                            text = if (isTranscribing) "$shownText …" else shownText,
                             fontSize = WuppTextSize.Body,
                             lineHeight = 19.sp,
                             color = if (msg.isFromMe && colors.isDark) {
@@ -783,14 +793,16 @@ fun VoiceNoteBubble(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = if (transcriptDownload != null) {
+                            text = if (transcriptDownload != null && transcriptError != "missing_language") {
+                                appString(R.string.voice_transcript_download_failed)
+                            } else if (transcriptDownload != null) {
                                 appString(R.string.voice_transcript_language_needed, transcriptDownload.language)
                             } else {
                                 appString(R.string.voice_transcript_unavailable)
                             },
                             fontSize = WuppTextSize.BodySmall,
                             color = mutedColor,
-                            maxLines = 2,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )

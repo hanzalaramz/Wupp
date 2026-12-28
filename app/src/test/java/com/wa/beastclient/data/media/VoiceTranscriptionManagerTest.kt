@@ -70,6 +70,9 @@ class VoiceTranscriptionManagerTest {
         assertEquals(LanguageChoice.Use(language("fr")), choose("fr" to 0.3f, have = setOf("fr-de.tzf")))
         assertEquals(LanguageChoice.NoSpeech, choose(have = both))
         assertEquals(LanguageChoice.NoSpeech, choose("other" to 1f, have = both))
+        // Mostly something else: no download of a language nobody spoke.
+        assertEquals(LanguageChoice.NoSpeech, choose("other" to 0.9f, "fr" to 0.05f, have = both))
+        assertEquals(LanguageChoice.Use(language("en")), choose("fr" to 0.35f, "en" to 0.2f, have = both))
     }
 
     @Test

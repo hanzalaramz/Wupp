@@ -171,7 +171,17 @@ object VoiceTranscriptionManager {
         languageCode = code,
         downloadedFiles = files,
         isModelDownloaded = missingFiles(code, files.keys).isEmpty()
-    )
+    ).let { s ->
+        // A language picked by hand beats what was heard before, and a model that has arrived since
+        // isn't missing anymore. Those messages can simply be tapped again.
+        val still = if (code != languageCode) emptyMap() else missingLanguages.filterValues {
+            missingFiles(it, files.keys).isNotEmpty()
+        }
+        s.copy(
+            missingLanguages = still,
+            failedMessageIds = failedMessageIds.filterKeys { it !in missingLanguages || it in still }
+        )
+    }
 
     private fun missingFiles(code: String, have: Set<String>): List<TranscriptFile> =
         TranscriptCatalog.filesFor(code, TranscriptCatalog.deviceLanguage(Locale.getDefault()), have)
@@ -210,7 +220,7 @@ object VoiceTranscriptionManager {
         }
         downloadJob = scope.launch {
             try {
-                download(ctx, languageCode)
+                download(ctx, languageCode, showError = true)
                 // Only now, so calling off the download leaves the language that already works.
                 setLanguage(ctx, languageCode)
                 setEnabled(ctx, true)
@@ -224,12 +234,10 @@ object VoiceTranscriptionManager {
     }
 
     fun cancelModelDownload() {
-        downloadJob?.takeIf { it.isActive }?.let {
-            it.cancel()
-            // Or it would wait for the network first.
-            downloadCall?.cancel()
-        }
+        downloadJob?.cancel()
         downloadJob = null
+        // Or it would wait for the network first. This also stops one started from a message.
+        downloadCall?.cancel()
         _state.update { it.copy(downloadState = TranscriptModelDownloadState.Idle) }
     }
 
@@ -249,8 +257,8 @@ object VoiceTranscriptionManager {
         }
     }
 
-    /** Downloads what [code] still needs. The state says how far it is, also when it fails. */
-    private suspend fun download(context: Context, code: String) = downloadMutex.withLock {
+    /** Downloads what [code] still needs. [showError] is for the setup screen; a message shows its own. */
+    private suspend fun download(context: Context, code: String, showError: Boolean) = downloadMutex.withLock {
         val missing = missingFiles(code, _state.value.downloadedFiles.keys)
         if (missing.isEmpty()) return@withLock
         val total = missing.sumOf { it.size }
@@ -276,10 +284,10 @@ object VoiceTranscriptionManager {
             _state.update { it.copy(downloadState = TranscriptModelDownloadState.Idle) }
             throw e
         } catch (e: Throwable) {
-            val cancelled = !currentCoroutineContext().isActive
+            val cancelled = e is DownloadCancelled || !currentCoroutineContext().isActive
             _state.update {
                 it.copy(
-                    downloadState = if (cancelled) TranscriptModelDownloadState.Idle
+                    downloadState = if (cancelled || !showError) TranscriptModelDownloadState.Idle
                     else TranscriptModelDownloadState.Error(e.message ?: "Download failed")
                 )
             }
@@ -295,9 +303,9 @@ object VoiceTranscriptionManager {
         val job = currentCoroutineContext()
         // "identity": the file is packed already, and its checksum is of the packed bytes.
         val request = Request.Builder().url(file.url).header("Accept-Encoding", "identity").build()
+        val call = httpClient.newCall(request)
+        downloadCall = call
         try {
-            val call = httpClient.newCall(request)
-            downloadCall = call
             call.execute().use { response ->
                 if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
                 var lastReport = 0L
@@ -319,11 +327,15 @@ object VoiceTranscriptionManager {
             }
             target.delete()
             if (!part.renameTo(target)) throw IOException("Couldn't save the file")
+        } catch (e: IOException) {
+            throw if (call.isCanceled()) DownloadCancelled() else e
         } finally {
             downloadCall = null
             part.delete()
         }
     }
+
+    private class DownloadCancelled : IOException("Download cancelled")
 
     /** Counts and checksums a download while it's being read. */
     internal class CheckedDownload(source: InputStream, private val onBytes: (Long) -> Unit) :
@@ -397,7 +409,7 @@ object VoiceTranscriptionManager {
                 if (!source.exists() || source.length() <= 64L) throw IOException("Audio file unavailable")
                 if (wanted != null) {
                     missing = wanted
-                    download(ctx, wanted)
+                    download(ctx, wanted, showError = false)
                     missing = null
                 }
                 val text = withContext(worker) {
@@ -420,6 +432,7 @@ object VoiceTranscriptionManager {
                     failure = if (missing != null) "missing_language" else "no_speech"
                 }
             } catch (e: CancellationException) {
+                failure = "cancelled"
                 throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "Transcription failed for $messageId", e)
@@ -430,7 +443,9 @@ object VoiceTranscriptionManager {
                 _state.update {
                     it.copy(
                         activeMessageIds = it.activeMessageIds - messageId,
-                        liveTexts = it.liveTexts - messageId,
+                        // The finished text stays: the chat reads it from the database a moment later,
+                        // and the bubble would flash empty until then.
+                        liveTexts = if (failed == null) it.liveTexts else it.liveTexts - messageId,
                         failedMessageIds = if (failed == null) it.failedMessageIds - messageId
                         else it.failedMessageIds + (messageId to failed),
                         missingLanguages = if (needed == null) it.missingLanguages - messageId
@@ -476,7 +491,7 @@ object VoiceTranscriptionManager {
     /**
      * Which language to write a message in, from what the detector heard (best first). When it isn't
      * sure, the phone's own language wins, then one that's already downloaded: close languages such
-     * as Hindi and Urdu are easy to mix up.
+     * as Hindi and Urdu are easy to mix up. A download is only offered when it's likely the right one.
      */
     internal fun chooseLanguage(
         heard: List<Pair<String, Float>>,
@@ -485,13 +500,18 @@ object VoiceTranscriptionManager {
     ): LanguageChoice {
         if (heard.isEmpty()) return LanguageChoice.NoSpeech
         val known = heard.mapNotNull { (code, p) -> TranscriptCatalog.spoken(code, device)?.let { it to p } }
-        // Music, or a language nothing here can write.
-        val (best, _) = known.firstOrNull() ?: return LanguageChoice.NoSpeech
+        val (best, chance) = known.firstOrNull() ?: return LanguageChoice.NoSpeech
+        // Mostly "other": a language nothing here can write.
+        if (heard.any { (code, p) -> p > 0.5f && TranscriptCatalog.spoken(code, device) == null }) {
+            return LanguageChoice.NoSpeech
+        }
         val ready = known.filter { (language, p) -> language.modelFile in downloaded && p >= PLAUSIBLE }
-        val pick = ready.firstOrNull { it.first == device } ?: ready.firstOrNull()
+        val pick = ready.firstOrNull { it.first == device }
+            ?: ready.firstOrNull()
+            // Only a guess: rather one that's here than a download for nothing.
+            ?: known.firstOrNull { (language, _) -> chance < 0.5f && language.modelFile in downloaded }
         return when {
             pick != null -> LanguageChoice.Use(pick.first)
-            best.modelFile in downloaded -> LanguageChoice.Use(best)
             else -> LanguageChoice.Download(best)
         }
     }
@@ -513,7 +533,9 @@ object VoiceTranscriptionManager {
                 VoiceTranscriber.transcribe(
                     handle = handle,
                     language = language.modelCode,
-                    names = names.filter { name -> name.any(Char::isLetter) }.distinct(),
+                    names = names.map { it.removePrefix("~").trim() }
+                        .filter { name -> name.any(Char::isLetter) }
+                        .distinct(),
                     io = object : VoiceTranscriber.Io {
                         override fun read(): ShortArray? {
                             job.ensureActive()
