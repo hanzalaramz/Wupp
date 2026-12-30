@@ -1761,6 +1761,67 @@ pub async fn get_cached_group_participants_json(runtime: &BridgeRuntime, group_j
     Value::Array(arr).to_string()
 }
 
+/// Member lists of the given groups (comma-separated JIDs) for "Groups in common" on a
+/// contact's info. One batch group-info request for all of them; groups too big for the batch
+/// answer are read one by one from the cache-first routing info (at most 30). Answers
+/// `{"ok":true,"groups":{"<group>":["<member jid>", ...]}}`, listing each member by every form
+/// the server gave (LID and phone number).
+pub async fn group_members_json(runtime: &BridgeRuntime, groups_csv: &str) -> String {
+    use whatsapp_rust::GroupMetadataResult;
+    const MAX_TRUNCATED_LOOKUPS: usize = 30;
+
+    let Some(client) = runtime.client_arc() else {
+        return json!({"ok": false, "error": "offline"}).to_string();
+    };
+    let jids: Vec<Jid> = split_csv(groups_csv)
+        .iter()
+        .filter_map(|s| parse_jid_flexible(s).ok())
+        .take(10_000)
+        .collect();
+    if jids.is_empty() {
+        return json!({"ok": true, "groups": {}}).to_string();
+    }
+    let groups = client.groups();
+    let batch = match tokio::time::timeout(Duration::from_secs(30), groups.fetch_metadata_batch(&jids)).await {
+        Ok(Ok(r)) => r,
+        Ok(Err(e)) => return json!({"ok": false, "error": format!("{e:?}")}).to_string(),
+        Err(_) => return json!({"ok": false, "error": "timeout"}).to_string(),
+    };
+    let mut out = serde_json::Map::new();
+    let mut truncated: Vec<Jid> = Vec::new();
+    for r in batch {
+        match r {
+            GroupMetadataResult::Found(meta) => {
+                let mut members: Vec<Value> = Vec::with_capacity(meta.participants.len() * 2);
+                for p in &meta.participants {
+                    members.push(Value::String(canonical_jid_str(&p.jid.to_string())));
+                    if let Some(pn) = &p.phone_number {
+                        members.push(Value::String(canonical_jid_str(&pn.to_string())));
+                    }
+                    if let Some(lid) = &p.lid {
+                        members.push(Value::String(canonical_jid_str(&lid.to_string())));
+                    }
+                }
+                out.insert(canonical_jid_str(&meta.id.to_string()), Value::Array(members));
+            }
+            GroupMetadataResult::Truncated { id, .. } => truncated.push(id),
+            _ => {}
+        }
+    }
+    for gid in truncated.into_iter().take(MAX_TRUNCATED_LOOKUPS) {
+        let Ok(Ok(info)) = tokio::time::timeout(Duration::from_secs(10), groups.routing_info(&gid)).await else {
+            continue;
+        };
+        let members: Vec<Value> = info
+            .participants
+            .iter()
+            .map(|j| Value::String(canonical_jid_str(&j.to_string())))
+            .collect();
+        out.insert(canonical_jid_str(&gid.to_string()), Value::Array(members));
+    }
+    json!({"ok": true, "groups": Value::Object(out)}).to_string()
+}
+
 /// Looks up a channel or group invite link without joining (one server request, only when the
 /// user opens such a link). `kind` is "channel" or "group"; `code` is the code from the link.
 pub async fn resolve_invite_link_json(runtime: &BridgeRuntime, kind: &str, code: &str) -> Result<String, String> {
