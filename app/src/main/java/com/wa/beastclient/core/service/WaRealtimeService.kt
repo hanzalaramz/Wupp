@@ -657,14 +657,15 @@ class WaRealtimeService : Service() {
             "MESSAGE_REVOKE" -> handleMessageRevoke(payload, allowParkOrphan = false)
             "MESSAGE_REACTION" -> handleReaction(payload, allowParkOrphan = false)
             "MESSAGE_PIN_IN_CHAT" -> handleMessagePinInChat(payload, allowParkOrphan = false)
+            "RECEIPT" -> handleReceipt(payload, allowParkOrphan = false)
         }
     }
 
-    private suspend fun drainOrphanEventsForMessage(messageId: String) {
+    /** Returns how many waiting events were applied to this message. */
+    private suspend fun drainOrphanEventsForMessage(messageId: String): Int =
         orphanEvents.drainForMessage(dao, messageId) { eventType, payload ->
             replayOrphanEvent(eventType, payload)
         }
-    }
 
     private suspend fun drainOrphanEventsForMessages(messageIds: Collection<String>) {
         orphanEvents.drainForMessages(dao, messageIds) { eventType, payload ->
@@ -1799,7 +1800,11 @@ class WaRealtimeService : Service() {
                     }
                     "TEMPORARY_BAN" -> appString(R.string.wa_realtime_temporary_ban, reason)
                     "CLIENT_OUTDATED" -> appString(R.string.wa_realtime_update_required_405_clientoutdated)
-                    "RATE_LIMITED" -> appString(R.string.wa_realtime_rate_limited_cooling_down, reason)
+                    "RATE_LIMITED" -> if (reason == "503") {
+                        appString(R.string.wa_realtime_server_busy)
+                    } else {
+                        appString(R.string.wa_realtime_rate_limited_cooling_down, reason)
+                    }
                     "CONNECT_FAILURE" -> json.optString("message").ifBlank { reason }
                     "STREAM_REPLACED" -> appString(R.string.wa_realtime_replaced_by_another_active_session)
                     else -> null
@@ -2899,7 +2904,9 @@ class WaRealtimeService : Service() {
                 )
             )
         }
-        drainOrphanEventsForMessage(msg.id)
+        // Its "read on your phone" can get here first. Then it isn't new to you: no alert.
+        val alreadyReadElsewhere = drainOrphanEventsForMessage(msg.id) > 0 && !msg.isFromMe &&
+            WaDao.deliveryRank(dao.getMessage(msg.id)?.deliveryStatus.orEmpty()) >= WaDao.deliveryRank("READ")
         if (!isSync && !msg.isFromMe) {
             clearTypingOnIncomingMessage(msg.chatJid)
         }
@@ -2907,7 +2914,7 @@ class WaRealtimeService : Service() {
             requestSingleAvatarIfNeeded(msg.chatJid)
         }
         val preExistingChatTs = dao.getChat(msg.chatJid)?.lastMessageTimestamp ?: 0L
-        if (isGrp && insertedNew && !isSync && !msg.isFromMe) {
+        if (isGrp && insertedNew && !isSync && !msg.isFromMe && !alreadyReadElsewhere) {
             val statusSnap = _bridgeStatus.value
             if (UnreadMentionManager.doesMessageMentionMe(
                     chatJid = msg.chatJid,
@@ -2961,7 +2968,7 @@ class WaRealtimeService : Service() {
             )
         }
         if (insertedNew && !isSync && !msg.isFromMe && !isActiveChat && !msg.chatJid.endsWith("@newsletter")) {
-            if (!suppressHiddenAlerts) {
+            if (!suppressHiddenAlerts && !alreadyReadElsewhere) {
                 postIncomingMessageNotification(msg, isGrp)
             }
         }
@@ -3701,7 +3708,7 @@ class WaRealtimeService : Service() {
         }
     }
 
-    private suspend fun handleReceipt(json: JSONObject) {
+    private suspend fun handleReceipt(json: JSONObject, allowParkOrphan: Boolean = true) {
         val rawChat = json.optString("chatJid")
         val altChatJid = json.optString("altChatJid")
         val chatJid = canonicalizeAndMergeAlias(rawChat, altChatJid).ifBlank { rawChat }
@@ -3775,6 +3782,18 @@ class WaRealtimeService : Service() {
                 }
                 if (msgRow == null) {
                     hasUnknownReceiptId = true
+                    if (allowParkOrphan && receiptWaitsForMessage(receiptType, chatJid)) {
+                        orphanEvents.park(
+                            dao = dao,
+                            targetMessageId = id,
+                            eventType = "RECEIPT",
+                            payload = JSONObject(json.toString()).put("messageIds", JSONArray().put(id)),
+                            eventTs = timestamp,
+                            maxOfType = OrphanEventBuffer.MAX_WAITING_RECEIPTS
+                        )
+                        // History is saved on another lane: it may have landed since we looked.
+                        if (dao.getMessage(id) != null) drainOrphanEventsForMessage(id)
+                    }
                 }
                 if (msgRow?.isViewOnce == true && (receiptType == "PLAYED" || receiptType == "PLAYED_SELF")) {
                     dao.markViewOnceOpened(id)
@@ -3832,12 +3851,11 @@ class WaRealtimeService : Service() {
                 altChatJid.takeIf { it.isNotBlank() },
                 rawChat.takeIf { it.isNotBlank() }
             ).distinct()
-            targets.forEach { target ->
-                // Your phone may have read only part of the chat: newer unread ones stay counted.
-                dao.markChatReadUpTo(target, readCutoffTs, timestamp)
-                UnreadMentionManager.markMentionsSeenUpTo(target, readCutoffTs)
-                runCatching { mgr?.cancel(notificationIdForChat(target)) }; refreshMessageGroupSummary(mgr)
+            // Your phone may have read only part of the chat: newer unread ones stay counted.
+            applyPhoneRead(dao, targets, readCutoffTs, timestamp).forEach { target ->
+                runCatching { mgr?.cancel(notificationIdForChat(target)) }
             }
+            refreshMessageGroupSummary(mgr)
         }
         // On 1:1 DMs, a READ/DELIVERED receipt advances prior outgoing ticks up to that message timestamp
         if (maxMatchedTs > 0L && chatJid.isNotBlank() && !chatJid.endsWith("@g.us") && !chatJid.endsWith("@newsletter")) {
@@ -4322,13 +4340,12 @@ class WaRealtimeService : Service() {
                 ).distinct()
                 if (json.optBoolean("read")) {
                     val mgr = getSystemService(Context.NOTIFICATION_SERVICE) as? NotificationManager
-                    targets.forEach { t ->
-                        val latestMsgTs = dao.getLatestMessageForChat(t)?.timestamp ?: 0L
-                        val readCutoffTs = maxOf(latestMsgTs, readTs)
-                        dao.markChatReadUpTo(t, readCutoffTs, readTs)
-                        UnreadMentionManager.clearChatMentions(t)
-                        runCatching { mgr?.cancel(notificationIdForChat(t)) }; refreshMessageGroupSummary(mgr)
+                    // Without a time from WhatsApp, "read" means the whole chat as it is now.
+                    val upTo = json.optLong("upToMs").takeIf { it > 0L } ?: Long.MAX_VALUE
+                    applyPhoneRead(dao, targets, upTo, readTs).forEach { t ->
+                        runCatching { mgr?.cancel(notificationIdForChat(t)) }
                     }
+                    refreshMessageGroupSummary(mgr)
                 } else {
                     targets.forEach { t -> dao.markChatUnreadLocally(t) }
                 }
@@ -8681,11 +8698,24 @@ class WaRealtimeService : Service() {
             }
         }
 
-        suspend fun syncChatArchive(chatJid: String, archived: Boolean) = withContext(Dispatchers.IO) {
+        /**
+         * Sends an archive change to WhatsApp. Archiving also unpins there, in the same update, so a
+         * pinned chat ([wasPinned]) needs no second send. If it can't be sent now, the unpin is kept
+         * and retried on reconnect like any other pin change.
+         */
+        suspend fun syncChatArchive(
+            context: Context,
+            chatJid: String,
+            archived: Boolean,
+            wasPinned: Boolean = false
+        ) = withContext(Dispatchers.IO) {
+            val appContext = context.applicationContext
+            if (archived && wasPinned) ChatPinSync.recordLocal(appContext, chatJid, pinned = false)
             runCatching {
                 if (StealthMatrixManager.config.value.offlineMode) return@runCatching
                 if (!runCatching { Whatsbridge.isLoggedIn() }.getOrDefault(false)) return@runCatching
                 Whatsbridge.archiveChat(chatJid, archived)
+                if (archived && wasPinned) ChatPinSync.markUploaded(appContext, chatJid)
             }
         }
 

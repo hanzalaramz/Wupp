@@ -1,0 +1,23 @@
+# Copy of https://github.com/dkaraush/tinyasr at commit 39021c5372df3d311c9968583c60331e03ab097b.
+# The source in src/ is unchanged. It is kept here because the full repository is about 2 GB of
+# models, and the release on crates.io can't read the newer ones. Only this file was changed: it
+# builds just the Rust library, without the C one.
+[package]
+name = "tinyasr"
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+description = "tinyasr is a lightweight speech recognition library and collection of quantized INT4 models"
+repository = "https://github.com/dkaraush/tinyasr"
+publish = false
+
+[lib]
+crate-type = ["rlib"]
+doctest = false
+
+[features]
+default = ["std"]
+std = []
+c-api = []
+
+[dependencies]

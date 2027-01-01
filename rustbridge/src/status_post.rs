@@ -205,7 +205,8 @@ pub async fn post_status(
                 .map_err(|e| format!("media upload failed: {e}"))?;
             let meta = take_outbound_media_meta(file_path);
             let caption = caption.map(str::to_string);
-            let thumbnail = meta.as_ref().map(|m| m.jpeg_thumbnail.clone()).filter(|t| !t.is_empty());
+            let thumbnail = meta.as_ref().map(|m| m.jpeg_thumbnail.clone()).filter(|t| !t.is_empty())
+                .map(whatsapp_rust::JpegThumbnail::from_vec);
             let mut message = if kind == "video" {
                 let mut video = VideoOptions::default();
                 video.caption = caption;

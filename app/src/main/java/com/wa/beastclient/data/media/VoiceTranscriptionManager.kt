@@ -2,21 +2,19 @@ package com.wa.beastclient.data.media
 
 import android.content.Context
 import android.content.SharedPreferences
-import android.media.AudioFormat
-import android.media.MediaCodec
-import android.media.MediaExtractor
-import android.media.MediaFormat
+import android.os.Process
 import android.util.Log
 import com.wa.beastclient.data.db.WaUiDatabase
-import dev.ffmpegkit.whisper.Whisper
-import dev.ffmpegkit.whisper.WhisperConfig
-import dev.ffmpegkit.whisper.WhisperModel
+import com.wa.bridge.whatsbridge.VoiceTranscriber
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.asCoroutineDispatcher
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -26,26 +24,19 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import okhttp3.Call
 import okhttp3.OkHttpClient
 import okhttp3.Request
-import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.nio.ByteBuffer
-import java.nio.ByteOrder
+import java.io.FilterInputStream
+import java.io.IOException
+import java.io.InputStream
+import java.security.MessageDigest
 import java.util.Locale
+import java.util.concurrent.Executors
 import java.util.concurrent.TimeUnit
-import kotlin.math.roundToInt
-
-/**
- * Supported language entry for the Transcript language picker, matching official WhatsApp's
- * native-name + secondary-label layout.
- */
-data class TranscriptLanguage(
-    val code: String,
-    val nativeName: String,
-    val englishName: String
-)
+import java.util.zip.GZIPInputStream
 
 sealed interface TranscriptModelDownloadState {
     data object Idle : TranscriptModelDownloadState
@@ -60,78 +51,76 @@ sealed interface TranscriptModelDownloadState {
 
 data class VoiceTranscriptState(
     val enabled: Boolean = false,
+    /** What the user picked: a [TranscriptLanguage.code], or [TranscriptCatalog.AUTO]. */
     val languageCode: String = "en",
+    /** Whether the picked language is ready to use. */
     val isModelDownloaded: Boolean = false,
-    val modelSizeBytes: Long = 0L,
+    /** Sizes on the phone, by [TranscriptFile.name]. */
+    val downloadedFiles: Map<String, Long> = emptyMap(),
     val downloadState: TranscriptModelDownloadState = TranscriptModelDownloadState.Idle,
     val activeMessageIds: Set<String> = emptySet(),
-    val failedMessageIds: Map<String, String> = emptyMap()
+    val failedMessageIds: Map<String, String> = emptyMap(),
+    /** The text so far of messages being transcribed. */
+    val liveTexts: Map<String, String> = emptyMap(),
+    /** Messages in a language that isn't on the phone yet (auto-detect only), with that language's code. */
+    val missingLanguages: Map<String, String> = emptyMap()
 ) {
     val isReady: Boolean get() = enabled && isModelDownloaded
 }
 
 /**
- * On-device voice note transcription powered by whisper.cpp (`ggml-base.bin`, ~142 MB).
+ * Turns voice messages into text on the phone with tinyasr (GPL-3.0-or-later). No sound or text
+ * leaves the phone; only the model files are downloaded, once.
  *
- * Everything runs locally on the phone:
- * - No audio is ever sent to WhatsApp or any cloud server.
- * - One multilingual `base` model covers ~99 languages, so changing languages never requires
- *   re-downloading.
- * - Audio files (`.ogg` Opus, `.m4a`, `.mp3`, `.wav`) are decoded locally via Android's
- *   MediaExtractor/MediaCodec into a temporary 16 kHz mono WAV before running Whisper.
+ * Each model knows a few languages and takes about 32 MB to download. With auto-detect, the
+ * language of every message is found first, and a model that's missing is offered in the bubble.
  */
 object VoiceTranscriptionManager {
     private const val TAG = "VoiceTranscript"
     private const val PREFS_NAME = "wupp_voice_transcripts"
     private const val KEY_ENABLED = "enabled"
     private const val KEY_LANGUAGE = "language_code"
-
-    const val MODEL_FILE_NAME = "ggml-base.bin"
-    const val MODEL_DISPLAY_SIZE_MB = 142
-    private const val MODEL_MIN_VALID_BYTES = 50L * 1024L * 1024L
-    private const val MODEL_EXPECTED_BYTES = 147_951_465L
-    private const val MODEL_URL =
-        "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin"
-
-    private const val TARGET_SAMPLE_RATE = 16_000
-    private const val MAX_DECODE_DURATION_SEC = 300
+    private const val MODEL_DIR = "transcript_models"
     private const val MODEL_IDLE_UNLOAD_MS = 120_000L
+    private const val BYTES_PER_MB = 1024L * 1024L
 
-    val SUPPORTED_LANGUAGES: List<TranscriptLanguage> = listOf(
-        TranscriptLanguage("en", "English", "English"),
-        TranscriptLanguage("es", "Español", "Spanish"),
-        TranscriptLanguage("pt", "Português (Brasil)", "Portuguese (Brazil)"),
-        TranscriptLanguage("ru", "Русский", "Russian"),
-        TranscriptLanguage("ar", "العربية", "Arabic"),
-        TranscriptLanguage("fr", "Français", "French"),
-        TranscriptLanguage("it", "Italiano", "Italian"),
-        TranscriptLanguage("tr", "Türkçe", "Turkish"),
-        TranscriptLanguage("de", "Deutsch", "German"),
-        TranscriptLanguage("hi", "हिन्दी", "Hindi"),
-        TranscriptLanguage("ur", "اردو", "Urdu"),
-        TranscriptLanguage("id", "Bahasa Indonesia", "Indonesian"),
-        TranscriptLanguage("auto", "Auto-detect", "Auto-detect")
-    )
+    /** The detector hears at most 30 seconds of speech; pauses don't count. */
+    private const val DETECT_SAMPLES = 60 * SpeechReader.SAMPLE_RATE
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val inferenceMutex = Mutex()
+
+    /**
+     * Everything native happens on this one thread, one message at a time. It's a little less
+     * important than the screen's, so scrolling stays smooth.
+     */
+    private val worker by lazy {
+        Executors.newSingleThreadExecutor { task ->
+            Thread({
+                Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + 4 * Process.THREAD_PRIORITY_LESS_FAVORABLE)
+                task.run()
+            }, "wupp-transcribe")
+        }.asCoroutineDispatcher()
+    }
+    private val downloadMutex = Mutex()
     private val httpClient: OkHttpClient by lazy {
         OkHttpClient.Builder()
             .connectTimeout(30, TimeUnit.SECONDS)
             .readTimeout(60, TimeUnit.SECONDS)
-            .followRedirects(true)
-            .followSslRedirects(true)
             .build()
     }
 
     @Volatile
-    private var appContext: Context? = null
+    private var prefs: SharedPreferences? = null
+    private var downloadJob: Job? = null
 
     @Volatile
-    private var prefs: SharedPreferences? = null
+    private var downloadCall: Call? = null
 
-    private var downloadJob: Job? = null
-    private var loadedModel: WhisperModel? = null
+    // Only touched on `worker`.
+    private var loadedHandle = 0L
+    private var loadedModel: String? = null
+
+    @Volatile
     private var idleUnloadJob: Job? = null
 
     private val _state = MutableStateFlow(VoiceTranscriptState())
@@ -139,44 +128,30 @@ object VoiceTranscriptionManager {
 
     fun init(context: Context) {
         val ctx = context.applicationContext
-        appContext = ctx
         val sp = ctx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
         prefs = sp
-        val modelFile = modelFile(ctx)
-        val modelReady = modelFile.exists() && modelFile.length() >= MODEL_MIN_VALID_BYTES
-        val defaultLang = resolveDeviceLanguageCode(Locale.getDefault())
-        val savedLang = sp.getString(KEY_LANGUAGE, defaultLang)?.takeIf { code ->
-            SUPPORTED_LANGUAGES.any { it.code == code }
-        } ?: defaultLang
-        val savedEnabled = sp.getBoolean(KEY_ENABLED, false) && modelReady
+        // Left by versions that used Whisper: about 150 MB nothing reads anymore.
+        runCatching { File(ctx.filesDir, "whisper_models").deleteRecursively() }
+        runCatching { File(ctx.cacheDir, "whisper_tmp").deleteRecursively() }
+
+        val savedLang = sp.getString(KEY_LANGUAGE, null)?.takeIf(::isKnown)
+            ?: TranscriptCatalog.deviceLanguage(Locale.getDefault()).code
+        val files = downloadedFiles(ctx)
         _state.update {
-            it.copy(
-                enabled = savedEnabled,
-                languageCode = savedLang,
-                isModelDownloaded = modelReady,
-                modelSizeBytes = if (modelReady) modelFile.length() else 0L
-            )
+            it.withFiles(files, savedLang).let { s ->
+                s.copy(enabled = sp.getBoolean(KEY_ENABLED, false) && s.isModelDownloaded)
+            }
         }
     }
 
-    fun resolveDeviceLanguageCode(locale: Locale = Locale.getDefault()): String {
-        val lang = locale.language.lowercase(Locale.ROOT)
-        return SUPPORTED_LANGUAGES.firstOrNull { it.code == lang && it.code != "auto" }?.code ?: "en"
-    }
+    private fun isKnown(code: String) =
+        code == TranscriptCatalog.AUTO || TranscriptCatalog.language(code) != null
 
-    /**
-     * Orders languages with the device's own language first (matching official WhatsApp's
-     * "Transcript language" picker), followed by the remaining languages.
-     */
-    fun orderedLanguages(locale: Locale = Locale.getDefault()): List<TranscriptLanguage> {
-        val deviceCode = resolveDeviceLanguageCode(locale)
-        val deviceEntry = SUPPORTED_LANGUAGES.firstOrNull { it.code == deviceCode }
-        val others = SUPPORTED_LANGUAGES.filterNot { it.code == deviceCode }
-        return if (deviceEntry != null) listOf(deviceEntry) + others else SUPPORTED_LANGUAGES
+    /** The phone's own language first, like WhatsApp, then auto-detect, then the rest. */
+    fun orderedLanguages(locale: Locale = Locale.getDefault()): List<TranscriptLanguage?> {
+        val device = TranscriptCatalog.deviceLanguage(locale)
+        return listOf(device, null) + TranscriptCatalog.LANGUAGES.filterNot { it.code == device.code }
     }
-
-    fun languageForCode(code: String): TranscriptLanguage =
-        SUPPORTED_LANGUAGES.firstOrNull { it.code == code } ?: SUPPORTED_LANGUAGES.first()
 
     fun setEnabled(context: Context, enabled: Boolean) {
         ensureInit(context)
@@ -187,121 +162,73 @@ object VoiceTranscriptionManager {
 
     fun setLanguage(context: Context, languageCode: String) {
         ensureInit(context)
-        val valid = SUPPORTED_LANGUAGES.firstOrNull { it.code == languageCode }?.code ?: "en"
-        prefs?.edit()?.putString(KEY_LANGUAGE, valid)?.apply()
-        _state.update { it.copy(languageCode = valid) }
+        if (!isKnown(languageCode)) return
+        prefs?.edit()?.putString(KEY_LANGUAGE, languageCode)?.apply()
+        _state.update { it.withFiles(it.downloadedFiles, languageCode) }
+    }
+
+    private fun VoiceTranscriptState.withFiles(files: Map<String, Long>, code: String) = copy(
+        languageCode = code,
+        downloadedFiles = files,
+        isModelDownloaded = missingFiles(code, files.keys).isEmpty()
+    ).let { s ->
+        // A language picked by hand beats what was heard before, and a model that has arrived since
+        // isn't missing anymore. Those messages can simply be tapped again.
+        val still = if (code != languageCode) emptyMap() else missingLanguages.filterValues {
+            missingFiles(it, files.keys).isNotEmpty()
+        }
+        s.copy(
+            missingLanguages = still,
+            failedMessageIds = failedMessageIds.filterKeys { it !in missingLanguages || it in still }
+        )
+    }
+
+    private fun missingFiles(code: String, have: Set<String>): List<TranscriptFile> =
+        TranscriptCatalog.filesFor(code, TranscriptCatalog.deviceLanguage(Locale.getDefault()), have)
+            .filterNot { it.name in have }
+
+    /** What's left to download for [code], in MB. 0 when it's ready. */
+    fun downloadMb(code: String, state: VoiceTranscriptState): Int =
+        roundUpMb(missingFiles(code, state.downloadedFiles.keys).sumOf { it.size })
+
+    /** How much [deleteModel] frees, in MB. */
+    fun removableMb(code: String, state: VoiceTranscriptState): Int =
+        roundUpMb(removableFiles(code, state.downloadedFiles.keys).sumOf { state.downloadedFiles[it] ?: 0L })
+
+    private fun roundUpMb(bytes: Long): Int = ((bytes + BYTES_PER_MB - 1) / BYTES_PER_MB).toInt()
+
+    /** The language's own model. With auto-detect, or when it's the last model, everything. */
+    internal fun removableFiles(code: String, have: Set<String>): Set<String> {
+        val model = TranscriptCatalog.language(code)?.modelFile ?: return have
+        val others = TranscriptCatalog.MODELS.any { it.name != model && it.name in have }
+        return if (others) setOf(model) else have
     }
 
     /**
-     * Downloads the Whisper `base` model (~142 MB), enables voice transcripts upon completion,
-     * and invokes [onComplete] on the main/caller dispatcher once ready.
+     * Picks [languageCode], downloads what it needs, turns transcripts on, and calls [onComplete] on
+     * the main thread.
      */
-    fun startModelDownload(
-        context: Context,
-        selectedLanguageCode: String? = null,
-        onComplete: (() -> Unit)? = null
-    ) {
+    fun startModelDownload(context: Context, languageCode: String, onComplete: (() -> Unit)? = null) {
         ensureInit(context)
         val ctx = context.applicationContext
-        if (selectedLanguageCode != null) {
-            setLanguage(ctx, selectedLanguageCode)
-        }
-        if (_state.value.isModelDownloaded) {
+        if (downloadJob?.isActive == true) return
+        if (missingFiles(languageCode, _state.value.downloadedFiles.keys).isEmpty()) {
+            setLanguage(ctx, languageCode)
             setEnabled(ctx, true)
             onComplete?.invoke()
             return
         }
-        if (downloadJob?.isActive == true) return
-
         downloadJob = scope.launch {
-            val target = modelFile(ctx)
-            target.parentFile?.mkdirs()
-            val partFile = File(target.parentFile, "$MODEL_FILE_NAME.part")
-            _state.update {
-                it.copy(
-                    downloadState = TranscriptModelDownloadState.Downloading(
-                        progress = 0f,
-                        downloadedBytes = 0L,
-                        totalBytes = MODEL_EXPECTED_BYTES
-                    )
-                )
-            }
             try {
-                val request = Request.Builder().url(MODEL_URL).build()
-                httpClient.newCall(request).execute().use { response ->
-                    if (!response.isSuccessful) {
-                        throw IllegalStateException("HTTP ${response.code}")
-                    }
-                    val body = response.body
-                    val total = body.contentLength().takeIf { it > 0L } ?: MODEL_EXPECTED_BYTES
-                    var downloaded = 0L
-                    var lastEmitMs = 0L
-                    body.byteStream().use { input ->
-                        FileOutputStream(partFile).use { output ->
-                            val buffer = ByteArray(64 * 1024)
-                            while (isActive) {
-                                val read = input.read(buffer)
-                                if (read == -1) break
-                                output.write(buffer, 0, read)
-                                downloaded += read
-                                val now = System.currentTimeMillis()
-                                if (now - lastEmitMs >= 120L || downloaded >= total) {
-                                    lastEmitMs = now
-                                    val progress = (downloaded.toFloat() / total.toFloat()).coerceIn(0f, 1f)
-                                    _state.update {
-                                        it.copy(
-                                            downloadState = TranscriptModelDownloadState.Downloading(
-                                                progress = progress,
-                                                downloadedBytes = downloaded,
-                                                totalBytes = total
-                                            )
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    if (!isActive) {
-                        partFile.delete()
-                        _state.update { it.copy(downloadState = TranscriptModelDownloadState.Idle) }
-                        return@launch
-                    }
-                }
-                if (partFile.length() < MODEL_MIN_VALID_BYTES) {
-                    partFile.delete()
-                    throw IllegalStateException("Incomplete model download")
-                }
-                if (target.exists()) target.delete()
-                if (!partFile.renameTo(target)) {
-                    partFile.copyTo(target, overwrite = true)
-                    partFile.delete()
-                }
-                prefs?.edit()?.putBoolean(KEY_ENABLED, true)?.apply()
-                _state.update {
-                    it.copy(
-                        enabled = true,
-                        isModelDownloaded = true,
-                        modelSizeBytes = target.length(),
-                        downloadState = TranscriptModelDownloadState.Idle
-                    )
-                }
-                if (onComplete != null) {
-                    withContext(Dispatchers.Main) { onComplete() }
-                }
+                download(ctx, languageCode, showError = true)
+                // Only now, so calling off the download leaves the language that already works.
+                setLanguage(ctx, languageCode)
+                setEnabled(ctx, true)
+                if (onComplete != null) withContext(Dispatchers.Main) { onComplete() }
             } catch (e: CancellationException) {
-                partFile.delete()
-                _state.update { it.copy(downloadState = TranscriptModelDownloadState.Idle) }
                 throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "Model download failed", e)
-                partFile.delete()
-                _state.update {
-                    it.copy(
-                        downloadState = TranscriptModelDownloadState.Error(
-                            e.message?.takeIf { m -> m.isNotBlank() } ?: "Download failed"
-                        )
-                    )
-                }
             }
         }
     }
@@ -309,45 +236,163 @@ object VoiceTranscriptionManager {
     fun cancelModelDownload() {
         downloadJob?.cancel()
         downloadJob = null
+        // Or it would wait for the network first. This also stops one started from a message.
+        downloadCall?.cancel()
         _state.update { it.copy(downloadState = TranscriptModelDownloadState.Idle) }
     }
 
-    fun deleteModel(context: Context) {
+    fun deleteModel(context: Context, languageCode: String) {
         ensureInit(context)
+        val ctx = context.applicationContext
         cancelModelDownload()
         scope.launch {
-            inferenceMutex.withLock {
-                releaseLoadedModelLocked()
+            // On the worker, so nothing is reading them.
+            withContext(worker) {
+                unload()
+                removableFiles(languageCode, _state.value.downloadedFiles.keys)
+                    .forEach { runCatching { file(ctx, it).delete() } }
             }
-            val file = modelFile(context.applicationContext)
-            runCatching { file.delete() }
-            runCatching { File(file.parentFile, "$MODEL_FILE_NAME.part").delete() }
-            prefs?.edit()?.putBoolean(KEY_ENABLED, false)?.apply()
-            _state.update {
-                it.copy(
-                    enabled = false,
-                    isModelDownloaded = false,
-                    modelSizeBytes = 0L,
-                    downloadState = TranscriptModelDownloadState.Idle
-                )
-            }
+            _state.update { it.withFiles(downloadedFiles(ctx), it.languageCode) }
+            setEnabled(ctx, _state.value.enabled)
         }
     }
 
+    /** Downloads what [code] still needs. [showError] is for the setup screen; a message shows its own. */
+    private suspend fun download(context: Context, code: String, showError: Boolean) = downloadMutex.withLock {
+        val missing = missingFiles(code, _state.value.downloadedFiles.keys)
+        if (missing.isEmpty()) return@withLock
+        val total = missing.sumOf { it.size }
+        var done = 0L
+        fun report(bytes: Long) = _state.update {
+            it.copy(
+                downloadState = TranscriptModelDownloadState.Downloading(
+                    progress = (bytes.toFloat() / total).coerceIn(0f, 1f),
+                    downloadedBytes = bytes,
+                    totalBytes = total
+                )
+            )
+        }
+        try {
+            report(0L)
+            for (file in missing) {
+                fetch(context, file) { report(done + it) }
+                done += file.size
+                _state.update { it.withFiles(downloadedFiles(context), it.languageCode) }
+            }
+            _state.update { it.copy(downloadState = TranscriptModelDownloadState.Idle) }
+        } catch (e: CancellationException) {
+            _state.update { it.copy(downloadState = TranscriptModelDownloadState.Idle) }
+            throw e
+        } catch (e: Throwable) {
+            val cancelled = e is DownloadCancelled || !currentCoroutineContext().isActive
+            _state.update {
+                it.copy(
+                    downloadState = if (cancelled || !showError) TranscriptModelDownloadState.Idle
+                    else TranscriptModelDownloadState.Error(e.message ?: "Download failed")
+                )
+            }
+            throw e
+        }
+    }
+
+    /** Downloads one file, unpacks it on the way, and keeps it only if it's exactly the right one. */
+    private suspend fun fetch(context: Context, file: TranscriptFile, onBytes: (Long) -> Unit) {
+        val target = file(context, file.name)
+        target.parentFile?.mkdirs()
+        val part = File(target.parentFile, "${file.name}.part")
+        val job = currentCoroutineContext()
+        // "identity": the file is packed already, and its checksum is of the packed bytes.
+        val request = Request.Builder().url(file.url).header("Accept-Encoding", "identity").build()
+        val call = httpClient.newCall(request)
+        downloadCall = call
+        try {
+            call.execute().use { response ->
+                if (!response.isSuccessful) throw IOException("HTTP ${response.code}")
+                var lastReport = 0L
+                val packed = CheckedDownload(response.body.byteStream()) { bytes ->
+                    job.ensureActive()
+                    val now = System.currentTimeMillis()
+                    if (now - lastReport >= 120L) {
+                        lastReport = now
+                        onBytes(bytes)
+                    }
+                }
+                FileOutputStream(part).use { output ->
+                    GZIPInputStream(packed, 64 * 1024).copyTo(output, 64 * 1024)
+                }
+                packed.readToEnd()
+                if (packed.count != file.size || packed.sha256() != file.sha256) {
+                    throw IOException("The downloaded file is damaged")
+                }
+            }
+            target.delete()
+            if (!part.renameTo(target)) throw IOException("Couldn't save the file")
+        } catch (e: IOException) {
+            throw if (call.isCanceled()) DownloadCancelled() else e
+        } finally {
+            downloadCall = null
+            part.delete()
+        }
+    }
+
+    private class DownloadCancelled : IOException("Download cancelled")
+
+    /** Counts and checksums a download while it's being read. */
+    internal class CheckedDownload(source: InputStream, private val onBytes: (Long) -> Unit) :
+        FilterInputStream(source) {
+        private val digest = MessageDigest.getInstance("SHA-256")
+        var count = 0L
+            private set
+
+        override fun read(): Int {
+            val one = ByteArray(1)
+            return if (read(one, 0, 1) == -1) -1 else one[0].toInt() and 0xFF
+        }
+
+        override fun read(b: ByteArray, off: Int, len: Int): Int {
+            val n = super.read(b, off, len)
+            if (n > 0) {
+                digest.update(b, off, n)
+                count += n
+                onBytes(count)
+            }
+            return n
+        }
+
+        fun readToEnd() {
+            val buffer = ByteArray(8 * 1024)
+            while (read(buffer, 0, buffer.size) != -1) Unit
+        }
+
+        fun sha256(): String = digest.digest().joinToString("") { "%02x".format(Locale.ROOT, it) }
+    }
+
+    private fun downloadedFiles(context: Context): Map<String, Long> =
+        File(context.filesDir, MODEL_DIR).listFiles().orEmpty()
+            .filterNot { it.name.endsWith(".part") }
+            .associate { it.name to it.length() }
+
+    private fun file(context: Context, name: String) = File(File(context.filesDir, MODEL_DIR), name)
+
     /**
-     * Transcribes a voice note file on-device and persists the result into Room's
-     * `audio_transcript` column.
+     * Writes down a voice message and saves the text with it. The text shows up in
+     * [VoiceTranscriptState.liveTexts] sentence by sentence.
+     *
+     * When auto-detect heard a language that isn't on the phone, asking again downloads it.
+     *
+     * @param names the chat's and the sender's name, so they're spelled right when they're said
      */
     fun transcribeMessage(
         context: Context,
         messageId: String,
         localMediaPath: String,
-        languageOverride: String? = null
+        names: List<String> = emptyList()
     ) {
         ensureInit(context)
         val ctx = context.applicationContext
         if (!_state.value.isModelDownloaded) return
         if (messageId in _state.value.activeMessageIds) return
+        val wanted = _state.value.missingLanguages[messageId]
 
         _state.update {
             it.copy(
@@ -357,288 +402,187 @@ object VoiceTranscriptionManager {
         }
 
         scope.launch {
-            var tempWav: File? = null
+            var failure: String? = null
+            var missing: String? = null
             try {
                 val source = File(localMediaPath)
-                if (!source.exists() || source.length() <= 64L) {
-                    throw IllegalStateException("Audio file unavailable")
+                if (!source.exists() || source.length() <= 64L) throw IOException("Audio file unavailable")
+                if (wanted != null) {
+                    missing = wanted
+                    download(ctx, wanted, showError = false)
+                    missing = null
                 }
-
-                val wavFile = decodeAudioToWav16kMono(ctx, source)
-                    ?: throw IllegalStateException("Could not decode audio")
-                tempWav = wavFile
-
-                val lang = (languageOverride ?: _state.value.languageCode).ifBlank { "auto" }
-                val rawText = inferenceMutex.withLock {
-                    idleUnloadJob?.cancel()
-                    val model = loadedModel ?: Whisper.loadModel(ctx, modelFile(ctx).absolutePath).also {
-                        loadedModel = it
+                val text = withContext(worker) {
+                    val choice = when (val code = wanted ?: _state.value.languageCode) {
+                        TranscriptCatalog.AUTO -> detect(ctx, source)
+                        else -> LanguageChoice.Use(TranscriptCatalog.language(code)!!)
                     }
-                    val result = Whisper.transcribe(
-                        model = model,
-                        audioPath = wavFile.absolutePath,
-                        config = WhisperConfig(language = lang)
-                    )
-                    scheduleIdleUnload()
-                    result.text
+                    when (choice) {
+                        is LanguageChoice.Use -> transcribe(ctx, messageId, source, choice.language, names)
+                        is LanguageChoice.Download -> {
+                            missing = choice.language.code
+                            ""
+                        }
+                        LanguageChoice.NoSpeech -> ""
+                    }
                 }
-
-                val cleaned = cleanWhisperTranscript(rawText)
-                if (cleaned.isBlank()) {
-                    _state.update {
-                        it.copy(
-                            activeMessageIds = it.activeMessageIds - messageId,
-                            failedMessageIds = it.failedMessageIds + (messageId to "no_speech")
-                        )
-                    }
+                if (text.isNotBlank()) {
+                    WaUiDatabase.getInstance(ctx).waDao().updateAudioTranscript(messageId, text)
                 } else {
-                    WaUiDatabase.getInstance(ctx).waDao().updateAudioTranscript(messageId, cleaned)
-                    _state.update {
-                        it.copy(
-                            activeMessageIds = it.activeMessageIds - messageId,
-                            failedMessageIds = it.failedMessageIds - messageId
-                        )
-                    }
+                    failure = if (missing != null) "missing_language" else "no_speech"
                 }
             } catch (e: CancellationException) {
-                _state.update { it.copy(activeMessageIds = it.activeMessageIds - messageId) }
+                failure = "cancelled"
                 throw e
             } catch (e: Throwable) {
                 Log.w(TAG, "Transcription failed for $messageId", e)
+                failure = e.message ?: "error"
+            } finally {
+                val failed = failure
+                val needed = missing
                 _state.update {
                     it.copy(
                         activeMessageIds = it.activeMessageIds - messageId,
-                        failedMessageIds = it.failedMessageIds + (messageId to (e.message ?: "error"))
+                        // The finished text stays: the chat reads it from the database a moment later,
+                        // and the bubble would flash empty until then.
+                        liveTexts = if (failed == null) it.liveTexts else it.liveTexts - messageId,
+                        failedMessageIds = if (failed == null) it.failedMessageIds - messageId
+                        else it.failedMessageIds + (messageId to failed),
+                        missingLanguages = if (needed == null) it.missingLanguages - messageId
+                        else it.missingLanguages + (messageId to needed)
                     )
                 }
-            } finally {
-                tempWav?.let { runCatching { it.delete() } }
             }
         }
+    }
+
+    private suspend fun detect(context: Context, source: File): LanguageChoice {
+        val start = SpeechReader(source).use { reader ->
+            val pcm = ShortArray(DETECT_SAMPLES)
+            var count = 0
+            while (count < pcm.size) {
+                currentCoroutineContext().ensureActive()
+                val chunk = reader.read() ?: break
+                val n = minOf(chunk.size, pcm.size - count)
+                chunk.copyInto(pcm, count, 0, n)
+                count += n
+            }
+            pcm.copyOf(count)
+        }
+        val heard = VoiceTranscriber.detect(
+            detector = file(context, TranscriptCatalog.LANGUAGE_DETECTOR.name).path,
+            vad = file(context, TranscriptCatalog.VAD.name).path,
+            candidates = TranscriptCatalog.LANGUAGES.map { it.spokenCode }.distinct(),
+            pcm = start
+        )
+        return chooseLanguage(
+            heard,
+            TranscriptCatalog.deviceLanguage(Locale.getDefault()),
+            _state.value.downloadedFiles.keys
+        )
+    }
+
+    internal sealed interface LanguageChoice {
+        data class Use(val language: TranscriptLanguage) : LanguageChoice
+        data class Download(val language: TranscriptLanguage) : LanguageChoice
+        data object NoSpeech : LanguageChoice
+    }
+
+    /**
+     * Which language to write a message in, from what the detector heard (best first). When it isn't
+     * sure, the phone's own language wins, then one that's already downloaded: close languages such
+     * as Hindi and Urdu are easy to mix up. A download is only offered when it's likely the right one.
+     */
+    internal fun chooseLanguage(
+        heard: List<Pair<String, Float>>,
+        device: TranscriptLanguage,
+        downloaded: Set<String>
+    ): LanguageChoice {
+        if (heard.isEmpty()) return LanguageChoice.NoSpeech
+        val known = heard.mapNotNull { (code, p) -> TranscriptCatalog.spoken(code, device)?.let { it to p } }
+        val (best, chance) = known.firstOrNull() ?: return LanguageChoice.NoSpeech
+        // Mostly "other": a language nothing here can write.
+        if (heard.any { (code, p) -> p > 0.5f && TranscriptCatalog.spoken(code, device) == null }) {
+            return LanguageChoice.NoSpeech
+        }
+        val ready = known.filter { (language, p) -> language.modelFile in downloaded && p >= PLAUSIBLE }
+        val pick = ready.firstOrNull { it.first == device }
+            ?: ready.firstOrNull()
+            // Only a guess: rather one that's here than a download for nothing.
+            ?: known.firstOrNull { (language, _) -> chance < 0.5f && language.modelFile in downloaded }
+        return when {
+            pick != null -> LanguageChoice.Use(pick.first)
+            else -> LanguageChoice.Download(best)
+        }
+    }
+
+    private const val PLAUSIBLE = 0.4f
+
+    private suspend fun transcribe(
+        context: Context,
+        messageId: String,
+        source: File,
+        language: TranscriptLanguage,
+        names: List<String>
+    ): String {
+        val job = currentCoroutineContext()
+        idleUnloadJob?.cancel()
+        try {
+            val handle = load(context, language.modelFile)
+            return SpeechReader(source).use { reader ->
+                VoiceTranscriber.transcribe(
+                    handle = handle,
+                    language = language.modelCode,
+                    names = names.map { it.removePrefix("~").trim() }
+                        .filter { name -> name.any(Char::isLetter) }
+                        .distinct(),
+                    io = object : VoiceTranscriber.Io {
+                        override fun read(): ShortArray? {
+                            job.ensureActive()
+                            return reader.read()
+                        }
+
+                        override fun onText(text: String): Boolean {
+                            _state.update { it.copy(liveTexts = it.liveTexts + (messageId to text)) }
+                            return job.isActive
+                        }
+                    }
+                ).orEmpty()
+            }
+        } finally {
+            scheduleIdleUnload()
+        }
+    }
+
+    /** Keeps the last model in memory for a while, as people often play a few messages in a row. */
+    private fun load(context: Context, model: String): Long {
+        if (loadedModel == model && loadedHandle != 0L) return loadedHandle
+        unload()
+        loadedHandle = VoiceTranscriber.open(
+            model = file(context, model).path,
+            vad = file(context, TranscriptCatalog.VAD.name).path,
+            paragraphs = file(context, TranscriptCatalog.PARAGRAPHS.name).path
+        )
+        loadedModel = model
+        return loadedHandle
+    }
+
+    private fun unload() {
+        val handle = loadedHandle
+        loadedHandle = 0L
+        loadedModel = null
+        if (handle != 0L) VoiceTranscriber.close(handle)
     }
 
     private fun scheduleIdleUnload() {
         idleUnloadJob?.cancel()
         idleUnloadJob = scope.launch {
             delay(MODEL_IDLE_UNLOAD_MS)
-            inferenceMutex.withLock {
-                releaseLoadedModelLocked()
-            }
+            withContext(worker) { unload() }
         }
-    }
-
-    private fun releaseLoadedModelLocked() {
-        val m = loadedModel ?: return
-        loadedModel = null
-        runCatching { Whisper.releaseModel(m) }
     }
 
     private fun ensureInit(context: Context) {
         if (prefs == null) init(context)
-    }
-
-    fun modelFile(context: Context): File =
-        File(File(context.filesDir, "whisper_models"), MODEL_FILE_NAME)
-
-    /**
-     * Strips Whisper non-speech tokens like `[BLANK_AUDIO]` or `(silence)` and normalizes spacing.
-     */
-    internal fun cleanWhisperTranscript(raw: String): String {
-        val stripped = raw
-            .replace(Regex("\\[\\s*(BLANK_AUDIO|Silence|SILENCE|INAUDIBLE|Music|MUSIC|NOISE|Noise)\\s*]"), " ")
-            .replace(Regex("\\(\\s*(silence|inaudible|music|blank audio)\\s*\\)", RegexOption.IGNORE_CASE), " ")
-            .replace(Regex("\\s+"), " ")
-            .trim()
-        return stripped
-    }
-
-    /**
-     * Decodes any Android-supported audio file (`.ogg` Opus, `.m4a`, `.mp3`, `.wav`) into a
-     * temporary 16 kHz mono 16-bit PCM WAV file for Whisper.
-     */
-    private fun decodeAudioToWav16kMono(context: Context, source: File): File? {
-        val extractor = MediaExtractor()
-        var codec: MediaCodec? = null
-        return try {
-            extractor.setDataSource(source.absolutePath)
-            var trackIndex = -1
-            var format: MediaFormat? = null
-            for (i in 0 until extractor.trackCount) {
-                val f = extractor.getTrackFormat(i)
-                if (f.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
-                    trackIndex = i
-                    format = f
-                    break
-                }
-            }
-            if (trackIndex < 0 || format == null) return null
-            extractor.selectTrack(trackIndex)
-            val mime = format.getString(MediaFormat.KEY_MIME) ?: return null
-            var sampleRate = if (format.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                format.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-            } else 48_000
-            var channelCount = if (format.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
-                format.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
-            } else 1
-            var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
-
-            val decoder = MediaCodec.createDecoderByType(mime)
-            codec = decoder
-            decoder.configure(format, null, null, 0)
-            decoder.start()
-
-            val maxSamples = MAX_DECODE_DURATION_SEC * sampleRate
-            val pcmOut = ByteArrayOutputStream(64 * 1024)
-            val info = MediaCodec.BufferInfo()
-            var sawInputEos = false
-            var sawOutputEos = false
-            var totalMonoSamples = 0
-
-            while (!sawOutputEos && totalMonoSamples < maxSamples) {
-                if (!sawInputEos) {
-                    val inIdx = decoder.dequeueInputBuffer(10_000L)
-                    if (inIdx >= 0) {
-                        val inBuf = decoder.getInputBuffer(inIdx)
-                        if (inBuf != null) {
-                            val size = extractor.readSampleData(inBuf, 0)
-                            if (size < 0) {
-                                decoder.queueInputBuffer(
-                                    inIdx,
-                                    0,
-                                    0,
-                                    0L,
-                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM
-                                )
-                                sawInputEos = true
-                            } else {
-                                val pts = extractor.sampleTime.coerceAtLeast(0L)
-                                decoder.queueInputBuffer(inIdx, 0, size, pts, 0)
-                                extractor.advance()
-                            }
-                        }
-                    }
-                }
-
-                val outIdx = decoder.dequeueOutputBuffer(info, 10_000L)
-                when {
-                    outIdx == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
-                        val outFmt = decoder.outputFormat
-                        if (outFmt.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
-                            sampleRate = outFmt.getInteger(MediaFormat.KEY_SAMPLE_RATE)
-                        }
-                        if (outFmt.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
-                            channelCount = outFmt.getInteger(MediaFormat.KEY_CHANNEL_COUNT).coerceAtLeast(1)
-                        }
-                        if (outFmt.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
-                            pcmEncoding = outFmt.getInteger(MediaFormat.KEY_PCM_ENCODING)
-                        }
-                    }
-
-                    outIdx >= 0 -> {
-                        val outBuf = decoder.getOutputBuffer(outIdx)
-                        if (outBuf != null && info.size > 0) {
-                            outBuf.position(info.offset)
-                            outBuf.limit(info.offset + info.size)
-                            val chunk = ByteArray(info.size)
-                            outBuf.get(chunk)
-                            val monoShorts = toMonoPcm16(chunk, channelCount, pcmEncoding)
-                            val byteBuf = ByteBuffer.allocate(monoShorts.size * 2)
-                                .order(ByteOrder.LITTLE_ENDIAN)
-                            for (s in monoShorts) byteBuf.putShort(s)
-                            pcmOut.write(byteBuf.array())
-                            totalMonoSamples += monoShorts.size
-                        }
-                        decoder.releaseOutputBuffer(outIdx, false)
-                        if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
-                            sawOutputEos = true
-                        }
-                    }
-                }
-            }
-
-            val rawBytes = pcmOut.toByteArray()
-            if (rawBytes.size < 32) return null
-            val monoCount = rawBytes.size / 2
-            val monoPcm = ShortArray(monoCount)
-            ByteBuffer.wrap(rawBytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer().get(monoPcm)
-
-            val resampled = resampleLinear(monoPcm, sampleRate, TARGET_SAMPLE_RATE)
-            val tempDir = File(context.cacheDir, "whisper_tmp").apply { mkdirs() }
-            val wavFile = File(tempDir, "ptt_${System.nanoTime()}.wav")
-            writeWav16Mono(wavFile, resampled, TARGET_SAMPLE_RATE)
-            wavFile
-        } catch (e: Throwable) {
-            Log.w(TAG, "Audio decode failed for ${source.name}", e)
-            null
-        } finally {
-            runCatching { codec?.stop() }
-            runCatching { codec?.release() }
-            runCatching { extractor.release() }
-        }
-    }
-
-    internal fun toMonoPcm16(bytes: ByteArray, channels: Int, encoding: Int): ShortArray {
-        val ch = channels.coerceAtLeast(1)
-        if (encoding == AudioFormat.ENCODING_PCM_FLOAT) {
-            val floats = bytes.size / 4
-            val frames = floats / ch
-            val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asFloatBuffer()
-            return ShortArray(frames) { f ->
-                var acc = 0f
-                for (c in 0 until ch) acc += buf.get(f * ch + c)
-                ((acc / ch).coerceIn(-1f, 1f) * Short.MAX_VALUE).roundToInt()
-                    .coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-            }
-        }
-        val shorts = bytes.size / 2
-        val frames = shorts / ch
-        val buf = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN).asShortBuffer()
-        if (ch == 1) {
-            return ShortArray(frames) { buf.get(it) }
-        }
-        return ShortArray(frames) { f ->
-            var acc = 0
-            for (c in 0 until ch) acc += buf.get(f * ch + c).toInt()
-            (acc / ch).coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-        }
-    }
-
-    internal fun resampleLinear(input: ShortArray, fromRate: Int, toRate: Int): ShortArray {
-        if (input.isEmpty() || fromRate <= 0 || fromRate == toRate) return input
-        val outLen = ((input.size.toLong() * toRate) / fromRate).toInt().coerceAtLeast(1)
-        val ratio = fromRate.toDouble() / toRate.toDouble()
-        return ShortArray(outLen) { i ->
-            val pos = i * ratio
-            val idx = pos.toInt().coerceIn(0, input.lastIndex)
-            val next = (idx + 1).coerceAtMost(input.lastIndex)
-            val frac = pos - idx
-            val sample = input[idx] * (1.0 - frac) + input[next] * frac
-            sample.roundToInt().coerceIn(Short.MIN_VALUE.toInt(), Short.MAX_VALUE.toInt()).toShort()
-        }
-    }
-
-    private fun writeWav16Mono(file: File, pcm: ShortArray, sampleRate: Int) {
-        val dataLen = pcm.size * 2
-        val header = ByteBuffer.allocate(44).order(ByteOrder.LITTLE_ENDIAN).apply {
-            put("RIFF".toByteArray())
-            putInt(36 + dataLen)
-            put("WAVE".toByteArray())
-            put("fmt ".toByteArray())
-            putInt(16)
-            putShort(1)
-            putShort(1)
-            putInt(sampleRate)
-            putInt(sampleRate * 2)
-            putShort(2)
-            putShort(16)
-            put("data".toByteArray())
-            putInt(dataLen)
-        }
-        FileOutputStream(file).use { out ->
-            out.write(header.array())
-            val body = ByteBuffer.allocate(dataLen).order(ByteOrder.LITTLE_ENDIAN)
-            for (s in pcm) body.putShort(s)
-            out.write(body.array())
-        }
     }
 }

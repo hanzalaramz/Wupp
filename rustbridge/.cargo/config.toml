@@ -1,0 +1,4 @@
+# tinyasr's 32-bit ARM code is written for NEON, which Rust leaves off for this target. The NDK has
+# it on by default for C code, and phones with Android 8 or newer have it.
+[target.armv7-linux-androideabi]
+rustflags = ["-C", "target-feature=+neon"]

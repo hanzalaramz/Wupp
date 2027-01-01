@@ -1765,7 +1765,7 @@ async fn download_and_save_media(
                         .map_err(|e| format!("reupload ref error: {e}"))?;
                     let reupload_req = MediaReuploadRequest {
                         target,
-                        media_key: &key_arr,
+                        media_key: &whatsapp_rust::MediaKey::from_bytes(key_arr),
                     };
                     if let Ok(MediaRetryResult::Success {
                         direct_path: new_path,
@@ -2619,9 +2619,9 @@ pub async fn send_media_message(
                 let mut aud = wa::message::AudioMessage::default();
                 aud.url = Some(audio_upload.url);
                 aud.direct_path = Some(audio_upload.direct_path);
-                aud.media_key = Some(audio_upload.media_key.to_vec());
-                aud.file_enc_sha256 = Some(audio_upload.file_enc_sha256.to_vec());
-                aud.file_sha256 = Some(audio_upload.file_sha256.to_vec());
+                aud.media_key = Some(audio_upload.media_key.as_bytes().to_vec());
+                aud.file_enc_sha256 = Some(audio_upload.file_enc_sha256.as_bytes().to_vec());
+                aud.file_sha256 = Some(audio_upload.file_sha256.as_bytes().to_vec());
                 aud.file_length = Some(audio_upload.file_length);
                 aud.media_key_timestamp = Some(audio_upload.media_key_timestamp);
                 aud.mimetype = Some(if sound.mime_type.is_empty() {
@@ -2943,12 +2943,12 @@ impl From<UploadResponse> for ServerCopy {
         ServerCopy {
             url: upload.url,
             direct_path: upload.direct_path,
-            media_key: upload.media_key.to_vec(),
-            file_enc_sha256: upload.file_enc_sha256.to_vec(),
-            file_sha256: upload.file_sha256.to_vec(),
+            media_key: upload.media_key.as_bytes().to_vec(),
+            file_enc_sha256: upload.file_enc_sha256.as_bytes().to_vec(),
+            file_sha256: upload.file_sha256.as_bytes().to_vec(),
             file_length: upload.file_length,
             media_key_timestamp: Some(upload.media_key_timestamp),
-            streaming_sidecar: upload.streaming_sidecar,
+            streaming_sidecar: upload.streaming_sidecar.map(|sidecar| sidecar.into_vec()),
         }
     }
 }
@@ -4851,5 +4851,17 @@ mod tests {
         mark_forwarded(&mut fresh, None);
         assert_eq!(fresh.conversation.as_deref(), Some("hi"));
         assert_eq!(extract_forwarded(&fresh), (false, 0));
+    }
+}
+
+#[cfg(test)]
+mod restricted_chat_tests {
+    use whatsapp_rust::{SendError, SendInternalError};
+
+    /// MessageOutbox.kt (`isLinkedDeviceBlocked`) looks for these words to explain a refused send.
+    #[test]
+    fn a_restricted_group_keeps_the_words_the_app_looks_for() {
+        let error = SendError::from(SendInternalError::RestrictedChat);
+        assert!(error.to_string().contains("restricted chat prevents linked devices"));
     }
 }

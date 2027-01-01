@@ -1019,6 +1019,7 @@
     <string name="call_connecting">Connexion…</string>
     <string name="call_state_reconnecting">Reconnexion…</string>
     <string name="message_not_sent">Non envoyé</string>
+    <string name="send_blocked_on_linked_devices">Ce groupe ne permet pas l’envoi depuis des appareils connectés. Utilisez votre téléphone.</string>
     <string name="message_not_sent_tap_to_retry">Non envoyé. Appuyez pour réessayer</string>
     <string name="call_call">Appel</string>
     <string name="call_minimize">Réduire</string>
@@ -1562,6 +1563,7 @@
     <string name="wa_realtime_real_time_sync">Synchronisation en temps réel (%1$s)</string>
     <string name="wa_realtime_replaced_by_another_active_session">Remplacée par une autre session active</string>
     <string name="wa_realtime_rate_limited_cooling_down">Limite de requêtes (%1$s) : pause en cours</string>
+    <string name="wa_realtime_server_busy">WhatsApp est occupé pour le moment. Nouvel essai bientôt.</string>
     <string name="wa_realtime_update_required_405_clientoutdated">Mise à jour requise (405 ClientOutdated)</string>
     <string name="wa_realtime_temporary_ban">Bannissement temporaire (%1$s)</string>
     <string name="wa_realtime_keeps_whatsapp_syncing_in_real_time">Garde WhatsApp synchronisé en temps réel. Désactiver « Afficher les notifications » ici masque la notification permanente sans arrêter la synchronisation ni les alertes des discussions.</string>
@@ -2263,7 +2265,7 @@
     <string name="voice_transcript_language_prompt">Quelle est la langue de la plupart des messages vocaux que vous recevez ?</string>
     <string name="voice_transcript_device_language">(langue de l\'appareil)</string>
     <string name="voice_transcript_language_auto">Détection automatique</string>
-    <string name="voice_transcript_language_auto_subtitle">Détecter la langue automatiquement</string>
+    <string name="voice_transcript_language_auto_subtitle">Reconnaît la langue de chaque message, idéal si vous en recevez dans plusieurs langues</string>
     <string name="voice_transcript_setup_now_mb">Configurer maintenant (%1$d Mo)</string>
     <string name="voice_transcript_retry_setup">Réessayer (%1$d Mo)</string>
     <string name="voice_transcript_downloading_percent">Téléchargement… %1$d%%</string>
@@ -2275,6 +2277,8 @@
     <string name="voice_transcript_action">Transcrire</string>
     <string name="voice_transcript_transcribing">Transcription…</string>
     <string name="voice_transcript_unavailable">Transcription indisponible</string>
+    <string name="voice_transcript_language_needed">Ce message est en %1$s</string>
+    <string name="voice_transcript_download_language">Télécharger (%1$d Mo)</string>
     <string name="voice_transcript_expand">Afficher toute la transcription</string>
     <string name="voice_transcript_collapse">Afficher moins</string>
     <string name="voice_hold_tip">Maintenez pour enregistrer, relâchez pour envoyer</string>

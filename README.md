@@ -14,7 +14,7 @@
 [![Downloads](https://img.shields.io/github/downloads/hanzalaramz/Wupp/total?style=for-the-badge&labelColor=0d1117&color=1f6feb)](https://github.com/hanzalaramz/Wupp/releases)
 [![Telegram](https://img.shields.io/badge/Telegram-Join%20Community-26A5E4?style=for-the-badge&labelColor=0d1117&logo=telegram&logoColor=white)](https://t.me/+Y_63UGK8tgxjMjE0)
 [![Android 8.0+](https://img.shields.io/badge/Android-8.0%2B-3DDC84?style=for-the-badge&labelColor=0d1117)](https://github.com/hanzalaramz/Wupp/releases/latest)
-[![License](https://img.shields.io/badge/license-PolyForm%20Strict%201.0.0-8957e5?style=for-the-badge&labelColor=0d1117)](LICENSE)
+[![License](https://img.shields.io/badge/license-GPL--3.0-8957e5?style=for-the-badge&labelColor=0d1117)](LICENSE)
 
 <br/>
 
@@ -148,10 +148,10 @@ See [CONTRIBUTING.md](CONTRIBUTING.md), [CHANGELOG.md](CHANGELOG.md), and [SECUR
 
 ## Disclaimer
 
-Wupp is an independent source-available app and is not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc. Using unofficial companion clients may violate WhatsApp's Terms of Service and can risk account restrictions. Use it at your own risk.
+Wupp is an independent open-source app and is not affiliated with or endorsed by WhatsApp LLC or Meta Platforms, Inc. Using unofficial companion clients may violate WhatsApp's Terms of Service and can risk account restrictions. Use it at your own risk.
 
 ## Credits & License
 
-Built with [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust), Jetpack Compose, Material 3, Room, Media3, CameraX, and Coil. Licensed under the [PolyForm Strict License 1.0.0](LICENSE). See [NOTICE.md](NOTICE.md).
+Built with [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust), Jetpack Compose, Material 3, Room, Media3, CameraX, Coil, and [tinyasr](https://github.com/dkaraush/tinyasr). Licensed under the [GNU General Public License v3.0 or later](LICENSE). The Wupp name and logo are not part of that license. See [NOTICE.md](NOTICE.md).
 
 - Call Audio Emoji `fbi_1` (`app/src/main/res/raw/call_emoji_fbi.wav`) is used under [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`attribution_4`). All other bundled call audio emojis (`buzzer`, `cry`, `fart`, `meow`, `rimshot`) are CC0 / public domain.

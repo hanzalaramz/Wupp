@@ -1,14 +1,21 @@
 # Notices
 
-## License change
+## License
 
-From December 7, 2026, Wupp is licensed under the [PolyForm Strict License 1.0.0](LICENSE). You may read the code and use it for permitted noncommercial purposes, but you may not change it, build new works from it, or distribute it, including publishing your own app made from it.
+Copyright (c) 2026 Wupp Contributors
 
-Commit `731dc6467c0fd0fc217ea1b05afdf4acc2855e1d` is the last version published under the MIT License below; every change after it is under PolyForm Strict only. Copies of those earlier versions stay under the MIT License. Code contributed under the MIT License is included in Wupp under that license's terms, and its notice is kept here.
+Wupp is free software: you can redistribute it and/or modify it under the terms of the GNU General Public License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later version. It comes without any warranty. See [LICENSE](LICENSE) for the full text.
 
-The Wupp name and logo are not licensed under either license.
+In short: you may use, study, change and share Wupp. If you share your own version, it has to be under the GPL too, with its source code available.
 
-## MIT License (versions before the change)
+The Wupp name and logo are not covered by the license (see section 7(e) of the GPL). If you publish a changed version, give it its own name and icon.
+
+### Earlier licenses
+
+- Versions up to commit `731dc6467c0fd0fc217ea1b05afdf4acc2855e1d` were published under the MIT License below. Those copies stay under it, and its notice is kept here.
+- Versions from December 7, 2026 until this change were under the PolyForm Strict License 1.0.0.
+
+## MIT License (the first versions)
 
 ```
 MIT License
@@ -37,6 +44,8 @@ SOFTWARE.
 ## Third-party components
 
 - [whatsapp-rust](https://github.com/oxidezap/whatsapp-rust): MIT License, Copyright (c) 2025 João Lucas de Oliveira Lopes.
+- [tinyasr](https://github.com/dkaraush/tinyasr) (`rustbridge/tinyasr`): GNU GPL v3.0 or later, by dkaraush. It turns voice messages into text on the phone. Its language models are under the same license and are downloaded only when you set up transcripts, not shipped. They were trained mostly on [YODAS v3](https://huggingface.co/datasets/espnet/yodas3) (ESPnet, [CC BY 3.0](https://creativecommons.org/licenses/by/3.0/)).
+- [Silero VAD](https://github.com/snakers4/silero-vad): MIT License, Copyright (c) 2020-present Silero Team. Downloaded together with the transcript models.
 - [AndroidLiquidGlass](https://github.com/Kyant0/AndroidLiquidGlass) (`backdrop`): Apache License 2.0, by Kyant. The press effect and the switch are adapted from its samples, with changes.
 - Call sound `fbi_1` (`app/src/main/res/raw/call_emoji_fbi.wav`): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) (`attribution_4`). The other call sounds (`buzzer`, `cry`, `fart`, `meow`, `rimshot`) are CC0 / public domain.
 - Optional emoji fonts are downloaded only when picked, not shipped: Noto Color Emoji (SIL Open Font License 1.1) and OpenMoji (CC BY-SA 4.0).

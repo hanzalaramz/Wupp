@@ -199,7 +199,7 @@ internal const val MESSAGE_ROW_COLUMNS: String =
         "messages.is_from_me, " +
         "messages.timestamp, " +
         "CASE WHEN $IS_CONTACT_CARD_SQL THEN substr(messages.body, 1, $MESSAGE_ROW_CONTACT_BODY_CHARS) ELSE substr(messages.body, 1, $MESSAGE_ROW_BODY_PREVIEW_CHARS) END AS body, " +
-        "(CASE WHEN $IS_CONTACT_CARD_SQL THEN length(messages.body) > $MESSAGE_ROW_CONTACT_BODY_CHARS ELSE length(messages.body) > $MESSAGE_ROW_BODY_PREVIEW_CHARS END) AS body_cut, " +
+        "(COALESCE(length(messages.audio_transcript), 0) > $MESSAGE_ROW_BODY_PREVIEW_CHARS OR CASE WHEN $IS_CONTACT_CARD_SQL THEN length(messages.body) > $MESSAGE_ROW_CONTACT_BODY_CHARS ELSE length(messages.body) > $MESSAGE_ROW_BODY_PREVIEW_CHARS END) AS body_cut, " +
         "messages.msg_type, " +
         "messages.mime_type, " +
         "messages.local_media_path, " +

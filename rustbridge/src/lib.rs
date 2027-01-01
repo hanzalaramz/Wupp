@@ -19,6 +19,7 @@ mod scheduled;
 mod upload_progress;
 mod sticker_sync;
 mod status_post;
+mod transcribe;
 mod video_rate;
 mod voip;
 mod voip_net;

@@ -222,7 +222,7 @@ pub fn whatsapp_android_environment() -> Result<MobileEnvironment, String> {
         .map_err(|e| format!("invalid registration endpoint: {e}"))?;
     let connection = TcpEndpoint::new(WHATSAPP_MOBILE_TCP_HOST, WHATSAPP_MOBILE_TCP_PORT_PRIMARY)
         .map_err(|e| format!("invalid TCP endpoint: {e}"))?;
-    let trust = MobileTrust::new(WA_MOBILE_REGISTRATION_PUB_KEY, WA_CERT_PUB_KEY)
+    let trust = MobileTrust::new(WA_MOBILE_REGISTRATION_PUB_KEY.into(), WA_CERT_PUB_KEY.into())
         .map_err(|e| format!("invalid mobile Noise trust root: {e}"))?;
     MobileEnvironment::new(MOBILE_ENVIRONMENT_ID, registration, connection, trust)
         .map_err(|e| format!("invalid mobile environment: {e}"))
@@ -306,8 +306,8 @@ pub fn load_android_companion_config(files_dir: &str) -> Option<LoadedAndroidCom
 
 fn identity_from_device(device: &CoreDevice) -> RegistrationIdentity {
     RegistrationIdentity::from_public_keys(
-        device.identity_key.public_key.public_key_bytes(),
-        device.noise_key.public_key.public_key_bytes(),
+        &(*device.identity_key.public_key.public_key_bytes()).into(),
+        &(*device.noise_key.public_key.public_key_bytes()).into(),
     )
 }
 
@@ -340,8 +340,8 @@ pub async fn prepare_mobile_companion_session(
     let Some(mut existing) = existing_opt else {
         let keys = fresh_mobile_device_keys(clock);
         let identity = RegistrationIdentity::from_public_keys(
-            keys.identity_key.public_key.public_key_bytes(),
-            keys.noise_key.public_key.public_key_bytes(),
+            &(*keys.identity_key.public_key.public_key_bytes()).into(),
+            &(*keys.noise_key.public_key.public_key_bytes()).into(),
         );
         let session = Arc::new(cfg.build_session(identity)?);
         let backend_dyn: Arc<dyn Backend> = backend;
@@ -588,7 +588,7 @@ mod tests {
         assert_eq!(restore_outcome, CompanionPrepareOutcome::RestoredNative);
 
         // Confirm Bot::builder() accepts the restored session + aligned ClockedRuntime.
-        let runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new(
+        let runtime: Arc<dyn Runtime> = Arc::new(ClockedRuntime::new_erased(
             Arc::new(TokioRuntime),
             Arc::clone(&clock),
         ));
@@ -650,7 +650,7 @@ mod tests {
         let primary = KeyPair::generate(&mut rng);
         let signed = build_signed_companion_identity(
             &primary,
-            legacy.identity_key.public_key.public_key_bytes(),
+            &(*legacy.identity_key.public_key.public_key_bytes()).into(),
             &legacy.adv_secret_key,
             &IdentityParameters {
                 raw_id: 42,
@@ -668,7 +668,7 @@ mod tests {
                 noise_key: legacy.noise_key.clone(),
                 adv_secret_key: legacy.adv_secret_key,
             },
-            &signed.device_identity,
+            signed.device_identity.as_slice(),
         )
         .expect("pair crypto");
         let account: wa::ADVSignedDeviceIdentity =

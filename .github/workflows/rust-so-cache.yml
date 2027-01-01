@@ -13,13 +13,14 @@ on:
   workflow_dispatch:
 
 concurrency:
-  group: wupp-rust-so-cache
+  group: wupp-rust-so-cache-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   warm-rust-so-cache:
     name: Build & Cache ${{ matrix.abi }}
-    if: github.ref == 'refs/heads/main'
+    # Started by hand on a branch, it checks that branch on every kind of phone without saving anything.
+    if: github.ref == 'refs/heads/main' || github.event_name == 'workflow_dispatch'
     strategy:
       fail-fast: false
       matrix:
@@ -27,5 +28,5 @@ jobs:
     uses: ./.github/workflows/build-rust-so.yml
     with:
       abi: ${{ matrix.abi }}
-      save-cache: true
+      save-cache: ${{ github.ref == 'refs/heads/main' }}
       upload: false

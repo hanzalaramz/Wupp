@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.screens
 
+import com.wa.beastclient.data.media.TranscriptModelDownloadState
+import com.wa.beastclient.ui.components.TranscriptDownload
 import com.wa.beastclient.ui.theme.WuppChatColors
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -612,6 +614,14 @@ internal fun VoiceBody(
             transcriptEnabled = transcriptState.isReady,
             isTranscribing = msg.id in transcriptState.activeMessageIds,
             transcriptError = transcriptState.failedMessageIds[msg.id],
+            liveTranscript = transcriptState.liveTexts[msg.id],
+            transcriptDownload = transcriptState.missingLanguages[msg.id]?.let { code ->
+                TranscriptDownload(
+                    language = com.wa.beastclient.data.media.TranscriptCatalog.language(code)?.nativeName ?: code,
+                    sizeMb = com.wa.beastclient.data.media.VoiceTranscriptionManager.downloadMb(code, transcriptState),
+                    progress = (transcriptState.downloadState as? TranscriptModelDownloadState.Downloading)?.progress
+                )
+            },
             onRequestTranscribe = onRequestTranscribe
         )
         if (isSelectionMode) {

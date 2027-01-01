@@ -1,8 +1,13 @@
 package com.wa.beastclient.core.service
 
 import android.content.Context
+import android.os.Handler
+import android.os.Looper
 import android.os.SystemClock
 import android.util.Log
+import android.widget.Toast
+import com.wa.beastclient.R
+import com.wa.beastclient.core.i18n.appString
 import com.wa.beastclient.core.logging.AppLogManager
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.OutboxEntity
@@ -921,7 +926,9 @@ object MessageOutbox {
             return settleAck(context, dao, written, early.error)
         }
         if (error is kotlinx.coroutines.CancellationException) throw error
-        val outcome = classifySendFailure(row.attempts, canSendNow(), permanent = error is MediaFileGone)
+        val blockedHere = isLinkedDeviceBlocked(error.message)
+        val outcome = classifySendFailure(row.attempts, canSendNow(), permanent = error is MediaFileGone || blockedHere)
+        if (blockedHere) tellLinkedDeviceBlocked(context, row.chatJid)
         return when (outcome) {
             is SendFailure.ConnectionLost -> {
                 Log.i(TAG, "connection dropped while sending ${row.messageId}; will resend under the same id")
@@ -983,6 +990,25 @@ object MessageOutbox {
     }
 
     private const val EARLY_ACK_KEEP_MS = 5 * 60_000L
+
+    private const val BLOCKED_NOTICE_GAP_MS = 30_000L
+    private val blockedNoticeAt = ConcurrentHashMap<String, Long>()
+
+    /** Says why the message stays "Not sent". Once per chat for a while, not for every message. */
+    private fun tellLinkedDeviceBlocked(context: Context, chatJid: String) {
+        val now = nowMs()
+        val last = blockedNoticeAt[chatJid]
+        if (last != null && now - last < BLOCKED_NOTICE_GAP_MS) return
+        blockedNoticeAt[chatJid] = now
+        // Posted, not awaited: sending must never wait for the screen.
+        Handler(Looper.getMainLooper()).post {
+            Toast.makeText(
+                context.applicationContext,
+                appString(R.string.send_blocked_on_linked_devices),
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
 
     /** Applies WhatsApp's answer for [row]. Says whether the chat's lane goes on. */
     private suspend fun settleAck(context: Context, dao: WaDao, row: OutboxEntity, error: String): LaneStep {
@@ -1249,6 +1275,13 @@ internal fun resolveQueuedRowAction(deliveryStatus: String?): QueuedRowAction = 
 
 /** The file to send was deleted or emptied: no retry can send it. */
 internal class MediaFileGone(path: String) : IllegalStateException("media file is gone: $path")
+
+/**
+ * This group doesn't let linked devices send, and Wupp is one. Trying again can't help. The words
+ * are the engine's; restricted_chat_tests in the bridge fails if they ever change.
+ */
+internal fun isLinkedDeviceBlocked(error: String?): Boolean =
+    error?.contains("restricted chat prevents linked devices") == true
 
 internal sealed class SendFailure {
     /** The connection went away mid-send. Doesn't count as a try. */

@@ -675,6 +675,7 @@
     <string name="call_connecting">Bağlanıyor…</string>
     <string name="call_state_reconnecting">Yeniden bağlanıyor…</string>
     <string name="message_not_sent">Gönderilmedi</string>
+    <string name="send_blocked_on_linked_devices">Bu grup, bağlı cihazlardan göndermeye izin vermiyor. Bunun yerine telefonunuzu kullanın.</string>
     <string name="message_not_sent_tap_to_retry">Gönderilmedi. Tekrar denemek için dokunun</string>
     <string name="call_call">Arama</string>
     <string name="call_minimize">Küçült</string>
@@ -1217,6 +1218,7 @@
     <string name="wa_realtime_real_time_sync">Gerçek zamanlı senkronizasyon (%1$s)</string>
     <string name="wa_realtime_replaced_by_another_active_session">Başka bir etkin oturum tarafından değiştirildi</string>
     <string name="wa_realtime_rate_limited_cooling_down">İstek sınırı (%1$s): bekleniyor</string>
+    <string name="wa_realtime_server_busy">WhatsApp şu anda meşgul. Birazdan yeniden denenecek.</string>
     <string name="wa_realtime_update_required_405_clientoutdated">Güncelleme gerekli (405 ClientOutdated)</string>
     <string name="wa_realtime_temporary_ban">Geçici yasak (%1$s)</string>
     <string name="wa_realtime_keeps_whatsapp_syncing_in_real_time">WhatsApp\'ı gerçek zamanlı senkronize tutar. Buradan \"Bildirimleri göster\"i kapatmak, senkronizasyonu veya sohbet bildirimlerini durdurmadan sabit bildirimi gizler.</string>
@@ -2252,7 +2254,7 @@
     <string name="voice_transcript_language_prompt">Aldığın sesli mesajların çoğu hangi dilde?</string>
     <string name="voice_transcript_device_language">(cihazın dili)</string>
     <string name="voice_transcript_language_auto">Otomatik algıla</string>
-    <string name="voice_transcript_language_auto_subtitle">Dili otomatik olarak algıla</string>
+    <string name="voice_transcript_language_auto_subtitle">Her mesajın dilini kendisi bulur; birden fazla dilde sesli mesaj alıyorsan en iyisi</string>
     <string name="voice_transcript_setup_now_mb">Şimdi kur (%1$d MB)</string>
     <string name="voice_transcript_retry_setup">Tekrar dene (%1$d MB)</string>
     <string name="voice_transcript_downloading_percent">İndiriliyor… %%%1$d</string>
@@ -2264,6 +2266,8 @@
     <string name="voice_transcript_action">Metne dök</string>
     <string name="voice_transcript_transcribing">Metne dökülüyor…</string>
     <string name="voice_transcript_unavailable">Döküm kullanılamıyor</string>
+    <string name="voice_transcript_language_needed">Bu mesajın dili: %1$s</string>
+    <string name="voice_transcript_download_language">İndir (%1$d MB)</string>
     <string name="voice_transcript_expand">Tüm dökümü göster</string>
     <string name="voice_transcript_collapse">Daha az göster</string>
     <string name="voice_hold_tip">Kaydetmek için basılı tut, göndermek için bırak</string>

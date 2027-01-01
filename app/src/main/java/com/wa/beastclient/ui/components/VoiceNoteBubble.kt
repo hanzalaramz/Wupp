@@ -77,6 +77,7 @@ import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -100,6 +101,9 @@ private val VOICE_PLAY_SIZE = 34.dp
 private val VOICE_WAVE_TOP = 6.dp
 private val VOICE_WAVE_HEIGHT = 30.dp
 private val VOICE_PLAY_TOP = VOICE_WAVE_TOP + VOICE_WAVE_HEIGHT / 2 - VOICE_PLAY_SIZE / 2
+
+/** The language a voice message needs, and how far its download is ([progress] is 0 to 1, null before it starts). */
+data class TranscriptDownload(val language: String, val sizeMb: Int, val progress: Float?)
 
 /**
  * Voice message bubble, laid out like WhatsApp's:
@@ -129,6 +133,10 @@ fun VoiceNoteBubble(
     transcriptEnabled: Boolean = false,
     isTranscribing: Boolean = false,
     transcriptError: String? = null,
+    /** The text so far while it's being written down. */
+    liveTranscript: String? = null,
+    /** Set when the message is in a language that isn't on the phone yet. */
+    transcriptDownload: TranscriptDownload? = null,
     onRequestTranscribe: (() -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
@@ -666,7 +674,7 @@ fun VoiceNoteBubble(
         }
 
         // Official-WhatsApp-style inline voice note transcript below the waveform row.
-        val transcriptText = msg.audioTranscript?.trim().orEmpty()
+        val transcriptText = (msg.audioTranscript?.takeIf { it.isNotBlank() } ?: liveTranscript)?.trim().orEmpty()
         val showTranscriptBlock = isTranscribing ||
             transcriptText.isNotEmpty() ||
             !transcriptError.isNullOrBlank() ||
@@ -689,7 +697,7 @@ fun VoiceNoteBubble(
             Spacer(modifier = Modifier.height(5.dp))
 
             when {
-                isTranscribing -> {
+                isTranscribing && transcriptText.isEmpty() -> {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
@@ -703,7 +711,9 @@ fun VoiceNoteBubble(
                             color = mutedColor
                         )
                         Text(
-                            text = appString(R.string.voice_transcript_transcribing),
+                            text = transcriptDownload?.progress?.let {
+                                appString(R.string.voice_transcript_downloading_percent, (it * 100f).roundToInt())
+                            } ?: appString(R.string.voice_transcript_transcribing),
                             fontSize = WuppTextSize.BodySmall,
                             color = mutedColor,
                             maxLines = 1,
@@ -713,8 +723,19 @@ fun VoiceNoteBubble(
                 }
 
                 transcriptText.isNotEmpty() -> {
-                    var expanded by remember(msg.id, transcriptText) { mutableStateOf(false) }
-                    var hasOverflow by remember(msg.id, transcriptText) { mutableStateOf(false) }
+                    // Not tied to the text: opened while it's still being written, it stays open.
+                    var expanded by remember(msg.id) { mutableStateOf(false) }
+                    var hasOverflow by remember(msg.id) { mutableStateOf(false) }
+                    // The chat holds only the start of a very long one. The rest is read once it's opened.
+                    val wholeText by produceState<String?>(null, msg.id, msg.isBodyCut, expanded) {
+                        if (expanded && msg.isBodyCut) {
+                            value = runCatching {
+                                WaUiDatabase.getInstance(context).waDao().getMessage(msg.id)?.audioTranscript
+                            }.getOrNull()
+                        }
+                    }
+                    val shownText = wholeText?.trim()?.takeIf { expanded && it.length > transcriptText.length }
+                        ?: transcriptText
 
                     Row(
                         modifier = Modifier
@@ -724,7 +745,7 @@ fun VoiceNoteBubble(
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Text(
-                            text = transcriptText,
+                            text = if (isTranscribing) "$shownText …" else shownText,
                             fontSize = WuppTextSize.Body,
                             lineHeight = 19.sp,
                             color = if (msg.isFromMe && colors.isDark) {
@@ -772,17 +793,27 @@ fun VoiceNoteBubble(
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Text(
-                            text = appString(R.string.voice_transcript_unavailable),
+                            text = if (transcriptDownload != null && transcriptError != "missing_language") {
+                                appString(R.string.voice_transcript_download_failed)
+                            } else if (transcriptDownload != null) {
+                                appString(R.string.voice_transcript_language_needed, transcriptDownload.language)
+                            } else {
+                                appString(R.string.voice_transcript_unavailable)
+                            },
                             fontSize = WuppTextSize.BodySmall,
                             color = mutedColor,
-                            maxLines = 1,
+                            maxLines = 4,
                             overflow = TextOverflow.Ellipsis,
                             modifier = Modifier.weight(1f)
                         )
                         if (onRequestTranscribe != null) {
                             Spacer(modifier = Modifier.width(8.dp))
                             Text(
-                                text = appString(R.string.blocked_contacts_retry),
+                                text = if (transcriptDownload != null) {
+                                    appString(R.string.voice_transcript_download_language, transcriptDownload.sizeMb)
+                                } else {
+                                    appString(R.string.blocked_contacts_retry)
+                                },
                                 fontSize = WuppTextSize.BodySmall,
                                 fontWeight = FontWeight.SemiBold,
                                 color = colors.accentGreen

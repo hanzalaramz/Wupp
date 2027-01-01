@@ -698,7 +698,7 @@ fun HomeScreen(
                     actionLabel = undoLabel,
                     duration = SnackbarDuration.Short
                 )
-                if (result == SnackbarResult.ActionPerformed) viewModel.archiveChats(jids, !archive)
+                if (result == SnackbarResult.ActionPerformed) viewModel.undoArchiveChats(jids, archive)
             }
         }
     }
@@ -7674,7 +7674,7 @@ private fun ToolsVaultTab(
         )
         val showChatsTranscripts = groupVisible(
             SettingsCategory.CHATS,
-            "transcript", "voice", "transcribe", "whisper", "speech", "language", "audio",
+            "transcript", "voice", "transcribe", "speech", "language", "audio",
             stringResource(R.string.voice_transcript_settings_title),
             stringResource(R.string.voice_transcript_language_title)
         )
@@ -8584,25 +8584,18 @@ private fun ToolsVaultTab(
                 item(key = "settings_chats_transcripts") {
                     val transcriptState by com.wa.beastclient.data.media.VoiceTranscriptionManager.state
                         .collectAsStateWithLifecycle()
-                    val selectedLang = remember(transcriptState.languageCode) {
-                        com.wa.beastclient.data.media.VoiceTranscriptionManager.languageForCode(
-                            transcriptState.languageCode
-                        )
-                    }
-                    val langDisplay = if (selectedLang.code == "auto") {
-                        stringResource(R.string.voice_transcript_language_auto)
-                    } else {
-                        selectedLang.nativeName
-                    }
+                    val langDisplay = com.wa.beastclient.data.media.TranscriptCatalog
+                        .language(transcriptState.languageCode)?.nativeName
+                        ?: stringResource(R.string.voice_transcript_language_auto)
                     val langSubtitle = if (transcriptState.isModelDownloaded) {
-                        val sizeMb = (transcriptState.modelSizeBytes / (1024L * 1024L))
-                            .toInt()
-                            .coerceAtLeast(com.wa.beastclient.data.media.VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB)
+                        val sizeMb = com.wa.beastclient.data.media.VoiceTranscriptionManager
+                            .removableMb(transcriptState.languageCode, transcriptState)
                         stringResource(R.string.voice_transcript_language_downloaded, langDisplay, sizeMb)
                     } else {
                         stringResource(
                             R.string.voice_transcript_language_not_downloaded,
-                            com.wa.beastclient.data.media.VoiceTranscriptionManager.MODEL_DISPLAY_SIZE_MB
+                            com.wa.beastclient.data.media.VoiceTranscriptionManager
+                                .downloadMb(transcriptState.languageCode, transcriptState)
                         )
                     }
                     ExpressiveSegmentedGroup(

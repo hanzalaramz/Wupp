@@ -793,8 +793,7 @@ object EagerMediaVault {
     }
 
     /**
-     * Runs coroutine-based waveform extraction and local offline speech-cadence / whisper hook
-     * transcription on any received or synced PTT voice note, persisting audio_transcript in Room.
+     * Runs waveform extraction, and picks up a transcript saved next to the file, on any received or synced PTT voice note, persisting audio_transcript in Room.
      */
     fun transcribeAndExtractWaveformAsync(
         context: Context,

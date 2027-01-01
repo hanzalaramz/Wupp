@@ -264,9 +264,6 @@ dependencies {
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
 
-    // On-device voice message transcription (whisper.cpp, MIT, arm64-v8a, 16 KB page aligned).
-    implementation("dev.ffmpegkit-maintained:whisper-android:1.0.0")
-
     // Only for checkReleaseDex above; nothing from it ends up in the app. Apache-2.0 and BSD.
     dexCheck("com.android.tools.smali:smali-dexlib2:3.0.9")
 

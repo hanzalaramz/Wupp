@@ -17,7 +17,7 @@ use whatsapp_rust::wacore_binary::JidExt;
 use whatsapp_rust::wacore::poll::compute_option_hash;
 use whatsapp_rust::wacore::store::error::StoreError;
 use whatsapp_rust::waproto::whatsapp as wa;
-use whatsapp_rust::Jid;
+use whatsapp_rust::{Jid, MessageSecret};
 use whatsapp_rust_sqlite_storage::SharedSqlite;
 
 use crate::jid_helpers::{canonical_jid_str, parse_jid_flexible};
@@ -204,10 +204,11 @@ async fn decrypt_and_emit(
     let Ok(creator) = parse_jid_flexible(&meta.creator_jid) else { return false };
     let Ok(voter_jid) = parse_jid_flexible(voter) else { return false };
     let options: Vec<String> = serde_json::from_str(&meta.options_json).unwrap_or_default();
+    let Ok(secret) = MessageSecret::try_from(meta.secret.as_slice()) else { return false };
     let ciphertext = PollVoteCiphertext { enc_payload, enc_iv };
     match client
         .polls()
-        .decrypt_vote_raw(ciphertext, &meta.secret, poll_id, &creator, &voter_jid)
+        .decrypt_vote_raw(ciphertext, &secret, poll_id, &creator, &voter_jid)
         .await
     {
         Ok(hashes) => {
@@ -551,9 +552,10 @@ pub async fn vote_poll(
     }
     let chat = parse_jid_flexible(&meta.chat_jid)?;
     let creator = parse_jid_flexible(&meta.creator_jid)?;
+    let secret = MessageSecret::try_from(meta.secret.as_slice()).map_err(|e| format!("vote failed: {e}"))?;
     let result = client
         .polls()
-        .vote_raw(chat, poll_id, &creator, &meta.secret, &picked)
+        .vote_raw(chat, poll_id, &creator, &secret, &picked)
         .await
         .map_err(|e| format!("vote failed: {e}"))?;
     emit_vote(runtime, &meta.chat_jid, poll_id, "", "", true, &picked, now_millis()).await;
@@ -575,7 +577,7 @@ mod tests {
     #[test]
     fn options_map_back_from_hashes() {
         let options = vec!["Yes".to_string(), "No".to_string(), "Maybe".to_string()];
-        let hashes = vec![compute_option_hash("Maybe").to_vec(), compute_option_hash("Yes").to_vec()];
+        let hashes = vec![compute_option_hash("Maybe").as_slice().to_vec(), compute_option_hash("Yes").as_slice().to_vec()];
         assert_eq!(options_from_hashes(&options, &hashes), vec!["Yes".to_string(), "Maybe".to_string()]);
         assert!(options_from_hashes(&options, &[]).is_empty());
     }

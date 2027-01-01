@@ -178,6 +178,20 @@ data class InviteLinkPreview(
  */
 internal const val LOCAL_PIN_ORDER_BASE = -4_000_000_000_000L
 
+/** The pins a chat lost when it was archived, kept so "Undo" can put them back. */
+internal class ArchivedPins {
+    data class Pin(val syncedOrder: Long?, val localAt: Long?)
+
+    private val pins = java.util.concurrent.ConcurrentHashMap<String, Pin>()
+
+    fun remember(jid: String, syncedOrder: Long?, localAt: Long?) {
+        if (syncedOrder == null && localAt == null) pins.remove(jid) else pins[jid] = Pin(syncedOrder, localAt)
+    }
+
+    /** Gives the pins back once; a second undo must not pin the chat again. */
+    fun take(jid: String): Pin? = pins.remove(jid)
+}
+
 /** True for a chat shown pinned only because of a Wupp-only pin. */
 internal fun ChatEntity.isLocalPin(): Boolean = isPinned && pinOrder < 0L
 
@@ -1964,10 +1978,10 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     /** Adds or removes a Wupp-only pin. Never talks to WhatsApp (#352). */
-    private fun setLocalPin(jid: String, pinned: Boolean) {
+    private fun setLocalPin(jid: String, pinned: Boolean, at: Long = System.currentTimeMillis()) {
         StealthMatrixManager.updateConfig { c ->
             val next = if (pinned) {
-                c.localPinnedChats + (jid to System.currentTimeMillis())
+                c.localPinnedChats + (jid to at)
             } else {
                 // Also drop keys saved under the chat's old @lid id.
                 c.localPinnedChats - localPinKeysFor(jid, c.localPinnedChats, WaRealtimeService.persistedLidToPn).toSet()
@@ -1978,6 +1992,24 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private fun hasLocalPin(jid: String, localPins: Map<String, Long> = stealthConfig.value.localPinnedChats): Boolean =
         localPinKeysFor(jid, localPins, WaRealtimeService.persistedLidToPn).isNotEmpty()
+
+    /** When this chat got its Wupp-only pin, or null when it has none. */
+    private fun localPinTime(jid: String): Long? {
+        val pins = stealthConfig.value.localPinnedChats
+        return localPinKeysFor(jid, pins, WaRealtimeService.persistedLidToPn).mapNotNull { pins[it] }.maxOrNull()
+    }
+
+    private val archivedPins = ArchivedPins()
+
+    /**
+     * WhatsApp takes a chat out of the archive when you pin it. [tellWhatsApp] is only needed for a
+     * Wupp-only pin: a synced pin already carries this change.
+     */
+    private suspend fun unarchiveForPin(jid: String, tellWhatsApp: Boolean) {
+        if (dao.getChat(jid)?.isArchived != true) return
+        dao.updateArchived(jid, false)
+        if (tellWhatsApp) WaRealtimeService.syncChatArchive(getApplication(), jid, archived = false)
+    }
 
     fun togglePinChat(chat: ChatEntity) {
         val isLocalPin = hasLocalPin(chat.jid)
@@ -1994,10 +2026,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             ) {
                 // WhatsApp only syncs 3 pins; the rest stay in Wupp (#352).
                 setLocalPin(chat.jid, pinned = true)
+                unarchiveForPin(chat.jid, tellWhatsApp = true)
                 showToast(appString(R.string.local_pin_added, MAX_PINNED_CHATS))
                 return@launch
             }
             dao.updatePinned(chat.jid, targetPinned, if (targetPinned) System.currentTimeMillis() else 0L)
+            if (targetPinned) unarchiveForPin(chat.jid, tellWhatsApp = false)
             WaRealtimeService.syncChatPin(getApplication(), chat.jid, targetPinned)
         }
     }
@@ -2029,11 +2063,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     !jid.endsWith("@broadcast")
                 if (countsTowardLimit && freeSyncedSlots == 0) {
                     setLocalPin(jid, pinned = true)
+                    unarchiveForPin(jid, tellWhatsApp = true)
                     addedLocally++
                     return@forEach
                 }
                 if (countsTowardLimit) freeSyncedSlots--
                 dao.updatePinned(jid, true, order)
+                unarchiveForPin(jid, tellWhatsApp = false)
                 WaRealtimeService.syncChatPin(getApplication(), jid, true)
             }
             if (addedLocally > 0) {
@@ -2190,8 +2226,38 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         if (jids.isEmpty()) return
         viewModelScope.launch(Dispatchers.IO) {
             jids.forEach { jid ->
+                val pinnedAt = if (archived) dao.getChat(jid)?.takeIf { it.isPinned }?.pinOrder else null
+                if (archived) {
+                    val localPinnedAt = localPinTime(jid)
+                    archivedPins.remember(jid, syncedOrder = pinnedAt, localAt = localPinnedAt)
+                    // WhatsApp unpins a chat when you archive it.
+                    if (localPinnedAt != null) setLocalPin(jid, pinned = false)
+                    if (pinnedAt != null) dao.updatePinned(jid, false, 0L)
+                }
                 dao.updateArchived(jid, archived)
-                WaRealtimeService.syncChatArchive(jid, archived)
+                WaRealtimeService.syncChatArchive(getApplication(), jid, archived, wasPinned = pinnedAt != null)
+            }
+        }
+    }
+
+    /** "Undo" on the archive bar: puts the chats back, with the pins that archiving took away. */
+    fun undoArchiveChats(jids: Collection<String>, archived: Boolean) {
+        if (!archived) return archiveChats(jids, archived = true)
+        viewModelScope.launch(Dispatchers.IO) {
+            jids.forEach { jid ->
+                val pin = archivedPins.take(jid)
+                dao.updateArchived(jid, false)
+                if (pin?.localAt != null) setLocalPin(jid, pinned = true, at = pin.localAt)
+                // Three other chats may have been pinned since; WhatsApp would refuse a fourth.
+                val pinsFull = !jid.endsWith("@newsletter") && dao.countPinnedChats() >= MAX_PINNED_CHATS
+                if (pin?.syncedOrder != null && pinsFull) setLocalPin(jid, pinned = true)
+                if (pin?.syncedOrder != null && !pinsFull) {
+                    dao.updatePinned(jid, true, pin.syncedOrder)
+                    // Pinning on WhatsApp also takes the chat out of the archive, so one change is enough.
+                    WaRealtimeService.syncChatPin(getApplication(), jid, true)
+                } else {
+                    WaRealtimeService.syncChatArchive(getApplication(), jid, archived = false)
+                }
             }
         }
     }
@@ -2519,6 +2585,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val raw = err.message.orEmpty()
         return when {
             raw.startsWith("ERROR_463_GUARD") -> appString(R.string.poll_error_first_message)
+            com.wa.beastclient.core.service.isLinkedDeviceBlocked(raw) -> appString(R.string.send_blocked_on_linked_devices)
             raw.contains("key was not received") -> appString(R.string.poll_error_cannot_vote_here)
             raw.isNotBlank() && !raw.contains("failed") -> raw
             else -> appString(R.string.poll_error_generic)
