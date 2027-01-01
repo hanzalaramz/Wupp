@@ -107,5 +107,21 @@ for ABI in $ABIS; do
       done
     fi
   fi
+  # Android 10 closes a 32-bit app that calls futex_time64 (system call 422), so Wupp would never
+  # get past its start screen (#856). Look for that call: 422 in r0 and a futex wait (0x80) or wake
+  # (0x81) in r2, just before a function call.
+  if [[ "$ABI" == "armeabi-v7a" ]]; then
+    FUTEX_CALLS="$("$NDK_BIN/llvm-objdump" -d --no-show-raw-insn --triple=thumbv7-linux-androideabi \
+      "$JNI_DIR/libwhatsbridge_rs.so" | awk '
+        /\tblx?\t/ { calls++; if (left > 0 && op) found++; left = 0 }
+        /\tmov[a-z.]*\tr0, #(0x1a6|422)$/ { left = 7; op = 0 }
+        left > 0 && /\tmov[a-z.]*\tr2, #(0x8[01]|12[89])$/ { op = 1 }
+        { left-- }
+        END { print (calls ? found + 0 : "unreadable") }')"
+    if [[ "$FUTEX_CALLS" != "0" ]]; then
+      echo "ERROR: $JNI_DIR/libwhatsbridge_rs.so calls futex_time64 (found: $FUTEX_CALLS), which crashes 32-bit Android 10 phones (#856)" >&2
+      exit 1
+    fi
+  fi
   ls -lh "$JNI_DIR/libwhatsbridge_rs.so"
 done
