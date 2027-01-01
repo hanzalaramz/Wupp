@@ -48,6 +48,10 @@ whatsapp-rust-sqlite-storage = { git = "https://github.com/hanzalaramz/whatsapp-
     "instance-clock",
 ] }
 
+# Keeps Wupp from closing at start on 32-bit Android 10 phones (see parking_lot_core/Cargo.toml).
+[patch.crates-io]
+parking_lot_core = { path = "parking_lot_core" }
+
 # Speech recognition is unusably slow unoptimized, also in tests.
 [profile.dev.package.tinyasr]
 opt-level = 3
