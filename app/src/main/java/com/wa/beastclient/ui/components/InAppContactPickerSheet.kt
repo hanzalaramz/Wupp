@@ -103,6 +103,7 @@ fun InAppContactPickerSheet(
     LaunchedEffect(contacts, chats, ownJid, hasReadContacts) {
         val list = withContext(Dispatchers.IO) {
             val byKey = LinkedHashMap<String, InAppContactItem>()
+            val chatLabel = appString(R.string.ui_contact_qr_code_chat)
 
             // 1. WhatsApp contacts and 1:1 chats, merged per person.
             // The contacts table holds everyone Wupp has seen, including every member of every
@@ -120,7 +121,7 @@ fun InAppContactPickerSheet(
             for (person in people) {
                 val phone = person.phone
                 if (phone.isBlank()) continue
-                val label = if (person.hasChat && !person.isSaved) "Chat" else "WhatsApp"
+                val label = if (person.hasChat && !person.isSaved) chatLabel else "WhatsApp"
                 byKey[contactDedupKey(phone, person.jid)] = InAppContactItem(
                     displayName = person.name.ifBlank { phone },
                     phoneNumber = phone,
@@ -183,7 +184,7 @@ fun InAppContactPickerSheet(
                                 byKey[key] = existing.copy(
                                     displayName = effectiveName,
                                     phoneNumber = existing.phoneNumber.ifBlank { num },
-                                    phoneTypeLabel = if (existing.phoneTypeLabel == "WhatsApp" || existing.phoneTypeLabel == "Chat") existing.phoneTypeLabel else label,
+                                    phoneTypeLabel = if (existing.phoneTypeLabel == "WhatsApp" || existing.phoneTypeLabel == chatLabel) existing.phoneTypeLabel else label,
                                     allPhones = currentPhones,
                                     // In your phone's address book, so it's a real contact.
                                     searchOnly = false

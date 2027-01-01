@@ -100,7 +100,9 @@ import com.wa.beastclient.ui.components.AnimatedStickerImage
 import com.wa.beastclient.ui.components.CallBackConfirmSheet
 import com.wa.beastclient.ui.components.ContactSharingHelper
 import com.wa.beastclient.ui.components.DoodleBackground
+import com.wa.beastclient.ui.components.ColdCallDialog
 import com.wa.beastclient.ui.components.ForwardMessageDialog
+import com.wa.beastclient.ui.components.GhostGuardDialog
 import com.wa.beastclient.ui.components.FullScreenMediaViewer
 import com.wa.beastclient.ui.components.InAppContactPickerSheet
 import com.wa.beastclient.ui.components.InAppPdfViewerDialog
@@ -941,7 +943,7 @@ internal fun ReactionDetailsPopup(
                                 isLegacy -> if (chat?.isGroup != true) {
                                     chat?.name?.takeIf { it.isNotBlank() } ?: com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_attach_contact)
                                 } else {
-                                    "Participant"
+                                    appString(R.string.call_group_participant)
                                 }
                                 else -> reactorInfo?.primary?.ifBlank { com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_member) } ?: com.wa.beastclient.core.i18n.appString(com.wa.beastclient.R.string.chat_member)
                             }
@@ -1320,9 +1322,9 @@ internal fun CallMessagePopups(
             when {
                 callMsg.durationSec in 1..59 -> appString(R.string.chat_sec, callMsg.durationSec)
                 callMsg.durationSec >= 60 -> appString(R.string.chat_min, (callMsg.durationSec + 30) / 60)
-                else -> "No answer"
+                else -> appString(R.string.call_text_no_answer)
             }
-        } ?: "No answer"
+        } ?: appString(R.string.call_text_no_answer)
         val formattedTime = remember(callMsg.timestamp) {
             SimpleDateFormat("MMM d, yyyy · h:mm:ss a", Locale.getDefault()).format(Date(callMsg.timestamp))
         }
@@ -1567,7 +1569,7 @@ internal fun ChatMediaPopups(
         }.collectAsStateWithLifecycle(initialValue = emptyList())
         val resolveSenderLabel: (ChatMessage) -> String = { item ->
             if (item.isFromMe) {
-                "You"
+                appString(R.string.ui_call_you)
             } else if (chat?.isGroup == true) {
                 resolveSenderDisplayInfo(
                     rawJidOrText = item.senderJid,
@@ -1719,63 +1721,19 @@ internal fun SendGuardPopups(
     val colors = LocalWaColors.current
     val context = LocalContext.current
     ui.pendingGhostGuardAction?.let { pendingAction ->
-        AlertDialog(
-            onDismissRequest = { ui.pendingGhostGuardAction = null },
-            containerColor = colors.elevatedBar,
-            titleContentColor = colors.textPrimary,
-            textContentColor = colors.textSecondary,
-            title = { Text(stringResource(R.string.ui_chat_send_in_ghost_mode), fontWeight = FontWeight.SemiBold) },
-            text = {
-                Column {
-                    Text(
-                        stringResource(R.string.ui_chat_ghost_mode_is_active_wupp),
-                        fontSize = WuppTextSize.Body
-                    )
-                    Spacer(modifier = Modifier.height(10.dp))
-                    // #390: stop asking for every message; it can be turned back on in Privacy settings.
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .clip(RoundedCornerShape(WuppRadius.Medium))
-                            .clickable { ui.ghostGuardDontAskAgain = !ui.ghostGuardDontAskAgain }
-                            .padding(vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        androidx.compose.material3.Checkbox(
-                            checked = ui.ghostGuardDontAskAgain,
-                            onCheckedChange = { ui.ghostGuardDontAskAgain = it }
-                        )
-                        Text(
-                            stringResource(R.string.ghost_guard_dont_show_again),
-                            fontSize = WuppTextSize.Body,
-                            color = colors.textPrimary
-                        )
-                    }
+        GhostGuardDialog(
+            dontAskAgain = ui.ghostGuardDontAskAgain,
+            onDontAskAgainChange = { ui.ghostGuardDontAskAgain = it },
+            onConfirm = {
+                ui.pendingGhostGuardAction = null
+                if (ui.ghostGuardDontAskAgain) {
+                    ui.ghostGuardDontAskAgain = false
+                    viewModel.updateGlobalStealth { c -> c.copy(ghostOutboundGuardPrompt = false) }
+                    Toast.makeText(context, appString(R.string.ghost_guard_turned_off_hint), Toast.LENGTH_LONG).show()
                 }
+                pendingAction()
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        val act = ui.pendingGhostGuardAction
-                        ui.pendingGhostGuardAction = null
-                        if (ui.ghostGuardDontAskAgain) {
-                            ui.ghostGuardDontAskAgain = false
-                            viewModel.updateGlobalStealth { c -> c.copy(ghostOutboundGuardPrompt = false) }
-                            Toast.makeText(context, appString(R.string.ghost_guard_turned_off_hint), Toast.LENGTH_LONG).show()
-                        }
-                        act?.invoke()
-                    }
-                ) {
-                    Text(stringResource(R.string.ui_chat_send_anyway), color = colors.brightGreen, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { ui.pendingGhostGuardAction = null }
-                ) {
-                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
-                }
-            }
+            onDismiss = { ui.pendingGhostGuardAction = null }
         )
     }
 
@@ -1862,35 +1820,12 @@ internal fun SendGuardPopups(
     }
 
     ui.pendingColdCallVideo?.let { targetIsVideo ->
-        AlertDialog(
-            onDismissRequest = { ui.pendingColdCallVideo = null },
-            containerColor = colors.elevatedBar,
-            titleContentColor = colors.textPrimary,
-            textContentColor = colors.textSecondary,
-            title = { Text(stringResource(R.string.ui_chat_cold_call_safety_warning), fontWeight = FontWeight.SemiBold) },
-            text = {
-                Text(
-                    stringResource(R.string.ui_chat_this_number_isn_t_saved_2),
-                    fontSize = WuppTextSize.Body
-                )
+        ColdCallDialog(
+            onConfirm = {
+                ui.pendingColdCallVideo = null
+                launchOutgoingCallFlow(targetIsVideo)
             },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        ui.pendingColdCallVideo = null
-                        launchOutgoingCallFlow(targetIsVideo)
-                    }
-                ) {
-                    Text(stringResource(R.string.ui_chat_place_call_anyway), color = colors.antiDeleteRed, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = { ui.pendingColdCallVideo = null }
-                ) {
-                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
-                }
-            }
+            onDismiss = { ui.pendingColdCallVideo = null }
         )
     }
 

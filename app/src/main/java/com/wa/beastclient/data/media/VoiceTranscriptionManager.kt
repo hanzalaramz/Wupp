@@ -1,5 +1,7 @@
 package com.wa.beastclient.data.media
 
+import com.wa.beastclient.R
+import com.wa.beastclient.core.i18n.appString
 import android.content.Context
 import android.content.SharedPreferences
 import android.os.Process
@@ -288,7 +290,7 @@ object VoiceTranscriptionManager {
             _state.update {
                 it.copy(
                     downloadState = if (cancelled || !showError) TranscriptModelDownloadState.Idle
-                    else TranscriptModelDownloadState.Error(e.message ?: "Download failed")
+                    else TranscriptModelDownloadState.Error(e.message ?: appString(R.string.transcript_download_failed))
                 )
             }
             throw e

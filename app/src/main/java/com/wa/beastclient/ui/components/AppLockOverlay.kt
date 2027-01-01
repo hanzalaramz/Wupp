@@ -443,11 +443,25 @@ fun AppLockConfigDialog(
     val colors = LocalWaColors.current
     var showPinSetup by remember { mutableStateOf(false) }
     var showSecretCodeSetup by remember { mutableStateOf(false) }
+    var showSecretCodeRemove by remember { mutableStateOf(false) }
 
     if (showPinSetup) {
         CustomPinSetupDialog(
             onSaved = { showPinSetup = false },
             onDismiss = { showPinSetup = false }
+        )
+    }
+
+    if (showSecretCodeRemove) {
+        ConfirmDangerDialog(
+            title = stringResource(R.string.secret_code_remove_title),
+            body = stringResource(R.string.secret_code_remove_body),
+            confirmLabel = stringResource(R.string.secret_code_remove_button),
+            onConfirm = {
+                showSecretCodeRemove = false
+                AppLockManager.clearSecretCode()
+            },
+            onDismiss = { showSecretCodeRemove = false }
         )
     }
 
@@ -687,7 +701,7 @@ fun AppLockConfigDialog(
                     }
                     if (config.hasSecretCode) {
                         TextButton(
-                            onClick = { AppLockManager.clearSecretCode() }
+                            onClick = { showSecretCodeRemove = true }
                         ) {
                             Text(
                                 text = stringResource(R.string.secret_code_remove_button),

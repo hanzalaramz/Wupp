@@ -239,8 +239,9 @@ internal fun formatDocumentMetaLine(
         ).joinToString(" · ")
         errorMsg != null && !hasLocalFile -> {
             val cleanErr = errorMsg.trim()
+            val tapToRetry = appString(R.string.media_tap_to_retry)
             val statusLabel = when {
-                cleanErr.isBlank() || cleanErr.equals("Tap to retry", ignoreCase = true) -> "Tap to retry"
+                cleanErr.isBlank() || cleanErr == tapToRetry -> tapToRetry
                 else -> appString(R.string.document_message_card_tap_to_retry, cleanErr)
             }
             listOfNotNull(

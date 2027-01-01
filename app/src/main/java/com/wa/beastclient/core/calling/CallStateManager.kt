@@ -885,7 +885,7 @@ object CallStateManager {
                             CallForegroundService.sync(ctx, _uiState.value)
                             Toast.makeText(
                                 ctx,
-                                err?.message?.ifBlank { null } ?: "Could not switch to video call",
+                                err?.message?.ifBlank { null } ?: appString(R.string.call_state_could_not_switch_to_video),
                                 Toast.LENGTH_SHORT
                             ).show()
                         }
@@ -1355,7 +1355,7 @@ object CallStateManager {
     private fun formatTerminationReason(raw: String): String = when (raw.lowercase()) {
         "busy" -> appString(R.string.call_state_contact_is_busy)
         "rejected", "declined" -> appString(R.string.call_state_call_declined)
-        "timeout", "unanswered" -> "No answer"
+        "timeout", "unanswered" -> appString(R.string.call_text_no_answer)
         "unavailable" -> appString(R.string.call_state_recipient_unavailable)
         else -> raw
     }

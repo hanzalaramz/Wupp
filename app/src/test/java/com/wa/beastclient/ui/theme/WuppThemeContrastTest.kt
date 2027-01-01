@@ -108,4 +108,19 @@ class WuppThemeContrastTest {
         }
         assertTrue(problems.joinToString(separator = "\n", prefix = "\n"), problems.isEmpty())
     }
+
+    @Test
+    fun lightGreyTextIsReadableEverywhereItSits() {
+        fun lum(c: Color) = with(c.convert(androidx.compose.ui.graphics.colorspace.ColorSpaces.Srgb)) {
+            0.2126 * srgbChannelLuminance((red * 255).toInt()) +
+                0.7152 * srgbChannelLuminance((green * 255).toInt()) +
+                0.0722 * srgbChannelLuminance((blue * 255).toInt())
+        }
+        with(WaLightColors) {
+            for (background in listOf(appSurface, elevatedBar, incomingBubble, outgoingBubble, chatCanvas)) {
+                val ratio = contrastRatio(lum(textSecondary), lum(background))
+                assertTrue("grey text contrast was $ratio on $background", ratio >= 4.5)
+            }
+        }
+    }
 }

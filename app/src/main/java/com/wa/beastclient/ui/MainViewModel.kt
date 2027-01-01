@@ -1928,7 +1928,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                     for (m in page) {
                         val time = dateFormat.format(java.util.Date(m.timestamp))
                         val sender = if (m.isFromMe) {
-                            "You"
+                            appString(R.string.ui_call_you)
                         } else {
                             ParticipantDisplayResolver.resolve(
                                 rawJidOrText = m.senderJid,

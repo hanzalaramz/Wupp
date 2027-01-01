@@ -674,13 +674,13 @@ fun MediaVaultSheet(
                             ) {
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(
-                                        text = "Fetch pictures on app open",
+                                        text = appString(R.string.media_vault_pictures_on_open),
                                         color = colors.textPrimary,
                                         fontSize = WuppTextSize.Body,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                     Text(
-                                        text = "Archives old & new profile photos in Vault",
+                                        text = appString(R.string.media_vault_pictures_on_open_desc),
                                         color = colors.textSecondary,
                                         fontSize = WuppTextSize.Label
                                     )
@@ -700,7 +700,7 @@ fun MediaVaultSheet(
                                 FilterChip(
                                     selected = !avatarSelectedOnly,
                                     onClick = { onSetAvatarSelectedOnly(false) },
-                                    label = { Text("All contacts", fontSize = WuppTextSize.Label) },
+                                    label = { Text(appString(R.string.media_vault_all_contacts), fontSize = WuppTextSize.Label) },
                                     colors = FilterChipDefaults.filterChipColors(
                                         selectedContainerColor = colors.pillActiveBg,
                                         selectedLabelColor = colors.accentGreen
@@ -715,7 +715,7 @@ fun MediaVaultSheet(
                                     },
                                     label = {
                                         Text(
-                                            text = "Selected (${avatarSelectedJids.size})",
+                                            text = appString(R.string.media_vault_selected_count, avatarSelectedJids.size),
                                             fontSize = WuppTextSize.Label
                                         )
                                     },
@@ -732,7 +732,7 @@ fun MediaVaultSheet(
                                     },
                                     label = {
                                         Text(
-                                            text = "Excluded (${avatarExcludedJids.size})",
+                                            text = appString(R.string.media_vault_excluded_count, avatarExcludedJids.size),
                                             fontSize = WuppTextSize.Label
                                         )
                                     },
@@ -753,7 +753,7 @@ fun MediaVaultSheet(
                                     Icon(Icons.Rounded.Refresh, null, modifier = Modifier.size(16.dp))
                                     Spacer(Modifier.width(4.dp))
                                     Text(
-                                        text = avatarFetchProgress ?: "Fetch now",
+                                        text = avatarFetchProgress ?: appString(R.string.media_vault_fetch_now),
                                         fontSize = WuppTextSize.Label,
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
@@ -900,9 +900,9 @@ fun MediaVaultSheet(
             title = {
                 Text(
                     text = if (isExcludeMode) {
-                        "Exclude contacts (${activeSet.size})"
+                        appString(R.string.media_vault_exclude_contacts_title, activeSet.size)
                     } else {
-                        "Select contacts (${activeSet.size})"
+                        appString(R.string.media_vault_select_contacts_title, activeSet.size)
                     },
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold
@@ -914,7 +914,7 @@ fun MediaVaultSheet(
                         value = avatarPickerSearch,
                         onValueChange = { avatarPickerSearch = it },
                         leadingIcon = { Icon(Icons.Rounded.Search, null, tint = colors.textSecondary) },
-                        placeholder = { Text("Search contacts") },
+                        placeholder = { Text(appString(R.string.media_vault_search_contacts)) },
                         singleLine = true,
                         modifier = Modifier.fillMaxWidth()
                     )
@@ -971,7 +971,7 @@ fun MediaVaultSheet(
                     colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
                 ) {
                     Text(
-                        text = "Done",
+                        text = appString(R.string.common_done),
                         color = colors.accentGreen.contrastingContentColor()
                     )
                 }
@@ -979,7 +979,7 @@ fun MediaVaultSheet(
             dismissButton = {
                 if (activeSet.isNotEmpty()) {
                     TextButton(onClick = { onUpdateSet(emptySet()) }) {
-                        Text("Clear", color = colors.textSecondary)
+                        Text(appString(R.string.ui_diagnostics_logs_clear), color = colors.textSecondary)
                     }
                 }
             }

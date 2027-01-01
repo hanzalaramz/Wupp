@@ -242,7 +242,6 @@ import kotlinx.coroutines.isActive
 import kotlinx.coroutines.withTimeoutOrNull
 import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallStateManager
-import com.wa.beastclient.core.calling.extractDialablePhoneDigits
 import com.wa.beastclient.core.calling.isColdCallBlocked
 import com.wa.beastclient.core.service.OutboxStatus
 import com.wa.beastclient.ui.components.UploadStateOverlay
@@ -275,6 +274,8 @@ import com.wa.beastclient.ui.components.LinkPreviewCard
 import com.wa.beastclient.ui.components.rememberLinkThumb
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.calling.ActiveCallFloatingBar
+import com.wa.beastclient.ui.calling.missingCallPermissions
+import com.wa.beastclient.ui.calling.resolveCallPhoneDigits
 import com.wa.beastclient.ui.components.KeyboardImageReceiver
 import com.wa.beastclient.ui.components.AnimatedStickerImage
 import com.wa.beastclient.ui.components.ChatEmojiPickerDock
@@ -349,7 +350,6 @@ import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import java.io.File
 import java.util.Calendar
 import java.util.Locale
@@ -550,27 +550,12 @@ internal fun ChatScreen(
         .collectAsStateWithLifecycle(initialValue = emptyMap())
     val pagedItems = remember(chatJid) { viewModel.pagedMessages(chatJid) }.collectAsLazyPagingItems()
 
-    val resolvePhoneDigitsForJid: suspend (String) -> String = { targetJid ->
-        withContext(Dispatchers.IO) {
-            val direct = extractDialablePhoneDigits(targetJid)
-            if (direct.isNotEmpty()) {
-                direct
-            } else {
-                val rawJson = WaRealtimeService.resolveParticipantNamesJson(targetJid)
-                val entry = runCatching { JSONObject(rawJson).optJSONObject(targetJid) }.getOrNull()
-                val altJid = entry?.optString("altJid").orEmpty()
-                val resolvedPhone = entry?.optString("phone").orEmpty()
-                extractDialablePhoneDigits(targetJid, altJid, resolvedPhone)
-            }
-        }
-    }
-
-    val resolvePhoneDigitsForChat: suspend () -> String = { resolvePhoneDigitsForJid(chatJid) }
+    val resolvePhoneDigitsForChat: suspend () -> String = { resolveCallPhoneDigits(chatJid) }
 
     val launchPeerCallFlow: (String, String, String?, Boolean, Boolean) -> Unit =
         { peerJid, peerName, peerAvatarPath, isGroupPeer, isVideo ->
             scope.launch {
-                val digits = if (isGroupPeer) "" else resolvePhoneDigitsForJid(peerJid)
+                val digits = if (isGroupPeer) "" else resolveCallPhoneDigits(peerJid)
                 if (stealthConfig.offlineMode) {
                     Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
                     return@launch
@@ -657,24 +642,12 @@ internal fun ChatScreen(
             Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
         } else if (stealthConfig.callBackendMode == CallBackendMode.OFF) {
             scope.launch {
-                ui.pendingSetupOfficialFallbackDigits = if (targetJid.endsWith("@g.us")) "" else resolvePhoneDigitsForJid(targetJid)
+                ui.pendingSetupOfficialFallbackDigits = if (targetJid.endsWith("@g.us")) "" else resolveCallPhoneDigits(targetJid)
                 ui.showCallingSetupDialog = true
             }
         } else {
             ui.pendingParticipantCall = participantTarget?.let { it to isVideo }
-            val missing = buildList {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    add(Manifest.permission.RECORD_AUDIO)
-                }
-                if (isVideo && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                    add(Manifest.permission.CAMERA)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    add(Manifest.permission.BLUETOOTH_CONNECT)
-                }
-            }
+            val missing = missingCallPermissions(context, isVideo)
             if (missing.isEmpty()) {
                 proceedWithGuardsAndCall(isVideo)
             } else {
@@ -1824,7 +1797,7 @@ internal fun ChatScreen(
                                             lidToPn = people.lidToPnMap,
                                             isGroup = chat?.isGroup == true
                                         )
-                                        val rawTitle = if (isSelfChat && !base.contains("(You)", ignoreCase = true)) "$base (You)" else base
+                                        val rawTitle = if (isSelfChat) withYouSuffix(base) else base
                                         StealthMatrixManager.maskChatTitleIfHidden(
                                             rawTitle = rawTitle,
                                             isGroup = chat?.isGroup == true,
@@ -4350,7 +4323,7 @@ internal fun ChatScreen(
                                                     val replyPreviewText = rep.body.ifBlank {
                                                         when (repTypeUpper) {
                                                             "IMAGE" -> appString(R.string.chat_photo)
-                                                            "VIDEO" -> "Video"
+                                                            "VIDEO" -> appString(R.string.contact_info_video_cd)
                                                             "PTT", "AUDIO" -> appString(R.string.full_screen_media_viewer_voice_message)
                                                             "DOCUMENT" -> appString(R.string.contact_info_document)
                                                             "STICKER" -> appString(R.string.ui_chat_sticker)
@@ -4384,7 +4357,7 @@ internal fun ChatScreen(
                                                                 verticalArrangement = Arrangement.spacedBy(2.dp)
                                                             ) {
                                                                 Text(
-                                                                    text = if (rep.isFromMe) "You" else rep.senderName.ifBlank { rep.senderJid.substringBefore("@") },
+                                                                    text = if (rep.isFromMe) appString(R.string.ui_call_you) else rep.senderName.ifBlank { rep.senderJid.substringBefore("@") },
                                                                     color = colors.brightGreen,
                                                                     fontWeight = FontWeight.SemiBold,
                                                                     fontSize = WuppTextSize.Label,
@@ -5133,7 +5106,7 @@ internal fun ChatScreen(
         onNavigateToChat = onNavigateToChat,
         ui = ui,
         initiateCallFor = initiateCallFor,
-        resolvePhoneDigitsForJid = resolvePhoneDigitsForJid
+        resolvePhoneDigitsForJid = { resolveCallPhoneDigits(it) }
     )
 
     ChatMediaPopups(
@@ -7535,7 +7508,7 @@ internal fun GroupParticipantActionSheet(
                 )
                 ParticipantQuickActionButton(
                     icon = Icons.Rounded.Videocam,
-                    label = "Video",
+                    label = appString(R.string.contact_info_video_cd),
                     onClick = onVideoCall
                 )
                 ParticipantQuickActionButton(
