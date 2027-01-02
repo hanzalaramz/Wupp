@@ -493,10 +493,9 @@ private class VoicePreview(private val id: String) {
     fun jumpTo(fraction: Float) {
         picked = fraction
         isDragging = false
-        if (isActive) {
-            positionMs = fraction * durationMs
-            VoiceNotePlaybackManager.seekToFraction(id, fraction)
-        }
+        if (isActive) positionMs = fraction * durationMs
+        // Also after it played to the end: play then starts from here. Does nothing before the first play.
+        VoiceNotePlaybackManager.seekToFraction(id, fraction)
     }
 
     fun reset() {

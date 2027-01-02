@@ -3739,7 +3739,7 @@ internal fun ChatScreen(
                     }
                 } else if (!isChannel || canPostInChannel) {
 
-                LaunchedEffect(isRecordingVoice) { if (!isRecordingVoice) voiceHold.settling = false }
+                LaunchedEffect(isRecordingVoice, voiceHold.settling) { if (!isRecordingVoice) voiceHold.settling = false }
                 VoiceHoldMotion(voiceHold, chatReducedMotion)
                 val recordedSec by rememberRecordedSeconds(
                     recordedMs = { viewModel.voiceRecordings.live(chatJid)?.recordedMs ?: 0L },

@@ -3668,6 +3668,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         val isViewOnce = voiceRecordings.states.value[chatJid]?.isViewOnce == true
         VoiceNotePlaybackManager.stopPreview(appContext, chatJid)
         val mediaDir = EagerMediaVault.mediaDir(appContext)
+        val accountId = AccountManager.activeAccountId.value
         voiceRecordings.finish(chatJid) { voice ->
             if (voice == null || voice.durationMs < MIN_VOICE_MS) {
                 withContext(Dispatchers.IO) { runCatching { voice?.file?.delete() } }
@@ -3690,6 +3691,13 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             if (durationSec <= 0) {
                 withContext(Dispatchers.IO) { runCatching { file.delete() } }
                 showToast(appString(R.string.main_view_model_recorded_voice_file_was_unreadable_please))
+                return@finish
+            }
+
+            // You switched accounts while it was being finished: it must not go out from the other one.
+            if (AccountManager.activeAccountId.value != accountId) {
+                withContext(Dispatchers.IO) { runCatching { file.delete() } }
+                showToast(appString(R.string.main_view_model_voice_send_failed))
                 return@finish
             }
 

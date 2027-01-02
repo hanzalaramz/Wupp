@@ -85,6 +85,9 @@ object VoiceNotePlaybackManager {
     private var tickerJob: Job? = null
     private var channelCreated = false
 
+    /** The speed you picked for voice messages. A preview leaves it alone. */
+    private var notesSpeedIndex = 0
+
     private var proximityRegistered = false
     private var isNearEar = false
     private var isEarpieceRouted = false
@@ -325,7 +328,7 @@ object VoiceNotePlaybackManager {
     ) {
         val hintMs = durationHintSec.coerceAtLeast(0) * 1000L
         // A preview always plays at normal speed: that's how it was said.
-        val speedIdx = if (isPreview(messageId)) 0 else _state.value.speedIndex
+        val speedIdx = if (isPreview(messageId)) 0 else notesSpeedIndex
         val startPosMs = computeSeekPositionMs(initialSeekFraction, hintMs)
         _state.value = VoiceNotePlaybackState(
             activeMessageId = messageId,
@@ -370,6 +373,7 @@ object VoiceNotePlaybackManager {
     fun cycleSpeed() {
         scope.launch {
             val nextIdx = nextSpeedIndex(_state.value.speedIndex)
+            notesSpeedIndex = nextIdx
             _state.value = _state.value.copy(speedIndex = nextIdx)
             exoPlayer?.playbackParameters = PlaybackParameters(speedForIndex(nextIdx))
             appContext?.let {
@@ -436,7 +440,7 @@ object VoiceNotePlaybackManager {
             stopProximityMonitoringAndRestoreAudio(ctx)
             exoPlayer?.stop()
             _state.value = VoiceNotePlaybackState(
-                speedIndex = _state.value.speedIndex,
+                speedIndex = notesSpeedIndex,
                 seekSerial = _state.value.seekSerial + 1
             )
             cancelPlaybackNotification(ctx)
