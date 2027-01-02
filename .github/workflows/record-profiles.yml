@@ -40,10 +40,12 @@ jobs:
       matrix:
         include:
           - name: Record
+            build: NonMinifiedRelease
             task: :app:generateReleaseBaselineProfile
             result: profiles
             files: app/src/release/generated/baselineProfiles
           - name: Measure the profile
+            build: BenchmarkRelease
             task: :baselineprofile:phoneBenchmarkReleaseAndroidTest
             result: speed
             files: baselineprofile/build/outputs/managed_device_android_test_additional_output/**/*benchmarkData.json
@@ -77,12 +79,28 @@ jobs:
         with:
           gradle-version: "9.6.1"
 
+      # Built separately, so the compilers are gone and the emulator has the machine to itself.
+      - name: Build
+        run: |
+          gradle :app:assemble${{ matrix.build }} :baselineprofile:assemble${{ matrix.build }} \
+            -PWUPP_GITHUB_REPO=${{ github.repository }}
+          gradle --stop
+          pkill -f KotlinCompileDaemon || true
+          free -m
+
       - name: ${{ matrix.name }}
         run: |
           gradle ${{ matrix.task }} \
+            -Dorg.gradle.jvmargs=-Xmx2g \
             -PWUPP_GITHUB_REPO=${{ github.repository }} \
             -Pandroid.testoptions.manageddevices.emulator.gpu=swiftshader_indirect \
             -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+
+      - name: See if the machine stopped the emulator
+        if: failure()
+        run: |
+          free -m
+          sudo dmesg -T | grep -iE "oom|killed process|segfault|trap|qemu|emulator" | tail -40 || true
 
       - name: Upload the result
         uses: actions/upload-artifact@v4

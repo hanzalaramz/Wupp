@@ -49,7 +49,7 @@ class WuppProfile {
     }
 
     @Test
-    fun chatList() = rule.collect(packageName = app, maxIterations = 3, stableIterations = 1) {
+    fun chatList() = rule.collect(packageName = app, maxIterations = 2, stableIterations = 1) {
         openWupp()
         step("chat list")
         repeat(4) { swipeUp() }
@@ -79,7 +79,7 @@ class WuppProfile {
     }
 
     @Test
-    fun settings() = rule.collect(packageName = app, maxIterations = 3, stableIterations = 1) {
+    fun settings() = rule.collect(packageName = app, maxIterations = 2, stableIterations = 1) {
         openWupp()
         tap(By.text("You"), "the You tab")
         step("settings")
@@ -88,7 +88,7 @@ class WuppProfile {
     }
 
     @Test
-    fun chat() = rule.collect(packageName = app, maxIterations = 3, stableIterations = 1) {
+    fun chat() = rule.collect(packageName = app, maxIterations = 2, stableIterations = 1) {
         openWupp()
         tap(By.text("Weekend trip"), "the group")
         see(By.desc("Attach"), "the message bar")
@@ -124,7 +124,7 @@ class WuppProfile {
     }
 
     @Test
-    fun photosAndContact() = rule.collect(packageName = app, maxIterations = 3, stableIterations = 1) {
+    fun photosAndContact() = rule.collect(packageName = app, maxIterations = 2, stableIterations = 1) {
         openWupp()
         tap(By.text("Sara Lind"), "a chat with one person")
         see(By.desc("Attach"), "the message bar")
