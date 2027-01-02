@@ -25,6 +25,7 @@ import com.wa.beastclient.data.db.displayJid
 import com.wa.beastclient.core.service.OutboundReservation
 import com.wa.beastclient.core.service.PairCodeError
 import com.wa.beastclient.core.service.WaRealtimeService
+import com.wa.beastclient.ui.search.HomeSearchModel
 import com.wa.beastclient.ui.components.OutboundAlbumSlot
 import com.wa.beastclient.core.update.AppReleaseInfo
 import com.wa.beastclient.core.update.UpdateUiState
@@ -64,6 +65,7 @@ import com.wa.beastclient.data.media.SoundPoolManager
 import com.wa.beastclient.data.media.StickerFavoritesStore
 import com.wa.beastclient.data.media.collectStickerLookupKeys
 import com.wa.beastclient.data.media.isStickerMatchedByFavoriteKeys
+import com.wa.beastclient.domain.search.RecentSearchStore
 import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.appearance.HomeAppearanceManager
 import com.wa.beastclient.domain.drafts.ChatDraftManager
@@ -442,6 +444,9 @@ internal fun resolveEffectiveMediaMimeType(
  */
 private const val DB_LIST_THROTTLE_MS = 250L
 
+/** A chat asked to open at a message forgets about it after this long (say, its lock was never opened). */
+private const val OPEN_AT_TIMEOUT_MS = 120_000L
+
 /** Give up pre-loading a pressed chat after this long (the chat screen loads it anyway). */
 private const val PREWARM_TIMEOUT_MS = 2_000L
 
@@ -528,8 +533,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _homeSearchQuery = MutableStateFlow("")
     val homeSearchQuery: StateFlow<String> = _homeSearchQuery.asStateFlow()
 
-    private val _rawFtsSearchResults = MutableStateFlow<List<MessageEntity>>(emptyList())
-
     private val _bulkVerifyOutput = MutableStateFlow<String?>(null)
     val bulkVerifyOutput: StateFlow<String?> = _bulkVerifyOutput.asStateFlow()
 
@@ -594,7 +597,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 synchronized(pagerFlowCache) {
                     pagerFlowCache.clear()
                 }
-                _rawFtsSearchResults.value = emptyList()
                 _homeSearchQuery.value = ""
                 _bulkVerifyOutput.value = null
                 AppLockManager.setLockedChatsRevealed(false)
@@ -674,14 +676,6 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
             .toSet()
     }.flowOn(Dispatchers.Default).stateIn(viewModelScope, SharingStarted.Lazily, emptySet())
 
-    val ftsSearchResults: StateFlow<List<MessageEntity>> = combine(
-        _rawFtsSearchResults,
-        hiddenLockedJids
-    ) { hits, hiddenJids ->
-        if (hiddenJids.isEmpty()) hits
-        else hits.filter { it.chatJid !in hiddenJids && it.chatJid.substringBefore("@").substringBefore(":") !in hiddenJids }
-    }.stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
-
     val allContacts: StateFlow<List<ContactEntity>> = activeDaoFlow
         .flatMapLatest { it.observeContacts() }
         .throttleLatest(DB_LIST_THROTTLE_MS)
@@ -689,6 +683,72 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
     val lidToPnMap: StateFlow<Map<String, String>> = WaRealtimeService.lidToPnFlow
+
+    /** Every chat, archived ones too. Search finds those as well. */
+    val searchableChats: StateFlow<List<ChatEntity>> = allChatsIncludingArchived
+
+    /** The search page that opens from the Chats search bar. */
+    val homeSearch = HomeSearchModel(
+        scope = viewModelScope,
+        dao = { dao },
+        allChats = allChatsIncludingArchived,
+        contacts = allContacts,
+        hiddenLockedJids = hiddenLockedJids,
+        lidToPn = lidToPnMap,
+        recentJids = RecentSearchStore.observe(appContext)
+    )
+
+    /**
+     * What's typed on the search page. The secret code still shows the locked chats: the page
+     * closes, and the code isn't searched for or remembered.
+     */
+    fun updateSearchPage(query: String) {
+        if (revealedBySecretCode(query)) {
+            homeSearch.close()
+            homeSearch.reset()
+        } else {
+            homeSearch.setQuery(query)
+        }
+    }
+
+    /** A chat opened from search goes to the front of "Recent searches", unless it's a locked one. */
+    fun rememberSearchedChat(chatJid: String) {
+        if (allChatsIncludingArchived.value.any { it.jid == chatJid && it.isLocked }) return
+        RecentSearchStore.add(appContext, chatJid)
+    }
+
+    fun clearRecentSearches() = RecentSearchStore.clear(appContext)
+
+    /** A chat about to open at one of its messages instead of at the newest one. */
+    private class OpenAt(val chatJid: String, val messageId: String, val atMs: Long)
+    private var openAtMessage: OpenAt? = null
+
+    /** Call right before opening [chatJid], so it lands on [messageId] with its first messages. */
+    fun openChatAt(chatJid: String, messageId: String) {
+        openAtMessage = OpenAt(chatJid, messageId, android.os.SystemClock.elapsedRealtime())
+        viewModelScope.launch { showChatAround(chatJid, messageId) }
+    }
+
+    /** The message [chatJid] should open at, or null for the usual place. */
+    fun openAtMessageFor(chatJid: String): String? = openAtMessage
+        ?.takeIf { it.chatJid == chatJid && android.os.SystemClock.elapsedRealtime() - it.atMs < OPEN_AT_TIMEOUT_MS }
+        ?.messageId
+
+    fun openedAtMessage(chatJid: String) {
+        if (openAtMessage?.chatJid == chatJid) openAtMessage = null
+    }
+
+    init {
+        // Another account's chats: close the search of the last one.
+        viewModelScope.launch {
+            AccountManager.accountGeneration.drop(1).collect {
+                homeSearch.close()
+                homeSearch.reset()
+                openAtMessage = null
+            }
+        }
+    }
+
     val forwardProgress: StateFlow<WaRealtimeService.ForwardProgress?> = WaRealtimeService.forwardProgress
 
     /**
@@ -887,17 +947,15 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     private val homeFilterCriteria = combine(
         allChats,
-        _homeSearchQuery,
         appLockConfig,
         lockedChatsRevealed,
         localPinnedChats
-    ) { chats, query, lockCfg, revealed, localPins ->
-        QuadFilterState(inheritCommunityAvatars(applyLocalPins(chats, localPins, WaRealtimeService.persistedLidToPn)), query, AppLockManager.shouldHideLockedChats(lockCfg, revealed))
+    ) { chats, lockCfg, revealed, localPins ->
+        HomeListState(inheritCommunityAvatars(applyLocalPins(chats, localPins, WaRealtimeService.persistedLidToPn)), AppLockManager.shouldHideLockedChats(lockCfg, revealed))
     }
 
-    private data class QuadFilterState(
+    private data class HomeListState(
         val chats: List<ChatEntity>,
-        val query: String,
         val hideLocked: Boolean
     )
 
@@ -919,7 +977,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     ) { state, chip, stealth, showCommunities, listJids ->
         val groupFilter = if (stealth.separateGroupsAndChats) false else null
         filterHomeThreads(
-            state.chats, chip, state.query, state.hideLocked,
+            state.chats, chip, query = "", hideLocked = state.hideLocked,
             groupFilter = groupFilter,
             includeCommunityParents = showCommunities,
             listJids = listJids,
@@ -949,7 +1007,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         combine(chatLists, _selectedGroupsListId) { lists, id -> selectedListJids(lists, id) }
     ) { state, chip, showCommunities, listJids ->
         filterHomeThreads(
-            state.chats, chip, state.query, state.hideLocked,
+            state.chats, chip, query = "", hideLocked = state.hideLocked,
             groupFilter = true,
             includeCommunityParents = showCommunities,
             listJids = listJids,
@@ -1090,29 +1148,22 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
+    /** The search bars inside the Updates and Calls tabs. Chats has its own page, see [homeSearch]. */
     fun updateHomeSearch(query: String) {
-        if (AppLockManager.config.value.hasSecretCode &&
-            !AppLockManager.lockedChatsRevealed.value &&
-            AppLockManager.verifySecretCode(query)
+        _homeSearchQuery.value = if (revealedBySecretCode(query)) "" else query
+    }
+
+    /** True when [query] was the secret code: the locked chats are showing now. */
+    private fun revealedBySecretCode(query: String): Boolean {
+        if (!AppLockManager.config.value.hasSecretCode ||
+            AppLockManager.lockedChatsRevealed.value ||
+            !AppLockManager.verifySecretCode(query)
         ) {
-            _homeSearchQuery.value = ""
-            _rawFtsSearchResults.value = emptyList()
-            _selectedFilter.value = HomeFilterChip.LOCKED
-            _selectedGroupsFilter.value = HomeFilterChip.LOCKED
-            return
+            return false
         }
-        _homeSearchQuery.value = query
-        viewModelScope.launch(Dispatchers.IO) {
-            val cleaned = query.trim().replace("\"", "")
-            if (cleaned.length < 2) {
-                _rawFtsSearchResults.value = emptyList()
-            } else {
-                val results = runCatching {
-                    dao.searchMessagesFts("$cleaned*")
-                }.getOrDefault(emptyList())
-                _rawFtsSearchResults.value = results
-            }
-        }
+        _selectedFilter.value = HomeFilterChip.LOCKED
+        _selectedGroupsFilter.value = HomeFilterChip.LOCKED
+        return true
     }
 
     val activeUnreadDivider: StateFlow<com.wa.beastclient.core.service.UnreadDividerState?> =
@@ -1265,11 +1316,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     /**
      * A chat's message pages. A chat left on an older stretch after a jump comes back at its
-     * newest message, like WhatsApp; the reload starts now, so it's usually ready on open.
+     * newest message, like WhatsApp; the reload starts now, so it's usually ready on open. One
+     * opened from a search result stays around that message.
      */
     fun pagedMessages(chatJid: String): Flow<PagingData<MessageRow>> {
         val pager = chatPager(chatJid)
-        if (pager.control.isAwayFromNewest) pager.control.restartAt(MessagePageStart.Newest)
+        if (pager.control.isAwayFromNewest && openAtMessageFor(chatJid) == null) pager.control.restartAt(MessagePageStart.Newest)
         return pager.pages
     }
 

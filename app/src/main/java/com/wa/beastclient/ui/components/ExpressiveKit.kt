@@ -80,6 +80,10 @@ fun expressiveSegmentShape(position: ExpressiveSegmentPosition): RoundedCornerSh
     else -> RoundedCornerShape(SettingsRowRadius)
 }
 
+/**
+ * Shrinks a little under a finger. For emoji you pick from a row; buttons and rows show a ripple
+ * (`ripple()`) instead, like WhatsApp.
+ */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun Modifier.expressivePressScale(
@@ -320,7 +324,6 @@ fun ExpressiveSegmentedSwitchRow(
     ExpressiveSegmentedContainer(
         position = position,
         modifier = Modifier
-            .then(if (enabled) Modifier.expressivePressScale(interactionSource) else Modifier)
             .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
     ) {
         Row(
@@ -374,7 +377,6 @@ fun ExpressiveSegmentedActionRow(
     ExpressiveSegmentedContainer(
         position = position,
         modifier = Modifier
-            .then(if (enabled) Modifier.expressivePressScale(interactionSource) else Modifier)
             .graphicsLayer { alpha = if (enabled) 1f else 0.5f }
     ) {
         Row(
@@ -542,24 +544,6 @@ fun rememberAvatarSelectionMorphShape(selected: Boolean): Shape {
     return rememberExpressiveMorphShape(
         start = MaterialShapes.Circle,
         end = MaterialShapes.Cookie9Sided,
-        progress = progress
-    )
-}
-
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
-@Composable
-fun rememberFabMorphShape(
-    active: Boolean,
-    endPolygon: androidx.graphics.shapes.RoundedPolygon = MaterialShapes.SoftBurst
-): Shape {
-    val progress by androidx.compose.animation.core.animateFloatAsState(
-        targetValue = if (active) 1f else 0f,
-        animationSpec = MaterialTheme.motionScheme.fastSpatialSpec(),
-        label = "fab_morph"
-    )
-    return rememberExpressiveMorphShape(
-        start = MaterialShapes.Circle,
-        end = endPolygon,
         progress = progress
     )
 }

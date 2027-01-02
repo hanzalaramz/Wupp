@@ -40,6 +40,7 @@ import androidx.compose.material.icons.rounded.Shield
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -1448,7 +1449,6 @@ internal fun ReactionPill(
         modifier = Modifier
             .offset(y = (-6).dp)
             .padding(horizontal = 8.dp)
-            .expressivePressScale(reactInteraction, pressedScale = 0.88f)
             .clip(CircleShape)
             .background(if (colors.isDark) WuppChatColors.ReactionPillDark else colors.elevatedBar)
             .border(1.4.dp, colors.chatCanvas, CircleShape)
@@ -1456,7 +1456,7 @@ internal fun ReactionPill(
                 if (onClickReaction != null && !isSelectionMode) {
                     Modifier.clickable(
                         interactionSource = reactInteraction,
-                        indication = null,
+                        indication = ripple(),
                         onClick = onClickReaction
                     )
                 } else {

@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.compose.material3.ripple
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
@@ -355,14 +356,13 @@ fun VoiceNoteBubble(
         val speedInteraction = remember { MutableInteractionSource() }
         Box(
             modifier = pillModifier
-                .expressivePressScale(speedInteraction, pressedScale = 0.90f)
                 .clip(CircleShape)
                 .background(if (colors.isDark) Color.Black.copy(alpha = 0.28f) else Color.Black.copy(alpha = 0.08f))
                 .height(26.dp)
                 .width(42.dp)
                 .clickable(
                     interactionSource = speedInteraction,
-                    indication = null
+                    indication = ripple()
                 ) {
                     VoiceNotePlaybackManager.cycleSpeed()
                 }
@@ -477,11 +477,10 @@ fun VoiceNoteBubble(
             modifier = Modifier
                 .padding(top = VOICE_PLAY_TOP)
                 .size(VOICE_PLAY_SIZE)
-                .expressivePressScale(playInteraction, pressedScale = 0.86f)
                 .clip(CircleShape)
                 .clickable(
                     interactionSource = playInteraction,
-                    indication = null
+                    indication = ripple()
                 ) {
                     if (mediaFileExists && !msg.localMediaPath.isNullOrBlank()) {
                         VoiceNotePlaybackManager.togglePlayPause(

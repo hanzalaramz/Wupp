@@ -1054,7 +1054,6 @@
     <string name="home_voice_message">🎤 Sesli mesaj</string>
     <string name="home_your_chats_will_appear_here">Sohbetleriniz burada görünecek</string>
     <string name="home_syncing_your_conversations">Sohbetleriniz senkronize ediliyor…</string>
-    <string name="home_message_matches">Mesaj eşleşmeleri (%1$s)</string>
     <string name="home_more_filters">Daha fazla filtre</string>
     <string name="home_d_elapsed_d_h_before_meta">%1$s gün geçti · Meta bağlı cihazların bağlantısını kesmeden önce %2$s gün (%3$s sa) kaldı. Ana cihazda resmi WhatsApp\'ı açın.</string>
     <string name="home_no_recent_calls_yet_tap_any">Henüz son arama yok. Arama başlatmak için aşağıdan bir kişiye dokunun.</string>
@@ -2336,4 +2335,12 @@
         <item quantity="other">%1$d WhatsApp çıkartması içe aktarıldı</item>
     </plurals>
     <string name="chat_business_account">İşletme hesabı</string>
+    <string name="search_recent">Son aramalar</string>
+    <string name="search_clear_all">Tümünü temizle</string>
+    <string name="search_filter_links">Bağlantılar</string>
+    <string name="search_filter_gifs">GIF\'ler</string>
+    <string name="search_filter_polls">Anketler</string>
+    <string name="search_no_results">“%1$s” için sonuç yok</string>
+    <string name="search_nothing_found">Hiçbir şey bulunamadı</string>
+    <string name="search_remove_filter">Filtreyi kaldır: %1$s</string>
 </resources>

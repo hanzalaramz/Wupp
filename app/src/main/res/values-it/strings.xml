@@ -1399,7 +1399,6 @@
     <string name="home_voice_message">🎤 Messaggio vocale</string>
     <string name="home_your_chats_will_appear_here">Le tue chat compariranno qui</string>
     <string name="home_syncing_your_conversations">Sincronizzazione delle conversazioni…</string>
-    <string name="home_message_matches">Messaggi corrispondenti (%1$s)</string>
     <string name="home_more_filters">Altri filtri</string>
     <string name="home_d_elapsed_d_h_before_meta">%1$s g trascorsi · %2$s g (%3$s h) prima che Meta scolleghi i dispositivi complementari. Apri l’app ufficiale di WhatsApp sul dispositivo principale.</string>
     <string name="home_no_recent_calls_yet_tap_any">Ancora nessuna chiamata recente. Tocca un contatto qui sotto per chiamare.</string>
@@ -2350,4 +2349,12 @@
         <item quantity="other">%1$d sticker di WhatsApp importati</item>
     </plurals>
     <string name="chat_business_account">Account business</string>
+    <string name="search_recent">Ricerche recenti</string>
+    <string name="search_clear_all">Cancella tutto</string>
+    <string name="search_filter_links">Link</string>
+    <string name="search_filter_gifs">GIF</string>
+    <string name="search_filter_polls">Sondaggi</string>
+    <string name="search_no_results">Nessun risultato per «%1$s»</string>
+    <string name="search_nothing_found">Nessun risultato</string>
+    <string name="search_remove_filter">Rimuovi filtro: %1$s</string>
 </resources>

@@ -203,7 +203,7 @@ internal fun extractChatWallLinks(messages: List<MessageEntity>): List<ChatWallL
     return result
 }
 
-private suspend fun loadChatWallThumbnail(path: String?, isVideo: Boolean): ImageBitmap? =
+internal suspend fun loadChatWallThumbnail(path: String?, isVideo: Boolean): ImageBitmap? =
     withContext(Dispatchers.IO) {
         if (path.isNullOrBlank()) return@withContext null
         val file = File(path)
