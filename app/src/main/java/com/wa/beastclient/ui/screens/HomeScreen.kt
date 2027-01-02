@@ -7453,6 +7453,7 @@ private fun ToolsVaultTab(
         LocaleHelper.LANG_ES -> stringResource(R.string.language_spanish)
         LocaleHelper.LANG_FR -> stringResource(R.string.language_french)
         LocaleHelper.LANG_IT -> stringResource(R.string.language_italian)
+        LocaleHelper.LANG_DE -> stringResource(R.string.language_german)
         LocaleHelper.LANG_AR -> stringResource(R.string.language_arabic)
         else -> stringResource(R.string.language_system)
     }

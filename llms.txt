@@ -18,7 +18,7 @@ Main features:
 - Calls: encrypted in-app voice and video calls, full-screen incoming calls on the lock screen.
 - Messaging: scheduled messages, drafts, forwarding with the Forwarded label, polls, business buttons, posting statuses, emoji styles, stickers and Sticker Studio.
 - Look: AMOLED dark and light themes, Classic, iOS-style and Compact home layouts, wallpapers, bubble and text size options.
-- Languages: English, Arabic (right-to-left), Spanish, French, Italian, Turkish.
+- Languages: English, Arabic (right-to-left), Spanish, French, German, Italian, Turkish.
 
 ## Docs
 

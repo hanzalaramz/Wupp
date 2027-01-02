@@ -40,9 +40,6 @@
 ### ✨ New
 - A full screen button for videos.
 - Message info shows which device a message was likely sent from, such as iPhone or Android. You can turn it off in Settings › Chats.
-- Voice message transcripts work in more than 70 languages, and auto-detect finds the language of each message.
-- Transcripts appear sentence by sentence while a voice message is being written down.
-
 ### ⚡ Improvements
 - Voice message transcripts are more accurate, and the download is about 35 MB instead of 142 MB. You need to set them up once more.
 - Voice messages longer than 5 minutes are transcribed to the end.

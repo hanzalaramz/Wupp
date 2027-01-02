@@ -34,7 +34,7 @@ class AppIconNamesFitTest(private val locale: String, private val fontScale: Flo
     companion object {
         @JvmStatic
         @ParameterizedRobolectricTestRunner.Parameters(name = "{0}_fontScale={1}")
-        fun params(): List<Array<Any>> = listOf("en", "ar", "es", "fr", "it", "tr").flatMap { lang ->
+        fun params(): List<Array<Any>> = listOf("en", "ar", "de", "es", "fr", "it", "tr").flatMap { lang ->
             listOf(arrayOf<Any>(lang, 1f), arrayOf<Any>(lang, 1.5f))
         }
     }
