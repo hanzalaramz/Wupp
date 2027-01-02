@@ -212,6 +212,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.pluralStringResource
@@ -447,12 +449,6 @@ internal fun ChatScreen(
     LaunchedEffect(chatJid, bridgeStatus.connectionState) {
         if (chatJid.endsWith("@g.us")) viewModel.refreshGroupMembers(chatJid)
     }
-    // Ask for this contact's online / last seen while the chat is open (#289).
-    LaunchedEffect(chatJid, bridgeStatus.connectionState) {
-        if (bridgeStatus.connectionState == "CONNECTED") {
-            com.wa.beastclient.core.service.WaRealtimeService.subscribePresenceForChat(chatJid, bridgeStatus.ownJid)
-        }
-    }
     val isSelfGroupAdmin = remember(groupAdminJids, bridgeStatus.ownJid, bridgeStatus.ownLid) {
         isSelfInGroupAdminSet(groupAdminJids, bridgeStatus.ownJid) ||
             (bridgeStatus.ownLid.isNotBlank() && isSelfInGroupAdminSet(groupAdminJids, bridgeStatus.ownLid))
@@ -489,6 +485,15 @@ internal fun ChatScreen(
     }
     val effectivePrivacy by remember(chatJid) { viewModel.observeEffectivePrivacy(chatJid) }.collectAsStateWithLifecycle(initialValue = null)
     val stealthConfig by viewModel.stealthConfig.collectAsStateWithLifecycle()
+    // Ask for this contact's online / last seen while the chat is on screen (#289), also after
+    // coming back to Wupp or turning Ghost Mode off.
+    LaunchedEffect(chatJid, bridgeStatus.connectionState, stealthConfig.ghostPresence) {
+        if (bridgeStatus.connectionState == "CONNECTED" && !stealthConfig.ghostPresence) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                com.wa.beastclient.core.service.WaRealtimeService.subscribePresenceForChat(chatJid, bridgeStatus.ownJid)
+            }
+        }
+    }
     // #481: the tail goes on the first bubble of a run when it sits at the top (WhatsApp style),
     // on the last one when it sits at the bottom.
     val tailRowFor: (Boolean, Boolean) -> Boolean = { first, last -> if (stealthConfig.bubbleTailOnTop) first else last }

@@ -3,13 +3,13 @@ Tell our other devices who a new chat is with.
 WhatsApp Web puts the peer's LID (peer_recipient_lid) on a message it sends to a phone number.
 The engine only did the reverse, so the phone could show that message in a chat of its own.
 
-Made for whatsapp-rust ad931556 (MIT license). Delete this file once the pinned engine includes the change.
+Made for whatsapp-rust 16bb356c (MIT license). Delete this file once the pinned engine includes the change.
 
 diff --git a/src/retry.rs b/src/retry.rs
-index 5852689..d69cceb 100644
+index 49d0ddd..fea8fc7 100644
 --- a/src/retry.rs
 +++ b/src/retry.rs
-@@ -4433,11 +4433,14 @@ impl Client {
+@@ -4211,11 +4211,14 @@ impl Client {
                  .lid
                  .as_ref()
                  .is_some_and(|lid| wire_requester_user.is_same_chat_as(lid));
@@ -26,7 +26,7 @@ index 5852689..d69cceb 100644
          } else {
              None
          };
-@@ -4592,8 +4595,9 @@ impl Client {
+@@ -4370,8 +4373,9 @@ impl Client {
              guard,
          )
          .await?;
@@ -39,10 +39,10 @@ index 5852689..d69cceb 100644
          if let Some(retry) = scheduled {
              retry.kind.apply_retry(&mut node);
 diff --git a/src/send/mod.rs b/src/send/mod.rs
-index 1442cff..686158e 100644
+index 8b25602..16c8c82 100644
 --- a/src/send/mod.rs
 +++ b/src/send/mod.rs
-@@ -4842,6 +4842,11 @@ impl Client {
+@@ -4792,6 +4792,11 @@ impl Client {
          } else {
              self.resolve_current_peer_recipient_pn(&to).await?
          };
@@ -54,7 +54,7 @@ index 1442cff..686158e 100644
          // The repair reaches devices the original fan-out missed, so it
          // decides PQ the same way a fresh 1:1 send does.
          let pq_fanout = wacore::send::PqFanout::from_allowed(
-@@ -4902,7 +4907,7 @@ impl Client {
+@@ -4852,7 +4857,7 @@ impl Client {
                      own_lid: device.lid.as_ref(),
                      account: device.account.as_deref(),
                      to: &to,
@@ -63,7 +63,7 @@ index 1442cff..686158e 100644
                      message: &scheduled.message,
                      message_id,
                      edit: edit.as_ref(),
-@@ -7118,6 +7123,11 @@ impl Client {
+@@ -7000,6 +7005,11 @@ impl Client {
              } else {
                  None
              };
@@ -75,7 +75,7 @@ index 1442cff..686158e 100644
              drop(recipient_bare);
              // Answered no-LID leaves only a PN session, whose prekey fetch
              // the server refuses: fail typed instead of spending that IQ.
-@@ -7220,7 +7230,7 @@ impl Client {
+@@ -7105,7 +7115,7 @@ impl Client {
                  own_lid: device_snapshot.lid.as_ref(),
                  account: device_snapshot.account.as_deref(),
                  to: &stanza_to,
@@ -83,8 +83,8 @@ index 1442cff..686158e 100644
 +                peer_recipient_alt: peer_recipient_alt.as_ref(),
                  message: effective_message,
                  message_id: request_id,
-                 edit: edit.as_ref(),
-@@ -7416,7 +7426,7 @@ impl Client {
+                 edit,
+@@ -7301,7 +7311,7 @@ impl Client {
                  own_lid: Some(own_lid),
                  account: device_snapshot.account.as_deref(),
                  to,
@@ -93,7 +93,7 @@ index 1442cff..686158e 100644
                  message,
                  message_id: request_id,
                  edit: None,
-@@ -7766,6 +7776,28 @@ impl Client {
+@@ -7698,6 +7708,28 @@ impl Client {
          }
      }
  
@@ -122,7 +122,7 @@ index 1442cff..686158e 100644
      #[inline(never)]
      pub(crate) async fn resolve_current_peer_recipient_pn(
          &self,
-@@ -17342,7 +17374,7 @@ mod tests {
+@@ -17344,7 +17376,7 @@ mod tests {
      #[tokio::test]
      async fn dm_from_unmigrated_account_addresses_outer_to_by_pn() {
          let client = crate::test_utils::create_test_client_with_name("pn_dm_to").await;
@@ -131,7 +131,7 @@ index 1442cff..686158e 100644
  
          let request_id = "PN_DM_TO_1";
          let waiter = client
-@@ -17386,6 +17418,13 @@ mod tests {
+@@ -17388,6 +17420,13 @@ mod tests {
              node.attrs().optional_string("peer_recipient_pn").is_none(),
              "a PN-addressed DM already names the number"
          );
@@ -146,7 +146,7 @@ index 1442cff..686158e 100644
              to_jid.user.as_str(),
              peer_pn.user.as_str(),
 diff --git a/src/send/tests/dm_peer_identity_tests.rs b/src/send/tests/dm_peer_identity_tests.rs
-index afa4252..364690f 100644
+index f2cdf9a..9e06edc 100644
 --- a/src/send/tests/dm_peer_identity_tests.rs
 +++ b/src/send/tests/dm_peer_identity_tests.rs
 @@ -197,18 +197,19 @@ async fn lid_dm_without_known_phone_omits_phone_attributes() {
@@ -225,10 +225,10 @@ index 0dd357e..5041d5e 100644
              message_id: "b-dm",
              edit: None,
 diff --git a/wacore/src/send/dm.rs b/wacore/src/send/dm.rs
-index 956e378..a3597ec 100644
+index f9575f2..5899522 100644
 --- a/wacore/src/send/dm.rs
 +++ b/wacore/src/send/dm.rs
-@@ -206,6 +206,16 @@ pub struct PreparedDmStanza {
+@@ -210,6 +210,16 @@ pub struct PreparedDmStanza {
      pub message_secret: Option<crate::types::message_secret::MessageSecret>,
  }
  
@@ -245,7 +245,7 @@ index 956e378..a3597ec 100644
  pub struct DmStanzaRequest<'a> {
      pub own_jid: &'a Jid,
      /// Our own LID, when known. Same value the fan-out was partitioned with, so
-@@ -214,11 +224,13 @@ pub struct DmStanzaRequest<'a> {
+@@ -218,11 +228,13 @@ pub struct DmStanzaRequest<'a> {
      pub own_lid: Option<&'a Jid>,
      pub account: Option<&'a wa::ADVSignedDeviceIdentity>,
      pub to: &'a Jid,
@@ -264,7 +264,7 @@ index 956e378..a3597ec 100644
      pub message: &'a wa::Message,
      pub message_id: &'a str,
      pub edit: Option<&'a crate::types::message::EditAttribute>,
-@@ -319,7 +331,7 @@ async fn prepare_dm_stanza_inner(
+@@ -323,7 +335,7 @@ async fn prepare_dm_stanza_inner(
          own_lid,
          account,
          to: to_jid,
@@ -273,7 +273,7 @@ index 956e378..a3597ec 100644
          message,
          message_id: request_id,
          edit,
-@@ -568,8 +580,8 @@ async fn prepare_dm_stanza_inner(
+@@ -572,8 +584,8 @@ async fn prepare_dm_stanza_inner(
          .attr("id", request_id)
          .attr("type", stanza_type);
  
