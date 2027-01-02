@@ -5,6 +5,7 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
     id("org.jetbrains.kotlin.plugin.serialization")
     id("com.google.devtools.ksp")
+    id("androidx.baselineprofile")
 }
 
 val detectedGithubRepo: String = runCatching {
@@ -171,6 +172,26 @@ androidComponents {
                 ?.set("Wupp-${wuppVersionName}-${abiLabel}${suffix}.apk")
         }
     }
+
+    // The two builds used to record and measure profiles get made-up chats and no engine.
+    onVariants { variant ->
+        if (variant.buildType == "nonMinifiedRelease" || variant.buildType == "benchmarkRelease") {
+            variant.sources.manifests.addStaticManifestFile("src/samples/AndroidManifest.xml")
+            variant.sources.kotlin?.addStaticSourceDirectory("src/samples/java")
+        }
+    }
+}
+
+// What Android compiles when Wupp is installed, recorded from real use on an emulator by
+// .github/workflows/record-profiles.yml. The result is kept in src/release/generated.
+baselineProfile {
+    saveInSrc = true
+    automaticGenerationDuringBuild = false
+    // Puts the code a start needs next to each other in the app's first code file.
+    dexLayoutOptimization = true
+    filter {
+        exclude("com.wa.beastclient.samples.**")
+    }
 }
 
 kotlin {
@@ -264,6 +285,8 @@ dependencies {
     implementation("io.github.kyant0:shapes:1.2.1")
 
     implementation("org.jetbrains.kotlinx:kotlinx-serialization-json:1.13.0")
+
+    baselineProfile(project(":baselineprofile"))
 
     // Only for checkReleaseDex above; nothing from it ends up in the app. Apache-2.0 and BSD.
     dexCheck("com.android.tools.smali:smali-dexlib2:3.0.9")

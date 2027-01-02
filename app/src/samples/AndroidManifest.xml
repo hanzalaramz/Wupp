@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Only for the builds used to record and measure profiles (see baselineprofile/). Never released. -->
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+
+    <application>
+        <!-- The engine lives in this service. Switched off, this build can't contact WhatsApp. -->
+        <service
+            android:name=".core.service.WaRealtimeService"
+            android:enabled="false"
+            tools:replace="android:enabled" />
+
+        <!-- Fills in made-up chats when the recording asks for them. -->
+        <provider
+            android:name=".samples.SampleChatsProvider"
+            android:authorities="${applicationId}.samples"
+            android:exported="true"
+            tools:ignore="ExportedContentProvider" />
+    </application>
+</manifest>
