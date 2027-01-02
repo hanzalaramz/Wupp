@@ -11,6 +11,7 @@ use crate::runtime::{now_millis, now_secs, BridgeRuntime};
 use diesel::prelude::*;
 use diesel::sql_types::{BigInt, Integer, Text};
 use serde_json::json;
+use whatsapp_rust::types::events::BusinessUpdateType;
 use whatsapp_rust::types::message::MessageInfo;
 use whatsapp_rust::wacore::stanza::business::{VerifiedLevel, VerifiedName};
 use whatsapp_rust::wacore::store::error::StoreError;
@@ -82,6 +83,30 @@ pub async fn remember_sender(shared: &SharedSqlite, info: &MessageInfo, sender: 
         .and_then(|name| read(name, info.verified_level.as_deref()));
     if let Some(business) = found {
         save(shared, &[sender, alt_sender], business).await;
+    }
+}
+
+/// WhatsApp says a contact stopped being a business, or has a new business name. Returns whether
+/// anything saved here changed. `jids` are the contact's phone number and hidden number.
+pub async fn on_status_update(shared: &SharedSqlite, kind: &BusinessUpdateType, jids: &[&str]) -> bool {
+    match kind {
+        BusinessUpdateType::RemovedAsBusiness => {
+            save(shared, jids, NOT_A_BUSINESS).await;
+            true
+        }
+        // A person who became a business. The notice doesn't say if there's a blue tick; the
+        // first message does. What is known about a business already is left alone.
+        BusinessUpdateType::VerifiedNameChanged => {
+            let mut changed = false;
+            for jid in jids.iter().filter(|j| !j.is_empty()) {
+                if load(shared, jid).await.is_some_and(|b| !b.is_business) {
+                    save(shared, &[jid], Business { is_business: true, ..NOT_A_BUSINESS }).await;
+                    changed = true;
+                }
+            }
+            changed
+        }
+        _ => false,
     }
 }
 
@@ -276,6 +301,24 @@ mod tests {
         info.source.is_from_me = true;
         remember_sender(&shared, &info, "3@s.whatsapp.net", "").await;
         assert_eq!(load(&shared, "3@s.whatsapp.net").await, None);
+
+        // WhatsApp says it stopped being a business, then that it is one again.
+        let both = ["1@s.whatsapp.net", "2@lid"];
+        assert!(!on_status_update(&shared, &BusinessUpdateType::VerifiedNameChanged, &both).await);
+        assert_eq!(load(&shared, "2@lid").await, Some(shop), "a new name keeps the tick");
+        assert!(!on_status_update(&shared, &BusinessUpdateType::ProfileUpdated, &both).await);
+        assert!(on_status_update(&shared, &BusinessUpdateType::RemovedAsBusiness, &both).await);
+        for jid in both {
+            assert_eq!(load(&shared, jid).await, Some(NOT_A_BUSINESS));
+        }
+        assert!(on_status_update(&shared, &BusinessUpdateType::VerifiedNameChanged, &both).await);
+        assert_eq!(
+            load(&shared, "2@lid").await,
+            Some(Business { is_business: true, verified: false, callable: true })
+        );
+        // Nobody asked about this one: a name alone doesn't answer whether it has a blue tick.
+        assert!(!on_status_update(&shared, &BusinessUpdateType::VerifiedNameChanged, &["4@lid", ""]).await);
+        assert_eq!(load(&shared, "4@lid").await, None);
 
         drop(shared);
         let _ = std::fs::remove_dir_all(&dir);

@@ -234,6 +234,8 @@ object AccountManager {
             _accounts.value = filtered
             persistLocked(registryPrefs(context), filtered, _activeAccountId.value)
         }
+        // A later account can get the same id; it must not find this one's database.
+        com.wa.beastclient.data.db.WaUiDatabase.forget(cleanId)
         runCatching {
             val dir = File(context.applicationContext.filesDir, "accounts/$cleanId")
             if (dir.exists()) dir.deleteRecursively()

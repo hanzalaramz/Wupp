@@ -2,6 +2,7 @@ package com.wa.beastclient.core.service
 
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
@@ -9,6 +10,10 @@ import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.bridge.whatsbridge.Whatsbridge
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.util.concurrent.ConcurrentHashMap
@@ -27,7 +32,18 @@ object BusinessInfoStore {
 
     private val cache = ConcurrentHashMap<String, BusinessInfo>()
 
+    private val _changes = MutableStateFlow(0)
+
+    /** Goes up when WhatsApp says a contact became a business or stopped being one. */
+    val changes: StateFlow<Int> = _changes.asStateFlow()
+
     fun cached(jid: String): BusinessInfo? = cache[jid]
+
+    /** The bridge has saved something new about these ids (one contact), so open screens read it again. */
+    fun onChanged(vararg jids: String) {
+        jids.forEach { cache.remove(it) }
+        _changes.update { it + 1 }
+    }
 
     /**
      * Reads what's saved on the phone. With [askIfNeeded], a chat that has business messages but
@@ -64,7 +80,8 @@ object BusinessInfoStore {
 @Composable
 fun rememberBusinessInfo(jid: String, askIfNeeded: Boolean = false): BusinessInfo? {
     val context = LocalContext.current.applicationContext
-    val info by produceState(BusinessInfoStore.cached(jid), jid, askIfNeeded) {
+    val changes by BusinessInfoStore.changes.collectAsState()
+    val info by produceState(BusinessInfoStore.cached(jid), jid, askIfNeeded, changes) {
         value = BusinessInfoStore.cached(jid)
         value = withContext(Dispatchers.IO) {
             BusinessInfoStore.load(jid, askIfNeeded) {

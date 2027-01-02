@@ -2,6 +2,7 @@ package com.wa.beastclient.data.db
 
 import android.content.Context
 import android.os.Build
+import androidx.annotation.VisibleForTesting
 import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
@@ -38,8 +39,18 @@ abstract class WaUiDatabase : RoomDatabase() {
     abstract fun waDao(): WaDao
 
     companion object {
+        private class Open(val accountId: String, val db: WaUiDatabase)
+
+        /** The database used last, so finding it needs no lock. */
         @Volatile
-        private var INSTANCE: WaUiDatabase? = null
+        private var current: Open? = null
+
+        /**
+         * One open database per account, kept open when you switch. Lists on screen and work that
+         * is still running keep reading the account they started with for a moment; closing its
+         * database under them crashed the app.
+         */
+        private val openByAccount = HashMap<String, WaUiDatabase>()
 
         private val MIGRATION_1_2 = object : Migration(1, 2) {
             override fun migrate(db: SupportSQLiteDatabase) {
@@ -311,43 +322,48 @@ abstract class WaUiDatabase : RoomDatabase() {
 
         fun getInstance(context: Context): WaUiDatabase {
             AccountManager.init(context)
-            return INSTANCE ?: synchronized(this) {
-                INSTANCE ?: Room.databaseBuilder(
-                    context.applicationContext,
-                    WaUiDatabase::class.java,
-                    AccountManager.roomDatabaseFile(context).absolutePath
-                )
-                    .addMigrations(
-                        MIGRATION_1_2,
-                        MIGRATION_2_3,
-                        MIGRATION_3_4,
-                        MIGRATION_4_5,
-                        MIGRATION_5_6,
-                        MIGRATION_6_7,
-                        MIGRATION_7_8,
-                        MIGRATION_8_9,
-                        MIGRATION_9_10,
-                        MIGRATION_10_11,
-                        MIGRATION_11_12,
-                        MIGRATION_12_13,
-                        MIGRATION_13_14,
-                        MIGRATION_14_15,
-                        MIGRATION_15_16,
-                        MIGRATION_16_17,
-                        MIGRATION_17_18,
-                        MIGRATION_18_19,
-                        MIGRATION_19_20,
-                        MIGRATION_20_21,
-                        MIGRATION_21_22,
-                        MIGRATION_22_23
-                    )
-                    .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
-                    .addCallback(ConnectionSetupCallback)
-                    .fallbackToDestructiveMigration()
-                    .build()
-                    .also { INSTANCE = it }
+            current?.let { if (it.accountId == AccountManager.activeAccountId.value) return it.db }
+            return synchronized(this) {
+                val accountId = AccountManager.activeAccountId.value
+                openByAccount.getOrPut(accountId) { open(context, accountId) }
+                    .also { current = Open(accountId, it) }
             }
         }
+
+        private fun open(context: Context, accountId: String): WaUiDatabase =
+            Room.databaseBuilder(
+                context.applicationContext,
+                WaUiDatabase::class.java,
+                AccountManager.roomDatabaseFile(context, accountId).absolutePath
+            )
+                .addMigrations(
+                    MIGRATION_1_2,
+                    MIGRATION_2_3,
+                    MIGRATION_3_4,
+                    MIGRATION_4_5,
+                    MIGRATION_5_6,
+                    MIGRATION_6_7,
+                    MIGRATION_7_8,
+                    MIGRATION_8_9,
+                    MIGRATION_9_10,
+                    MIGRATION_10_11,
+                    MIGRATION_11_12,
+                    MIGRATION_12_13,
+                    MIGRATION_13_14,
+                    MIGRATION_14_15,
+                    MIGRATION_15_16,
+                    MIGRATION_16_17,
+                    MIGRATION_17_18,
+                    MIGRATION_18_19,
+                    MIGRATION_19_20,
+                    MIGRATION_20_21,
+                    MIGRATION_21_22,
+                    MIGRATION_22_23
+                )
+                .setJournalMode(JournalMode.WRITE_AHEAD_LOGGING)
+                .addCallback(ConnectionSetupCallback)
+                .fallbackToDestructiveMigration()
+                .build()
 
         /** Statements kept compiled per connection; 100 is the framework's maximum (Part A3.8). */
         const val SQL_STATEMENT_CACHE_SIZE = 100
@@ -384,10 +400,24 @@ abstract class WaUiDatabase : RoomDatabase() {
             }
         }
 
+        /**
+         * For an account whose files are about to be deleted. Not closed here, as something may
+         * still be reading it; Android closes it once nothing uses it.
+         */
+        fun forget(accountId: String) {
+            synchronized(this) {
+                openByAccount.remove(accountId)
+                if (current?.accountId == accountId) current = null
+            }
+        }
+
+        /** The app never closes a database itself: see [openByAccount]. */
+        @VisibleForTesting
         fun closeAndResetInstance() {
             synchronized(this) {
-                runCatching { INSTANCE?.close() }
-                INSTANCE = null
+                openByAccount.values.forEach { runCatching { it.close() } }
+                openByAccount.clear()
+                current = null
             }
         }
     }

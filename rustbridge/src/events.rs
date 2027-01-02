@@ -1006,6 +1006,21 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                 ).await;
             }
         }
+        Event::BusinessStatusUpdate(update) => {
+            let about = update.target_jid.as_ref().unwrap_or(&update.jid);
+            let raw_jid = canonical_jid_str(&about.to_string());
+            if let Some(shared) = runtime.shared_db_arc()
+                && (raw_jid.ends_with("@s.whatsapp.net") || raw_jid.ends_with("@lid"))
+            {
+                let (jid, alt_jid) = resolve_dm_chat_pair_local(&runtime, &raw_jid, &[]).await;
+                if crate::business::on_status_update(&shared, &update.update_type, &[&raw_jid, &jid, &alt_jid]).await {
+                    runtime.emit_json_async(
+                        "CHAT_META_UPDATE",
+                        json!({ "kind": "BUSINESS", "jid": jid, "altJid": alt_jid }),
+                    ).await;
+                }
+            }
+        }
         Event::DisappearingModeChanged(dm) => {
             let raw_jid = canonical_jid_str(&dm.from.to_string());
             let (jid_s, alt_jid) = resolve_dm_chat_pair_local(&runtime, &raw_jid, &[]).await;
