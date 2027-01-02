@@ -133,6 +133,11 @@ internal fun BubbleSenderLine(
     val c = palette[abs(colorKey.hashCode()) % palette.size]
     val resolvedPrimary = StealthMatrixManager.maskGroupSenderIfHidden(senderPrimary, hideContactNames)
     val resolvedPhone = if (hideContactNames) "" else senderDisplay?.secondaryPhone.orEmpty()
+    val nameInset = when {
+        isMediaCard -> 6.dp
+        isDocCard -> 4.dp
+        else -> 0.dp
+    }
     Row(
         modifier = Modifier
             .then(
@@ -147,10 +152,10 @@ internal fun BubbleSenderLine(
                 }
             )
             .then(
-                when {
-                    isMediaCard -> Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                    isDocCard -> Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
-                    else -> Modifier.padding(bottom = 2.dp)
+                if (nameInset > 0.dp) {
+                    Modifier.padding(horizontal = nameInset, vertical = 3.dp)
+                } else {
+                    Modifier.padding(bottom = 2.dp)
                 }
             ),
         horizontalArrangement = Arrangement.spacedBy(5.dp),
@@ -182,11 +187,13 @@ internal fun BubbleSenderLine(
             )
         }
     }
-    // Member label the person set for this group, e.g. "Moderator" (#403).
+    // Member label the person set for this group, e.g. "Moderator" (#403): plain grey text under
+    // the name, like WhatsApp, which leaves it out on a reply.
     val labelContext = LocalContext.current
     val labelVersion by MemberLabelStore.version.collectAsStateWithLifecycle()
-    val memberLabel = remember(msg.chatJid, cleanSenderJid, msg.senderJid, labelVersion, hideContactNames) {
-        if (hideContactNames) "" else MemberLabelStore.labelFor(
+    val isReply = !msg.quotedId.isNullOrBlank()
+    val memberLabel = remember(msg.chatJid, cleanSenderJid, msg.senderJid, labelVersion, hideContactNames, isReply) {
+        if (hideContactNames || isReply) "" else MemberLabelStore.labelFor(
             labelContext,
             msg.chatJid,
             listOfNotNull(
@@ -199,15 +206,17 @@ internal fun BubbleSenderLine(
     if (memberLabel.isNotBlank()) {
         Text(
             text = memberLabel,
-            color = c,
-            fontSize = WuppTextSize.Caption,
+            color = colors.textSecondary,
+            fontSize = WuppTextSize.Label,
+            lineHeight = 14.sp,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier
-                .padding(bottom = 3.dp)
-                .clip(RoundedCornerShape(WuppRadius.Small))
-                .background(c.copy(alpha = 0.14f))
-                .padding(horizontal = 6.dp, vertical = 1.dp)
+            // Starts where the name starts.
+            modifier = Modifier.padding(
+                start = nameInset,
+                end = nameInset,
+                bottom = if (nameInset > 0.dp) 3.dp else 0.dp
+            )
         )
     }
 }
