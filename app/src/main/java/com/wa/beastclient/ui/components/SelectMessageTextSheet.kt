@@ -83,7 +83,7 @@ fun SelectMessageTextSheet(
                 Text(
                     text = text,
                     color = colors.textPrimary,
-                    fontSize = (15.5f * fontScale).sp,
+                    fontSize = (MESSAGE_TEXT_SP * fontScale).sp,
                     lineHeight = (21.5f * fontScale).sp,
                     style = LocalTextStyle.current.copy(textDirection = textDirection)
                 )

@@ -13,7 +13,7 @@ internal object MediaBubbleSizing {
     /** Never wider than this, nor more than [MAX_WIDTH_SCREEN_FRACTION] of the screen. */
     const val MAX_WIDTH_DP = 294f
     const val MAX_WIDTH_SCREEN_FRACTION = 0.72f
-    const val MAX_HEIGHT_DP = 352f
+    const val MAX_HEIGHT_DP = 360f
     const val MIN_WIDTH_DP = 132f
     const val MIN_HEIGHT_DP = 120f
 

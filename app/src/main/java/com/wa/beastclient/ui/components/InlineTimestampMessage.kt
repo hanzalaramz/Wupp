@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -36,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
@@ -53,6 +55,7 @@ import androidx.compose.ui.text.style.TextOverflow
 
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.R
@@ -338,12 +341,13 @@ fun InlineTimestampMessage(
             TextWithTime(
                 lastLayout = { lastLayout },
                 forcedRtl = forcedRtl,
+                timeHang = if (msg.isFromMe) SENT_TIME_HANG else 0.dp,
                 modifier = if (forcedRtl) Modifier.fillMaxWidth() else Modifier,
                 text = {
                     Text(
                         text = styledText,
                         color = colors.textPrimary,
-                        fontSize = if (jumboCount > 0) (jumboEmojiFontSizeSp(jumboCount) * fontScale).sp else (15.5f * fontScale).sp,
+                        fontSize = if (jumboCount > 0) (jumboEmojiFontSizeSp(jumboCount) * fontScale).sp else (MESSAGE_TEXT_SP * fontScale).sp,
                         lineHeight = if (jumboCount > 0) (jumboEmojiFontSizeSp(jumboCount) * 1.2f * fontScale).sp else (20.5f * fontScale).sp,
                         // Auto: pick LTR/RTL from the message's own first strong character.
                         // Right-to-left / Left-to-right: the chat's setting wins, which also
@@ -406,6 +410,8 @@ internal fun TextWithTime(
     lastLayout: () -> TextLayoutResult?,
     modifier: Modifier = Modifier,
     forcedRtl: Boolean = false,
+    /** How far the time reaches into the bubble's own padding. WhatsApp's ticks sit closer to the edge than text does. */
+    timeHang: Dp = 0.dp,
     text: @Composable () -> Unit,
     time: @Composable () -> Unit
 ) {
@@ -422,6 +428,7 @@ internal fun TextWithTime(
         // last line instead of level with it.
         val topInset = 2.5.dp.roundToPx()
         val sameLineDrop = 3.dp.roundToPx()
+        val hangPx = timeHang.roundToPx()
         val textPlaceable = measurables[0].measure(
             Constraints(maxWidth = constraints.maxWidth)
         )
@@ -470,23 +477,23 @@ internal fun TextWithTime(
         }
 
         val canTuckSameLine =
-            lastLineRight + gapPx + metaPlaceable.width <= constraints.maxWidth
+            lastLineRight + gapPx + metaPlaceable.width - hangPx <= constraints.maxWidth
         val totalWidth: Int
         val totalHeight: Int
         val metaX: Int
         val metaY: Int
 
         if (canTuckSameLine) {
-            totalWidth = max(textPlaceable.width, lastLineRight + gapPx + metaPlaceable.width)
+            totalWidth = max(textPlaceable.width, lastLineRight + gapPx + metaPlaceable.width - hangPx)
                 .coerceIn(constraints.minWidth, constraints.maxWidth)
-            metaX = totalWidth - metaPlaceable.width
+            metaX = totalWidth - metaPlaceable.width + hangPx
             metaY = (topInset + textPlaceable.height - metaPlaceable.height + sameLineDrop).coerceAtLeast(0)
             totalHeight = max(topInset + textPlaceable.height, metaY + metaPlaceable.height)
         } else {
             totalWidth = max(textPlaceable.width, metaPlaceable.width)
                 .coerceIn(constraints.minWidth, constraints.maxWidth)
             totalHeight = topInset + textPlaceable.height + verticalDropGap + metaPlaceable.height
-            metaX = totalWidth - metaPlaceable.width
+            metaX = totalWidth - metaPlaceable.width + hangPx
             metaY = topInset + textPlaceable.height + verticalDropGap
         }
 
@@ -505,24 +512,21 @@ fun MessageMetaCluster(
     isFromMe: Boolean,
     deliveryStatus: String,
     tintOverride: Color? = null,
+    /** Colors just the words, for a voice message, whose time is a little darker than its ticks. */
+    timeTint: Color? = null,
     isPinned: Boolean = false,
     /** Deleted by the sender but kept by anti-delete: a small red mark before the time. */
     isDeleted: Boolean = false,
     deletedAtMs: Long = 0L,
-    /** Kept for the time drawn over photos and videos; it uses the same size now. */
-    compact: Boolean = false
+    /** Over a photo or video: a soft shadow keeps the white readable on a bright picture. */
+    onPhoto: Boolean = false
 ) {
     val colors = LocalWaColors.current
-    val mono = LocalWaMonoFamily.current
-    val secondary = tintOverride ?: when {
-        isFromMe && colors.isDark -> Color.White.copy(alpha = 0.66f)
-        else -> receivedMetaColor(colors)
-    }
-    val tickMuted = tintOverride ?: if (isFromMe && colors.isDark) {
-        Color.White.copy(alpha = 0.88f)
-    } else {
-        colors.textSecondary
-    }
+    // In a sent bubble the time and the grey ticks are the same soft white, like WhatsApp's.
+    val onSent = if (isFromMe && colors.isDark) SentMetaColor else null
+    val secondary = tintOverride ?: timeTint ?: onSent ?: receivedMetaColor(colors)
+    val tickMuted = tintOverride ?: onSent ?: colors.textSecondary
+    val timeStyle = LocalTextStyle.current.let { if (onPhoto) it.copy(shadow = PhotoTextShadow) else it }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
@@ -539,16 +543,17 @@ fun MessageMetaCluster(
         if (isEphemeral) {
             Text(
                 text = "⏳",
-                fontSize = WuppTextSize.Caption,
+                fontSize = WuppTextSize.Label,
                 color = colors.accentGreen
             )
         }
         if (isEdited) {
             Text(
                 text = stringResource(R.string.ui_chat_peek_popup_edited),
-                fontSize = WuppTextSize.Caption,
+                fontSize = WuppTextSize.Label,
                 lineHeight = 13.sp,
-                color = secondary
+                color = secondary,
+                style = timeStyle
             )
         }
         // Alpha-only fade so message bubbles never animate layout width inside the list (Part C2.8).
@@ -570,13 +575,14 @@ fun MessageMetaCluster(
         }
         Text(
             text = timeText,
-            fontSize = WuppTextSize.Caption,
+            fontSize = WuppTextSize.Label,
             // Own line height, not the 24sp body default, so no empty space under the time.
             lineHeight = 13.sp,
-            color = secondary
+            color = secondary,
+            style = timeStyle
         )
         if (isFromMe) {
-            DeliveryTickIcon(status = deliveryStatus, mutedColor = tickMuted)
+            DeliveryTickIcon(status = deliveryStatus, mutedColor = tickMuted, shadow = onPhoto)
         }
     }
 }
@@ -614,7 +620,9 @@ internal fun DeletedMark(description: String) {
 fun DeliveryTickIcon(
     status: String,
     mutedColor: Color,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    /** Over a photo or video, like the time beside it. */
+    shadow: Boolean = false
 ) {
     val colors = LocalWaColors.current
     if (status.equals(com.wa.beastclient.core.service.OutboxStatus.FAILED, ignoreCase = true)) {
@@ -658,17 +666,41 @@ fun DeliveryTickIcon(
         animationSpec = tween(TICK_COLOR_FADE_MS),
         label = "tick_tint"
     )
-    // The tick glyphs fill the middle of a square icon. Cropping the empty top and bottom keeps
-    // their real shape at WhatsApp's size instead of squashing them flat.
-    Image(
-        painter = painterResource(resId),
-        contentDescription = status,
-        colorFilter = ColorFilter.tint(animatedTint),
-        contentScale = if (resId == R.drawable.ic_msg_pending) androidx.compose.ui.layout.ContentScale.Fit
-        else androidx.compose.ui.layout.ContentScale.Crop,
-        modifier = modifier.size(width = 18.dp, height = 12.dp)
-    )
+    // Every state takes the same room, so the time never moves when a message arrives or is read.
+    val painter = painterResource(resId)
+    Box(modifier = modifier.size(width = TICK_WIDTH, height = 12.dp)) {
+        if (shadow) {
+            Image(
+                painter = painter,
+                contentDescription = null,
+                colorFilter = ColorFilter.tint(PhotoTextShadow.color),
+                alignment = Alignment.CenterEnd,
+                modifier = Modifier.matchParentSize().offset(y = 0.75.dp)
+            )
+        }
+        Image(
+            painter = painter,
+            contentDescription = status,
+            colorFilter = ColorFilter.tint(animatedTint),
+            alignment = Alignment.CenterEnd,
+            modifier = Modifier.matchParentSize()
+        )
+    }
 }
+
+/** How far the time and ticks of a sent text reach into the bubble's 10 dp side padding. */
+private val SENT_TIME_HANG = 2.5.dp
+
+/** WhatsApp's double tick, measured from its chat. */
+private val TICK_WIDTH = 16.4.dp
+
+/** Size of the text in a message before the reader's own font size setting, like WhatsApp's. */
+internal const val MESSAGE_TEXT_SP = 16f
+
+/** The time and the grey ticks in a bubble you sent, in the dark themes. */
+private val SentMetaColor = Color.White.copy(alpha = 0.60f)
+
+private val PhotoTextShadow = Shadow(color = Color.Black.copy(alpha = 0.45f), offset = Offset(0f, 1f), blurRadius = 5f)
 
 /** How long ticks take to turn blue when a message is read. */
 internal const val TICK_COLOR_FADE_MS = 250

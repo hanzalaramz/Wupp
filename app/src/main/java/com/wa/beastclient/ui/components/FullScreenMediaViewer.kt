@@ -675,7 +675,7 @@ fun FullScreenMediaViewer(
                             Icon(
                                 imageVector = Icons.Rounded.DoneAll,
                                 contentDescription = null,
-                                tint = if (isMarkedSeen) Color(0xFF4FB3E8) else WuppFixedColors.Accent,
+                                tint = if (isMarkedSeen) WuppFixedColors.Seen else WuppFixedColors.Accent,
                                 modifier = Modifier.size(15.dp)
                             )
                             Text(

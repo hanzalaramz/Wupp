@@ -99,13 +99,13 @@ class VoiceNoteWaveformScreenshotTest {
                             modifier = Modifier.fillMaxWidth(),
                             contentAlignment = if (msg.isFromMe) Alignment.CenterEnd else Alignment.CenterStart
                         ) {
-                            // Same padding as a real voice bubble in the chat (10 dp sides, 6 dp top and bottom).
+                            // Same padding as a real voice bubble in the chat; the bottom is the message's own.
                             Box(
                                 modifier = Modifier
                                     .clip(RoundedCornerShape(15.dp))
                                     .background(if (msg.isFromMe) colors.outgoingBubble else colors.incomingBubble)
-                                    .padding(horizontal = 10.dp, vertical = 6.dp)
-                                    .widthIn(max = 280.dp)
+                                    .padding(start = VoiceSidePad, end = VoiceSidePad, top = VoiceTopPad)
+                                    .widthIn(max = 301.dp)
                             ) {
                                 VoiceNoteBubble(
                                     msg = msg,
@@ -141,11 +141,11 @@ class VoiceNoteWaveformScreenshotTest {
         rows.forEach { msg ->
             val bounds = composeRule.onNodeWithTag("voice_${msg.id}").getBoundsInRoot()
             val height = bounds.bottom - bounds.top
-            assertTrue("voice ${msg.id} is $height tall", height > 40.dp && height <= 48.5.dp)
+            assertTrue("voice ${msg.id} is $height tall", height > 48.dp && height <= 56.dp)
         }
     }
 
-    /** One slim row like WhatsApp's: 46 dp of content plus 1 dp above and below, no taller. */
+    /** One slim row like WhatsApp's: 48 dp of content and 7.5 dp under it, no taller. */
     @Test
     fun voiceBubbleStaysOneSlimRow() {
         RuntimeEnvironment.setQualifiers("en-w411dp-h700dp-xxhdpi")

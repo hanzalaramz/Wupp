@@ -158,8 +158,9 @@ internal class MessageBarSpace(private val ui: ChatScreenState, private val dens
 /** Room around the messages. The list asks for it while laying out, so it can move without rebuilding. */
 @Stable
 private class ChatListPadding(private val top: Dp, private val messageBar: MessageBarSpace) : PaddingValues {
-    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 8.dp
-    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 8.dp
+    // With the 5.5 dp a bubble keeps for its tail, its body starts 17 dp from the edge, like WhatsApp's.
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 11.5.dp
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 11.5.dp
     override fun calculateTopPadding(): Dp = top
     override fun calculateBottomPadding(): Dp = messageBar.height + 8.dp
 }

@@ -13,6 +13,7 @@ import com.wa.beastclient.data.db.PrivacyRuleEntity
 import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.domain.accounts.AccountManager
 import com.wa.beastclient.domain.settings.MapBackedPreferences
+import com.wa.beastclient.ui.theme.DEFAULT_BUBBLE_RADIUS_DP
 import com.wa.beastclient.ui.theme.LocaleHelper
 import com.wa.beastclient.ui.icons.WuppIconPack
 import com.wa.beastclient.ui.theme.WuppAccentColor
@@ -189,6 +190,16 @@ const val STICKER_SIZE_MIN_DP = 90
 const val STICKER_SIZE_DEFAULT_DP = 150
 const val STICKER_SIZE_MAX_DP = 200
 
+/** What bubble corners used to be. Every change to any setting saved it, so it says little about a choice. */
+internal const val OLD_DEFAULT_BUBBLE_RADIUS_DP = 15
+
+/**
+ * The bubble corner size to use. A saved 15 is the old default, which nobody had to pick, so it
+ * moves to the new one. [oldDefaultPicked] says 15 was picked since then, and that stays.
+ */
+internal fun bubbleRadiusFromStored(stored: Int, oldDefaultPicked: Boolean): Int =
+    if (stored == OLD_DEFAULT_BUBBLE_RADIUS_DP && !oldDefaultPicked) DEFAULT_BUBBLE_RADIUS_DP else stored.coerceIn(4, 24)
+
 data class GlobalStealthConfig(
     val ghostPresence: Boolean = true,
     val ghostOutboundGuardPrompt: Boolean = false,
@@ -278,7 +289,7 @@ data class GlobalStealthConfig(
     val dynamicMaterialYou: Boolean = false,
     val fontStyle: WuppFontStyle = WuppFontStyle.SYSTEM,
     val customFontPath: String = "",
-    val bubbleCornerRadiusDp: Int = 15,
+    val bubbleCornerRadiusDp: Int = DEFAULT_BUBBLE_RADIUS_DP,
     val bubbleTails: Boolean = true,
     /** Tail on the first bubble's top corner (WhatsApp style) instead of the last bubble's bottom (#481). */
     val bubbleTailOnTop: Boolean = false,
@@ -551,6 +562,7 @@ object StealthMatrixManager {
     private const val KEY_FONT_STYLE = "font_style"
     private const val KEY_CUSTOM_FONT_PATH = "custom_font_path"
     private const val KEY_BUBBLE_CORNER_RADIUS_DP = "bubble_corner_radius_dp"
+    private const val KEY_BUBBLE_RADIUS_OLD_DEFAULT_PICKED = "bubble_corner_radius_15_picked"
     private const val KEY_BUBBLE_TAILS = "bubble_tails"
     private const val KEY_BUBBLE_TAIL_ON_TOP = "bubble_tail_on_top"
     private const val KEY_BUBBLE_STYLE = "bubble_style"
@@ -743,7 +755,10 @@ object StealthMatrixManager {
             dynamicMaterialYou = prefs.getBoolean(KEY_DYNAMIC_MATERIAL_YOU, false),
             fontStyle = WuppFontStyle.fromStorageKey(prefs.getString(KEY_FONT_STYLE, null)),
             customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: "",
-            bubbleCornerRadiusDp = prefs.getInt(KEY_BUBBLE_CORNER_RADIUS_DP, 15).coerceIn(4, 24),
+            bubbleCornerRadiusDp = bubbleRadiusFromStored(
+                stored = prefs.getInt(KEY_BUBBLE_CORNER_RADIUS_DP, DEFAULT_BUBBLE_RADIUS_DP),
+                oldDefaultPicked = prefs.getBoolean(KEY_BUBBLE_RADIUS_OLD_DEFAULT_PICKED, false)
+            ),
             bubbleTails = prefs.getBoolean(KEY_BUBBLE_TAILS, true),
             bubbleTailOnTop = prefs.getBoolean(KEY_BUBBLE_TAIL_ON_TOP, false),
             bubbleStyle = WuppBubbleStyle.fromStorageKey(prefs.getString(KEY_BUBBLE_STYLE, null)),
@@ -902,6 +917,7 @@ object StealthMatrixManager {
                 .putString(KEY_FONT_STYLE, updated.fontStyle.storageKey)
                 .putString(KEY_CUSTOM_FONT_PATH, updated.customFontPath)
                 .putInt(KEY_BUBBLE_CORNER_RADIUS_DP, updated.bubbleCornerRadiusDp.coerceIn(4, 24))
+                .putBoolean(KEY_BUBBLE_RADIUS_OLD_DEFAULT_PICKED, updated.bubbleCornerRadiusDp == OLD_DEFAULT_BUBBLE_RADIUS_DP)
                 .putBoolean(KEY_BUBBLE_TAILS, updated.bubbleTails)
                 .putBoolean(KEY_BUBBLE_TAIL_ON_TOP, updated.bubbleTailOnTop)
                 .putString(KEY_BUBBLE_STYLE, updated.bubbleStyle.storageKey)

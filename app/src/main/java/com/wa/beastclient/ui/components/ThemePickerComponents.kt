@@ -71,6 +71,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.domain.security.AppLockManager
+import com.wa.beastclient.ui.theme.DEFAULT_BUBBLE_RADIUS_DP
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.WuppAccentColor
 import com.wa.beastclient.ui.theme.WuppFontStyle
@@ -99,7 +100,7 @@ fun ThemeSelectorGrid(
     onTogglePureBlackOled: ((Boolean) -> Unit)? = null,
     dynamicMaterialYou: Boolean = false,
     onToggleDynamicMaterialYou: ((Boolean) -> Unit)? = null,
-    bubbleCornerRadiusDp: Int = 17,
+    bubbleCornerRadiusDp: Int = DEFAULT_BUBBLE_RADIUS_DP,
     onBubbleCornerRadiusChange: ((Int) -> Unit)? = null,
     bubbleTails: Boolean = true,
     onToggleBubbleTails: ((Boolean) -> Unit)? = null,

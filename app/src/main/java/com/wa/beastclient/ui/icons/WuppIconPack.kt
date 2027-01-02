@@ -37,11 +37,13 @@ enum class WuppIconPack(
 
     /** Returns this pack's version of [icon], or [icon] itself when the pack has no match. */
     fun resolve(icon: ImageVector): ImageVector {
-        val name = icon.name
+        val isSymbol = icon.name.startsWith(ChatIcons.PREFIX)
+        val name = icon.name.removePrefix(ChatIcons.PREFIX)
         if (WuppGlyphs.isGlyph(name)) return WuppGlyphs.forPack(name, this) ?: icon
         return when (this) {
             CLASSIC -> icon
-            OUTLINE -> materialOutlinedTwin(name) ?: icon
+            // The chat's own line icons are outlined already.
+            OUTLINE -> if (isSymbol) icon else materialOutlinedTwin(name) ?: icon
             SHARP -> materialSharpTwin(name) ?: icon
             DUOTONE -> materialTwoToneTwin(name) ?: icon
             // AUTO is swapped for the theme's own pack before drawing; Thread is the safe stand-in.
