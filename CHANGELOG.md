@@ -1,5 +1,30 @@
 # Changelog
 
+## [1.1.6-pre.1] - 2027-01-02
+
+### ✨ New
+- Chats have a full search page with recent searches and filters for photos, videos, links and more.
+- Pause a voice message, listen to it, then carry on or send it.
+- You see the real waveform while you record a voice message, and it's the one that gets sent.
+- A notice tells you when a one-time code is waiting on your phone.
+- Business chats show "Business Account" and a blue tick when WhatsApp has verified them.
+
+### ⚡ Improvements
+- Chats look closer to WhatsApp: photos, bubbles, voice messages, text and ticks.
+- Smoother animations for holding, locking, cancelling and sending a voice message.
+- Buttons and rows show a ripple when you tap them.
+- Search finds every matching message, archived chats included, and opens the chat right there.
+- Wupp uses your phone's own font by default.
+- Wupp asks before it deletes scheduled messages, history entries or your secret code.
+- More of the app is translated into Arabic, Spanish, French, Italian and Turkish.
+
+### 🐛 Fixes
+- Wupp opens again on 32-bit Android 10 phones.
+- Last seen and online show up again for your contacts.
+- Switching accounts no longer crashes the app.
+- Audio and Video on the contact page now start the call.
+- If you leave the chat or get a call while recording, your voice message waits for you in that chat.
+
 ## [1.1.5] - 2026-12-28
 
 ### ✨ New
