@@ -108,7 +108,7 @@ fun ThemeSelectorGrid(
     customOutgoingBubbleArgb: Long = 0L,
     customIncomingBubbleArgb: Long = 0L,
     onCustomBubbleColorsChange: ((Long, Long) -> Unit)? = null,
-    selectedFontStyle: WuppFontStyle = WuppFontStyle.ROBO_CLEAN,
+    selectedFontStyle: WuppFontStyle = WuppFontStyle.SYSTEM,
     hasImportedFont: Boolean = false,
     onSelectFontStyle: ((WuppFontStyle) -> Unit)? = null,
     onImportCustomFontUri: ((Uri) -> Unit)? = null,

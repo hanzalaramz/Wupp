@@ -8426,7 +8426,7 @@ private fun ToolsVaultTab(
                         ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.Typeface,
                             title = stringResource(R.string.settings_system_font_title),
-                            checked = stealth.useSystemFont,
+                            checked = stealth.fontStyle == com.wa.beastclient.ui.theme.WuppFontStyle.SYSTEM,
                             position = ExpressiveSegmentPosition.MIDDLE,
                             onInfoClick = {
                                 infoDialogContent = context.getString(R.string.settings_system_font_title) to

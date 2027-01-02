@@ -70,6 +70,8 @@ import com.wa.beastclient.ui.icons.Icon
 import com.wa.beastclient.ui.motion.WuppMotion
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWuppClassicUi
+import com.wa.beastclient.ui.theme.WaColors
+import com.wa.beastclient.ui.theme.WuppThemeMode
 import com.wa.beastclient.ui.theme.WuppFixedColors
 import com.wa.beastclient.ui.theme.WuppRadius
 import com.wa.beastclient.ui.theme.WuppTextSize
@@ -102,6 +104,10 @@ internal fun glassRimAlpha(isDark: Boolean): Float = if (isDark) 0.42f else 0.85
 
 /** Colored glass stays nearly solid, so the icon on it keeps its contrast. */
 internal const val TINTED_GLASS_ALPHA = 0.90f
+
+/** The Dark theme uses WhatsApp's own colors, and a little of the chat showing through dulls them. */
+private fun tintedGlassAlpha(colors: WaColors, live: Boolean): Float =
+    if (live && colors.themeMode != WuppThemeMode.DARK) TINTED_GLASS_ALPHA else 1f
 
 /** Dark glass over photos and videos: a white icon stays clear even on a white photo. */
 internal const val MEDIA_GLASS_ALPHA = 0.60f
@@ -368,8 +374,7 @@ internal fun GlassPiece(
         surfaceTintOverride = fill,
         surfaceAlphaOverride = when {
             fill == null -> resolveGlassButtonAlpha(colors.isDark, live)
-            live -> TINTED_GLASS_ALPHA
-            else -> 1f
+            else -> tintedGlassAlpha(colors, live)
         },
         rimAlpha = glassRimAlpha(colors.isDark),
         press = press,
@@ -501,6 +506,7 @@ fun WuppGlassField(
         return
     }
     val colors = LocalWaColors.current
+    val plain = colors.themeMode == WuppThemeMode.DARK
     WuppGlassContainer(
         modifier = modifier,
         colors = colors,
@@ -510,8 +516,9 @@ fun WuppGlassField(
         blurRadius = 9.dp,
         refractionHeight = 10.dp,
         refractionAmount = 20.dp,
-        surfaceAlphaOverride = resolveGlassFieldAlpha(colors.isDark, backdropState?.live == true),
-        rimAlpha = glassRimAlpha(colors.isDark),
+        // WhatsApp's message box is one plain color with no line around it.
+        surfaceAlphaOverride = if (plain) 1f else resolveGlassFieldAlpha(colors.isDark, backdropState?.live == true),
+        rimAlpha = if (plain) 0f else glassRimAlpha(colors.isDark),
         classicMode = false
     ) {
         Box(modifier = Modifier.clip(shape), content = content)
@@ -565,7 +572,7 @@ fun WuppGlassTintedCircle(
         refractionHeight = 10.dp,
         refractionAmount = 20.dp,
         surfaceTintOverride = color,
-        surfaceAlphaOverride = if (backdropState?.live == true) TINTED_GLASS_ALPHA else 1f,
+        surfaceAlphaOverride = tintedGlassAlpha(colors, live = backdropState?.live == true),
         rimAlpha = glassRimAlpha(colors.isDark),
         classicMode = false,
         contentAlignment = Alignment.Center,

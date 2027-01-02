@@ -162,6 +162,7 @@ pub async fn normalize_message(
     };
 
     if let Some(shared) = runtime.shared_db_arc() {
+        crate::business::remember_sender(&shared, info, &sender_jid, &alt_sender_jid).await;
         if !sender_jid.is_empty() && !effective_sender_name.is_empty() {
             let (lid, pn) = if sender_jid.ends_with("@lid") {
                 (

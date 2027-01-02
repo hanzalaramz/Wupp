@@ -24,6 +24,8 @@ class WhatsAppDarkPaletteTest {
         assertEquals("#23282C", hex(c.pillInactiveBg))
         assertEquals("#23282C", hex(c.divider))
         assertEquals("#20272B", hex(c.elevatedBar))
+        assertEquals("#0A1014", hex(c.chatCanvas))
+        assertEquals("#20272B", hex(c.incomingBubble))
     }
 
     @Test

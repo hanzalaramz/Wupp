@@ -2334,4 +2334,5 @@
         <item quantity="one">%1$d WhatsApp çıkartması içe aktarıldı</item>
         <item quantity="other">%1$d WhatsApp çıkartması içe aktarıldı</item>
     </plurals>
+    <string name="chat_business_account">İşletme hesabı</string>
 </resources>

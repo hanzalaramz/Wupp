@@ -470,7 +470,8 @@ fun ContactInfoScreen(
 
     val canCall = !isMetaAiCallBlocked(chatJid) &&
         !StealthMatrixManager.isSelfChatJid(chatJid, bridgeStatus.ownJid) &&
-        !com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chatJid, chat?.name)
+        !com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chatJid, chat?.name) &&
+        com.wa.beastclient.core.service.rememberBusinessInfo(chatJid)?.callable != false
     val callPeer = rememberPeerCallLauncher(
         ownJid = bridgeStatus.ownJid,
         isKnownPeer = { jid -> viewModel.canInitiateOutbound(jid).first() },
@@ -776,7 +777,7 @@ fun ContactInfoScreen(
                             modifier = Modifier.weight(1f)
                         )
 
-                        // Channels, Meta AI and your own chat can't be called, so they get no call buttons.
+                        // Channels, Meta AI, your own chat and some businesses can't be called, so they get no call buttons.
                         if (canCall) {
                             InfoActionPill(
                                 icon = Icons.Rounded.Call,

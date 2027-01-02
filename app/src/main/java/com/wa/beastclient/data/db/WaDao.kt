@@ -1070,6 +1070,19 @@ interface WaDao {
     @Query("SELECT MIN(timestamp) FROM messages WHERE chat_jid = :chatJid")
     fun observeOldestTimestamp(chatJid: String): Flow<Long?>
 
+    /** Whether this chat's recent messages include one with buttons, which only businesses send. */
+    @Query(
+        """
+        SELECT EXISTS(
+            SELECT 1 FROM (
+                SELECT msg_type, is_from_me FROM messages WHERE chat_jid = :chatJid
+                ORDER BY timestamp DESC LIMIT 200
+            ) WHERE msg_type = 'INTERACTIVE' AND is_from_me = 0
+        )
+        """
+    )
+    suspend fun hasRecentBusinessMessage(chatJid: String): Boolean
+
     @Query("SELECT * FROM messages WHERE msg_type = 'CALL' ORDER BY timestamp DESC LIMIT :limit")
     fun observeCallLogs(limit: Int = 200): Flow<List<MessageEntity>>
 

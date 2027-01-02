@@ -67,6 +67,7 @@ fun QuickContactDialog(
     onSaveAvatar: (() -> Unit)? = null
 ) {
     val colors = LocalWaColors.current
+    val canCall = com.wa.beastclient.core.service.rememberBusinessInfo(chat.jid)?.callable != false
     val scale = remember { Animatable(0.76f) }
     val showFullPhoto = remember(chat.jid) { androidx.compose.runtime.mutableStateOf(false) }
 
@@ -194,11 +195,13 @@ fun QuickContactDialog(
                     IconButton(onClick = { onDismiss(); onOpenChat() }) {
                         Icon(Icons.AutoMirrored.Rounded.Chat, appString(R.string.quick_contact_open_chat), tint = colors.accentGreen)
                     }
-                    IconButton(onClick = { onDismiss(); onAudioCall() }) {
-                        Icon(Icons.Rounded.Call, appString(R.string.quick_contact_audio_call), tint = colors.accentGreen)
-                    }
-                    IconButton(onClick = { onDismiss(); onVideoCall() }) {
-                        Icon(Icons.Rounded.Videocam, appString(R.string.quick_contact_video_call), tint = colors.accentGreen)
+                    if (canCall) {
+                        IconButton(onClick = { onDismiss(); onAudioCall() }) {
+                            Icon(Icons.Rounded.Call, appString(R.string.quick_contact_audio_call), tint = colors.accentGreen)
+                        }
+                        IconButton(onClick = { onDismiss(); onVideoCall() }) {
+                            Icon(Icons.Rounded.Videocam, appString(R.string.quick_contact_video_call), tint = colors.accentGreen)
+                        }
                     }
                     IconButton(onClick = { onDismiss(); onOpenInfo() }) {
                         Icon(Icons.Rounded.Info, appString(R.string.quick_contact_contact_info), tint = colors.accentGreen)

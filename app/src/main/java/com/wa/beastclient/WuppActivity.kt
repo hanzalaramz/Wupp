@@ -486,7 +486,6 @@ open class WuppActivity : FragmentActivity() {
                 accentColor = stealth.accentColor,
                 pureBlackOled = stealth.pureBlackOled,
                 dynamicColors = stealth.dynamicMaterialYou,
-                useSystemFont = stealth.useSystemFont,
                 fontStyle = stealth.fontStyle,
                 customFontPath = stealth.customFontPath,
                 bubbleCornerRadiusDp = stealth.bubbleCornerRadiusDp,

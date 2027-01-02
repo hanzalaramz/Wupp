@@ -52,10 +52,12 @@ class WatusiFeaturesUnitTest {
     }
 
     @Test
-    fun fontStyleFromStorageMigratesLegacySystemFontFlag() {
-        assertEquals(WuppFontStyle.SYSTEM, WuppFontStyle.fromStorageKey(null, legacyUseSystemFont = true))
-        assertEquals(WuppFontStyle.ROBO_CLEAN, WuppFontStyle.fromStorageKey(null, legacyUseSystemFont = false))
-        assertEquals(WuppFontStyle.SERIF_EDITORIAL, WuppFontStyle.fromStorageKey("serif", legacyUseSystemFont = true))
+    fun thePhonesFontIsUsedUnlessAnotherWasPicked() {
+        assertEquals(WuppFontStyle.SYSTEM, com.wa.beastclient.domain.stealth.GlobalStealthConfig().fontStyle)
+        assertEquals(WuppFontStyle.SYSTEM, WuppFontStyle.fromStorageKey(null))
+        // Older versions saved this for everyone, picked or not.
+        assertEquals(WuppFontStyle.SYSTEM, WuppFontStyle.fromStorageKey("roboto"))
+        WuppFontStyle.entries.forEach { assertEquals(it, WuppFontStyle.fromStorageKey(it.storageKey)) }
     }
 
     @Test

@@ -84,6 +84,22 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.io.File
 import java.util.Locale
+import android.icu.text.BreakIterator
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.material3.LocalTextStyle
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.ui.layout.layout
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.style.TextDirection
+import com.wa.beastclient.ui.theme.LocalWuppChatTextDirection
+import androidx.compose.ui.text.SpanStyle
+import androidx.compose.ui.text.buildAnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Constraints
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.offset
 
 /** One button on a business message. [value] is the link, code or phone digits, by [kind]. */
 @Immutable
@@ -236,45 +252,83 @@ internal fun InteractiveMessageCard(
         if (isSelectionMode) onToggleSelect() else openList = list
     }
 
-    Column(modifier = Modifier.widthIn(min = 220.dp, max = 320.dp)) {
-        if (msg.mimeType.startsWith("image/")) {
+    val hasPicture = msg.mimeType.startsWith("image/")
+    val link = if (hasPicture) card.buttons.firstOrNull { it.kind == InteractiveButton.Kind.URL } else null
+    val hasNote = card.needsPhone || card.isEmpty
+    // Buttons and cards take the whole width. Text alone gets a bubble of its own size.
+    val fillsWidth = hasPicture || card.buttons.isNotEmpty() || card.list != null || card.cards.isNotEmpty()
+    val wide = if (fillsWidth) Modifier.fillMaxWidth() else Modifier
+    val textDirection = LocalWuppChatTextDirection.current.toComposeTextDirection()
+    val textStyle = LocalTextStyle.current.copy(textDirection = textDirection)
+    Column(modifier = if (hasPicture) Modifier.width(PictureCardWidth) else Modifier) {
+        if (hasPicture) {
             InteractivePicture(
                 msg = msg,
                 isSelectionMode = isSelectionMode,
                 isDownloading = isDownloading,
                 downloadError = downloadError,
+                // With the link under it, only the top corners are round.
+                flatBottom = link != null,
                 onRequestDownload = onRequestDownload,
                 onAutoRequestDownload = onAutoRequestDownload,
                 onOpenPicture = onOpenPicture,
                 onToggleSelect = onToggleSelect,
                 onLongClick = onLongClick
             )
+            link?.let { InteractiveLinkStrip(url = it.value, onClick = { onButton(it) }, onLongClick = onLongClick) }
         }
         Column(
-            modifier = Modifier.padding(start = 7.dp, end = 7.dp, top = 4.dp),
+            modifier = wide.padding(
+                start = CardTextInset,
+                end = CardTextInset - 2.dp,
+                top = if (hasPicture) 6.dp else 1.dp,
+                bottom = 5.dp
+            ),
             verticalArrangement = Arrangement.spacedBy(3.dp)
         ) {
             if (card.header.isNotEmpty()) {
                 Text(
                     text = card.header,
                     color = colors.textPrimary,
-                    fontWeight = FontWeight.SemiBold,
+                    fontWeight = FontWeight.Bold,
                     fontSize = (15.5f * fontScale).sp,
-                    lineHeight = (20.5f * fontScale).sp
+                    lineHeight = (20.5f * fontScale).sp,
+                    style = textStyle
                 )
             }
+            // The time sits at the end of whatever text comes last.
+            val timeAfterFooter = card.footer.isNotEmpty() && !hasNote
+            val timeAfterBody = card.body.isNotEmpty() && !timeAfterFooter && !hasNote
             if (card.body.isNotEmpty()) {
-                InteractiveBodyText(text = card.body, fontScale = fontScale)
+                InteractiveBodyText(
+                    msg = msg,
+                    text = card.body,
+                    fontScale = fontScale,
+                    // Close to the real width, so "Read more" is there from the first frame.
+                    expectedWidth = if (hasPicture) PictureCardWidth - CardTextInset * 2 + 2.dp else Dp.Unspecified,
+                    modifier = wide,
+                    time = metaCluster.takeIf { timeAfterBody }
+                )
             }
             if (card.footer.isNotEmpty()) {
-                Text(
-                    text = card.footer,
-                    color = colors.textSecondary,
-                    fontSize = (13f * fontScale).sp,
-                    lineHeight = (17f * fontScale).sp
-                )
+                val footerLayout = remember { arrayOfNulls<TextLayoutResult>(1) }
+                val footer: @Composable () -> Unit = {
+                    Text(
+                        text = card.footer,
+                        color = colors.textSecondary,
+                        fontSize = (13f * fontScale).sp,
+                        lineHeight = (17f * fontScale).sp,
+                        style = textStyle,
+                        onTextLayout = { footerLayout[0] = it }
+                    )
+                }
+                if (timeAfterFooter) {
+                    TextWithTime({ footerLayout[0] }, wide, text = footer, time = metaCluster)
+                } else {
+                    footer()
+                }
             }
-            if (card.needsPhone || card.isEmpty) {
+            if (hasNote) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.PhoneAndroid,
@@ -290,13 +344,9 @@ internal fun InteractiveMessageCard(
                     )
                 }
             }
-        }
-        Box(
-            modifier = Modifier
-                .align(Alignment.End)
-                .padding(start = 7.dp, end = 6.dp, top = 2.dp, bottom = 3.dp)
-        ) {
-            metaCluster()
+            if (!timeAfterBody && !timeAfterFooter) {
+                Box(modifier = Modifier.align(Alignment.End)) { metaCluster() }
+            }
         }
         if (card.cards.isNotEmpty()) {
             InteractiveCarousel(
@@ -306,13 +356,15 @@ internal fun InteractiveMessageCard(
                 onLongClick = onLongClick
             )
         }
-        InteractiveButtons(
-            buttons = card.buttons,
-            list = card.list,
-            onButton = onButton,
-            onListButton = onListButton,
-            onLongClick = onLongClick
-        )
+        Column(modifier = Modifier.reachBubbleEdges()) {
+            InteractiveButtons(
+                buttons = card.buttons,
+                list = card.list,
+                onButton = onButton,
+                onListButton = onListButton,
+                onLongClick = onLongClick
+            )
+        }
     }
 
     openList?.let { list ->
@@ -320,9 +372,59 @@ internal fun InteractiveMessageCard(
     }
 }
 
-/** The text, with the same *bold*, _italic_ and tappable links as a normal message. */
+/** Draws over the card's own side space, so lines and buttons go from edge to edge. */
+private fun Modifier.reachBubbleEdges(): Modifier = layout { measurable, constraints ->
+    val inset = BusinessCardInset.roundToPx()
+    val placeable = measurable.measure(constraints.offset(horizontal = inset * 2))
+    val width = (placeable.width - inset * 2).coerceAtLeast(0)
+    layout(width, placeable.height) { placeable.place(-inset, 0) }
+}
+
+/** The website the first link button opens, under the picture. */
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun InteractiveBodyText(text: String, fontScale: Float) {
+private fun InteractiveLinkStrip(url: String, onClick: () -> Unit, onLongClick: () -> Unit) {
+    val colors = LocalWaColors.current
+    val host = remember(url) { linkHost(url) }
+    val corner = (LocalWuppBubbleRadiusDp.current - 3).coerceAtLeast(4).dp
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(bottomStart = corner, bottomEnd = corner))
+            .background(Color.Black.copy(alpha = if (colors.isDark) 0.09f else 0.05f))
+            .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 8.dp, vertical = 6.dp)
+    ) {
+        Text(
+            text = host,
+            color = receivedMetaColor(colors),
+            fontSize = WuppTextSize.BodySmall,
+            maxLines = 1,
+            // The end of an address says whose site it is, so that part always shows.
+            overflow = TextOverflow.StartEllipsis,
+            style = LocalTextStyle.current.copy(textDirection = TextDirection.Ltr)
+        )
+    }
+}
+
+/** "shop.example" from a web link that passed [isSafeWebLink]. */
+internal fun linkHost(url: String): String =
+    url.substringAfter("://").substringBefore('/').substringBefore('?').substringBefore('#')
+        .substringBefore(':').lowercase(Locale.ROOT).removePrefix("www.")
+
+/**
+ * The text, with the same *bold*, _italic_ and tappable links as a normal message. In a chat only
+ * its first [CARD_TEXT_LINES] lines show, then "Read more", like WhatsApp.
+ */
+@Composable
+private fun InteractiveBodyText(
+    msg: ChatMessage,
+    text: String,
+    fontScale: Float,
+    expectedWidth: Dp,
+    modifier: Modifier,
+    time: (@Composable () -> Unit)?
+) {
     val colors = LocalWaColors.current
     val linkColor = colors.accentGreen
     val codeBg = colors.elevatedBar.copy(alpha = 0.65f)
@@ -330,16 +432,98 @@ private fun InteractiveBodyText(text: String, fontScale: Float) {
     val styled = remember(text, linkColor, codeBg, emojiFamily) {
         formatWhatsAppBody(text = text, linkColor = linkColor, codeBg = codeBg).withEmojiFont(emojiFamily)
     }
-    // Kept across recompositions so a link tap never reads an old layout.
-    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
-    Text(
-        text = styled,
-        color = colors.textPrimary,
+    val style = LocalTextStyle.current.copy(
         fontSize = (15.5f * fontScale).sp,
         lineHeight = (20.5f * fontScale).sp,
-        onTextLayout = { layout[0] = it },
-        modifier = Modifier.messageLinks(text = styled, layout = { layout[0] })
+        textDirection = LocalWuppChatTextDirection.current.toComposeTextDirection()
     )
+    val readMore = LocalReadMore.current
+    val collapses = readMore != null && readMore.canCollapse(msg) && readMore.openedSteps(msg.id) == 0
+    val readMoreLabel = stringResource(R.string.chat_read_more)
+    val measurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    var width by remember(expectedWidth, density) {
+        mutableIntStateOf(if (expectedWidth == Dp.Unspecified) 0 else with(density) { expectedWidth.roundToPx() })
+    }
+    val shown = remember(styled, style, collapses, readMoreLabel, width, linkColor) {
+        if (collapses && width > 0) {
+            collapseToLines(styled, CARD_TEXT_LINES, readMoreLabel, linkColor) {
+                measurer.measure(it, style, constraints = Constraints(maxWidth = width)).lineCount
+            }
+        } else {
+            styled
+        }
+    }
+    // Kept across recompositions so a link tap never reads an old layout.
+    val layout = remember { arrayOfNulls<TextLayoutResult>(1) }
+    val body: @Composable () -> Unit = {
+        Text(
+            text = shown,
+            color = colors.textPrimary,
+            style = style,
+            maxLines = if (collapses) CARD_TEXT_LINES else Int.MAX_VALUE,
+            onTextLayout = {
+                layout[0] = it
+                val room = it.layoutInput.constraints.maxWidth
+                if (room != Constraints.Infinity) width = room
+            },
+            modifier = Modifier.messageLinks(
+                text = shown,
+                layout = { layout[0] },
+                onReadMore = readMore?.let { r -> { r.expand(msg.id) } }
+            )
+        )
+    }
+    if (time != null) {
+        TextWithTime({ layout[0] }, modifier, text = body, time = time)
+    } else {
+        body()
+    }
+}
+
+/**
+ * [text] cut so that it and "Read more" fit in [maxLines] lines, or all of it when it already does.
+ * It cuts at a space or line end where there is one, and never inside an emoji.
+ */
+internal fun collapseToLines(
+    text: AnnotatedString,
+    maxLines: Int,
+    label: String,
+    labelColor: Color,
+    lineCount: (AnnotatedString) -> Int
+): AnnotatedString {
+    if (lineCount(text) <= maxLines) return text
+    fun cutAt(end: Int): AnnotatedString = buildAnnotatedString {
+        // "off). Valid" becomes "off)…", not "off).…".
+        append(text.subSequence(0, text.text.substring(0, end).trimEnd('.', ',', ' ').length))
+        append("… ")
+        pushStringAnnotation(MESSAGE_URL_TAG, READ_MORE_LINK)
+        withStyle(SpanStyle(color = labelColor, fontWeight = FontWeight.Bold)) { append(label) }
+        pop()
+    }
+    // Places to cut: the end of each word. Without spaces (Chinese, Thai), the end of any letter.
+    val raw = text.text
+    val wordEnds = (1 until raw.length).filter { raw[it].isWhitespace() && !raw[it - 1].isWhitespace() }
+    val ends = if (wordEnds.size >= maxLines) wordEnds else {
+        val letters = BreakIterator.getCharacterInstance().apply { setText(raw) }
+        generateSequence(letters.next().takeIf { it != BreakIterator.DONE }) { _ ->
+            letters.next().takeIf { it != BreakIterator.DONE }
+        }.filter { it < raw.length }.toList()
+    }
+    // The last place that still fits; more text never takes fewer lines.
+    var low = 0
+    var high = ends.size - 1
+    var best = -1
+    while (low <= high) {
+        val mid = (low + high) ushr 1
+        if (lineCount(cutAt(ends[mid])) <= maxLines) {
+            best = mid
+            low = mid + 1
+        } else {
+            high = mid - 1
+        }
+    }
+    return if (best < 0) text else cutAt(ends[best])
 }
 
 /** The picture at the top: blurred preview until it's downloaded, then the real picture. */
@@ -349,6 +533,7 @@ private fun InteractivePicture(
     isSelectionMode: Boolean,
     isDownloading: Boolean,
     downloadError: String?,
+    flatBottom: Boolean,
     onRequestDownload: () -> Unit,
     onAutoRequestDownload: () -> Unit,
     onOpenPicture: () -> Unit,
@@ -386,7 +571,14 @@ private fun InteractivePicture(
         modifier = Modifier
             .fillMaxWidth()
             .aspectRatio(ratio)
-            .clip(RoundedCornerShape(corner))
+            .clip(
+                RoundedCornerShape(
+                    topStart = corner,
+                    topEnd = corner,
+                    bottomStart = if (flatBottom) 0.dp else corner,
+                    bottomEnd = if (flatBottom) 0.dp else corner
+                )
+            )
             .background(colors.elevatedBar)
             .combinedClickable(
                 role = Role.Image,
@@ -443,6 +635,17 @@ private fun InteractivePicture(
     }
 }
 
+/** Space between a business message's picture and the edge of its bubble. */
+internal val BusinessCardInset = 4.dp
+
+/** Space between the card's edge and its text. */
+private val CardTextInset = 4.dp
+
+/** With [BusinessCardInset] on both sides the bubble is as wide as WhatsApp's. */
+private val PictureCardWidth = 254.dp
+
+private const val CARD_TEXT_LINES = 5
+
 /** The buttons under the text, one per row, then the options-list button. */
 @Composable
 private fun InteractiveButtons(
@@ -455,7 +658,7 @@ private fun InteractiveButtons(
     val colors = LocalWaColors.current
     val dividerColor = colors.textSecondary.copy(alpha = 0.2f)
     buttons.forEach { button ->
-        HorizontalDivider(thickness = 0.6.dp, color = dividerColor)
+        HorizontalDivider(thickness = 1.dp, color = dividerColor)
         InteractiveButtonRow(
             icon = button.kind.icon(),
             label = button.label,
@@ -464,7 +667,7 @@ private fun InteractiveButtons(
         )
     }
     if (list != null) {
-        HorizontalDivider(thickness = 0.6.dp, color = dividerColor)
+        HorizontalDivider(thickness = 1.dp, color = dividerColor)
         InteractiveButtonRow(
             icon = Icons.AutoMirrored.Rounded.FormatListBulleted,
             label = list.button.ifEmpty { stringResource(R.string.interactive_view_options) },
@@ -493,7 +696,7 @@ private fun InteractiveButtonRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = 44.dp)
+            .heightIn(min = 48.dp)
             .combinedClickable(role = Role.Button, onClick = onClick, onLongClick = onLongClick)
             .padding(horizontal = 12.dp, vertical = 9.dp),
         horizontalArrangement = Arrangement.Center,
@@ -503,13 +706,13 @@ private fun InteractiveButtonRow(
             imageVector = icon,
             contentDescription = null,
             tint = colors.accentGreen,
-            modifier = Modifier.size(18.dp)
+            modifier = Modifier.size(20.dp)
         )
         Spacer(Modifier.width(8.dp))
         Text(
             text = label,
             color = colors.accentGreen,
-            fontSize = WuppTextSize.Body,
+            fontSize = WuppTextSize.Title,
             fontWeight = FontWeight.Medium,
             textAlign = TextAlign.Center,
             maxLines = 2,
