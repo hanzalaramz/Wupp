@@ -78,6 +78,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -466,9 +468,10 @@ private fun StickerButton(c: OpenChat, actions: ChatActions, look: MessageBarLoo
                 modifier = Modifier.size(24.dp)
             )
         } else {
+            val label = stringResource(R.string.ui_chat_sticker)
             ComposerStickerIcon(
                 tint = colors.textPrimary.copy(alpha = 0.86f),
-                modifier = Modifier.size(21.dp)
+                modifier = Modifier.size(21.dp).semantics { contentDescription = label }
             )
         }
     }

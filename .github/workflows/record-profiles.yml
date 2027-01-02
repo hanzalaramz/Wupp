@@ -43,9 +43,9 @@ jobs:
             task: :app:generateReleaseBaselineProfile
             result: profiles
             files: app/src/release/generated/baselineProfiles
-          - name: Measure a cold start
+          - name: Measure the profile
             task: :baselineprofile:phoneBenchmarkReleaseAndroidTest
-            result: start-times
+            result: speed
             files: baselineprofile/build/outputs/managed_device_android_test_additional_output/**/*benchmarkData.json
     steps:
       - uses: actions/checkout@v7

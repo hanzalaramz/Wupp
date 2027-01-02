@@ -1,6 +1,7 @@
 package com.wa.beastclient.profile
 
 import android.graphics.Point
+import android.os.SystemClock
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -67,6 +68,11 @@ class WuppProfile {
         for (tab in listOf("Updates", "Communities", "Calls")) {
             tap(By.text(tab), "the $tab tab")
             step(tab)
+            if (tab == "Updates") {
+                tap(By.text("Sara Lind"), "a status")
+                step("status")
+                backTo(By.text("Updates"), "the tabs")
+            }
             swipeUp()
             swipeDown()
         }
@@ -87,9 +93,11 @@ class WuppProfile {
         tap(By.text("Weekend trip"), "the group")
         see(By.desc("Attach"), "the message bar")
         step("chat")
-        repeat(8) { swipeDown() }
+        repeat(6) { swipeDown() }
         step("older messages")
-        repeat(4) { swipeUp() }
+        findUpwards(By.desc("Play voice message"), "a voice message").click()
+        step("voice message")
+        repeat(3) { swipeUp() }
         tap(By.desc("Scroll to latest message"), "the button down to the newest message")
         samples("message")
         see(By.textContains("See you all there"), "a message that just arrived")
@@ -102,7 +110,7 @@ class WuppProfile {
         tap(By.desc("Attach"), "the attach button")
         see(By.text("Document"), "the attach tray")
         step("attach tray")
-        backTo(By.desc("Sticker"), "the sticker button")
+        backTo(By.desc("Attach"), "the message bar")
 
         tap(By.desc("Sticker"), "the sticker button")
         step("stickers")
@@ -204,6 +212,8 @@ class WuppProfile {
 
     /** A picture of every step, kept with the recording, to check that it did what it says. */
     private fun step(name: String) {
+        // Long enough for the screen to finish sliding or fading in.
+        SystemClock.sleep(800)
         phone.takeScreenshot(File(pictures, "${name.replace(' ', '_')}.png"), 0.5f, 80)
     }
 
