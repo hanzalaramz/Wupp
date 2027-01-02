@@ -1,5 +1,7 @@
 package com.wa.beastclient.ui.screens
 
+import androidx.compose.foundation.indication
+import androidx.compose.material3.ripple
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.ui.components.WuppBackdropState
 import androidx.compose.foundation.layout.asPaddingValues
@@ -51,7 +53,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -813,10 +814,14 @@ internal fun ChatScreen(
     }
     val chatUnreadDivider = activeUnreadDivider?.takeIf { it.chatJid == chatJid } ?: localUnreadDivider[0]
     val unreadAroundRequested = remember(chatJid) { booleanArrayOf(false) }
+    // Set when the chat was opened from a search result: land there instead of at the unread line.
+    val openAtId = remember(chatJid) { viewModel.openAtMessageFor(chatJid) }
+    // A little above the message box, with some of what came after it below, like WhatsApp.
+    val openAtOffset = -with(LocalDensity.current) { OPEN_AT_MESSAGE_GAP.roundToPx() }
     LaunchedEffect(chatJid, chatUnreadDivider?.firstUnreadMessageId, pagedItems.itemCount) {
         val divider = chatUnreadDivider ?: return@LaunchedEffect
         if (ui.didScrollToUnreadDivider || pagedItems.itemCount <= 0) return@LaunchedEffect
-        if (unreadMentionsForChat.isNotEmpty()) {
+        if (openAtId != null || unreadMentionsForChat.isNotEmpty()) {
             ui.didScrollToUnreadDivider = true
             return@LaunchedEffect
         }
@@ -858,7 +863,10 @@ internal fun ChatScreen(
     val initialPositionApplied = remember(chatJid) { booleanArrayOf(false) }
     if (!initialPositionApplied[0] && ui.lastLatestMsgId == null && latestVisibleMsg != null && pagedItems.itemCount > 0) {
         initialPositionApplied[0] = true
-        if (unreadMentionsForChat.isEmpty()) {
+        if (openAtId != null) {
+            val target = findLoadedQuotedItemIndex(pagedItems.itemSnapshotList, openAtId)
+            if (target >= 0) listState.requestScrollToItem(target, openAtOffset)
+        } else if (unreadMentionsForChat.isEmpty()) {
             val target = initialOpenScrollTarget(
                 hasUnreadDivider = chatUnreadDivider != null,
                 dividerIndex = chatUnreadDivider?.let {
@@ -882,7 +890,20 @@ internal fun ChatScreen(
         if (prevId == null) {
             val firstUnreadMention = unreadMentionsForChat.firstOrNull()
             val unread = chatUnreadDivider?.unreadCount ?: ui.initialUnreadCount ?: chat?.unreadCount ?: 0
-            if (firstUnreadMention != null && pagedItems.itemCount > 0) {
+            if (openAtId != null) {
+                ui.activeJumpJob?.cancel()
+                ui.activeJumpJob = scope.launch {
+                    var idx = findLoadedQuotedItemIndex(pagedItems.itemSnapshotList, openAtId)
+                    if (idx < 0) idx = loadAroundAndFind(openAtId)
+                    if (idx >= 0) {
+                        listState.scrollToItem(idx, openAtOffset)
+                        ui.highlightedMessageId = openAtId
+                    } else {
+                        Toast.makeText(context, quotedNotFoundLabel, Toast.LENGTH_SHORT).show()
+                    }
+                    viewModel.openedAtMessage(chatJid)
+                }
+            } else if (firstUnreadMention != null && pagedItems.itemCount > 0) {
                 jumpToMentionMessage(firstUnreadMention.messageId)
             } else if (chatUnreadDivider != null && pagedItems.itemCount > 0) {
                 val immediateIdx = findLoadedQuotedItemIndex(
@@ -3166,7 +3187,6 @@ internal fun ChatScreen(
                                         Box(
                                             modifier = Modifier
                                                 .size(32.dp)
-                                                .expressivePressScale(moreInteraction, pressedScale = 0.84f)
                                                 .clip(CircleShape)
                                                 .background(
                                                     if (colors.isDark) Color.White.copy(alpha = 0.34f)
@@ -3174,7 +3194,7 @@ internal fun ChatScreen(
                                                 )
                                                 .clickable(
                                                     interactionSource = moreInteraction,
-                                                    indication = null
+                                                    indication = ripple()
                                                 ) { ui.showMoreReactionEmojis = !ui.showMoreReactionEmojis },
                                             contentAlignment = Alignment.Center
                                         ) {
@@ -3921,7 +3941,6 @@ internal fun ChatScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(34.dp)
-                                            .expressivePressScale(voVoiceInteraction, pressedScale = 0.88f)
                                             .clip(CircleShape)
                                             .background(
                                                 if (voiceViewOnceEnabled) colors.brightGreen
@@ -3934,7 +3953,7 @@ internal fun ChatScreen(
                                             )
                                             .clickable(
                                                 interactionSource = voVoiceInteraction,
-                                                indication = null
+                                                indication = ripple()
                                             ) {
                                                 voiceViewOnceEnabled = !voiceViewOnceEnabled
                                             },
@@ -3959,12 +3978,11 @@ internal fun ChatScreen(
                                     Box(
                                         modifier = Modifier
                                             .size(44.dp)
-                                            .expressivePressScale(trashInteraction, pressedScale = 0.88f)
                                             .clip(CircleShape)
                                             .background(colors.antiDeleteRed.copy(alpha = 0.14f))
                                             .clickable(
                                                 interactionSource = trashInteraction,
-                                                indication = null
+                                                indication = ripple()
                                             ) { viewModel.cancelVoiceRecording() },
                                         contentAlignment = Alignment.Center
                                     ) {
@@ -3986,7 +4004,6 @@ internal fun ChatScreen(
                                     Row(
                                         modifier = Modifier
                                             .height(42.dp)
-                                            .expressivePressScale(pauseInteraction, pressedScale = 0.92f)
                                             .clip(CircleShape)
                                             .background(pauseBg)
                                             .border(
@@ -3997,7 +4014,7 @@ internal fun ChatScreen(
                                             )
                                             .clickable(
                                                 interactionSource = pauseInteraction,
-                                                indication = null
+                                                indication = ripple()
                                             ) { viewModel.pauseOrResumeVoiceRecording() }
                                             .padding(horizontal = 20.dp),
                                         verticalAlignment = Alignment.CenterVertically,
@@ -4018,19 +4035,14 @@ internal fun ChatScreen(
                                     }
 
                                     val sendVoiceInteraction = remember { MutableInteractionSource() }
-                                    val voiceSendShape = com.wa.beastclient.ui.components.rememberFabMorphShape(
-                                        active = !isVoiceRecordingPaused,
-                                        endPolygon = androidx.compose.material3.MaterialShapes.Clover4Leaf
-                                    )
                                     Box(
                                         modifier = Modifier
                                             .size(46.dp)
-                                            .expressivePressScale(sendVoiceInteraction, pressedScale = 0.88f)
-                                            .clip(voiceSendShape)
+                                            .clip(CircleShape)
                                             .background(colors.brightGreen)
                                             .clickable(
                                                 interactionSource = sendVoiceInteraction,
-                                                indication = null
+                                                indication = ripple()
                                             ) {
                                                 ui.scrollToBottomPending = true
                                                 viewModel.toggleVoiceRecording(
@@ -4278,11 +4290,10 @@ internal fun ChatScreen(
                                             Box(
                                                 modifier = modifier
                                                     .size(if (classicBox) composerButtonSize else 34.dp)
-                                                    .expressivePressScale(attachInteraction, pressedScale = 0.88f)
                                                     .clip(CircleShape)
                                                     .clickable(
                                                         interactionSource = attachInteraction,
-                                                        indication = null,
+                                                        indication = ripple(),
                                                         onClick = onAttach
                                                     ),
                                                 contentAlignment = Alignment.Center
@@ -4717,21 +4728,15 @@ internal fun ChatScreen(
                                     ) { typing ->
                                         if (typing) {
                                             val sendInteraction = remember { MutableInteractionSource() }
-                                            val sendPressed by sendInteraction.collectIsPressedAsState()
-                                            val sendMorphShape = com.wa.beastclient.ui.components.rememberFabMorphShape(
-                                                active = sendPressed,
-                                                endPolygon = androidx.compose.material3.MaterialShapes.SoftBurst
-                                            )
                                             Box(
                                                 modifier = Modifier
                                                     .size(composerButtonSize)
-                                                    .expressivePressScale(sendInteraction, pressedScale = 0.88f)
-                                                    .clip(sendMorphShape)
+                                                    .clip(CircleShape)
                                                     .background(if (canSendOutbound) colors.brightGreen else colors.textSecondary)
                                                     .combinedClickable(
                                                         enabled = canSendOutbound,
                                                         interactionSource = sendInteraction,
-                                                        indication = null,
+                                                        indication = ripple(),
                                                         onClick = {
                                                             runWithOutboundGuard {
                                                                 ui.scrollToBottomPending = true
@@ -4818,7 +4823,6 @@ internal fun ChatScreen(
                                                 ) {
                                                     val micModifier = Modifier
                                                         .matchParentSize()
-                                                        .expressivePressScale(micInteraction, pressedScale = 0.88f)
                                                         .graphicsLayer { alpha = if (voiceHold.holding) 0f else 1f }
                                                     val micIcon: @Composable (Color) -> Unit = { tint ->
                                                         Icon(
@@ -4831,7 +4835,10 @@ internal fun ChatScreen(
                                                     val micFill = if (canSendOutbound) colors.brightGreen else colors.textSecondary
                                                     if (classicBox) {
                                                         Box(
-                                                            modifier = micModifier.background(micFill, CircleShape),
+                                                            modifier = micModifier
+                                                                .clip(CircleShape)
+                                                                .background(micFill)
+                                                                .indication(micInteraction, ripple()),
                                                             contentAlignment = Alignment.Center
                                                         ) { micIcon(micFill.contrastingContentColor()) }
                                                     } else {
@@ -4840,7 +4847,15 @@ internal fun ChatScreen(
                                                             color = micFill,
                                                             modifier = micModifier,
                                                             backdropState = wallpaperBackdropState
-                                                        ) { micIcon(micFill.contrastingContentColor()) }
+                                                        ) {
+                                                            Box(
+                                                                Modifier
+                                                                    .matchParentSize()
+                                                                    .clip(CircleShape)
+                                                                    .indication(micInteraction, ripple())
+                                                            )
+                                                            micIcon(micFill.contrastingContentColor())
+                                                        }
                                                     }
                                                     if (voiceHold.holding) {
                                                         VoiceHoldMicOverlay(
@@ -6546,9 +6561,9 @@ private fun ComposerQuickPill(
     val oneLine = label.replace('\n', ' ').trim()
     Column(
         modifier = modifier
-            .expressivePressScale(interaction, pressedScale = 0.95f)
             .clickable(
                 interactionSource = interaction,
+                // The ripple is on the button itself, not on its label.
                 indication = null,
                 onClick = onClick
             )
@@ -6562,7 +6577,8 @@ private fun ComposerQuickPill(
                 .height(38.dp)
                 .clip(CircleShape)
                 .background(pillBg)
-                .border(0.8.dp, pillBorder, CircleShape),
+                .border(0.8.dp, pillBorder, CircleShape)
+                .indication(interaction, ripple()),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -6599,9 +6615,9 @@ private fun ComposerAttachTile(
     val interaction = remember { MutableInteractionSource() }
     Column(
         modifier = modifier
-            .expressivePressScale(interaction, pressedScale = 0.92f)
             .combinedClickable(
                 interactionSource = interaction,
+                // The ripple is on the button itself, not on its label.
                 indication = null,
                 onClick = onClick,
                 onLongClick = onLongClick
@@ -6614,7 +6630,8 @@ private fun ComposerAttachTile(
                 .size(58.dp)
                 .clip(RoundedCornerShape(WuppRadius.XLarge))
                 .background(tileBg)
-                .border(0.5.dp, tileBorder.copy(alpha = 0.6f), RoundedCornerShape(WuppRadius.XLarge)),
+                .border(0.5.dp, tileBorder.copy(alpha = 0.6f), RoundedCornerShape(WuppRadius.XLarge))
+                .indication(interaction, ripple()),
             contentAlignment = Alignment.Center
         ) {
             Icon(
@@ -6671,6 +6688,9 @@ internal object MediaPreviewCache {
         if (meta.bitmap != null) cache.put(key, meta)
     }
 }
+
+/** How far above the bottom of the chat a message opened from search sits. */
+private val OPEN_AT_MESSAGE_GAP = 200.dp
 
 /**
  * Where a chat should open: the unread divider when it's loaded, else enough rows up to show

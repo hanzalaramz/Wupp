@@ -1464,7 +1464,6 @@
     <string name="home_voice_message">🎤 Voice message</string>
     <string name="home_your_chats_will_appear_here">Your chats will appear here</string>
     <string name="home_syncing_your_conversations">Syncing your conversations...</string>
-    <string name="home_message_matches">Message matches (%1$s)</string>
     <string name="home_more_filters">More filters</string>
     <string name="home_d_elapsed_d_h_before_meta">%1$sd elapsed · %2$sd (%3$sh) before Meta unlinks companions. Open official WhatsApp on primary device.</string>
     <string name="home_no_recent_calls_yet_tap_any">No recent calls yet — tap any contact below to start a call.</string>
@@ -2445,4 +2444,12 @@
         <item quantity="other">Imported %1$d WhatsApp stickers</item>
     </plurals>
     <string name="chat_business_account">Business Account</string>
+    <string name="search_recent">Recent searches</string>
+    <string name="search_clear_all">Clear all</string>
+    <string name="search_filter_links">Links</string>
+    <string name="search_filter_gifs">GIFs</string>
+    <string name="search_filter_polls">Polls</string>
+    <string name="search_no_results">No results for “%1$s”</string>
+    <string name="search_nothing_found">Nothing found</string>
+    <string name="search_remove_filter">Remove filter: %1$s</string>
 </resources>

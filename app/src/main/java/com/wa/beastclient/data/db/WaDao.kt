@@ -1937,6 +1937,58 @@ interface WaDao {
     )
     suspend fun searchMessagesFts(ftsQuery: String): List<MessageEntity>
 
+    /**
+     * One page of messages matching any of three spellings of the same words, newest first. The
+     * word index only ignores upper and lower case for A to Z, so "Çay" and "çay" are asked for
+     * separately; pass "" for a spelling that isn't needed. [anyType] false keeps only [types]
+     * and leaves out deleted and view-once messages, like a chat's media list does.
+     */
+    @Query(
+        """
+        SELECT $SAFE_MESSAGE_COLUMNS FROM messages
+        WHERE messages.rowid IN (
+            SELECT rowid FROM messages_fts WHERE messages_fts MATCH :ftsQuery
+            UNION SELECT rowid FROM messages_fts WHERE messages_fts MATCH :ftsQueryLower
+            UNION SELECT rowid FROM messages_fts WHERE messages_fts MATCH :ftsQueryTitle
+        )
+          AND messages.msg_type != 'SYSTEM'
+          AND (:anyType OR (
+              messages.msg_type IN (:types)
+              AND messages.is_view_once = 0
+              AND messages.is_deleted_by_sender = 0
+          ))
+          AND (NOT :linksOnly OR (
+              messages.is_deleted_by_sender = 0
+              AND (messages.body LIKE '%http://%' OR messages.body LIKE '%https://%' OR messages.body LIKE '%www.%')
+          ))
+        ORDER BY messages.timestamp DESC, messages.rowid DESC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun searchMessagesPage(
+        ftsQuery: String,
+        ftsQueryLower: String,
+        ftsQueryTitle: String,
+        anyType: Boolean,
+        types: List<String>,
+        linksOnly: Boolean,
+        limit: Int,
+        offset: Int
+    ): List<MessageEntity>
+
+    /** One page of every chat's photos, videos, files and so on, newest first. Uses `(is_view_once, timestamp)`. */
+    @Query(
+        """
+        SELECT $SAFE_MESSAGE_COLUMNS FROM messages
+        WHERE is_view_once = 0
+          AND is_deleted_by_sender = 0
+          AND msg_type IN (:types)
+        ORDER BY timestamp DESC, rowid DESC
+        LIMIT :limit OFFSET :offset
+        """
+    )
+    suspend fun messagesOfTypesPage(types: List<String>, limit: Int, offset: Int): List<MessageEntity>
+
     @Query(
         """
         SELECT $SAFE_MESSAGE_COLUMNS FROM messages

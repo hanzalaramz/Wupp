@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.compose.material3.ripple
 import com.wa.beastclient.core.i18n.appString
 
 import androidx.compose.animation.animateColorAsState
@@ -519,10 +520,7 @@ fun WuppGlassCircleButton(
 
     WuppGlassContainer(
         modifier = modifier
-            .size(size)
-            .then(
-                if (classicMode) Modifier.expressivePressScale(interactionSource, pressedScale = 0.90f) else Modifier
-            ),
+            .size(size),
         colors = colors,
         shape = CircleShape,
         elevation = if (size >= 48.dp) 14.dp else 8.dp,
@@ -549,7 +547,7 @@ fun WuppGlassCircleButton(
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = ripple(),
                     role = Role.Button,
                     onClick = onClick
                 ),
@@ -1546,7 +1544,7 @@ fun WuppGlassNavBar(
                             }
                             .combinedClickable(
                                 interactionSource = interactionSource,
-                                indication = null,
+                                indication = ripple(bounded = false, radius = 32.dp),
                                 onClick = { onSelectTab(tab.index) },
                                 onLongClick = if (tabEditingEnabled) {
                                     {

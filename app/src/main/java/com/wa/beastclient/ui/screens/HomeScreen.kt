@@ -1,5 +1,10 @@
 package com.wa.beastclient.ui.screens
 
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
@@ -361,7 +366,6 @@ import com.wa.beastclient.ui.components.WuppGlassNavBar
 import com.wa.beastclient.ui.components.horizontalScrollEdgeFade
 import com.wa.beastclient.ui.components.WuppGlassTopBar
 import com.wa.beastclient.ui.components.describeChatWallpaper
-import com.wa.beastclient.ui.components.expressivePressScale
 import com.wa.beastclient.ui.components.findFragmentActivity
 import com.wa.beastclient.ui.components.formatDeletedLabel
 import com.wa.beastclient.ui.components.formatMessageClock
@@ -544,7 +548,6 @@ fun HomeScreen(
     // Open "Find by username" dialog (#98), holding what to search for; null = closed.
     var usernameLookupQuery by remember { mutableStateOf<String?>(null) }
     val searchQuery by viewModel.homeSearchQuery.collectAsStateWithLifecycle()
-    val ftsHits by viewModel.ftsSearchResults.collectAsStateWithLifecycle()
     val stealth by viewModel.stealthConfig.collectAsStateWithLifecycle()
     val appLockConfig by viewModel.appLockConfig.collectAsStateWithLifecycle()
     val archivedScreenOpen by viewModel.archivedScreenOpen.collectAsStateWithLifecycle()
@@ -939,6 +942,7 @@ fun HomeScreen(
     val openCameraToChat: () -> Unit = { homeCamera.open() }
     com.wa.beastclient.ui.camera.WuppCameraHost(homeCamera)
     LaunchedEffect(pendingShortcutAction, activeTabOrder) {
+        if (pendingShortcutAction != null) viewModel.homeSearch.close()
         when (pendingShortcutAction) {
             com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.CAMERA -> {
                 settingsScreenOpen = false
@@ -1013,6 +1017,25 @@ fun HomeScreen(
     val selfChatIdentity = remember(bridgeStatus.ownJid, bridgeStatus.ownLid, ownPushName) {
         SelfChatIdentity(bridgeStatus.ownJid, bridgeStatus.ownLid, ownPushName)
     }
+    // These screens cover the tabs, so with a Home wallpaper they draw it again themselves,
+    // full height and lined up with the one behind, instead of a plain dark fill (#507).
+    val overlayBackdrop: @Composable BoxScope.() -> Unit = {
+        Box(
+            Modifier
+                .matchParentSize()
+                .then(
+                    if (useSurfaceGradient) Modifier.background(surfaceGradientBrush)
+                    else Modifier.background(effectiveAppSurface)
+                )
+        )
+        if (homeWallpaperOn) {
+            HomeWallpaperLayer(stealth.homeWallpaperUri, stealth.homeWallpaperDim, stealth.homeWallpaperBlur)
+        }
+    }
+
+    val searchMotion = rememberHomeSearchMotion(viewModel.homeSearch, isReducedMotion)
+    val searchPageOpen by viewModel.homeSearch.isOpen.collectAsStateWithLifecycle()
+    val searchBarRestTop = searchBarRestTopPx()
     CompositionLocalProvider(
         LocalHomeWallpaperOn provides homeWallpaperOn,
         LocalUnsavedGroupSenders provides unsavedGroupSenders,
@@ -1021,7 +1044,10 @@ fun HomeScreen(
         LocalContactsByJid provides contactsByJid,
         LocalLidToPn provides lidToPnMap
     ) {
+    Box(modifier = Modifier.fillMaxSize()) {
     Scaffold(
+        // Behind the search page Home is only scenery, also for TalkBack.
+        modifier = if (searchPageOpen) Modifier.clearAndSetSemantics { } else Modifier,
         containerColor = effectiveAppSurface,
         topBar = {
             val motionScheme = MaterialTheme.motionScheme
@@ -1754,6 +1780,8 @@ fun HomeScreen(
             if (chatSelectionState.hasAnySelection) {
                 toggleSelection(chat)
             } else {
+                // At its usual place, even if a search result for it was left unopened.
+                viewModel.openedAtMessage(chat.jid)
                 // Names start loading while the chat slides in, not after it has opened.
                 viewModel.prewarmChatNames(chat.jid)
                 onOpenChat(chat.jid)
@@ -1859,7 +1887,15 @@ fun HomeScreen(
                     }
                 }
 
-                Column(modifier = Modifier.fillMaxSize().padding(top = contentTopPad)) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(top = contentTopPad)
+                        // The list moves up together with the search bar.
+                        .graphicsLayer {
+                            translationY = -searchMotion.travelPx(searchBarRestTop) * searchMotion.progress.value
+                        }
+                ) {
                     ActiveCallFloatingBar()
                     HorizontalPager(
                         state = pagerState,
@@ -1891,12 +1927,7 @@ fun HomeScreen(
                                     allChats = allChats,
                                     selectedChip = if (isGroupsTab) selectedGroupsChip else selectedChip,
                                     unreadChipCount = if (isGroupsTab) unreadGroupsCount else unreadChatsCount,
-                                    ftsHits = ftsHits,
-                                    searchQuery = searchQuery,
                                     listState = if (isGroupsTab) groupsListState else chatsListState,
-                                    searchContactMatches = if (isGroupsTab || searchQuery.isBlank()) emptyList() else remember(allContacts, allChats, searchQuery) {
-                                        com.wa.beastclient.ui.searchContactsWithoutChat(allContacts, allChats.mapTo(HashSet()) { it.jid }, searchQuery)
-                                    },
                                     selectedChatJids = chatSelectionState.multiSelectedJids,
                                     singleSelectedChatJid = liveSingleSelectedChat?.jid,
                                     onRowBoundsChanged = recordRowBounds,
@@ -1918,7 +1949,12 @@ fun HomeScreen(
                                     selectedListId = if (isGroupsTab) selectedGroupsListId else selectedListId,
                                     onSelectList = { id -> viewModel.selectChatList(id, groupsTab = isGroupsTab) },
                                     onEditList = { list -> chatListEditor = list to isGroupsTab },
-                                    onSearchChange = { viewModel.updateHomeSearch(it) },
+                                    searchBarAlpha = searchMotion::homeBarAlpha,
+                                    onOpenSearch = { barTop ->
+                                        chatSelectionState = ChatSelectionState()
+                                        searchMotion.homeBarTopPx = barTop
+                                        viewModel.homeSearch.open()
+                                    },
                                     heartbeat = heartbeat,
                                     bridgeStatus = bridgeStatus,
                                     onSelectChip = { chip ->
@@ -2036,22 +2072,6 @@ fun HomeScreen(
                 }
             }
 
-            // These screens cover the tabs, so with a Home wallpaper they draw it again themselves,
-            // full height and lined up with the one behind, instead of a plain dark fill (#507).
-            val overlayBackdrop: @Composable BoxScope.() -> Unit = {
-                Box(
-                    Modifier
-                        .matchParentSize()
-                        .then(
-                            if (useSurfaceGradient) Modifier.background(surfaceGradientBrush)
-                            else Modifier.background(effectiveAppSurface)
-                        )
-                )
-                if (homeWallpaperOn) {
-                    HomeWallpaperLayer(stealth.homeWallpaperUri, stealth.homeWallpaperDim, stealth.homeWallpaperBlur)
-                }
-            }
-
             AnimatedVisibility(
                 visible = settingsScreenOpen,
                 enter = if (isReducedMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
@@ -2136,6 +2156,20 @@ fun HomeScreen(
                 )
             }
         }
+    }
+    if (searchPageOpen || searchMotion.isShown) {
+        HomeSearchPage(
+            viewModel = viewModel,
+            motion = searchMotion,
+            homeAppearance = homeAppearance,
+            compactRows = stealth.compactChatRows,
+            reducedMotion = isReducedMotion,
+            hideStealthBadges = stealth.hideStealthStatusBadges,
+            background = overlayBackdrop,
+            onAvatarClick = { quickContactTarget = it },
+            onOpenChat = onOpenChat
+        )
+    }
     }
     }
 
@@ -3030,6 +3064,55 @@ private const val HOME_WALLPAPER_SURFACE_ALPHA = 0.55f
 /** How long Home must sit without list changes before the top chats are pre-loaded. */
 private const val HOME_IDLE_PREWARM_DELAY_MS = 1_500L
 
+/** The fill of every search bar on Home and of the chips and pills on the search page. */
+@Composable
+internal fun homeSearchBarFill(): Color {
+    val colors = LocalWaColors.current
+    // Dark uses WhatsApp's search-bar grey; other dark themes keep their own panel color.
+    val solidFill = if (colors.isDark) colors.pillInactiveBg else Color(0xFFEBEBF0)
+    // Let the Home wallpaper show through instead of a solid block (#461).
+    return if (LocalHomeWallpaperOn.current) solidFill.copy(alpha = HOME_WALLPAPER_SURFACE_ALPHA) else solidFill
+}
+
+/** The search bar at the top of the chats: a button that opens the search page, like WhatsApp's. */
+@Composable
+internal fun HomeSearchBarButton(
+    placeholder: String,
+    alpha: () -> Float,
+    onClick: (barTopPx: Float) -> Unit
+) {
+    val colors = LocalWaColors.current
+    val barTop = remember { floatArrayOf(0f) }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .onGloballyPositioned { barTop[0] = it.positionInRoot().y }
+            .graphicsLayer { this.alpha = alpha() }
+            .height(48.dp)
+            .clip(CircleShape)
+            .background(homeSearchBarFill())
+            .clickable(role = Role.Button) { onClick(barTop[0]) }
+            .padding(horizontal = 16.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_search),
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(22.dp)
+        )
+        Spacer(modifier = Modifier.width(12.dp))
+        Text(
+            text = placeholder,
+            color = colors.textSecondary,
+            fontSize = WuppTextSize.Title,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+    }
+}
+
 @Composable
 internal fun IosInlineSearchBar(
     query: String,
@@ -3038,10 +3121,7 @@ internal fun IosInlineSearchBar(
     modifier: Modifier = Modifier
 ) {
     val colors = LocalWaColors.current
-    // Dark uses WhatsApp's search-bar grey; other dark themes keep their own panel color.
-    val solidFill = if (colors.isDark) colors.pillInactiveBg else Color(0xFFEBEBF0)
-    // Let the Home wallpaper show through instead of a solid block (#461).
-    val fill = if (LocalHomeWallpaperOn.current) solidFill.copy(alpha = HOME_WALLPAPER_SURFACE_ALPHA) else solidFill
+    val keyboard = LocalSoftwareKeyboardController.current
     Row(
         modifier = modifier
             .fillMaxWidth()
@@ -3049,7 +3129,7 @@ internal fun IosInlineSearchBar(
             .padding(horizontal = 12.dp, vertical = 6.dp)
             .height(48.dp)
             .clip(CircleShape)
-            .background(fill)
+            .background(homeSearchBarFill())
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -3066,6 +3146,11 @@ internal fun IosInlineSearchBar(
             singleLine = true,
             textStyle = TextStyle(color = colors.textPrimary, fontSize = WuppTextSize.Title),
             cursorBrush = SolidColor(colors.brightGreen),
+            keyboardOptions = KeyboardOptions(
+                capitalization = KeyboardCapitalization.Sentences,
+                imeAction = ImeAction.Search
+            ),
+            keyboardActions = KeyboardActions(onSearch = { keyboard?.hide() }),
             decorationBox = { innerTextField ->
                 if (query.isEmpty()) {
                     Text(
@@ -3682,10 +3767,7 @@ private fun ChatsTabContent(
     selectedChip: HomeFilterChip,
     /** Same number as this tab's badge in the bottom bar. */
     unreadChipCount: Int,
-    ftsHits: List<MessageEntity>,
-    searchQuery: String,
     listState: LazyListState,
-    searchContactMatches: List<ContactEntity> = emptyList(),
     selectedChatJids: Set<String> = emptySet(),
     singleSelectedChatJid: String? = null,
     onRowBoundsChanged: (String, Rect) -> Unit = { _, _ -> },
@@ -3707,7 +3789,9 @@ private fun ChatsTabContent(
     selectedListId: String? = null,
     onSelectList: (String) -> Unit = {},
     onEditList: (com.wa.beastclient.domain.lists.ChatList?) -> Unit = {},
-    onSearchChange: (String) -> Unit,
+    searchBarAlpha: () -> Float = { 1f },
+    /** Opens the search page; given where the bar is, from the top of the screen. */
+    onOpenSearch: (barTopPx: Float) -> Unit,
     heartbeat: com.wa.beastclient.domain.stealth.PrimaryHeartbeatStatus,
     bridgeStatus: com.wa.beastclient.core.service.BridgeStatus,
     onSelectChip: (HomeFilterChip) -> Unit,
@@ -3828,10 +3912,10 @@ private fun ChatsTabContent(
                 HomeSectionKind.SEARCH_BAR -> {
                     if (homeAppearance.showSearchBar) {
                         item(key = "inline_search_bar") {
-                            IosInlineSearchBar(
-                                query = searchQuery,
-                                onQueryChange = onSearchChange,
-                                placeholder = stringResource(R.string.home_search_placeholder)
+                            HomeSearchBarButton(
+                                placeholder = stringResource(R.string.home_search_placeholder),
+                                alpha = searchBarAlpha,
+                                onClick = onOpenSearch
                             )
                         }
                     }
@@ -4129,8 +4213,8 @@ private fun ChatsTabContent(
             }
         }
 
-        // Empty state (not while searching: contact and message matches below may still show)
-        if (chats.isEmpty() && searchQuery.isBlank()) {
+        // Empty state
+        if (chats.isEmpty()) {
             item(key = "empty_state") {
                 val syncingNow = bridgeStatus.connectionState == "SYNCING" || bridgeStatus.connectionState == "CONNECTING"
                 Surface(
@@ -4219,107 +4303,6 @@ private fun ChatsTabContent(
                 }
             }
         }
-
-        // Matching contacts without a chat yet, then message matches last (#394)
-        if (searchContactMatches.isNotEmpty()) {
-            item(key = "search_contacts_header") {
-                Text(
-                    text = appString(R.string.home_search_contacts_header),
-                    fontSize = WuppTextSize.Label,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.accentGreen,
-                    modifier = Modifier.padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 4.dp)
-                )
-            }
-            items(searchContactMatches, key = { "search_contact_${it.jid}" }) { contact ->
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .prewarmChatOnPressDown(contact.jid)
-                        .clickable { onChatClick(ChatEntity(jid = contact.jid, name = contact.name, avatarPath = contact.avatarPath)) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    ContactAvatar(jid = contact.jid, avatarPath = contact.avatarPath, isGroup = false, size = 42.dp)
-                    Spacer(modifier = Modifier.width(12.dp))
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = contact.name,
-                            color = colors.textPrimary,
-                            fontWeight = FontWeight.Medium,
-                            fontSize = WuppTextSize.BodyLarge,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (contact.aboutText.isNotBlank()) {
-                            Text(
-                                text = contact.aboutText,
-                                color = colors.textSecondary,
-                                fontSize = WuppTextSize.BodySmall,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        // FTS4 Search Matches when typing search query
-        if (searchQuery.trim().length >= 2 && ftsHits.isNotEmpty()) {
-            item(key = "fts_header") {
-                Text(
-                    text = appString(R.string.home_message_matches, ftsHits.size),
-                    fontSize = WuppTextSize.Label,
-                    fontWeight = FontWeight.Bold,
-                    color = colors.accentGreen,
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 6.dp)
-                )
-            }
-            items(ftsHits.take(6), key = { "fts_${it.id}" }) { hit ->
-                val hitLabel = if (hit.isFromMe) {
-                    appString(R.string.ui_call_you)
-                } else {
-                    com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolve(
-                        rawJidOrText = hit.senderJid.ifBlank { hit.chatJid },
-                        explicitName = hit.senderName,
-                        lidToPn = com.wa.beastclient.core.service.WaRealtimeService.persistedLidToPn,
-                        prefixPushWithTilde = false
-                    ).primary
-                }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .prewarmChatOnPressDown(hit.chatJid)
-                        .clickable { onChatClick(ChatEntity(jid = hit.chatJid, name = hitLabel)) }
-                        .padding(horizontal = 16.dp, vertical = 8.dp),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    Column(modifier = Modifier.weight(1f)) {
-                        Text(
-                            text = hitLabel,
-                            color = colors.textPrimary,
-                            fontWeight = FontWeight.SemiBold,
-                            fontSize = WuppTextSize.Body
-                        )
-                        Text(
-                            text = hit.body.ifBlank { hit.audioTranscript.orEmpty() },
-                            color = colors.textSecondary,
-                            fontSize = WuppTextSize.BodySmall,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                    }
-                    Text(
-                        text = formatMessageClock(hit.timestamp, includeSeconds = showSeconds, use24Hour = LocalWuppUse24Hour.current),
-                        fontFamily = mono,
-                        fontSize = WuppTextSize.Caption,
-                        color = colors.textSecondary
-                    )
-                }
-            }
-        }
-
     }
     }
 }
@@ -4711,7 +4694,7 @@ internal fun ChatListRow(
         label = "chat_row_selection_bg"
     )
     val rowRadius by animateDpAsState(
-        targetValue = if (selected) 20.dp else if (homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) 16.dp else 14.dp,
+        targetValue = if (selected) 20.dp else if (homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) 16.dp else 0.dp,
         animationSpec = WuppMotion.orNone(MaterialTheme.motionScheme.fastSpatialSpec(), reducedMotion),
         label = "chat_row_radius"
     )
@@ -4726,7 +4709,6 @@ internal fun ChatListRow(
             .fillMaxWidth()
             .prewarmChatOnPressDown(chatJid = chat.jid, enabled = !selected)
             .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
-            .then(if (reducedMotion) Modifier else Modifier.expressivePressScale(rowInteraction, pressedScale = 0.985f))
             .padding(
                 horizontal = if (selected || homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) 8.dp else 0.dp,
                 vertical = if (homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) 3.dp else 1.dp

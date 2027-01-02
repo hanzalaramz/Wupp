@@ -27,6 +27,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material3.DropdownMenu
 import androidx.compose.material3.Text
+import androidx.compose.material3.ripple
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.collectAsState
@@ -275,11 +276,10 @@ fun GlassCapsuleAction(
     Box(
         modifier = modifier
             .size(width = width, height = GlassButtonSize)
-            .expressivePressScale(interactionSource, pressedScale = 0.92f)
             .clip(CircleShape)
             .clickable(
                 interactionSource = interactionSource,
-                indication = null,
+                indication = ripple(),
                 role = Role.Button,
                 onClick = onClick
             ),
@@ -320,7 +320,7 @@ fun WuppGlassBackButton(
                 .then(if (classicMode) Modifier else Modifier.liquidTouch(press))
                 .clickable(
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = ripple(),
                     role = Role.Button,
                     onClick = onClick
                 )
@@ -346,7 +346,7 @@ fun WuppGlassBackButton(
         }
     }
     if (classicMode) {
-        content(modifier.expressivePressScale(interactionSource, pressedScale = 0.90f))
+        content(modifier)
     } else {
         GlassPiece(press = press, backdropState = backdropState, modifier = modifier) { content(Modifier) }
     }
@@ -411,7 +411,7 @@ fun WuppGlassHoldButton(
                 .then(if (classicMode) Modifier else Modifier.liquidTouch(press))
                 .combinedClickable(
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = ripple(),
                     role = Role.Button,
                     onLongClickLabel = onLongClickLabel,
                     onLongClick = onLongClick,
@@ -423,7 +423,6 @@ fun WuppGlassHoldButton(
     if (classicMode) {
         inner(
             modifier
-                .expressivePressScale(interactionSource, pressedScale = 0.88f)
                 .then(if (fill != null) Modifier.clip(CircleShape).background(fill) else Modifier)
         )
     } else {
@@ -456,7 +455,7 @@ fun WuppGlassMediaButton(
     val live = !classicMode && backdropState?.live == true
     val sized = if (wide) modifier.height(size) else modifier.size(size)
     WuppGlassContainer(
-        modifier = if (classicMode) sized.expressivePressScale(interactionSource, pressedScale = 0.88f) else sized,
+        modifier = sized,
         shape = CircleShape,
         elevation = 6.dp,
         backdropState = if (classicMode) null else backdropState,
@@ -479,7 +478,7 @@ fun WuppGlassMediaButton(
                 .clickable(
                     enabled = enabled,
                     interactionSource = interactionSource,
-                    indication = null,
+                    indication = ripple(),
                     role = Role.Button,
                     onClick = onClick
                 ),

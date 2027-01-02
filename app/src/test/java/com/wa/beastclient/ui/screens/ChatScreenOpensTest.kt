@@ -6,6 +6,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
+import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.junit4.createComposeRule
@@ -86,6 +87,32 @@ class ChatScreenOpensTest {
         open()
         listOf("Sara Malik", "Dinner tonight?", "Booked a table").forEach(::waitFor)
         composeRule.onRoot().captureRoboImage("build/outputs/roborazzi/chat_screen_open.png")
+    }
+
+    /** From a search result far back, in a chat that also has unread messages. */
+    @Test
+    fun aChatOpenedFromSearchLandsOnThatMessage() {
+        val now = System.currentTimeMillis()
+        runBlocking {
+            val dao = WaUiDatabase.getInstance(app).waDao()
+            dao.upsertChat(ChatEntity(jid = sara, name = "Sara Malik", lastMessageTimestamp = now, lastMessagePreview = "x", unreadCount = 3))
+            repeat(400) { i -> dao.upsertMessage(message("far$i", "Line number $i.").copy(timestamp = now - (400 - i) * 60_000L)) }
+        }
+        val viewModel = MainViewModel(app)
+        viewModel.openChatAt(sara, "far40")
+        composeRule.setContent {
+            WuppTheme(themeMode = WuppThemeMode.DARK, assetManager = LocalContext.current.assets) {
+                ui = rememberChatScreenState(sara, viewModel)
+                ChatScreen(chatJid = sara, viewModel = viewModel, onBack = {}, ui = ui)
+            }
+        }
+        waitFor("Line number 40.")
+        composeRule.waitForIdle()
+        composeRule.onNodeWithText("Line number 40.", substring = true).assertIsDisplayed()
+        composeRule.onNodeWithText("Line number 399.", substring = true).assertDoesNotExist()
+        composeRule.onRoot().captureRoboImage("build/outputs/roborazzi/chat_opened_at_message.png")
+        // Only this once: opened again from the list, it's at the newest message.
+        composeRule.waitUntil(5_000) { viewModel.openAtMessageFor(sara) == null }
     }
 
     @Test

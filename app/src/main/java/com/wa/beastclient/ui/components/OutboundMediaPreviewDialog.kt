@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import androidx.compose.material3.ripple
 import com.wa.beastclient.core.i18n.appString
 
 import android.content.ContentValues
@@ -527,18 +528,17 @@ fun OutboundMediaPreviewDialog(
                                 .size(28.dp)
                                 .clickable(
                                     interactionSource = filterInteraction,
-                                    indication = null
+                                    indication = ripple()
                                 ) { showFilterBar = true }
                         )
                         Spacer(modifier = Modifier.height(12.dp))
                         Row(
                             modifier = Modifier
-                                .expressivePressScale(filterInteraction, pressedScale = 0.94f)
                                 .clip(CircleShape)
                                 .background(WuppFixedColors.PreviewButton)
                                 .clickable(
                                     interactionSource = filterInteraction,
-                                    indication = null
+                                    indication = ripple()
                                 ) { showFilterBar = true }
                                 .padding(horizontal = 18.dp, vertical = 9.dp),
                             verticalAlignment = Alignment.CenterVertically,
@@ -873,12 +873,11 @@ fun OutboundMediaPreviewDialog(
                         Box(
                             modifier = Modifier
                                 .size(28.dp)
-                                .expressivePressScale(voInteraction, pressedScale = 0.88f)
                                 .clip(CircleShape)
                                 .background(voBg)
                                 .clickable(
                                     interactionSource = voInteraction,
-                                    indication = null
+                                    indication = ripple()
                                 ) {
                                     isViewOnce = !isViewOnce
                                     if (isViewOnce && qualityMode == OutboundQualityMode.ORIGINAL) {
@@ -1006,12 +1005,11 @@ fun OutboundMediaPreviewDialog(
                         Box(
                             modifier = Modifier
                                 .size(50.dp)
-                                .expressivePressScale(sendInteraction, pressedScale = 0.90f)
                                 .clip(CircleShape)
                                 .background(WuppFixedColors.Accent)
                                 .clickable(
                                     interactionSource = sendInteraction,
-                                    indication = null
+                                    indication = ripple()
                                 ) { handleSendAction() },
                             contentAlignment = Alignment.Center
                         ) {

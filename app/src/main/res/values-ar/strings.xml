@@ -1383,7 +1383,6 @@
     <string name="home_voice_message">🎤 رسالة صوتية</string>
     <string name="home_your_chats_will_appear_here">ستظهر دردشاتك هنا</string>
     <string name="home_syncing_your_conversations">جارٍ مزامنة محادثاتك...</string>
-    <string name="home_message_matches">رسائل مطابقة (%1$s)</string>
     <string name="home_more_filters">المزيد من الفلاتر</string>
     <string name="home_d_elapsed_d_h_before_meta">مضى %1$s يوم · %2$s يوم (%3$s ساعة) قبل أن تفصل Meta الأجهزة المرتبطة. افتح واتساب الرسمي على الجهاز الأساسي.</string>
     <string name="home_no_recent_calls_yet_tap_any">لا توجد مكالمات حديثة بعد — انقر على أي جهة اتصال بالأسفل لبدء مكالمة.</string>
@@ -2363,4 +2362,12 @@
         <item quantity="other">استُورد %1$d ملصق واتساب</item>
     </plurals>
     <string name="chat_business_account">حساب أعمال</string>
+    <string name="search_recent">عمليات البحث الأخيرة</string>
+    <string name="search_clear_all">مسح الكل</string>
+    <string name="search_filter_links">الروابط</string>
+    <string name="search_filter_gifs">صور GIF</string>
+    <string name="search_filter_polls">الاستطلاعات</string>
+    <string name="search_no_results">لا توجد نتائج لـ “%1$s”</string>
+    <string name="search_nothing_found">لم يتم العثور على شيء</string>
+    <string name="search_remove_filter">إزالة عامل التصفية: %1$s</string>
 </resources>
