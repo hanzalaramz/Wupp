@@ -141,6 +141,9 @@ object WuppMotion {
     /** One pass of the live waveform while you record a voice message. */
     const val RECORDING_WAVE_LOOP_MS = 1150
 
+    /** A cancelled voice message: the red mic jumps up, drops in the bin, and the bin leaves. */
+    const val VOICE_TOSS_MS = 720
+
     /** One fade of the red dot while you record. */
     const val RECORDING_DOT_MS = 620
 

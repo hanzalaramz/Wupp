@@ -16,6 +16,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.paging.compose.LazyPagingItems
 import com.wa.beastclient.core.linkpreview.LinkPreviewData
@@ -313,6 +314,24 @@ internal fun TypingStateEffects(
     DisposableEffect(chatJid) {
         onDispose {
             sendChatState(chatStatePacer.onActivity(ChatStateActivity.IDLE, System.currentTimeMillis()))
+        }
+    }
+}
+
+/**
+ * Leaving the chat or the app pauses the recording: Android mutes the mic of an app you can't see.
+ * It waits here, with the message it replies to, until you come back.
+ */
+@Composable
+internal fun VoiceRecordingEffects(chatJid: String, viewModel: MainViewModel, ui: ChatScreenState) {
+    LaunchedEffect(chatJid) {
+        if (ui.replyTarget == null) ui.replyTarget = viewModel.voiceRecordings.replyTo(chatJid)
+    }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { viewModel.leaveVoiceRecording(chatJid) }
+    DisposableEffect(chatJid) {
+        onDispose {
+            viewModel.voiceRecordings.keepReply(chatJid, ui.replyTarget)
+            viewModel.leaveVoiceRecording(chatJid)
         }
     }
 }

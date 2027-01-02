@@ -1,6 +1,7 @@
 package com.wa.beastclient.ui
 
 import com.wa.beastclient.core.service.isViewOnceSupportedForMediaType
+import com.wa.beastclient.data.media.voiceRecorderProfiles
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -10,7 +11,7 @@ class VoiceRecordingPolicyTest {
 
     @Test
     fun android10PlusPrioritizesMonoOggOpusThenFallsBackCleanlyToAac() {
-        val profiles = buildVoiceRecorderProfiles(sdkInt = 34)
+        val profiles = voiceRecorderProfiles(sdkInt = 34)
         assertEquals(3, profiles.size)
         assertTrue(profiles[0].isOggOpus)
         assertEquals(48_000, profiles[0].sampleRateHz)
@@ -25,7 +26,7 @@ class VoiceRecordingPolicyTest {
 
     @Test
     fun android8And9UseAacM4aProfile() {
-        val profiles = buildVoiceRecorderProfiles(sdkInt = 28)
+        val profiles = voiceRecorderProfiles(sdkInt = 28)
         assertEquals(1, profiles.size)
         assertFalse(profiles[0].isOggOpus)
         assertEquals("m4a", profiles[0].ext)
@@ -51,37 +52,10 @@ class VoiceRecordingPolicyTest {
     }
 
     @Test
-    fun recordedElapsedTimeAccumulatesAcrossPauseAndResume() {
-        val firstSegmentMs = computeRecordedElapsedMs(
-            isPaused = false,
-            accumulatedMs = 0L,
-            segmentStartMs = 1_000L,
-            nowMs = 3_400L
-        )
-        assertEquals(2_400L, firstSegmentMs)
-
-        val whilePausedMs = computeRecordedElapsedMs(
-            isPaused = true,
-            accumulatedMs = firstSegmentMs,
-            segmentStartMs = 1_000L,
-            nowMs = 15_000L
-        )
-        assertEquals(2_400L, whilePausedMs)
-
-        val afterResumeMs = computeRecordedElapsedMs(
-            isPaused = false,
-            accumulatedMs = whilePausedMs,
-            segmentStartMs = 16_000L,
-            nowMs = 18_600L
-        )
-        assertEquals(5_000L, afterResumeMs)
-    }
-
-    @Test
-    fun voicePauseSupportedOnOpusOrAndroid7Plus() {
-        assertTrue(resolveVoicePauseSupported(sdkInt = 29, isOpusRecorder = true))
-        assertTrue(resolveVoicePauseSupported(sdkInt = 24, isOpusRecorder = false))
-        assertFalse(resolveVoicePauseSupported(sdkInt = 23, isOpusRecorder = false))
+    fun longMessagesKeepTheirRealLength() {
+        assertEquals(754, wholeSeconds(754_200L))
+        assertEquals(3, wholeSeconds(2_500L))
+        assertEquals(1, wholeSeconds(200L))
     }
 
     @Test

@@ -72,6 +72,7 @@ object VoiceNotePlaybackManager {
     private const val EARPIECE_REWIND_MS = 500L
     private const val PROXIMITY_WAKE_LOCK_TIMEOUT_MS = 10L * 60L * 1000L
     private const val LOG_TAG = "VoiceEar"
+    private const val PREVIEW_PREFIX = "preview:"
     internal val PLAYBACK_SPEEDS = listOf(1.0f, 1.5f, 2.0f)
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
@@ -83,6 +84,9 @@ object VoiceNotePlaybackManager {
     private var exoPlayer: ExoPlayer? = null
     private var tickerJob: Job? = null
     private var channelCreated = false
+
+    /** The speed you picked for voice messages. A preview leaves it alone. */
+    private var notesSpeedIndex = 0
 
     private var proximityRegistered = false
     private var isNearEar = false
@@ -323,7 +327,8 @@ object VoiceNotePlaybackManager {
         initialSeekFraction: Float
     ) {
         val hintMs = durationHintSec.coerceAtLeast(0) * 1000L
-        val speedIdx = _state.value.speedIndex
+        // A preview always plays at normal speed: that's how it was said.
+        val speedIdx = if (isPreview(messageId)) 0 else notesSpeedIndex
         val startPosMs = computeSeekPositionMs(initialSeekFraction, hintMs)
         _state.value = VoiceNotePlaybackState(
             activeMessageId = messageId,
@@ -368,6 +373,7 @@ object VoiceNotePlaybackManager {
     fun cycleSpeed() {
         scope.launch {
             val nextIdx = nextSpeedIndex(_state.value.speedIndex)
+            notesSpeedIndex = nextIdx
             _state.value = _state.value.copy(speedIndex = nextIdx)
             exoPlayer?.playbackParameters = PlaybackParameters(speedForIndex(nextIdx))
             appContext?.let {
@@ -411,6 +417,21 @@ object VoiceNotePlaybackManager {
         player.play()
     }
 
+    /** Pauses whatever is playing, for good: it doesn't start again by itself. */
+    fun pause() {
+        exoPlayer?.pause()
+    }
+
+    /** Ends listening to your own recording in [chatJid], if that's what is playing. */
+    fun stopPreview(context: Context, chatJid: String) {
+        if (_state.value.activeMessageId == previewId(chatJid)) stop(context)
+    }
+
+    /** Stands in for a message id while you listen to a recording that isn't sent yet. */
+    fun previewId(chatJid: String): String = PREVIEW_PREFIX + chatJid
+
+    private fun isPreview(messageId: String?): Boolean = messageId?.startsWith(PREVIEW_PREFIX) == true
+
     fun stop(context: Context) {
         val ctx = context.applicationContext
         appContext = ctx
@@ -419,7 +440,7 @@ object VoiceNotePlaybackManager {
             stopProximityMonitoringAndRestoreAudio(ctx)
             exoPlayer?.stop()
             _state.value = VoiceNotePlaybackState(
-                speedIndex = _state.value.speedIndex,
+                speedIndex = notesSpeedIndex,
                 seekSerial = _state.value.seekSerial + 1
             )
             cancelPlaybackNotification(ctx)
@@ -673,7 +694,8 @@ object VoiceNotePlaybackManager {
 
     private fun updatePlaybackNotification(context: Context) {
         val current = _state.value
-        if (current.activeMessageId == null || current.isEnded) {
+        // Listening to your own recording before sending it stays in the chat, without a notification.
+        if (current.activeMessageId == null || current.isEnded || isPreview(current.activeMessageId)) {
             cancelPlaybackNotification(context)
             return
         }

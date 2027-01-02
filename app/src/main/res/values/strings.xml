@@ -1517,7 +1517,6 @@
     <string name="main_view_model_voice_recording_failed_please_try_again">Voice recording failed — please try again</string>
     <string name="main_view_model_hold_longer_to_record_a_voice">Hold longer to record a voice message</string>
     <string name="main_view_model_unable_to_access_microphone_to_record">Unable to access microphone to record audio</string>
-    <string name="main_view_model_pause_requires_android_7_or_newer">Pause requires Android 7 or newer</string>
     <string name="main_view_model_failed_to_send_location">Failed to send location</string>
     <string name="main_view_model_failed_to_send_gif">Failed to send GIF</string>
     <string name="main_view_model_gif_file_not_found">GIF file not found</string>

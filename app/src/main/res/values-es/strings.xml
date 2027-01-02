@@ -1450,7 +1450,6 @@
     <string name="main_view_model_voice_recording_failed_please_try_again">Falló la grabación de voz. Inténtalo de nuevo</string>
     <string name="main_view_model_hold_longer_to_record_a_voice">Mantén pulsado más tiempo para grabar un mensaje de voz</string>
     <string name="main_view_model_unable_to_access_microphone_to_record">No se puede acceder al micrófono para grabar audio</string>
-    <string name="main_view_model_pause_requires_android_7_or_newer">Para pausar se necesita Android 7 o superior</string>
     <string name="main_view_model_failed_to_send_location">No se pudo enviar la ubicación</string>
     <string name="main_view_model_failed_to_send_gif">No se pudo enviar el GIF</string>
     <string name="main_view_model_gif_file_not_found">No se encontró el archivo GIF</string>

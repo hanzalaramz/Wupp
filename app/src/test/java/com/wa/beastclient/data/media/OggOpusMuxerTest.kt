@@ -81,6 +81,29 @@ class OggOpusMuxerTest {
         assertFalse(OggOpusMuxer.isCodecConfigHeaderPacket(byteArrayOf((19 shl 3).toByte(), 0x01)))
     }
 
+    /** A pause writes everything out, so the file plays as it is; then it goes on as one recording. */
+    @Test
+    fun `flush on pause writes the waiting packets and recording goes on after it`() {
+        val out = ByteArrayOutputStream()
+        val muxer = OggOpusMuxer(output = out, sampleRateHz = 48_000, channelCount = 1, preSkipSamples = 312, serial = 7)
+        val packet = byteArrayOf((19 shl 3).toByte(), 0x11)
+        repeat(3) { muxer.writeOpusPacket(packet) }
+        muxer.flush()
+        muxer.flush()
+        val paused = parseOggPages(out.toByteArray())
+        assertEquals(3, paused.size)
+        assertEquals(3 * 960L, paused.last().granulePos)
+        assertEquals(0x00, paused.last().headerType)
+
+        repeat(2) { muxer.writeOpusPacket(packet) }
+        muxer.finish()
+        val whole = parseOggPages(out.toByteArray())
+        assertEquals(listOf(0, 1, 2, 3), whole.map { it.sequence })
+        assertEquals(5 * 960L, whole.last().granulePos)
+        assertEquals(0x04, whole.last().headerType)
+        assertTrue(whole.all { it.crcValid })
+    }
+
     @Test
     fun `compute64BarWaveformFromPcmLevels outputs 64 bars scaled to the loudest`() {
         val bars = compute64BarWaveformFromPcmLevels(listOf(6, 20, 40, 10, 30))

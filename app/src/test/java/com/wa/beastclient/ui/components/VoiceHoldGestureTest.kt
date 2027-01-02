@@ -1,7 +1,5 @@
 package com.wa.beastclient.ui.components
 
-import com.wa.beastclient.ui.voiceLevelFromAmplitude
-import com.wa.beastclient.ui.voiceLevelFromBar
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
@@ -110,16 +108,30 @@ class VoiceHoldGestureTest {
     }
 
     @Test
-    fun micLevelsAreScaledToZeroToOne() {
-        assertEquals(0f, voiceLevelFromBar(0))
-        assertEquals(1f, voiceLevelFromBar(100), 0.0001f)
-        assertEquals(1f, voiceLevelFromBar(250), 0.0001f)
-        // Quiet speech still shows: a level of 25 fills half the bar.
-        assertEquals(0.5f, voiceLevelFromBar(25), 0.0001f)
+    fun theMicGlidesBackFromWhereTheFingerWas() {
+        val state = VoiceHoldState()
+        state.begin(nowMs = 0L)
+        state.dx = -300f
+        state.finish(keepsRecording = false, how = VoiceHoldEnd.CANCEL)
+        assertEquals(-300f, state.endDx)
+        assertTrue(state.isTossing)
+        // The message field stays covered until the bin is gone.
+        assertEquals(1f, state.cover())
 
-        assertEquals(0f, voiceLevelFromAmplitude(0))
-        assertEquals(0f, voiceLevelFromAmplitude(-5))
-        assertEquals(1f, voiceLevelFromAmplitude(32767), 0.0001f)
-        assertEquals(1f, voiceLevelFromAmplitude(99_999), 0.0001f)
+        state.begin(nowMs = 1_000L)
+        assertFalse(state.isTossing)
+    }
+
+    @Test
+    fun aSentVoiceMessageRisesOnceAndNotWhenItScrollsBack() {
+        val arrivals = SentVoiceArrivals()
+        assertFalse(arrivals.rises("theirs", isOwnVoice = false, sentAt = 1_000, now = 1_100))
+        assertFalse(arrivals.rises("old", isOwnVoice = true, sentAt = 1_000, now = 60_000))
+        assertTrue(arrivals.rises("new", isOwnVoice = true, sentAt = 60_000, now = 60_050))
+        // Drawn again, then back under the id WhatsApp gave it.
+        assertTrue(arrivals.rises("new", isOwnVoice = true, sentAt = 60_000, now = 60_300))
+        assertFalse(arrivals.rises("final", isOwnVoice = true, sentAt = 60_000, now = 60_400))
+        assertFalse(arrivals.rises("new", isOwnVoice = true, sentAt = 60_000, now = 65_000))
+        assertTrue(arrivals.rises("next", isOwnVoice = true, sentAt = 62_000, now = 62_010))
     }
 }

@@ -2,6 +2,11 @@ package com.wa.beastclient.ui.screens
 
 import androidx.compose.foundation.indication
 import androidx.compose.material3.ripple
+import com.wa.beastclient.data.media.VoiceNotePlaybackManager
+import com.wa.beastclient.ui.components.rememberRecordedSeconds
+import com.wa.beastclient.data.media.LiveVoice
+import com.wa.beastclient.ui.components.VoiceRecordPanel
+import com.wa.beastclient.data.media.VoiceRecordingState
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.ui.components.WuppBackdropState
 import androidx.compose.foundation.layout.asPaddingValues
@@ -27,12 +32,6 @@ import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
-import androidx.compose.animation.core.LinearEasing
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.tween
 import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
@@ -128,7 +127,6 @@ import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.MoreVert
 import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
-import androidx.compose.material.icons.rounded.Pause
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
 import androidx.compose.material.icons.rounded.PhotoCamera
@@ -368,9 +366,7 @@ import com.wa.beastclient.ui.theme.WuppThemeMode
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.animation.SizeTransform
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.rememberUpdatedState
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -378,14 +374,15 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.unit.LayoutDirection
-import com.wa.beastclient.ui.components.VOICE_LEVEL_BARS
-import com.wa.beastclient.ui.components.VOICE_LEVEL_SAMPLE_MS
 import com.wa.beastclient.ui.components.VoiceHoldEnd
 import com.wa.beastclient.ui.components.VoiceSidePad
 import com.wa.beastclient.ui.components.VoiceTopPad
 import com.wa.beastclient.ui.components.VoiceHoldHandlers
 import com.wa.beastclient.ui.components.VoiceHoldLockDistance
+import com.wa.beastclient.ui.components.SentVoiceArrivals
 import com.wa.beastclient.ui.components.VoiceHoldMicOverlay
+import com.wa.beastclient.ui.components.VoiceHoldMotion
+import com.wa.beastclient.ui.components.sentVoiceRises
 import com.wa.beastclient.ui.components.VoiceHoldState
 import com.wa.beastclient.ui.components.VoiceHoldStrip
 import com.wa.beastclient.ui.components.VoiceHoldTip
@@ -558,8 +555,10 @@ internal fun ChatScreen(
             }
         }
     }
-    val isRecordingVoice by viewModel.isRecordingVoice.collectAsStateWithLifecycle()
-    val isVoiceRecordingPaused by viewModel.isVoiceRecordingPaused.collectAsStateWithLifecycle()
+    val voiceRecordings by viewModel.voiceRecordings.states.collectAsStateWithLifecycle()
+    val voiceRecording = voiceRecordings[chatJid]
+    val isRecordingVoice = voiceRecording != null
+    val isVoiceRecordingPaused = voiceRecording?.isPaused == true
     val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsStateWithLifecycle()
     val failedMediaIds by viewModel.failedMediaIds.collectAsStateWithLifecycle()
     val chatReactionCounts by remember(chatJid) { viewModel.observeChatReactionCounts(chatJid) }
@@ -1089,6 +1088,7 @@ internal fun ChatScreen(
         isVoiceRecordingPaused = isVoiceRecordingPaused
     )
 
+    VoiceRecordingEffects(chatJid, viewModel, ui)
     ChatBackHandlers(ui)
 
     val toggleMessageSelection: (ChatMessage) -> Unit = { tapped ->
@@ -1292,13 +1292,14 @@ internal fun ChatScreen(
     // Hold the mic to record (Part D4.6). A tap only shows the tip, like WhatsApp. TalkBack's
     // double-tap still starts hands-free recording, since holding and sliding is hard there.
     val voiceHold = remember(chatJid) { VoiceHoldState() }
+    val sentVoiceArrivals = remember(chatJid) { SentVoiceArrivals() }
     val micPermLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission()
     ) { granted ->
         if (granted) {
             if (ui.micPermStartsHandsFree) {
                 runWithOutboundGuard {
-                    viewModel.toggleVoiceRecording(chatJid, true, allowUnsavedColdStart = allowUnsavedColdStartFlag)
+                    viewModel.startVoiceRecording(chatJid)
                 }
             } else {
                 // Permission was asked for by a hold; now hold again to record.
@@ -2520,6 +2521,14 @@ internal fun ChatScreen(
                                         fadeOutSpec = null
                                     )
                                 )
+                                .sentVoiceRises(
+                                    !chatReducedMotion && sentVoiceArrivals.rises(
+                                        id = msg.id,
+                                        isOwnVoice = msg.isFromMe && msg.msgType == "PTT",
+                                        sentAt = msg.timestamp,
+                                        now = System.currentTimeMillis()
+                                    )
+                                )
                                 .fillMaxWidth()
                                 // Read while drawing, so the highlight fade only redraws the row.
                                 .drawBehind { drawRect(rowBgColor) }
@@ -3730,29 +3739,12 @@ internal fun ChatScreen(
                     }
                 } else if (!isChannel || canPostInChannel) {
 
-                // Live Voice Recording Elapsed Timer (ticks cleanly while active & not paused)
-                var recordingElapsedSec by remember(chatJid) { mutableIntStateOf(0) }
-                var voiceViewOnceEnabled by remember(chatJid) { mutableStateOf(false) }
-                LaunchedEffect(isRecordingVoice) {
-                    if (!isRecordingVoice) {
-                        recordingElapsedSec = 0
-                        voiceViewOnceEnabled = false
-                        voiceHold.settling = false
-                    }
-                }
-                // The real mic level for the waveform, newest last (Part D4.6).
-                val voiceLevels = remember(chatJid) { mutableStateListOf<Float>() }
-                LaunchedEffect(isRecordingVoice, isVoiceRecordingPaused) {
-                    if (!isRecordingVoice) {
-                        voiceLevels.clear()
-                    } else if (!isVoiceRecordingPaused) {
-                        while (true) {
-                            voiceLevels.add(viewModel.currentVoiceLevel())
-                            if (voiceLevels.size > VOICE_LEVEL_BARS) voiceLevels.removeAt(0)
-                            delay(VOICE_LEVEL_SAMPLE_MS)
-                        }
-                    }
-                }
+                LaunchedEffect(isRecordingVoice, voiceHold.settling) { if (!isRecordingVoice) voiceHold.settling = false }
+                VoiceHoldMotion(voiceHold, chatReducedMotion)
+                val recordedSec by rememberRecordedSeconds(
+                    recordedMs = { viewModel.voiceRecordings.live(chatJid)?.recordedMs ?: 0L },
+                    isPaused = !isRecordingVoice || isVoiceRecordingPaused
+                )
 
                 // Hold the mic to record, slide toward the start to cancel, slide up to lock (D4.6, K6-K8).
                 val voiceHoldHaptic = LocalHapticFeedback.current
@@ -3768,7 +3760,7 @@ internal fun ChatScreen(
                     if (hasMic) {
                         runWithOutboundGuard {
                             if (!isRecordingVoice) {
-                                viewModel.toggleVoiceRecording(chatJid, true, allowUnsavedColdStart = allowUnsavedColdStartFlag)
+                                viewModel.startVoiceRecording(chatJid)
                             }
                         }
                     } else {
@@ -3778,11 +3770,9 @@ internal fun ChatScreen(
                 }
                 val sendHeldVoice: () -> Unit = {
                     ui.scrollToBottomPending = true
-                    viewModel.toggleVoiceRecording(
+                    viewModel.sendVoiceRecording(
                         chatJid = chatJid,
-                        hasRecordPermission = true,
                         allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                        isViewOnce = false,
                         quoted = ui.replyTarget
                     )
                     ui.replyTarget = null
@@ -3810,39 +3800,34 @@ internal fun ChatScreen(
                                 startHandsFreeVoice()
                                 return@start false
                             }
-                            val started = viewModel.beginHeldVoiceRecording()
-                            if (started) voiceHoldHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            started
+                            viewModel.startVoiceRecording(chatJid)
+                            voiceHoldHaptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            true
                         },
                         onHoldEnd = { end, heldMs ->
                             when (end) {
                                 VoiceHoldEnd.RELEASE -> if (shouldSendHeldVoice(heldMs)) {
                                     sendHeldVoice()
                                 } else {
-                                    viewModel.cancelVoiceRecording()
+                                    viewModel.cancelVoiceRecording(chatJid)
                                     voiceHold.tipVisible = true
                                 }
                                 VoiceHoldEnd.CANCEL -> {
                                     voiceHoldHaptic.performHapticFeedback(HapticFeedbackType.Reject)
-                                    viewModel.cancelVoiceRecording()
+                                    viewModel.cancelVoiceRecording(chatJid)
                                 }
                                 VoiceHoldEnd.LOCK -> voiceHoldHaptic.performHapticFeedback(HapticFeedbackType.Confirm)
-                                VoiceHoldEnd.ABORT -> viewModel.cancelVoiceRecording()
+                                VoiceHoldEnd.ABORT -> if (shouldSendHeldVoice(heldMs)) {
+                                    viewModel.leaveVoiceRecording(chatJid)
+                                } else {
+                                    viewModel.cancelVoiceRecording(chatJid)
+                                }
                             }
                         }
                     )
                 )
-                LaunchedEffect(isRecordingVoice, isVoiceRecordingPaused) {
-                    if (isRecordingVoice && !isVoiceRecordingPaused) {
-                        while (true) {
-                            delay(1_000L)
-                            recordingElapsedSec += 1
-                        }
-                    }
-                }
-
                 // Chat Composer Area:
-                // - When recording: Full 2-row Voice Note Recorder card (Row 1: timer + tall live scrolling waveform + View Once toggle; Row 2: Red Trash, Pause/Resume pill, Green Send)
+                // - When recording: WhatsApp's two-row panel, edge to edge ([VoiceRecordPanel])
                 // - Normal: (+) Attach left + Unified Capsule (Embedded Quote Preview w/ thumbnail + Message left + Emoji/Sticker inside right) + Camera & Mic (or Send) right
                 // While you hold the mic the normal bar stays (the finger is on its mic); the
                 // hands-free card only comes in once you lock. Not clipped, so the big mic and
@@ -3850,223 +3835,35 @@ internal fun ChatScreen(
                 AnimatedContent(
                     targetState = isRecordingVoice && !voiceHold.holding && !voiceHold.settling,
                     transitionSpec = {
+                        // The panel slides up from the bottom edge as the bar grows, and back down.
                         (fadeIn(WuppMotion.fade(WuppMotion.MEDIUM_SHORT_MS)) togetherWith
                             fadeOut(WuppMotion.fade(WuppMotion.exitMs(WuppMotion.MEDIUM_SHORT_MS)))) using
-                            SizeTransform(clip = false)
+                            SizeTransform(clip = false) { _, _ ->
+                                if (chatReducedMotion) WuppMotion.none() else WuppMotion.enter(WuppMotion.LONG_MS)
+                            }
                     },
                     label = "composer_voice_mode"
                 ) { recording ->
                     if (recording) {
-                        val infiniteWave = rememberInfiniteTransition(label = "voice_rec_wave")
-                        val animatedDotPulse by infiniteWave.animateFloat(
-                            initialValue = 0.35f,
-                            targetValue = 1f,
-                            animationSpec = infiniteRepeatable(
-                                animation = tween(durationMillis = WuppMotion.RECORDING_DOT_MS, easing = LinearEasing),
-                                repeatMode = RepeatMode.Reverse
-                            ),
-                            label = "voice_rec_dot"
-                        )
-                        val dotPulse = if (isVoiceRecordingPaused) 0.45f else animatedDotPulse
-                        WuppGlassContainer(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(horizontal = 8.dp, vertical = 6.dp),
-                            colors = colors,
-                            shape = RoundedCornerShape(WuppRadius.XXLarge),
-                            elevation = 14.dp,
-                            backdropState = wallpaperBackdropState,
-                            classicMode = stealthConfig.classicFlatLook
-                        ) {
-                            Column(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                                verticalArrangement = Arrangement.spacedBy(12.dp)
-                            ) {
-                                // Row 1: Pulsing dot + 18sp timer + tall 40dp live scrolling waveform + View Once toggle
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically
-                                ) {
-                                    Box(
-                                        modifier = Modifier
-                                            .size(9.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.antiDeleteRed.copy(alpha = dotPulse))
-                                    )
-                                    Spacer(modifier = Modifier.width(8.dp))
-                                    Text(
-                                        text = "%d:%02d".format(recordingElapsedSec / 60, recordingElapsedSec % 60),
-                                        color = colors.textPrimary,
-                                        fontSize = WuppTextSize.TitleLarge,
-                                        fontWeight = FontWeight.Medium,
-                                        fontFamily = LocalWaMonoFamily.current
-                                    )
-                                    Spacer(modifier = Modifier.width(14.dp))
-                                    Canvas(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .height(40.dp)
-                                    ) {
-                                        // Your real voice level: the newest bar at the end, older
-                                        // ones moving toward the start, flat bars before you speak.
-                                        val bars = VOICE_LEVEL_BARS
-                                        val slotW = size.width / bars
-                                        val barW = (slotW * 0.54f).coerceIn(2.2.dp.toPx(), 3.2.dp.toPx())
-                                        val centerY = size.height / 2f
-                                        val maxH = size.height * 0.86f
-                                        val levels = voiceLevels.toList()
-                                        val rtl = layoutDirection == LayoutDirection.Rtl
-                                        for (i in 0 until bars) {
-                                            val levelIndex = levels.size - bars + i
-                                            val level = if (levelIndex >= 0) levels[levelIndex] else 0f
-                                            val barH = (maxH * (0.08f + level * 0.92f)).coerceAtLeast(3.dp.toPx())
-                                            val slot = if (rtl) bars - 1 - i else i
-                                            val x = slot * slotW + (slotW - barW) / 2f
-                                            drawRoundRect(
-                                                color = if (isVoiceRecordingPaused) {
-                                                    colors.textSecondary.copy(alpha = 0.42f)
-                                                } else {
-                                                    colors.textSecondary.copy(alpha = 0.45f + level * 0.50f)
-                                                },
-                                                topLeft = Offset(x, centerY - barH / 2f),
-                                                size = Size(barW, barH),
-                                                cornerRadius = CornerRadius(barW / 2f, barW / 2f)
-                                            )
-                                        }
-                                    }
-                                    Spacer(modifier = Modifier.width(10.dp))
-                                    val voVoiceInteraction = remember { MutableInteractionSource() }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(34.dp)
-                                            .clip(CircleShape)
-                                            .background(
-                                                if (voiceViewOnceEnabled) colors.brightGreen
-                                                else Color.Transparent
-                                            )
-                                            .border(
-                                                1.dp,
-                                                if (voiceViewOnceEnabled) colors.brightGreen else colors.textSecondary.copy(alpha = 0.45f),
-                                                CircleShape
-                                            )
-                                            .clickable(
-                                                interactionSource = voVoiceInteraction,
-                                                indication = ripple()
-                                            ) {
-                                                voiceViewOnceEnabled = !voiceViewOnceEnabled
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            painter = painterResource(R.drawable.ic_view_once),
-                                            contentDescription = if (voiceViewOnceEnabled) appString(R.string.chat_view_once_enabled) else appString(R.string.chat_enable_view_once),
-                                            tint = if (voiceViewOnceEnabled) colors.brightGreen.contrastingContentColor() else colors.textSecondary,
-                                            modifier = Modifier.size(18.dp)
-                                        )
-                                    }
-                                }
-
-                                // Row 2: Red Trash (Discard) | Center Pause/Resume Pill | Green Send Orb
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.SpaceBetween
-                                ) {
-                                    val trashInteraction = remember { MutableInteractionSource() }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(44.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.antiDeleteRed.copy(alpha = 0.14f))
-                                            .clickable(
-                                                interactionSource = trashInteraction,
-                                                indication = ripple()
-                                            ) { viewModel.cancelVoiceRecording() },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.Rounded.Delete,
-                                            contentDescription = appString(R.string.chat_discard_voice_note),
-                                            tint = colors.antiDeleteRed,
-                                            modifier = Modifier.size(22.dp)
-                                        )
-                                    }
-
-                                    val pauseInteraction = remember { MutableInteractionSource() }
-                                    val pauseTint = if (isVoiceRecordingPaused) colors.brightGreen else colors.textPrimary
-                                    val pauseBg = if (isVoiceRecordingPaused) {
-                                        colors.brightGreen.copy(alpha = 0.15f)
-                                    } else {
-                                        colors.pillInactiveBg
-                                    }
-                                    Row(
-                                        modifier = Modifier
-                                            .height(42.dp)
-                                            .clip(CircleShape)
-                                            .background(pauseBg)
-                                            .border(
-                                                1.dp,
-                                                if (isVoiceRecordingPaused) colors.brightGreen.copy(alpha = 0.55f)
-                                                else colors.textSecondary.copy(alpha = 0.25f),
-                                                CircleShape
-                                            )
-                                            .clickable(
-                                                interactionSource = pauseInteraction,
-                                                indication = ripple()
-                                            ) { viewModel.pauseOrResumeVoiceRecording() }
-                                            .padding(horizontal = 20.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = if (isVoiceRecordingPaused) Icons.Rounded.Mic else Icons.Rounded.Pause,
-                                            contentDescription = if (isVoiceRecordingPaused) appString(R.string.chat_resume_recording) else appString(R.string.chat_pause_recording),
-                                            tint = if (isVoiceRecordingPaused) colors.brightGreen else colors.antiDeleteRed,
-                                            modifier = Modifier.size(20.dp)
-                                        )
-                                        Text(
-                                            text = if (isVoiceRecordingPaused) appString(R.string.scheduled_messages_resume) else appString(R.string.full_screen_media_viewer_pause),
-                                            color = pauseTint,
-                                            fontSize = WuppTextSize.BodyLarge,
-                                            fontWeight = FontWeight.SemiBold
-                                        )
-                                    }
-
-                                    val sendVoiceInteraction = remember { MutableInteractionSource() }
-                                    Box(
-                                        modifier = Modifier
-                                            .size(46.dp)
-                                            .clip(CircleShape)
-                                            .background(colors.brightGreen)
-                                            .clickable(
-                                                interactionSource = sendVoiceInteraction,
-                                                indication = ripple()
-                                            ) {
-                                                ui.scrollToBottomPending = true
-                                                viewModel.toggleVoiceRecording(
-                                                    chatJid = chatJid,
-                                                    hasRecordPermission = true,
-                                                    allowUnsavedColdStart = allowUnsavedColdStartFlag,
-                                                    isViewOnce = voiceViewOnceEnabled,
-                                                    quoted = ui.replyTarget
-                                                )
-                                                ui.replyTarget = null
-                                                scope.launch { scrollToNewest() }
-                                            },
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        Icon(
-                                            imageVector = Icons.AutoMirrored.Rounded.Send,
-                                            contentDescription = appString(R.string.chat_send_voice_note),
-                                            tint = colors.brightGreen.contrastingContentColor(),
-                                            modifier = Modifier.size(21.dp)
-                                        )
-                                    }
-                                }
-                            }
+                        // Kept while the panel slides away after sending or deleting.
+                        val last = remember { arrayOfNulls<Any>(2) }
+                        voiceRecording?.let {
+                            last[0] = it
+                            last[1] = viewModel.voiceRecordings.live(chatJid)
                         }
+                        val live = last[1] as? LiveVoice ?: return@AnimatedContent
+                        VoiceRecordPanel(
+                            state = last[0] as VoiceRecordingState,
+                            previewId = VoiceNotePlaybackManager.previewId(chatJid),
+                            voice = live,
+                            reducedMotion = chatReducedMotion,
+                            bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding(),
+                            onDiscard = { viewModel.cancelVoiceRecording(chatJid) },
+                            onPauseOrResume = { viewModel.pauseOrResumeVoiceRecording(chatJid) },
+                            onListen = { viewModel.listenToVoiceRecording(chatJid, it) },
+                            onToggleViewOnce = { viewModel.voiceRecordings.toggleViewOnce(chatJid) },
+                            onSend = sendHeldVoice
+                        )
                     } else {
                         // A Column, not the content's default stacking: the @mention list sits on top of
                         // the message bar, like WhatsApp, instead of drawing over it.
@@ -4339,12 +4136,12 @@ internal fun ChatScreen(
 
                                     // Far left: (+) by default, the camera when swapped, nothing when (+) is inside the field.
                                     // Hidden while you hold the mic, like WhatsApp; they keep their place.
-                                    val voiceHoldChromeAlpha = if (voiceHold.holding) 0f else 1f
+                                    val voiceHoldChrome = Modifier.graphicsLayer { alpha = 1f - voiceHold.cover() }
                                     when {
                                         classicBox -> Unit
                                         isChannel -> attachButton(Modifier, false)
-                                        swapCameraAndAttach -> cameraButton(Modifier.alpha(voiceHoldChromeAlpha))
-                                        !attachInsideField -> attachButton(Modifier.alpha(voiceHoldChromeAlpha), false)
+                                        swapCameraAndAttach -> cameraButton(voiceHoldChrome)
+                                        !attachInsideField -> attachButton(voiceHoldChrome, false)
                                     }
 
                                     // Middle: the message box (quoted reply on top, then the text and the sticker icon).
@@ -4695,10 +4492,10 @@ internal fun ChatScreen(
                                             }
                                         }
                                         // While you hold the mic: timer and "Slide to cancel" over the field.
-                                        if (voiceHold.holding) {
+                                        if (voiceHold.isOnScreen) {
                                             VoiceHoldStrip(
                                                 state = voiceHold,
-                                                elapsedSec = recordingElapsedSec,
+                                                elapsedSec = recordedSec,
                                                 isRtl = voiceHoldRtl,
                                                 cancelDistancePx = voiceHoldCancelPx,
                                                 modifier = Modifier
@@ -4790,8 +4587,8 @@ internal fun ChatScreen(
                                                 // Next to the mic: the camera by default, (+) when swapped.
                                                 when {
                                                     classicBox -> Unit
-                                                    !swapCameraAndAttach -> cameraButton(Modifier.alpha(voiceHoldChromeAlpha))
-                                                    !attachInsideField -> attachButton(Modifier.alpha(voiceHoldChromeAlpha), false)
+                                                    !swapCameraAndAttach -> cameraButton(voiceHoldChrome)
+                                                    !attachInsideField -> attachButton(voiceHoldChrome, false)
                                                 }
                                                 val micInteraction = remember { MutableInteractionSource() }
                                                 val recordVoiceLabel = stringResource(R.string.chat_record_voice_note)
@@ -4823,7 +4620,8 @@ internal fun ChatScreen(
                                                 ) {
                                                     val micModifier = Modifier
                                                         .matchParentSize()
-                                                        .graphicsLayer { alpha = if (voiceHold.holding) 0f else 1f }
+                                                        // The big mic starts out exactly as big as this one and takes over once it grows.
+                                                        .graphicsLayer { alpha = if (voiceHold.presence.value > 0f) 0f else 1f }
                                                     val micIcon: @Composable (Color) -> Unit = { tint ->
                                                         Icon(
                                                             imageVector = Icons.Rounded.Mic,
@@ -4857,12 +4655,14 @@ internal fun ChatScreen(
                                                             micIcon(micFill.contrastingContentColor())
                                                         }
                                                     }
-                                                    if (voiceHold.holding) {
+                                                    if (voiceHold.isOnScreen) {
                                                         VoiceHoldMicOverlay(
                                                             state = voiceHold,
                                                             isRtl = voiceHoldRtl,
                                                             cancelDistancePx = voiceHoldCancelPx,
-                                                            lockDistancePx = voiceHoldLockPx
+                                                            lockDistancePx = voiceHoldLockPx,
+                                                            buttonSize = composerButtonSize,
+                                                            buttonIconSize = if (classicBox) 24.dp else 23.dp
                                                         )
                                                     }
                                                     VoiceHoldTip(voiceHold)
