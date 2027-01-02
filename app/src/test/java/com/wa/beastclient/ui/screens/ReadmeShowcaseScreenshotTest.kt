@@ -258,17 +258,17 @@ class ReadmeShowcaseScreenshotTest(private val dark: Boolean) {
                             messages.forEachIndexed { i, m ->
                                 val prev = messages.getOrNull(i - 1)
                                 val next = messages.getOrNull(i + 1)
-                                MessageBubbleRow(
-                                    msg = m,
-                                    isGroup = false,
-                                    showTail = next == null || next.isFromMe != m.isFromMe,
-                                    isFirstInCluster = prev == null || prev.isFromMe != m.isFromMe,
-                                    ghostPlayedActive = false,
-                                    reactionBadgeText = if (m.id == "2") "❤️ 1" else "",
-                                    onClickEditBadge = {},
-                                    onManualSendPlayedReceipt = {},
-                                    onOpenMedia = {},
-                                    onLongPress = {}
+                                MessageBubble(
+                                    plan = RowPlan(
+                                        msg = m,
+                                        hidden = false,
+                                        startsRun = prev == null || prev.isFromMe != m.isFromMe,
+                                        endsRun = next == null || next.isFromMe != m.isFromMe
+                                    ),
+                                    facts = bubbleFacts(m),
+                                    look = BubbleLook(isGroup = false),
+                                    actions = BubbleActions.None,
+                                    now = BubbleNow(reactions = if (m.id == "2") "❤️ 1" else "")
                                 )
                             }
                         }

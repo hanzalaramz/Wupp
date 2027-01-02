@@ -24,8 +24,10 @@ import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.offlineMainViewModel
+import com.wa.beastclient.ui.saveForScreen
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -35,7 +37,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** Opens the whole chat screen on a real database, the way a tap on a chat does (#825). */
 @RunWith(RobolectricTestRunner::class)
@@ -143,10 +144,7 @@ class ChatScreenOpensTest {
         val text = message("m0", "Dinner tonight?")
         val sticker = text.copy(msgType = "STICKER")
         val call = text.copy(msgType = "CALL", body = "Missed voice call")
-        val photo = File(folder.root, "photo.png").apply {
-            val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888)
-            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }
+        val photo = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).saveForScreen(File(folder.root, "photo.png"))
         val picture = text.copy(msgType = "IMAGE", localMediaPath = photo.path)
         val person = ParticipantPopupTarget(sara, "Sara Malik", null, "+1 555 0100001", "", false)
 

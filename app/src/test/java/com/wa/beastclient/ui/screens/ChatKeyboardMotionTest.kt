@@ -50,7 +50,7 @@ class ChatKeyboardMotionTest {
     private var dockPx = -1
 
     private fun show() = composeRule.setContent {
-        DockEffects(ui, true, false, false, null, MutableInteractionSource(), keyboard)
+        DockEffects(ui, false, false, {}, MutableInteractionSource(), keyboard)
         Column(Modifier.fillMaxSize()) {
             Box(Modifier.onSizeChanged { dockPx = it.height }) {
                 EmojiDockSpace(ui, keyboard, desiredHeight = 300.dp) { Box(Modifier.fillMaxWidth().height(300.dp)) }

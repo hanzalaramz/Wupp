@@ -4,6 +4,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.MutableState
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
@@ -16,6 +17,7 @@ import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.unit.IntSize
 import com.wa.beastclient.core.linkpreview.LinkPreviewData
+import com.wa.beastclient.core.linkpreview.LinkPreviewFetcher
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.ChatMessage
 import com.wa.beastclient.data.db.ContactEntity
@@ -67,7 +69,6 @@ internal class ChatScreenState(
     var didScrollToUnreadDivider by mutableStateOf(false)
     var initialUnreadCount by mutableStateOf<Int?>(null)
     var lastLatestMsgId by mutableStateOf<String?>(null)
-    var statusTrackerSeeded by mutableStateOf(false)
     var lastReadToastAtMs by mutableLongStateOf(0L)
     var readReceiptBannerTitle by mutableStateOf<String?>(null)
     var ghostMentionEveryone by mutableStateOf(false)
@@ -77,6 +78,14 @@ internal class ChatScreenState(
     var composerPillRightPx by mutableStateOf(0f)
     var draftLinkPreview by mutableStateOf<LinkPreviewData?>(null)
     var dismissedLinkUrl by mutableStateOf<String?>(null)
+
+    /** The first link in the draft. Derived, so typing a letter that doesn't change the link redraws nothing. */
+    val draftLinkUrl: String? by derivedStateOf { LinkPreviewFetcher.firstUrl(draftValue.text) }
+
+    /** The preview over the message box, unless it was taken off. It goes out with the message. */
+    val shownLinkPreview: LinkPreviewData? by derivedStateOf {
+        draftLinkPreview?.takeIf { it.url == draftLinkUrl && draftLinkUrl != dismissedLinkUrl }
+    }
     var qualityMode by mutableStateOf(OutboundQualityMode.HD)
     var showAttachTray by mutableStateOf(false)
     var showEmojiPicker by mutableStateOf(false)
@@ -167,4 +176,12 @@ internal class ChatPeople(
     val lidToPnMap: Map<String, String>,
     val ownAvatarJid: String,
     val ownAvatarPath: String?
+)
+
+internal data class PendingStickerConfirm(
+    val file: File,
+    val soundPath: String = "",
+    val soundMimeType: String = "",
+    val soundDurationSec: Int = 0,
+    val source: ChatMessage? = null
 )

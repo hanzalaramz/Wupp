@@ -24,8 +24,11 @@ import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.offlineMainViewModel
+import com.wa.beastclient.ui.saveForScreen
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import java.io.File
+import java.util.TimeZone
 import kotlinx.coroutines.runBlocking
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -40,8 +43,6 @@ import org.robolectric.RobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.util.TimeZone
 
 /**
  * The chat's harder cases: photos of every kind (sent, bright, captioned, forwarded, an album),
@@ -76,7 +77,7 @@ class ChatLookStatesScreenshotTest {
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = 0xFF5B8DB8.toInt() }
         canvas.drawCircle(w * 0.5f, h * 0.4f, minOf(w, h) * 0.22f, paint)
         val file = File(folder.root, "$name.png")
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.saveForScreen(file)
         return file.path
     }
 

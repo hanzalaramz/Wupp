@@ -2,8 +2,7 @@ package com.wa.beastclient.core.service
 
 import androidx.annotation.VisibleForTesting
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.State
 import androidx.compose.runtime.produceState
 import androidx.compose.ui.platform.LocalContext
 import com.wa.beastclient.data.db.WaUiDatabase
@@ -13,6 +12,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withContext
 import org.json.JSONObject
@@ -78,16 +78,21 @@ object BusinessInfoStore {
 
 /** The business behind this chat, or null for everyone else. */
 @Composable
-fun rememberBusinessInfo(jid: String, askIfNeeded: Boolean = false): BusinessInfo? {
+fun rememberBusinessInfo(jid: String, askIfNeeded: Boolean = false): BusinessInfo? =
+    rememberBusinessInfoState(jid, askIfNeeded).value
+
+/** [rememberBusinessInfo] as a state, so only what shows it is redrawn when it arrives. */
+@Composable
+fun rememberBusinessInfoState(jid: String, askIfNeeded: Boolean = false): State<BusinessInfo?> {
     val context = LocalContext.current.applicationContext
-    val changes by BusinessInfoStore.changes.collectAsState()
-    val info by produceState(BusinessInfoStore.cached(jid), jid, askIfNeeded, changes) {
-        value = BusinessInfoStore.cached(jid)
-        value = withContext(Dispatchers.IO) {
-            BusinessInfoStore.load(jid, askIfNeeded) {
-                runCatching { WaUiDatabase.getInstance(context).waDao().hasRecentBusinessMessage(jid) }.getOrDefault(false)
+    return produceState(BusinessInfoStore.cached(jid), jid, askIfNeeded) {
+        BusinessInfoStore.changes.collectLatest {
+            value = BusinessInfoStore.cached(jid)
+            value = withContext(Dispatchers.IO) {
+                BusinessInfoStore.load(jid, askIfNeeded) {
+                    runCatching { WaUiDatabase.getInstance(context).waDao().hasRecentBusinessMessage(jid) }.getOrDefault(false)
+                }
             }
         }
     }
-    return info
 }

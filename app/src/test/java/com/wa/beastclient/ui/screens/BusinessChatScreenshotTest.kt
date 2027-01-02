@@ -24,8 +24,11 @@ import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.ui.offlineMainViewModel
+import com.wa.beastclient.ui.saveForScreen
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import java.io.File
+import java.util.Calendar
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -35,8 +38,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.util.Calendar
 
 /** A shop's chat, drawn with the real chat screen on a real database, to compare with WhatsApp. */
 @RunWith(RobolectricTestRunner::class)
@@ -63,9 +64,7 @@ class BusinessChatScreenshotTest {
         paint.shader = null
         paint.color = 0xFFFFFFFF.toInt()
         canvas.drawCircle(440f, 250f, 120f, paint)
-        return File(folder.root, "advert.png").apply {
-            outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
-        }.path
+        return bitmap.saveForScreen(File(folder.root, "advert.png")).path
     }
 
     private fun offer(id: String, daysAgo: Int, body: String, picture: String): MessageEntity {

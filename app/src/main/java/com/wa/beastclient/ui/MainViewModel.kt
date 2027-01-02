@@ -672,13 +672,52 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    /**
+     * [allChats] by their jid, built once for every screen and off the main thread. Use it for names
+     * and pictures: it stays as it is when only a last message or an unread count changes.
+     */
+    val chatsByJid: StateFlow<Map<String, ChatEntity>> = allChats
+        .map { it.byJid() }
+        .distinctUntilChanged { old, new ->
+            old.size == new.size && new.all { (jid, chat) ->
+                old[jid]?.let { it.name == chat.name && it.avatarPath == chat.avatarPath && it.isGroup == chat.isGroup } == true
+            }
+        }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
+
     /** [allContacts] by their jid, built once for every screen and off the main thread. */
     val contactsByJid: StateFlow<Map<String, ContactEntity>> = allContacts
-        .map { contacts -> contacts.associateBy { ParticipantDisplayResolver.stripDevice(it.jid) } }
+        .map { it.byJid() }
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
 
     val lidToPnMap: StateFlow<Map<String, String>> = WaRealtimeService.lidToPnFlow
+
+    /** [chatsByJid] for a screen's first frame, also when nothing has asked for it yet. */
+    fun chatsByJidNow(): Map<String, ChatEntity> = chatsByJid.value.ifEmpty { allChats.value.byJid() }
+
+    /** [contactsByJid] for a screen's first frame, also when nothing has asked for it yet. */
+    fun contactsByJidNow(): Map<String, ContactEntity> = contactsByJid.value.ifEmpty { allContacts.value.byJid() }
+
+    /** How many other chats have unread messages, for the number beside the back arrow. */
+    fun unreadChatsBesides(chatJid: String): Flow<Int> = combine(allChats, stealthConfig) { chats, config ->
+        countUnreadBesides(chatJid, chats, config.separateGroupsAndChats)
+    }.distinctUntilChanged().flowOn(Dispatchers.Default)
+
+    fun unreadChatsBesidesNow(chatJid: String): Int =
+        countUnreadBesides(chatJid, allChats.value, stealthConfig.value.separateGroupsAndChats)
+
+    private fun countUnreadBesides(chatJid: String, chats: List<ChatEntity>, separateGroups: Boolean): Int = chats.count {
+        it.unreadCount > 0 && !it.isCommunityParent && !it.isLocked && it.jid != chatJid &&
+            !it.jid.endsWith("@newsletter") && (!separateGroups || !it.isGroup)
+    }
+
+    @JvmName("chatsMappedByJid")
+    private fun List<ChatEntity>.byJid() = associateBy { ParticipantDisplayResolver.stripDevice(it.jid) }
+
+    @JvmName("contactsMappedByJid")
+    private fun List<ContactEntity>.byJid() = associateBy { ParticipantDisplayResolver.stripDevice(it.jid) }
 
     /** Every chat, archived ones too. Search finds those as well. */
     val searchableChats: StateFlow<List<ChatEntity>> = allChatsIncludingArchived

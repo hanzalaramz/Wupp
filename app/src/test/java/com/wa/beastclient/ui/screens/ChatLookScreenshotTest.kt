@@ -22,8 +22,13 @@ import com.wa.beastclient.data.media.VoiceTranscriptionManager
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.offlineMainViewModel
+import com.wa.beastclient.ui.saveForScreen
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import java.io.File
+import java.util.TimeZone
+import kotlin.math.abs
+import kotlin.math.sin
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -37,10 +42,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.util.TimeZone
-import kotlin.math.abs
-import kotlin.math.sin
 
 /**
  * A whole chat on a phone the size of the one WhatsApp was measured on (1080 px wide, 420 dpi):
@@ -118,7 +119,7 @@ class ChatLookScreenshotTest(private val name: String, private val theme: WuppTh
         paint.color = 0xFF1F2740.toInt()
         canvas.drawCircle(400f, 1060f, 340f, paint)
         val file = File(folder.root, "photo.png")
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.saveForScreen(file)
         return file.path
     }
 

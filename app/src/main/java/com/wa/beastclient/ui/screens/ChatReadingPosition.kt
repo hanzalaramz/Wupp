@@ -74,12 +74,12 @@ internal class ReadingPositionKeeper(
     }
 
     /** Called from a row's measure with its new height. */
-    fun onRowMeasured(key: Any, index: Int, height: Int) {
+    fun onRowMeasured(key: Any, index: () -> Int, height: Int) {
         val previous = heights.put(key, height) ?: return
         if (previous == height) return
         // Read without subscribing: this runs inside every row's measure, and rows must not
         // re-measure on every scrolled pixel.
-        Snapshot.withoutReadObservation { correct(key, index, height - previous) }
+        Snapshot.withoutReadObservation { correct(key, index(), height - previous) }
     }
 
     private fun correct(key: Any, index: Int, delta: Int) {
@@ -122,8 +122,8 @@ internal class ReadingPositionKeeper(
     }
 }
 
-/** Reports this row's height to [keeper]. */
-internal fun Modifier.reportRowHeight(keeper: ReadingPositionKeeper, key: Any, index: Int): Modifier =
+/** Reports this row's height to [keeper]. [index] is only asked when the height changed. */
+internal fun Modifier.reportRowHeight(keeper: ReadingPositionKeeper, key: Any, index: () -> Int): Modifier =
     layout { measurable, constraints ->
         val placeable = measurable.measure(constraints)
         keeper.onRowMeasured(key, index, placeable.height)
