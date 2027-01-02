@@ -17,9 +17,11 @@ import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.wa.beastclient.data.db.MessageEntity
+import com.wa.beastclient.domain.contacts.MemberLabelStore
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -139,6 +141,30 @@ class EveryBubbleScreenshotTest(private val look: String) {
             listOf(msg("h1", "CODE_ON_PHONE"), msg("h2", "TEXT", "مرحبا")),
             expect = listOf("وصلك رمز لمرة واحدة")
         )
+    }
+
+    /** The nickname sits right under the name and starts where it starts. A reply doesn't show it. */
+    @Test
+    fun nicknames() {
+        val group = "120363000000000002@g.us"
+        MemberLabelStore.record(RuntimeEnvironment.getApplication(), group, listOf(SARA), "Moderator", NOW)
+        draw(
+            "nicknames",
+            listOf(
+                msg("n1", "TEXT", "Hello from Sara"),
+                msg("n2", "PTT").copy(durationSec = 9, waveformCsv = "3,9,20,31,18,7,25,30,12,5"),
+                msg("n3", "IMAGE", "Not downloaded yet").copy(mediaWidth = 400, mediaHeight = 300),
+                msg("n4", "TEXT", "A reply").copy(quotedId = "n1", quotedSender = "15550100002@s.whatsapp.net", quotedBody = "Hi")
+            ).map { it.copy(chatJid = group) },
+            expect = listOf("Hello from Sara", "Not downloaded yet", "A reply")
+        )
+        val labels = composeRule.onAllNodesWithText("Moderator", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        val names = composeRule.onAllNodesWithText("Sara", useUnmergedTree = true).fetchSemanticsNodes().map { it.boundsInRoot }
+        assertEquals(3, labels.size)
+        labels.forEachIndexed { i, label ->
+            val name = names.filter { it.bottom <= label.top + 1f }.maxBy { it.bottom }
+            assertEquals("nickname $i starts where the name starts", name.left, label.left, 0.5f)
+        }
     }
 
     private fun draw(name: String, messages: List<MessageEntity>, album: List<MessageEntity> = emptyList(), expect: List<String>) {
