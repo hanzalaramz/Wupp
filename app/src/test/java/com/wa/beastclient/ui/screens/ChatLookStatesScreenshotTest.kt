@@ -173,6 +173,16 @@ class ChatLookStatesScreenshotTest {
         shot("albums")
     }
 
+    /** Drawn by hand in this style, so it has no label of its own for a screen reader. */
+    @Test
+    fun theStickerButtonSaysWhatItIs() {
+        open(
+            "en-w411dp-h700dp-420dpi", GlobalStealthConfig(ghostPresence = false, classicFlatLook = false),
+            listOf(msg("end", false, body = "last one"))
+        )
+        composeRule.onNodeWithContentDescription("Sticker").assertIsDisplayed()
+    }
+
     @Test
     fun waitingPhotoInLight() {
         open(

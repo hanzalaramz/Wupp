@@ -33,3 +33,4 @@ dependencyResolutionManagement {
 
 rootProject.name = "WABeastClient"
 include(":app")
+include(":baselineprofile")
