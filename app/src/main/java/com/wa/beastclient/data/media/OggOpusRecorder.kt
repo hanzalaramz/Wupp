@@ -19,10 +19,8 @@ import java.security.SecureRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.locks.ReentrantLock
 import kotlin.concurrent.withLock
-import kotlin.math.max
-import kotlin.math.min
-import kotlin.math.roundToInt
 import kotlin.math.sqrt
+import kotlin.math.max
 
 /**
  * Pure RFC 7845 / RFC 3533 OggOpus container writer with unreflected Ogg CRC-32 (0x04C11DB7).
@@ -95,6 +93,13 @@ internal class OggOpusMuxer(
                 packets = emptyList()
             )
         }
+        output.flush()
+    }
+
+    /** Writes the packets still waiting for a full page, so the file can be played as it is now. */
+    fun flush() {
+        if (finished) return
+        flushPendingAudioPage(isEos = false)
         output.flush()
     }
 
@@ -279,12 +284,16 @@ internal fun compute64BarWaveformFromPcmLevels(levels: List<Int>): IntArray {
 /**
  * Records 48 kHz mono PCM via AudioRecord, encodes directly with Android's MediaCodec ("audio/opus"),
  * and writes an RFC 7845 OggOpus (.ogg) file compatible with native WhatsApp PTT playback.
+ *
+ * While paused, everything said so far is in the file, so it can be played before it's sent.
  */
 internal class OpusOggVoiceRecorder(
-    val outputFile: File,
+    override val file: File,
+    private val onLevel: (level: Float, ms: Int) -> Unit,
+    private val onInterrupted: () -> Unit,
     private val sampleRateHz: Int = 48_000,
     private val bitRate: Int = 32_000
-) {
+) : VoiceRecorderEngine {
     private var audioRecord: AudioRecord? = null
     private var codec: MediaCodec? = null
     private var workerThread: Thread? = null
@@ -298,29 +307,32 @@ internal class OpusOggVoiceRecorder(
     @Volatile
     private var failed = false
 
+    /** Everything recorded before the pause is written to the file. */
+    @Volatile
+    private var settled = false
+
     /** Set when stop timed out: the encoder thread releases the native objects itself on exit. */
     @Volatile
     private var releaseByWorker = false
 
-    private val rmsBuckets = ArrayList<Int>(512)
-
-    /** The latest 20 ms level (6-100), for the live waveform while recording. */
     @Volatile
-    private var lastLevel = 0
-    private val lock = Any()
-    private val pauseLock = ReentrantLock()
-    private val pauseCondition = pauseLock.newCondition()
+    private var recordedSamples = 0L
+
+    private val lock = ReentrantLock()
+    private val changed = lock.newCondition()
+
+    override val recordedMs: Long get() = recordedSamples * 1000L / sampleRateHz
+    override val canListenWhilePaused: Boolean get() = true
 
     @SuppressLint("MissingPermission")
-    fun start(): Boolean {
+    override fun start(skipFirstMs: Long): Boolean {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q) {
             return false
         }
         var rec: AudioRecord? = null
         var enc: MediaCodec? = null
         return try {
-            val frameSamples = (sampleRateHz / 50) // 20ms = 960 samples @ 48kHz
-            val frameBytes = frameSamples * 2
+            val frameBytes = sampleRateHz / 50 * 2 // 20ms = 960 samples @ 48kHz
             val minBuf = AudioRecord.getMinBufferSize(
                 sampleRateHz,
                 AudioFormat.CHANNEL_IN_MONO,
@@ -353,10 +365,9 @@ internal class OpusOggVoiceRecorder(
             audioRecord = rec
             codec = enc
             running = true
-            failed = false
 
             workerThread = Thread({
-                encodeLoop(rec, enc, frameBytes)
+                encodeLoop(rec, enc, frameBytes, skipFirstMs)
             }, "wupp-opus-rec").apply { start() }
 
             true
@@ -373,32 +384,46 @@ internal class OpusOggVoiceRecorder(
         }
     }
 
-    fun isPaused(): Boolean = paused
-
-    fun pause() {
-        if (!running || paused) return
-        paused = true
-        runCatching { audioRecord?.stop() }
+    /** Lets go of the mic. Returns once what was said so far is in the file. */
+    override fun pause(): Boolean {
+        if (!running) return false
+        if (!paused) {
+            settled = false
+            paused = true
+            runCatching { audioRecord?.stop() }
+        }
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(SETTLE_TIMEOUT_MS)
+        lock.withLock {
+            while (running && !settled && System.nanoTime() < deadline) {
+                changed.await(20L, TimeUnit.MILLISECONDS)
+            }
+        }
+        return true
     }
 
-    fun resume() {
-        if (!running || !paused) return
-        pauseLock.withLock {
-            runCatching { audioRecord?.startRecording() }
+    override fun resume(): Boolean {
+        if (!running || workerThread?.isAlive != true) return false
+        if (!paused) return true
+        val rec = audioRecord ?: return false
+        val started = runCatching { rec.startRecording() }.isSuccess &&
+            rec.recordingState == AudioRecord.RECORDSTATE_RECORDING
+        if (!started) return false
+        lock.withLock {
             paused = false
-            pauseCondition.signalAll()
+            changed.signalAll()
         }
+        return true
     }
 
     /** Blocks up to 5s for the encoder to finish; call it off the main thread. */
-    fun stopAndFinalize(): Boolean {
+    override fun finish(): Boolean {
         val finished = shutdown(joinMs = 5_000L)
-        return finished && !failed && outputFile.exists() && outputFile.length() > 128L
+        return finished && !failed && file.exists() && file.length() > 128L
     }
 
-    fun cancelAndDelete() {
+    override fun discard() {
         shutdown(joinMs = 2_000L)
-        runCatching { outputFile.delete() }
+        runCatching { file.delete() }
     }
 
     /**
@@ -409,10 +434,9 @@ internal class OpusOggVoiceRecorder(
      * @return true when the encoder thread finished in time.
      */
     private fun shutdown(joinMs: Long): Boolean {
-        running = false
-        pauseLock.withLock {
-            paused = false
-            pauseCondition.signalAll()
+        lock.withLock {
+            running = false
+            changed.signalAll()
         }
         val worker = workerThread
         runCatching { worker?.join(joinMs) }
@@ -436,145 +460,155 @@ internal class OpusOggVoiceRecorder(
         codec = null
     }
 
-    /** How loud the mic is right now, 0-100. Zero while paused. */
-    fun currentLevel(): Int = if (paused) 0 else lastLevel
-
-    fun waveformCsv(): String {
-        val snapshot = synchronized(lock) { rmsBuckets.toList() }
-        return compute64BarWaveformFromPcmLevels(snapshot).joinToString(",")
-    }
-
-    private fun encodeLoop(rec: AudioRecord, enc: MediaCodec, frameBytes: Int) {
-        val pcmBuf = ByteArray(frameBytes)
-        val outInfo = MediaCodec.BufferInfo()
-        var totalSamples = 0L
-        var eosQueued = false
-        var eosSeen = false
-
-        var fos: FileOutputStream? = null
+    private fun encodeLoop(rec: AudioRecord, enc: MediaCodec, frameBytes: Int, skipFirstMs: Long) {
+        val frame = ByteArray(frameBytes)
+        // Bytes of [frame] filled so far. A pause in the middle of a frame carries on in it later,
+        // so pausing leaves no gap or click.
+        var filled = 0
+        var skipBytes = skipFirstMs * sampleRateHz / 1000L * 2L
+        var out: FileOutputStream? = null
+        var muxer: OggOpusMuxer? = null
         try {
-            fos = FileOutputStream(outputFile)
-            val muxer = OggOpusMuxer(
-                output = fos,
-                sampleRateHz = sampleRateHz,
-                channelCount = 1,
-                preSkipSamples = 312
-            )
-            muxer.writeHeaders()
+            out = FileOutputStream(file)
+            val mux = OggOpusMuxer(output = out, sampleRateHz = sampleRateHz, channelCount = 1, preSkipSamples = 312)
+            muxer = mux
+            mux.writeHeaders()
 
-            while (!eosSeen) {
+            while (true) {
                 if (running && paused) {
-                    pauseLock.withLock {
-                        while (running && paused) {
-                            runCatching { pauseCondition.await(250L, TimeUnit.MILLISECONDS) }
-                        }
-                    }
+                    if (!settled) settle(enc, mux)
+                    lock.withLock { if (running && paused) changed.await(250L, TimeUnit.MILLISECONDS) }
                     continue
                 }
-                if (!eosQueued) {
-                    val inIdx = enc.dequeueInputBuffer(10_000L)
-                    if (inIdx >= 0) {
-                        val inBuf = enc.getInputBuffer(inIdx)
-                        if (inBuf != null) {
-                            inBuf.clear()
-                            if (running) {
-                                var offset = 0
-                                while (running && !paused && offset < frameBytes) {
-                                    val n = rec.read(pcmBuf, offset, frameBytes - offset)
-                                    if (n <= 0) break
-                                    offset += n
-                                }
-                                if (paused && offset == 0) {
-                                    enc.queueInputBuffer(inIdx, 0, 0, (totalSamples * 1_000_000L) / sampleRateHz, 0)
-                                } else if (offset > 0) {
-                                    val evenBytes = offset and 1.inv()
-                                    if (evenBytes > 0) {
-                                        recordRmsSample(pcmBuf, evenBytes)
-                                        inBuf.put(pcmBuf, 0, evenBytes)
-                                        val samples = evenBytes / 2
-                                        val ptsUs = (totalSamples * 1_000_000L) / sampleRateHz
-                                        totalSamples += samples
-                                        enc.queueInputBuffer(inIdx, 0, evenBytes, ptsUs, 0)
-                                    } else {
-                                        enc.queueInputBuffer(inIdx, 0, 0, (totalSamples * 1_000_000L) / sampleRateHz, 0)
-                                    }
-                                } else {
-                                    val ptsUs = (totalSamples * 1_000_000L) / sampleRateHz
-                                    enc.queueInputBuffer(inIdx, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                    eosQueued = true
-                                }
-                            } else {
-                                val ptsUs = (totalSamples * 1_000_000L) / sampleRateHz
-                                enc.queueInputBuffer(inIdx, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
-                                eosQueued = true
-                            }
+                while (running && !paused && filled < frameBytes) {
+                    val n = rec.read(frame, filled, frameBytes - filled)
+                    if (n <= 0) {
+                        // Another app or the system took the mic: wait, paused, with what we have.
+                        if (running && !paused) {
+                            settled = false
+                            paused = true
+                            runCatching { rec.stop() }
+                            onInterrupted()
                         }
+                        break
                     }
+                    filled += n
                 }
-
-                var outIdx = enc.dequeueOutputBuffer(outInfo, if (eosQueued) 20_000L else 0L)
-                if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER && eosQueued && !running) {
-                    outIdx = enc.dequeueOutputBuffer(outInfo, 30_000L)
-                    if (outIdx == MediaCodec.INFO_TRY_AGAIN_LATER) {
-                        eosSeen = true
-                    }
+                if (running && filled < frameBytes) continue
+                if (skipBytes > 0L) {
+                    skipBytes -= filled
+                    filled = 0
+                    if (running) continue
                 }
-                if (outIdx >= 0) {
-                    if (drainOutputBuffer(enc, outIdx, outInfo, muxer)) {
-                        eosSeen = true
-                    }
+                if (filled > 0) {
+                    frame.fill(0, filled, frameBytes)
+                    onLevel(VoiceShape.level(rmsPcm16(frame)), FRAME_MS)
+                    feed(enc, mux, frame)
+                    filled = 0
+                    drain(enc, mux, timeoutUs = 0L)
                 }
+                if (!running) break
             }
-
-            muxer.finish()
+            finishEncoding(enc, mux)
         } catch (t: Throwable) {
             AppLogManager.log("ERROR", "VoiceRecorder", "Opus encodeLoop failed: ${t.message}", t)
-            failed = true
+            // Keep what was already written: a message cut short beats losing all of it.
+            failed = recordedSamples == 0L || runCatching { checkNotNull(muxer).finish() }.isFailure
+            if (running) {
+                paused = true
+                settled = true
+                onInterrupted()
+            }
         } finally {
-            runCatching { fos?.close() }
+            runCatching { out?.close() }
             if (releaseByWorker) releaseNative()
         }
     }
 
-    private fun drainOutputBuffer(
-        enc: MediaCodec,
-        outIdx: Int,
-        outInfo: MediaCodec.BufferInfo,
-        muxer: OggOpusMuxer
-    ): Boolean {
-        val outBuf = enc.getOutputBuffer(outIdx)
-        val isConfig = (outInfo.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
-        if (outBuf != null && outInfo.size > 0 && !isConfig) {
-            val packet = ByteArray(outInfo.size)
-            outBuf.position(outInfo.offset)
-            outBuf.limit(outInfo.offset + outInfo.size)
-            outBuf.get(packet)
-            muxer.writeOpusPacket(packet)
+    /** Hands one frame to the encoder, emptying it when it has no room. */
+    private fun feed(enc: MediaCodec, muxer: OggOpusMuxer, frame: ByteArray) {
+        repeat(MAX_FEED_TRIES) {
+            val index = enc.dequeueInputBuffer(10_000L)
+            if (index >= 0) {
+                val buffer = checkNotNull(enc.getInputBuffer(index))
+                buffer.clear()
+                buffer.put(frame)
+                enc.queueInputBuffer(index, 0, frame.size, recordedSamples * 1_000_000L / sampleRateHz, 0)
+                recordedSamples += frame.size / 2
+                return
+            }
+            drain(enc, muxer, timeoutUs = 0L)
         }
-        val isEos = (outInfo.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
-        enc.releaseOutputBuffer(outIdx, false)
-        return isEos
+        error("the encoder stopped taking sound")
     }
 
-    private fun recordRmsSample(pcm: ByteArray, evenByteLen: Int) {
-        var sumSq = 0.0
-        val sampleCount = evenByteLen / 2
-        var idx = 0
-        while (idx + 1 < evenByteLen) {
-            val lo = pcm[idx].toInt() and 0xFF
-            val hi = pcm[idx + 1].toInt()
-            val sample = (hi shl 8) or lo
-            val norm = sample.toDouble() / 32768.0
-            sumSq += norm * norm
-            idx += 2
-        }
-        val rms = if (sampleCount > 0) sqrt(sumSq / sampleCount) else 0.0
-        val bar = min(100, max(6, (rms * 240.0).roundToInt()))
-        lastLevel = bar
-        synchronized(lock) {
-            rmsBuckets.add(bar)
+    /** Writes out every packet the encoder has ready. True once it says that was the last one. */
+    private fun drain(enc: MediaCodec, muxer: OggOpusMuxer, timeoutUs: Long): Boolean {
+        val info = MediaCodec.BufferInfo()
+        while (true) {
+            val index = enc.dequeueOutputBuffer(info, timeoutUs)
+            if (index == MediaCodec.INFO_TRY_AGAIN_LATER) return false
+            if (index < 0) continue
+            val buffer = enc.getOutputBuffer(index)
+            val isConfig = (info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0
+            if (buffer != null && info.size > 0 && !isConfig) {
+                val packet = ByteArray(info.size)
+                buffer.position(info.offset)
+                buffer.limit(info.offset + info.size)
+                buffer.get(packet)
+                muxer.writeOpusPacket(packet)
+            }
+            enc.releaseOutputBuffer(index, false)
+            if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) return true
         }
     }
+
+    private fun settle(enc: MediaCodec, muxer: OggOpusMuxer) {
+        drain(enc, muxer, timeoutUs = 30_000L)
+        muxer.flush()
+        lock.withLock {
+            settled = true
+            changed.signalAll()
+        }
+    }
+
+    private fun finishEncoding(enc: MediaCodec, muxer: OggOpusMuxer) {
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(2L)
+        var queued = false
+        var ended = false
+        while (!ended && System.nanoTime() < deadline) {
+            if (!queued) {
+                val index = enc.dequeueInputBuffer(10_000L)
+                if (index >= 0) {
+                    val at = recordedSamples * 1_000_000L / sampleRateHz
+                    enc.queueInputBuffer(index, 0, 0, at, MediaCodec.BUFFER_FLAG_END_OF_STREAM)
+                    queued = true
+                }
+            }
+            ended = drain(enc, muxer, timeoutUs = 20_000L)
+        }
+        muxer.finish()
+    }
+
+    private companion object {
+        const val FRAME_MS = 20
+        const val SETTLE_TIMEOUT_MS = 500L
+
+        /** Two seconds without room for one frame: it's stuck. */
+        const val MAX_FEED_TRIES = 200
+    }
+}
+
+/** Loudness of 16-bit sound, 0 to 1. */
+internal fun rmsPcm16(pcm: ByteArray): Double {
+    val samples = pcm.size / 2
+    if (samples == 0) return 0.0
+    var sum = 0.0
+    for (i in 0 until samples) {
+        val value = ((pcm[i * 2 + 1].toInt() shl 8) or (pcm[i * 2].toInt() and 0xFF)) / 32768.0
+        sum += value * value
+    }
+    return sqrt(sum / samples)
 }
 
 internal fun hasExtractableAudioTrack(file: File): Boolean {

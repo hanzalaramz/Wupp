@@ -1435,7 +1435,6 @@
     <string name="main_view_model_voice_recording_failed_please_try_again">فشل التسجيل الصوتي — حاول مرة أخرى</string>
     <string name="main_view_model_hold_longer_to_record_a_voice">اضغط مطولًا لتسجيل رسالة صوتية</string>
     <string name="main_view_model_unable_to_access_microphone_to_record">تعذر الوصول إلى الميكروفون لتسجيل الصوت</string>
-    <string name="main_view_model_pause_requires_android_7_or_newer">الإيقاف المؤقت يتطلب أندرويد 7 أو أحدث</string>
     <string name="main_view_model_failed_to_send_location">فشل إرسال الموقع</string>
     <string name="main_view_model_failed_to_send_gif">فشل إرسال GIF</string>
     <string name="main_view_model_gif_file_not_found">ملف GIF غير موجود</string>

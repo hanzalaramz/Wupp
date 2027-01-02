@@ -9,9 +9,7 @@ import com.wa.beastclient.core.i18n.appString
 import android.app.Application
 import android.content.Intent
 import android.media.MediaMetadataRetriever
-import android.media.MediaRecorder
 import android.net.Uri
-import android.os.Build
 import android.widget.Toast
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
@@ -57,7 +55,8 @@ import com.wa.beastclient.data.media.OutboundVideoPreparer
 import com.wa.beastclient.data.media.OutboundVideoResult
 import com.wa.beastclient.data.media.VideoSendAction
 import com.wa.beastclient.data.media.VideoSendPolicy
-import com.wa.beastclient.data.media.OpusOggVoiceRecorder
+import com.wa.beastclient.data.media.VoiceNotePlaybackManager
+import com.wa.beastclient.data.media.VoiceRecordings
 import com.wa.beastclient.data.media.OutboundQualityMode
 import com.wa.beastclient.data.media.hasExtractableAudioTrack
 import com.wa.beastclient.data.media.FavoriteStickerRecord
@@ -536,15 +535,8 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     private val _bulkVerifyOutput = MutableStateFlow<String?>(null)
     val bulkVerifyOutput: StateFlow<String?> = _bulkVerifyOutput.asStateFlow()
 
-    private val _isRecordingVoice = MutableStateFlow(false)
-    val isRecordingVoice: StateFlow<Boolean> = _isRecordingVoice.asStateFlow()
-    private val _isVoiceRecordingPaused = MutableStateFlow(false)
-    val isVoiceRecordingPaused: StateFlow<Boolean> = _isVoiceRecordingPaused.asStateFlow()
-    private var activeRecorder: MediaRecorder? = null
-    private var activeOpusRecorder: OpusOggVoiceRecorder? = null
-    private var activeRecordingFile: File? = null
-    private var recordingStartMs: Long = 0L
-    private var accumulatedRecordingMs: Long = 0L
+    /** Voice messages being recorded, each in its own chat. */
+    internal val voiceRecordings: VoiceRecordings = VoiceRecordings.get(appContext)
 
     /** One chat's cached message pages and the control that moves them (Part A3.5). */
     private class ChatPager(val pages: Flow<PagingData<MessageRow>>, val control: MessagePagerControl)
@@ -2378,9 +2370,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
 
     fun switchAccount(accountId: String) {
         if (_isSwitchingAccount.value) return
-        if (_isRecordingVoice.value) {
-            cancelVoiceRecording()
-        }
+        voiceRecordings.discardAll()
         viewModelScope.launch {
             _isSwitchingAccount.value = true
             try {
@@ -3631,246 +3621,76 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         }
     }
 
-    fun toggleVoiceRecording(
-        chatJid: String,
-        hasRecordPermission: Boolean,
-        allowUnsavedColdStart: Boolean = false,
-        isViewOnce: Boolean = false,
-        quoted: ChatMessage? = null
-    ) {
-        if (_isRecordingVoice.value) {
-            stopAndSendVoiceRecording(
-                chatJid = chatJid,
-                allowUnsavedColdStart = allowUnsavedColdStart,
-                isViewOnce = isViewOnce,
-                quoted = quoted
-            )
-        } else {
-            startVoiceRecording(hasRecordPermission)
-        }
-    }
-
-    /**
-     * Starts recording for a hold on the mic (Part D4.6). True when it's recording; false when the
-     * mic couldn't start (a toast says why). The mic permission is checked by the caller.
-     */
-    fun beginHeldVoiceRecording(): Boolean {
-        if (_isRecordingVoice.value) return true
-        startVoiceRecording(hasRecordPermission = true)
-        return _isRecordingVoice.value
-    }
-
-    /** How loud the mic is right now, 0 to 1, for the live waveform. Zero when not recording. */
-    fun currentVoiceLevel(): Float {
-        if (!_isRecordingVoice.value || _isVoiceRecordingPaused.value) return 0f
-        activeOpusRecorder?.let { return voiceLevelFromBar(it.currentLevel()) }
-        val amplitude = activeRecorder?.let { rec -> runCatching { rec.maxAmplitude }.getOrDefault(0) } ?: 0
-        return voiceLevelFromAmplitude(amplitude)
-    }
-
-    fun pauseOrResumeVoiceRecording() {
-        if (!_isRecordingVoice.value) return
-        val opusRec = activeOpusRecorder
-        val rec = activeRecorder
-        if (!resolveVoicePauseSupported(Build.VERSION.SDK_INT, opusRec != null)) {
-            showToast(appString(R.string.main_view_model_pause_requires_android_7_or_newer))
-            return
-        }
-        val now = System.currentTimeMillis()
-        if (_isVoiceRecordingPaused.value) {
-            val resumedOk = when {
-                opusRec != null -> {
-                    opusRec.resume()
-                    true
-                }
-                rec != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N -> {
-                    runCatching { rec.resume() }.isSuccess
-                }
-                else -> false
-            }
-            if (resumedOk) {
-                recordingStartMs = now
-                _isVoiceRecordingPaused.value = false
-            }
-        } else {
-            val pausedOk = when {
-                opusRec != null -> {
-                    opusRec.pause()
-                    true
-                }
-                rec != null && Build.VERSION.SDK_INT >= Build.VERSION_CODES.N -> {
-                    runCatching { rec.pause() }.isSuccess
-                }
-                else -> false
-            }
-            if (pausedOk) {
-                accumulatedRecordingMs = computeRecordedElapsedMs(
-                    isPaused = false,
-                    accumulatedMs = accumulatedRecordingMs,
-                    segmentStartMs = recordingStartMs,
-                    nowMs = now
-                )
-                _isVoiceRecordingPaused.value = true
-            }
-        }
-    }
-
-    private fun startVoiceRecording(hasRecordPermission: Boolean) {
-        if (!hasRecordPermission) {
-            showToast(appString(R.string.chat_microphone_permission_required_to_record_voice))
-            return
-        }
-        val mediaDir = EagerMediaVault.mediaDir(appContext)
-        val ts = System.currentTimeMillis()
-        accumulatedRecordingMs = 0L
-        _isVoiceRecordingPaused.value = false
-
-        // Prefer deterministic AudioRecord + MediaCodec(audio/opus) + RFC 7845 OggOpus muxing on Android 10+
-        // so Official WhatsApp always receives spec-compliant Ogg/Opus PTT frames.
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val opusFile = File(mediaDir, "ptt_rec_${ts}_opus.ogg")
-            val opusRec = OpusOggVoiceRecorder(opusFile)
-            if (opusRec.start()) {
-                SoundPoolManager.playPttStart()
-                activeOpusRecorder = opusRec
-                activeRecorder = null
-                activeRecordingFile = opusFile
-                recordingStartMs = System.currentTimeMillis()
-                _isRecordingVoice.value = true
-                return
-            } else {
-                runCatching { opusFile.delete() }
-            }
-        }
-
-        var startedRecorder: MediaRecorder? = null
-        var startedFile: File? = null
-
-        for ((idx, profile) in buildVoiceRecorderProfiles(Build.VERSION.SDK_INT).withIndex()) {
-            val candidate = File(mediaDir, "ptt_rec_${ts}_$idx.${profile.ext}")
-            val rec = runCatching {
-                val instance = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                    MediaRecorder(appContext)
-                } else {
-                    @Suppress("DEPRECATION")
-                    MediaRecorder()
-                }
-                instance.apply {
-                    setAudioSource(MediaRecorder.AudioSource.MIC)
-                    if (profile.isOggOpus && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                        setOutputFormat(MediaRecorder.OutputFormat.OGG)
-                        setAudioEncoder(MediaRecorder.AudioEncoder.OPUS)
-                    } else {
-                        setOutputFormat(MediaRecorder.OutputFormat.MPEG_4)
-                        setAudioEncoder(MediaRecorder.AudioEncoder.AAC)
-                    }
-                    setAudioChannels(1)
-                    setAudioSamplingRate(profile.sampleRateHz)
-                    setAudioEncodingBitRate(profile.bitRate)
-                    setOutputFile(candidate.absolutePath)
-                    prepare()
-                    start()
-                }
-                instance
-            }.onFailure {
-                runCatching { candidate.delete() }
-            }.getOrNull()
-
-            if (rec != null) {
-                startedRecorder = rec
-                startedFile = candidate
-                break
-            }
-        }
-
-        if (startedRecorder == null || startedFile == null) {
-            activeRecorder = null
-            activeOpusRecorder = null
-            activeRecordingFile = null
-            _isRecordingVoice.value = false
+    /** Starts recording a voice message in [chatJid]. The mic permission is checked by the caller. */
+    fun startVoiceRecording(chatJid: String) {
+        voiceRecordings.start(chatJid) {
             showToast(appString(R.string.main_view_model_unable_to_access_microphone_to_record))
-            return
         }
-
-        SoundPoolManager.playPttStart()
-        activeOpusRecorder = null
-        activeRecorder = startedRecorder
-        activeRecordingFile = startedFile
-        recordingStartMs = System.currentTimeMillis()
-        _isRecordingVoice.value = true
     }
 
-    fun cancelVoiceRecording() {
-        SoundPoolManager.playPttCancel()
-        activeOpusRecorder?.let { rec -> viewModelScope.launch(Dispatchers.IO) { rec.cancelAndDelete() } }
-        activeOpusRecorder = null
-        runCatching { activeRecorder?.stop() }
-        runCatching { activeRecorder?.release() }
-        activeRecorder = null
-        activeRecordingFile?.delete()
-        activeRecordingFile = null
-        accumulatedRecordingMs = 0L
-        _isVoiceRecordingPaused.value = false
-        _isRecordingVoice.value = false
-    }
-
-    private fun stopAndSendVoiceRecording(
-        chatJid: String,
-        allowUnsavedColdStart: Boolean = false,
-        isViewOnce: Boolean = false,
-        quoted: ChatMessage? = null
-    ) {
-        val opusRec = activeOpusRecorder
-        activeOpusRecorder = null
-        val rec = activeRecorder
-        activeRecorder = null
-        val file = activeRecordingFile
-        activeRecordingFile = null
-        val wasPaused = _isVoiceRecordingPaused.value
-        val elapsedMs = computeRecordedElapsedMs(
-            isPaused = wasPaused,
-            accumulatedMs = accumulatedRecordingMs,
-            segmentStartMs = recordingStartMs,
-            nowMs = System.currentTimeMillis()
-        )
-        accumulatedRecordingMs = 0L
-        _isVoiceRecordingPaused.value = false
-        _isRecordingVoice.value = false
-
-        viewModelScope.launch {
-            // Finalizing waits for the encoder to drain (up to 5s), so keep it off the main thread.
-            val stopSucceeded = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                when {
-                    opusRec != null -> opusRec.stopAndFinalize()
-                    rec != null -> {
-                        val ok = runCatching { rec.stop() }.isSuccess
-                        runCatching { rec.release() }
-                        ok
-                    }
-                    else -> false
-                }
+    fun pauseOrResumeVoiceRecording(chatJid: String) {
+        if (voiceRecordings.states.value[chatJid]?.isPaused == true) {
+            VoiceNotePlaybackManager.stopPreview(appContext, chatJid)
+            voiceRecordings.resume(chatJid) {
+                showToast(appString(R.string.main_view_model_unable_to_access_microphone_to_record))
             }
+        } else {
+            voiceRecordings.pause(chatJid)
+        }
+    }
 
-            if (!stopSucceeded || elapsedMs < 600L || file == null || !file.exists() || file.length() <= 1024L) {
-                kotlinx.coroutines.withContext(Dispatchers.IO) { runCatching { file?.delete() } }
+    /** You left the chat or the app: the recording waits, paused, in its own chat. */
+    fun leaveVoiceRecording(chatJid: String) {
+        voiceRecordings.pause(chatJid)
+        VoiceNotePlaybackManager.stopPreview(appContext, chatJid)
+    }
+
+    /** Plays or pauses what you recorded so far, from [fraction] of it when it starts. */
+    fun listenToVoiceRecording(chatJid: String, fraction: Float) {
+        val file = voiceRecordings.file(chatJid) ?: return
+        VoiceNotePlaybackManager.togglePlayPause(
+            context = appContext,
+            messageId = VoiceNotePlaybackManager.previewId(chatJid),
+            chatJid = chatJid,
+            senderLabel = "",
+            filePath = file.absolutePath,
+            durationHintSec = ((voiceRecordings.live(chatJid)?.recordedMs ?: 0L) / 1000L).toInt(),
+            initialSeekFraction = fraction
+        )
+    }
+
+    fun cancelVoiceRecording(chatJid: String) {
+        VoiceNotePlaybackManager.stopPreview(appContext, chatJid)
+        voiceRecordings.discard(chatJid)
+    }
+
+    fun sendVoiceRecording(chatJid: String, allowUnsavedColdStart: Boolean = false, quoted: ChatMessage? = null) {
+        val isViewOnce = voiceRecordings.states.value[chatJid]?.isViewOnce == true
+        VoiceNotePlaybackManager.stopPreview(appContext, chatJid)
+        val mediaDir = EagerMediaVault.mediaDir(appContext)
+        voiceRecordings.finish(chatJid) { voice ->
+            if (voice == null || voice.durationMs < MIN_VOICE_MS) {
+                withContext(Dispatchers.IO) { runCatching { voice?.file?.delete() } }
                 showToast(
-                    if (elapsedMs < 600L) appString(R.string.main_view_model_hold_longer_to_record_a_voice)
+                    if (voice != null) appString(R.string.main_view_model_hold_longer_to_record_a_voice)
                     else appString(R.string.main_view_model_voice_recording_failed_please_try_again)
                 )
-                return@launch
+                return@finish
             }
 
             SoundPoolManager.playPttEnd()
-            val elapsedSec = ((elapsedMs + 500L) / 1000L).toInt().coerceIn(1, 300)
-            val recordedWaveformCsv = opusRec?.waveformCsv().orEmpty()
-
-            val validatedDurationSec = kotlinx.coroutines.withContext(Dispatchers.IO) {
-                probeValidRecordedAudioDurationSec(file, elapsedSec)
+            val (file, durationSec) = withContext(Dispatchers.IO) {
+                val kept = File(mediaDir, voice.file.name)
+                if (!voice.file.renameTo(kept)) {
+                    voice.file.copyTo(kept, overwrite = true)
+                    voice.file.delete()
+                }
+                kept to probeValidRecordedAudioDurationSec(kept, wholeSeconds(voice.durationMs))
             }
-            if (validatedDurationSec <= 0) {
-                runCatching { file.delete() }
+            if (durationSec <= 0) {
+                withContext(Dispatchers.IO) { runCatching { file.delete() } }
                 showToast(appString(R.string.main_view_model_recorded_voice_file_was_unreadable_please))
-                return@launch
+                return@finish
             }
 
             val dispatch = resolveOutboundAudioDispatch(file.extension)
@@ -3882,9 +3702,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 caption = "",
                 qualityMode = OutboundQualityMode.STANDARD,
                 isVoiceNote = dispatch.isVoiceNote,
-                durationSec = validatedDurationSec,
+                durationSec = durationSec,
                 isViewOnce = isViewOnce,
-                waveformCsvOverride = if (dispatch.isVoiceNote) recordedWaveformCsv else "",
+                waveformCsvOverride = if (dispatch.isVoiceNote) voice.waveformCsv else "",
                 allowUnsavedColdStart = allowUnsavedColdStart,
                 quoted = fullQuote(quoted)
             ).onFailure { err ->
@@ -4462,30 +4282,10 @@ data class QuotedSenderMeta(
     val isFromMe: Boolean = false
 )
 
-internal data class VoiceRecorderProfile(
-    val isOggOpus: Boolean,
-    val sampleRateHz: Int,
-    val bitRate: Int,
-    val ext: String
-)
-
 internal data class OutboundAudioDispatch(
     val mimeType: String,
     val isVoiceNote: Boolean
 )
-
-internal fun buildVoiceRecorderProfiles(sdkInt: Int): List<VoiceRecorderProfile> =
-    if (sdkInt >= Build.VERSION_CODES.Q) {
-        listOf(
-            VoiceRecorderProfile(isOggOpus = true, sampleRateHz = 48_000, bitRate = 32_000, ext = "ogg"),
-            VoiceRecorderProfile(isOggOpus = true, sampleRateHz = 16_000, bitRate = 24_000, ext = "ogg"),
-            VoiceRecorderProfile(isOggOpus = false, sampleRateHz = 44_100, bitRate = 64_000, ext = "m4a")
-        )
-    } else {
-        listOf(
-            VoiceRecorderProfile(isOggOpus = false, sampleRateHz = 44_100, bitRate = 64_000, ext = "m4a")
-        )
-    }
 
 internal fun resolveOutboundAudioDispatch(extension: String): OutboundAudioDispatch {
     val cleanExt = extension.trim().lowercase()
@@ -4537,35 +4337,15 @@ private fun probeValidRecordedAudioDurationSec(file: File, fallbackElapsedSec: I
         runCatching { retriever.release() }
     }
     if (durationMs < 0L) return 0
-    if (durationMs == 0L) return fallbackElapsedSec.coerceIn(1, 300)
-    return ((durationMs + 500L) / 1000L).toInt().coerceIn(1, 300)
+    if (durationMs == 0L) return fallbackElapsedSec.coerceAtLeast(1)
+    return wholeSeconds(durationMs)
 }
 
-/**
- * A recorder level (6-100, from the RMS of a 20 ms frame) as 0-1 for the live waveform. Square
- * root so normal speech (levels 10-50) fills the bars instead of hugging the bottom.
- */
-internal fun voiceLevelFromBar(bar: Int): Float =
-    if (bar <= 0) 0f else kotlin.math.sqrt(bar.coerceIn(0, 100) / 100f)
+/** Shorter than this was a slip, not a message. */
+private const val MIN_VOICE_MS = 450L
 
-/** [android.media.MediaRecorder.getMaxAmplitude] (0-32767) as 0-1, same curve as [voiceLevelFromBar]. */
-internal fun voiceLevelFromAmplitude(amplitude: Int): Float =
-    if (amplitude <= 0) 0f else kotlin.math.sqrt(amplitude.coerceIn(0, 32767) / 32767f)
-
-internal fun computeRecordedElapsedMs(
-    isPaused: Boolean,
-    accumulatedMs: Long,
-    segmentStartMs: Long,
-    nowMs: Long
-): Long {
-    val safeAcc = accumulatedMs.coerceAtLeast(0L)
-    if (isPaused) return safeAcc
-    val segmentMs = if (segmentStartMs > 0L) (nowMs - segmentStartMs).coerceAtLeast(0L) else 0L
-    return safeAcc + segmentMs
-}
-
-internal fun resolveVoicePauseSupported(sdkInt: Int, isOpusRecorder: Boolean): Boolean =
-    isOpusRecorder || sdkInt >= Build.VERSION_CODES.N
+/** A length for the message itself: rounded, and never 0:00. */
+internal fun wholeSeconds(durationMs: Long): Int = ((durationMs + 500L) / 1000L).toInt().coerceAtLeast(1)
 
 /**
  * Merges persisted favorite sticker records (durable local copies) with uncapped local DB stickers

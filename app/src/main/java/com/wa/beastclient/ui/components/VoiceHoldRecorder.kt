@@ -28,6 +28,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
+import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
@@ -37,6 +38,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
@@ -44,13 +46,20 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.isSpecified
+import androidx.compose.ui.graphics.GraphicsLayerScope
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.changedToUp
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.layout
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Constraints
@@ -59,12 +68,14 @@ import androidx.compose.ui.unit.dp
 import com.wa.beastclient.R
 import com.wa.beastclient.ui.motion.WuppMotion
 import com.wa.beastclient.ui.theme.LocalWaColors
-import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.WuppRadius
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlin.math.PI
 import kotlin.math.max
+import kotlin.math.sin
 
 /*
  * Hold the mic to record, like WhatsApp (Part D4.6, K6-K8):
@@ -98,7 +109,7 @@ internal enum class VoiceHoldEnd {
     CANCEL,
     /** Slid up far enough: keep recording hands-free. */
     LOCK,
-    /** The mic left the screen mid-hold (chat closed): throw it away. */
+    /** Something got in the way mid-hold (the chat closed, a call came in): keep it, paused. */
     ABORT
 }
 
@@ -159,15 +170,48 @@ internal class VoiceHoldState {
     internal var startedAtMs: Long = 0L
         private set
 
+    /** How the last hold ended, while its closing motion still plays. */
+    var end by mutableStateOf<VoiceHoldEnd?>(null)
+        private set
+
+    /** How far the finger had moved at the end: the mic glides back from there. */
+    internal var endDx = 0f
+        private set
+    internal var endDy = 0f
+        private set
+
+    /** 0 = the normal message bar, 1 = the big mic and "Slide to cancel". */
+    internal val presence = Animatable(0f)
+
+    /** 0 to 1 through throwing the red mic in the bin. */
+    internal val toss = Animatable(0f)
+
+    /** Where the red mic and the mic button are, so one can be drawn from the other. */
+    internal var redMicAt = Offset.Unspecified
+    internal var buttonAt = Offset.Unspecified
+
+    val isTossing: Boolean by derivedStateOf { end == VoiceHoldEnd.CANCEL && toss.value < 1f }
+
+    /** True from the moment you hold until everything is back in its place. */
+    val isOnScreen: Boolean by derivedStateOf { holding || presence.value > 0f || isTossing }
+
+    /** How much of the message bar is covered. Stays covered until the bin is gone. */
+    fun cover(): Float =
+        if (isTossing) ((1f - toss.value) / TOSS_LEAVES).coerceIn(0f, 1f) else presence.value.coerceIn(0f, 1f)
+
     fun begin(nowMs: Long) {
         holding = true
         settling = false
+        end = null
         dx = 0f
         dy = 0f
         startedAtMs = nowMs
     }
 
-    fun finish(keepsRecording: Boolean) {
+    fun finish(keepsRecording: Boolean, how: VoiceHoldEnd = VoiceHoldEnd.RELEASE) {
+        endDx = dx
+        endDy = dy
+        end = how
         holding = false
         settling = !keepsRecording
         dx = 0f
@@ -228,6 +272,11 @@ internal fun Modifier.voiceHoldGesture(
         try {
             while (true) {
                 val change = awaitPointerEvent().changes.firstOrNull { it.id == down.id }
+                if (change != null && !change.pressed && change.isConsumed) {
+                    // Android took the touch away; the finger didn't let go. That must not send it.
+                    end = VoiceHoldEnd.ABORT
+                    break
+                }
                 if (change == null || change.changedToUp() || !change.pressed) {
                     change?.consume()
                     end = VoiceHoldEnd.RELEASE
@@ -254,11 +303,91 @@ internal fun Modifier.voiceHoldGesture(
             throw e
         } finally {
             val heldMs = System.currentTimeMillis() - state.startedAtMs
-            state.finish(keepsRecording = end == VoiceHoldEnd.LOCK)
+            state.finish(
+                keepsRecording = end == VoiceHoldEnd.LOCK || (end == VoiceHoldEnd.ABORT && shouldSendHeldVoice(heldMs)),
+                how = end
+            )
             interactionSource.tryEmit(PressInteraction.Release(press))
             handlers().onHoldEnd(end, heldMs)
         }
     }
+}
+
+/** The last part of the toss, when the bin sinks away and the message field comes back. */
+private const val TOSS_LEAVES = 0.22f
+
+/** The mic is in the air until here, then the bin has it. */
+private const val TOSS_LANDS = 0.56f
+
+/** Runs the motion of a hold: growing in, gliding back, and the mic going in the bin. */
+@Composable
+internal fun VoiceHoldMotion(state: VoiceHoldState, reducedMotion: Boolean) {
+    LaunchedEffect(state, state.holding) {
+        if (state.holding) {
+            state.toss.snapTo(0f)
+            if (reducedMotion) state.presence.snapTo(1f) else state.presence.animateTo(1f, WuppMotion.springPop())
+            return@LaunchedEffect
+        }
+        if (state.end == null) return@LaunchedEffect
+        if (reducedMotion) {
+            state.toss.snapTo(1f)
+            state.presence.snapTo(0f)
+            return@LaunchedEffect
+        }
+        if (state.end == VoiceHoldEnd.CANCEL) {
+            launch { state.toss.animateTo(1f, tween(durationMillis = WuppMotion.VOICE_TOSS_MS, easing = LinearEasing)) }
+        }
+        state.presence.animateTo(0f, WuppMotion.move(WuppMotion.MEDIUM_MS))
+    }
+}
+
+/** The red mic flying into a bin. Drawn from the mic button, so the message field can't cut it off. */
+@Composable
+private fun VoiceHoldToss(state: VoiceHoldState) {
+    val colors = LocalWaColors.current
+    val density = LocalDensity.current
+    val jumpPx = with(density) { 64.dp.toPx() }
+    val stepPx = with(density) { 14.dp.toPx() }
+    fun GraphicsLayerScope.toField() {
+        if (state.redMicAt.isSpecified && state.buttonAt.isSpecified) {
+            translationX = state.redMicAt.x - state.buttonAt.x
+            translationY = state.redMicAt.y - state.buttonAt.y
+        }
+    }
+    Icon(
+        imageVector = Icons.Rounded.Delete,
+        contentDescription = null,
+        tint = colors.textSecondary,
+        modifier = Modifier.requiredSize(24.dp).graphicsLayer {
+            toField()
+            val t = state.toss.value
+            val comes = (t / 0.3f).coerceIn(0f, 1f)
+            val goes = ((t - (1f - TOSS_LEAVES)) / TOSS_LEAVES).coerceIn(0f, 1f)
+            // A little squeeze as the mic lands in it.
+            val hit = ((t - TOSS_LANDS) / 0.16f).coerceIn(0f, 1f)
+            val squeeze = sin(hit * PI).toFloat() * 0.18f
+            alpha = comes * (1f - goes)
+            translationY += stepPx * ((1f - comes) + goes)
+            scaleX = 1f + squeeze
+            scaleY = 1f - squeeze
+        }
+    )
+    Icon(
+        imageVector = Icons.Rounded.Mic,
+        contentDescription = null,
+        tint = colors.antiDeleteRed,
+        modifier = Modifier.requiredSize(22.dp).graphicsLayer {
+            toField()
+            val t = (state.toss.value / TOSS_LANDS).coerceIn(0f, 1f)
+            // Thrown up, turning over, and down into the bin.
+            translationY -= jumpPx * 4f * t * (1f - t)
+            rotationZ = 360f * t
+            val small = 1f - 0.45f * ((t - 0.6f) / 0.4f).coerceIn(0f, 1f)
+            scaleX = small
+            scaleY = small
+            alpha = ((1f - t) / 0.08f).coerceIn(0f, 1f)
+        }
+    )
 }
 
 /**
@@ -296,8 +425,12 @@ internal fun VoiceHoldStrip(
     val nudgePx = with(LocalDensity.current) { 6.dp.toPx() }
     // -1 moves toward the start edge in physical pixels.
     val startward = if (isRtl) 1f else -1f
+    val enterPx = with(LocalDensity.current) { 28.dp.toPx() }
+    // Stays as it was while it fades out: the recording itself is already over by then.
+    val shownSec = remember { intArrayOf(0) }
+    if (state.holding) shownSec[0] = elapsedSec
     Row(
-        modifier = modifier.padding(horizontal = 14.dp),
+        modifier = Modifier.graphicsLayer { alpha = state.cover() }.then(modifier).padding(horizontal = 14.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
@@ -306,22 +439,28 @@ internal fun VoiceHoldStrip(
             tint = colors.antiDeleteRed,
             modifier = Modifier
                 .size(22.dp)
-                .graphicsLayer { alpha = dotAlpha }
+                .onGloballyPositioned { state.redMicAt = it.boundsInRoot().center }
+                .graphicsLayer { alpha = if (state.isTossing) 0f else dotAlpha }
         )
         Spacer(modifier = Modifier.width(8.dp))
         Text(
-            text = "%d:%02d".format(elapsedSec / 60, elapsedSec % 60),
+            text = "%d:%02d".format(shownSec[0] / 60, shownSec[0] % 60),
             color = colors.textPrimary,
-            fontSize = WuppTextSize.Title,
-            fontFamily = LocalWaMonoFamily.current
+            style = TextStyle(fontSize = WuppTextSize.TitleLarge, fontFeatureSettings = "tnum"),
+            modifier = Modifier.graphicsLayer { if (state.end == VoiceHoldEnd.CANCEL) alpha = state.presence.value.coerceIn(0f, 1f) }
         )
         Spacer(modifier = Modifier.weight(1f))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.graphicsLayer {
-                val progress = (voiceHoldStartwardPx(state.dx, isRtl) / cancelDistancePx).coerceIn(0f, 1f)
-                alpha = 1f - progress
-                translationX = startward * (progress * cancelDistancePx * 0.5f + nudge * nudgePx * (1f - progress))
+                val dx = if (state.holding) state.dx else state.endDx
+                val progress = (voiceHoldStartwardPx(dx, isRtl) / cancelDistancePx).coerceIn(0f, 1f)
+                val presence = state.presence.value.coerceIn(0f, 1f)
+                alpha = (1f - progress) * presence
+                // Slides in from the mic, then follows your finger.
+                translationX = startward * (
+                    progress * cancelDistancePx * 0.5f + nudge * nudgePx * (1f - progress) - (1f - presence) * enterPx
+                )
             }
         ) {
             Icon(
@@ -351,11 +490,14 @@ internal fun VoiceHoldMicOverlay(
     state: VoiceHoldState,
     isRtl: Boolean,
     cancelDistancePx: Float,
-    lockDistancePx: Float
+    lockDistancePx: Float,
+    /** The size and icon size of the mic button this grows out of and shrinks back into. */
+    buttonSize: Dp,
+    buttonIconSize: Dp
 ) {
     val colors = LocalWaColors.current
-    val grow = remember { Animatable(0.5f) }
-    LaunchedEffect(Unit) { grow.animateTo(1f, WuppMotion.springPop()) }
+    Box(Modifier.requiredSize(1.dp).onGloballyPositioned { state.buttonAt = it.boundsInRoot().center })
+    if (state.isTossing) VoiceHoldToss(state)
     val bob = rememberInfiniteTransition(label = "voice_hold_lock")
     val bobFraction by bob.animateFloat(
         initialValue = 0f,
@@ -370,8 +512,15 @@ internal fun VoiceHoldMicOverlay(
     val bobPx = with(density) { 5.dp.toPx() }
     val pillLiftPx = with(density) { 96.dp.toPx() }
     val startward = if (isRtl) 1f else -1f
-    val sideOf = { voiceHoldStartwardPx(state.dx, isRtl).coerceAtMost(cancelDistancePx) }
-    val upOf = { voiceHoldUpwardPx(state.dy).coerceAtMost(lockDistancePx) }
+    // After the hold the mic glides back from where your finger left it.
+    val sideOf = {
+        val dx = if (state.holding) state.dx else state.endDx * state.presence.value
+        voiceHoldStartwardPx(dx, isRtl).coerceAtMost(cancelDistancePx)
+    }
+    val upOf = {
+        val dy = if (state.holding) state.dy else state.endDy * state.presence.value
+        voiceHoldUpwardPx(dy).coerceAtMost(lockDistancePx)
+    }
 
     // The lock pill: rises a little as you slide up, fades as you slide toward cancel.
     Box(
@@ -380,8 +529,12 @@ internal fun VoiceHoldMicOverlay(
             .graphicsLayer {
                 val up = upOf()
                 val side = sideOf()
-                translationY = -pillLiftPx - up * 0.35f
-                alpha = (1f - side / cancelDistancePx * 1.6f).coerceIn(0f, 1f)
+                // Rises out of the mic, and sinks back into it.
+                val presence = state.presence.value.coerceIn(0f, 1f)
+                translationY = -pillLiftPx * (0.45f + 0.55f * presence) - up * 0.35f
+                alpha = (1f - side / cancelDistancePx * 1.6f).coerceIn(0f, 1f) * presence
+                scaleX = 0.6f + 0.4f * presence
+                scaleY = scaleX
             }
             .clip(RoundedCornerShape(WuppRadius.XLarge))
             .background(colors.elevatedBar)
@@ -393,7 +546,7 @@ internal fun VoiceHoldMicOverlay(
             verticalArrangement = Arrangement.spacedBy(2.dp),
             modifier = Modifier.padding(top = 12.dp)
         ) {
-            val nearLock = voiceHoldUpwardPx(state.dy) >= lockDistancePx * 0.8f
+            val nearLock = state.end == VoiceHoldEnd.LOCK || voiceHoldUpwardPx(state.dy) >= lockDistancePx * 0.8f
             Icon(
                 imageVector = if (nearLock) Icons.Rounded.Lock else Icons.Rounded.LockOpen,
                 contentDescription = stringResource(R.string.voice_hold_slide_up_to_lock),
@@ -418,7 +571,7 @@ internal fun VoiceHoldMicOverlay(
     // The big mic under the finger: follows a sideways slide or an upward slide, whichever is bigger.
     Box(
         modifier = Modifier
-            .requiredSize(76.dp)
+            .requiredSize(BigMicSize)
             .graphicsLayer {
                 val side = sideOf()
                 val up = upOf()
@@ -427,8 +580,9 @@ internal fun VoiceHoldMicOverlay(
                 } else {
                     translationY = -up
                 }
-                scaleX = grow.value
-                scaleY = grow.value
+                val small = buttonSize / BigMicSize
+                scaleX = small + (1f - small) * state.presence.value
+                scaleY = scaleX
             }
             .clip(CircleShape)
             .background(colors.brightGreen),
@@ -438,8 +592,47 @@ internal fun VoiceHoldMicOverlay(
             imageVector = Icons.Rounded.Mic,
             contentDescription = null,
             tint = colors.brightGreen.contrastingContentColor(),
-            modifier = Modifier.size(30.dp)
+            modifier = Modifier.size(BigMicIconSize).graphicsLayer {
+                // Ends at exactly the size of the button's own icon, so the swap can't be seen.
+                val atButton = (buttonIconSize / BigMicIconSize) / (buttonSize / BigMicSize)
+                scaleX = atButton + (1f - atButton) * state.presence.value.coerceIn(0f, 1f)
+                scaleY = scaleX
+            }
         )
+    }
+}
+
+private val BigMicSize = 76.dp
+private val BigMicIconSize = 30.dp
+
+/** Your own voice message coming in: it rises from the message bar while the others move up. */
+internal fun Modifier.sentVoiceRises(rises: Boolean): Modifier = if (!rises) this else composed {
+    val away = remember { Animatable(1f) }
+    LaunchedEffect(Unit) { away.animateTo(0f, WuppMotion.springLayout()) }
+    graphicsLayer {
+        translationY = size.height * away.value
+        alpha = (1f - away.value * 0.7f).coerceIn(0f, 1f)
+    }
+}
+
+/** True the first time a voice message you just sent shows up, never when it scrolls back in. */
+internal class SentVoiceArrivals {
+    private var risen = ""
+    private var lastAt = 0L
+
+    fun rises(id: String, isOwnVoice: Boolean, sentAt: Long, now: Long): Boolean {
+        if (!isOwnVoice) return false
+        if (now - sentAt !in 0..FRESH_MS) return false
+        if (id == risen) return true
+        // The same message can come back under its final id, a moment later.
+        if (sentAt <= lastAt) return false
+        lastAt = sentAt
+        risen = id
+        return true
+    }
+
+    private companion object {
+        const val FRESH_MS = 2_500L
     }
 }
 
@@ -488,9 +681,3 @@ internal fun BoxScope.VoiceHoldTip(state: VoiceHoldState) {
         )
     }
 }
-
-/** Bars in the live recording waveform. */
-internal const val VOICE_LEVEL_BARS = 34
-
-/** How often the live waveform takes a new mic level. */
-internal const val VOICE_LEVEL_SAMPLE_MS = 80L

@@ -55,15 +55,17 @@ internal class ScreenOnHolders {
 
 private val screenOnHolders = java.util.WeakHashMap<android.view.View, ScreenOnHolders>()
 
+/** [holder] wants the screen of [view]'s window on, or no longer does. */
+internal fun keepScreenOn(view: android.view.View, holder: Any, wants: Boolean) {
+    view.keepScreenOn = screenOnHolders.getOrPut(view) { ScreenOnHolders() }.set(holder, wants)
+}
+
 /** Keeps the screen from turning off while [player] is playing. */
 @Composable
 internal fun KeepScreenOnWhilePlaying(player: Player) {
     val view = LocalView.current
     DisposableEffect(player, view) {
-        val holders = screenOnHolders.getOrPut(view) { ScreenOnHolders() }
-        fun update(wants: Boolean) {
-            view.keepScreenOn = holders.set(player, wants)
-        }
+        fun update(wants: Boolean) = keepScreenOn(view, player, wants)
         val listener = object : Player.Listener {
             override fun onEvents(player: Player, events: Player.Events) {
                 update(keepsScreenOn(player.playWhenReady, player.playbackState))

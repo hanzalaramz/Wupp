@@ -1451,7 +1451,6 @@
     <string name="main_view_model_voice_recording_failed_please_try_again">L’enregistrement vocal a échoué, réessayez</string>
     <string name="main_view_model_hold_longer_to_record_a_voice">Maintenez plus longtemps pour enregistrer un message vocal</string>
     <string name="main_view_model_unable_to_access_microphone_to_record">Impossible d’accéder au micro pour enregistrer</string>
-    <string name="main_view_model_pause_requires_android_7_or_newer">La pause nécessite Android 7 ou version ultérieure</string>
     <string name="main_view_model_failed_to_send_location">Échec de l’envoi de la position</string>
     <string name="main_view_model_failed_to_send_gif">Échec de l’envoi du GIF</string>
     <string name="main_view_model_gif_file_not_found">Fichier GIF introuvable</string>
