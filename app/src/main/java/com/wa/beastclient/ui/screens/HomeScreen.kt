@@ -1,40 +1,42 @@
 package com.wa.beastclient.ui.screens
 
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.withResumed
+import com.wa.beastclient.core.shortcuts.AppShortcutManager
+import com.wa.beastclient.ui.camera.CapturedMedia
+import com.wa.beastclient.ui.camera.WuppCameraHost
+import com.wa.beastclient.ui.camera.rememberWuppCameraLauncher
+import kotlinx.coroutines.flow.collectLatest
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.withTimeoutOrNull
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.wa.beastclient.core.i18n.appString
 
 import android.Manifest
 import android.content.Intent
-import android.content.pm.PackageManager
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
 import android.provider.ContactsContract
 import android.widget.Toast
-import androidx.core.content.ContextCompat
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.hapticfeedback.HapticFeedbackType
-import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.EnterTransition
 import androidx.compose.animation.ExitTransition
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
-import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -47,7 +49,6 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.navigationBarsPadding
@@ -69,18 +70,19 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
-import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.State
 import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
@@ -114,7 +116,6 @@ import androidx.compose.material.icons.rounded.Campaign
 import androidx.compose.material.icons.rounded.ChatBubbleOutline
 import androidx.compose.material.icons.rounded.Check
 import androidx.compose.material.icons.rounded.Close
-import androidx.compose.material.icons.rounded.Delete
 import androidx.compose.material.icons.rounded.Dialpad
 import androidx.compose.material.icons.rounded.DoneAll
 import androidx.compose.material.icons.rounded.Edit
@@ -126,20 +127,14 @@ import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.LockOpen
-import androidx.compose.material.icons.rounded.MoreHoriz
 import androidx.compose.material.icons.rounded.MoreVert
-import androidx.compose.material.icons.rounded.Notifications
 import androidx.compose.material.icons.rounded.NotificationsOff
 import androidx.compose.material.icons.rounded.Person
 import androidx.compose.material.icons.rounded.PersonAdd
-import androidx.compose.material.icons.rounded.PushPin
 import androidx.compose.material.icons.rounded.QrCode2
-import androidx.compose.material.icons.rounded.Schedule
 import androidx.compose.material.icons.rounded.Settings
 import androidx.compose.material.icons.rounded.Search
-import androidx.compose.material.icons.rounded.StarOutline
 import androidx.compose.material.icons.rounded.Tune
-import androidx.compose.material.icons.rounded.Unarchive
 import androidx.compose.material.icons.rounded.SwapVert
 import androidx.compose.material.icons.rounded.Videocam
 import androidx.compose.material.icons.rounded.Visibility
@@ -151,13 +146,9 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ContainedLoadingIndicator
 import androidx.compose.material3.DropdownMenuItem
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
-import androidx.compose.material3.ExtendedFloatingActionButton
-import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.HorizontalDivider
 import com.wa.beastclient.ui.icons.Icon
 import com.wa.beastclient.ui.icons.WuppGlyphs
@@ -166,11 +157,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.RadioButton
 import androidx.compose.material3.RadioButtonDefaults
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SnackbarDuration
-import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
@@ -184,7 +171,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.SideEffect
 import androidx.compose.animation.core.VisibilityThreshold
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.runtime.mutableStateOf
@@ -195,17 +181,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Brush
-import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.positionInRoot
 import androidx.compose.ui.platform.LocalContext
@@ -221,31 +203,16 @@ import com.wa.beastclient.domain.appearance.HomeAppearanceConfig
 import com.wa.beastclient.domain.appearance.HomeAppearanceManager
 import com.wa.beastclient.domain.appearance.DEFAULT_NAV_TAB_ORDER
 import com.wa.beastclient.domain.appearance.sanitizeNavTabOrder
-import com.wa.beastclient.domain.appearance.moveNavTab
-import com.wa.beastclient.ui.components.GlassButtonSize
-import com.wa.beastclient.ui.components.GlassCapsuleAction
-import com.wa.beastclient.ui.components.WuppGlassBackButton
-import com.wa.beastclient.ui.components.WuppGlassCapsule
 import com.wa.beastclient.ui.components.WuppGlassCircleButton
-import com.wa.beastclient.ui.components.WuppGlassHoldButton
 import com.wa.beastclient.ui.components.WuppGlassMenu
-import com.wa.beastclient.ui.components.NavBarEditorDialog
-import com.wa.beastclient.ui.components.setNavTabVisible
 import com.wa.beastclient.domain.appearance.HomeAccentStyle
 import com.wa.beastclient.domain.appearance.HomeBadgeStyle
 import com.wa.beastclient.domain.appearance.HomeLayoutPreset
-import com.wa.beastclient.domain.appearance.HomeNavStyle
-import com.wa.beastclient.domain.appearance.HomeNewChatStyle
 import com.wa.beastclient.domain.appearance.HomeSectionKind
 import com.wa.beastclient.domain.appearance.HomeSurfaceTone
-import com.wa.beastclient.ui.components.HomeAppearanceSheet
-import com.wa.beastclient.ui.components.WuppBrandMark
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.ui.unit.Dp
-import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlin.math.abs
@@ -259,8 +226,6 @@ import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.logging.AppLogManager
 import com.wa.beastclient.core.service.OwnProfileUi
 import com.wa.beastclient.core.service.WaRealtimeService
-import com.wa.beastclient.ui.applyLocalPins
-import com.wa.beastclient.ui.withLocalPins
 import com.wa.beastclient.core.update.UpdateUiState
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.ContactEntity
@@ -281,24 +246,19 @@ import com.wa.beastclient.domain.stealth.ReadPopupPosition
 import com.wa.beastclient.domain.stealth.ReadPopupScope
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.HomeFilterChip
-import com.wa.beastclient.ui.calling.ActiveCallFloatingBar
 import com.wa.beastclient.ui.calling.CallingSetupCard
 import com.wa.beastclient.ui.calling.CallingSetupDialog
-import com.wa.beastclient.ui.calling.missingCallPermissions
-import com.wa.beastclient.ui.calling.resolveCallPhoneDigits
 import com.wa.beastclient.ui.components.AppLanguageDialog
 import com.wa.beastclient.ui.components.AppLockConfigDialog
 import com.wa.beastclient.ui.components.AutoDownloadNetworkDialog
 import com.wa.beastclient.ui.components.BlockedContactsDialog
 import com.wa.beastclient.ui.components.ChatFontSizeDialog
 import com.wa.beastclient.ui.components.CompanionScopeInfoDialog
-import com.wa.beastclient.ui.components.ContactQrCodeSheet
 import com.wa.beastclient.ui.components.CallLogDayHeader
 import com.wa.beastclient.ui.components.CallLogFilterPill
 import com.wa.beastclient.ui.components.CallLogRow
 import com.wa.beastclient.ui.components.callLogDayLabel
 import com.wa.beastclient.ui.components.groupCallLogs
-import com.wa.beastclient.ui.components.HomeWallpaperLayer
 import com.wa.beastclient.ui.components.LocalHomeWallpaperOn
 import com.wa.beastclient.ui.components.withEmojiFont
 import androidx.compose.runtime.CompositionLocalProvider
@@ -317,67 +277,38 @@ import com.wa.beastclient.ui.components.SettingsSwitch
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
-import com.wa.beastclient.ui.components.FullScreenMediaViewer
-import com.wa.beastclient.ui.components.FullScreenStatusViewer
 import com.wa.beastclient.ui.components.GalleryVisibilityContactsDialog
 import com.wa.beastclient.ui.components.ProfileEditorDialog
 import com.wa.beastclient.ui.components.SettingsBackupDialog
 import com.wa.beastclient.ui.components.SettingsBackupMode
 import com.wa.beastclient.ui.components.StatusComposerMode
-import com.wa.beastclient.ui.components.StatusMediaPosterHost
-import com.wa.beastclient.ui.components.TextStatusComposer
-import com.wa.beastclient.ui.components.rememberStatusMediaPoster
-import com.wa.beastclient.ui.components.StatusGroup
-import com.wa.beastclient.ui.components.StatusViewerIdentity
 import com.wa.beastclient.ui.components.StorageUsageDialog
 import com.wa.beastclient.ui.components.WhatsAppAccountPrivacyDialog
 import com.wa.beastclient.ui.components.buildContactStatusSummaries
 import com.wa.beastclient.ui.components.formatFontScaleLabel
-import com.wa.beastclient.ui.components.isOwnStatusSender
 import com.wa.beastclient.ui.components.partitionOwnAndContactStatuses
 import com.wa.beastclient.ui.components.AccountSwitcherSheet
-import com.wa.beastclient.ui.components.GitHubFeedbackDialog
 import com.wa.beastclient.ui.components.GitHubFeedbackType
 import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.normalizeSenderJid
 import com.wa.beastclient.ui.TOP_CHAT_PREWARM_COUNT
-import com.wa.beastclient.ui.archivedThreadsFor
-import com.wa.beastclient.ui.components.ChatContextMenuAction
-import com.wa.beastclient.ui.components.ChatLongPressBehavior
 import com.wa.beastclient.ui.components.StatusPreview
 import com.wa.beastclient.ui.components.SilentLoopVideo
-import com.wa.beastclient.ui.components.ChatPeekPopupOverlay
-import com.wa.beastclient.ui.components.resolveChatLongPressBehavior
-import com.wa.beastclient.ui.components.ChatSelectionState
 import com.wa.beastclient.ui.components.DeliveryTickIcon
-import com.wa.beastclient.ui.components.FloatingChatSelectionMenuOverlay
-import com.wa.beastclient.ui.components.MediaVaultSheet
-import com.wa.beastclient.ui.components.applyChatLongPress
-import com.wa.beastclient.ui.components.applyChatTapInSelection
-import com.wa.beastclient.ui.components.MessageHistorySheet
-import com.wa.beastclient.ui.components.ChatListEditorSheet
-import com.wa.beastclient.ui.components.PerChatQuickControlsSheet
-import com.wa.beastclient.ui.components.QuickContactDialog
 import com.wa.beastclient.ui.components.ReactionEmojiCustomizerDialog
-import com.wa.beastclient.ui.components.StickerStudioDialog
 import com.wa.beastclient.ui.components.ThemeSelectorGrid
 import com.wa.beastclient.ui.components.WallpaperPickerDialog
-import com.wa.beastclient.ui.components.WuppGlassNavBar
 import com.wa.beastclient.ui.components.horizontalScrollEdgeFade
-import com.wa.beastclient.ui.components.WuppGlassTopBar
 import com.wa.beastclient.ui.components.describeChatWallpaper
 import com.wa.beastclient.ui.components.findFragmentActivity
 import com.wa.beastclient.ui.components.formatDeletedLabel
 import com.wa.beastclient.ui.components.formatMessageClock
-import com.wa.beastclient.ui.components.launchDeviceAuthPrompt
 import com.wa.beastclient.ui.components.rememberWuppBackdropState
-import com.wa.beastclient.ui.components.wuppBackdropSource
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import com.wa.beastclient.ui.theme.LocaleHelper
-import com.wa.beastclient.ui.theme.WuppFixedColors
 import com.wa.beastclient.ui.theme.contrastingContentColor
 import com.wa.beastclient.ui.theme.WuppClockFormat
 import androidx.lifecycle.Lifecycle
@@ -389,7 +320,6 @@ import com.wa.beastclient.ui.navigation.prewarmChatOnPressDown
 import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -502,7 +432,12 @@ internal fun rememberHomePagerChrome(
     }
 }
 
-@OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
+/**
+ * Home: the tabs with their bars, and everything that opens over them.
+ *
+ * This only puts the pieces together. Each tab, bar, menu and dialog listens to its own data (see
+ * HomePages, HomeTopBar and HomeDialogs), so a new message redraws the list it's in and nothing else.
+ */
 @Composable
 fun HomeScreen(
     viewModel: MainViewModel,
@@ -519,2513 +454,228 @@ fun HomeScreen(
     toolsListState: LazyListState = rememberLazyListState(),
     highlightTelegramInSettings: Boolean = false,
     onTelegramSettingsHighlightConsumed: () -> Unit = {},
-    pendingShortcutAction: com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction? = null,
+    pendingShortcutAction: AppShortcutManager.StaticShortcutAction? = null,
     onShortcutActionConsumed: () -> Unit = {},
-    onCameraCaptured: (List<com.wa.beastclient.ui.camera.CapturedMedia>) -> Unit = {}
+    onCameraCaptured: (List<CapturedMedia>) -> Unit = {}
 ) {
-    val colors = LocalWaColors.current
-    val mono = LocalWaMonoFamily.current
-
-    val chats by viewModel.filteredChats.collectAsStateWithLifecycle()
-    val groupsChats by viewModel.filteredGroups.collectAsStateWithLifecycle()
-    val allChats by viewModel.allChats.collectAsStateWithLifecycle()
-    val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
-    val lidToPnMap by viewModel.lidToPnMap.collectAsStateWithLifecycle()
-    val contactsByJid = remember(allContacts) {
-        allContacts.associateBy { com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.stripDevice(it.jid) }
-    }
-    val unsavedGroupSenders by viewModel.groupsWithUnsavedLastSender.collectAsStateWithLifecycle()
-    val unsavedPrivateChats by viewModel.unsavedPrivateChats.collectAsStateWithLifecycle()
-    val participantMeta by viewModel.participantMeta.collectAsStateWithLifecycle()
-    val channels by viewModel.channels.collectAsStateWithLifecycle()
-    val selectedChip by viewModel.selectedFilter.collectAsStateWithLifecycle()
-    val selectedGroupsChip by viewModel.selectedGroupsFilter.collectAsStateWithLifecycle()
-    val chatLists by viewModel.chatLists.collectAsStateWithLifecycle()
-    val selectedListId by viewModel.selectedListId.collectAsStateWithLifecycle()
-    val selectedGroupsListId by viewModel.selectedGroupsListId.collectAsStateWithLifecycle()
-    // Editor for your own chat lists (#279): Pair(list or null for a new one, opened from the Groups tab).
-    var chatListEditor by remember { mutableStateOf<Pair<com.wa.beastclient.domain.lists.ChatList?, Boolean>?>(null) }
-    // Open "Find by username" dialog (#98), holding what to search for; null = closed.
-    var usernameLookupQuery by remember { mutableStateOf<String?>(null) }
-    val searchQuery by viewModel.homeSearchQuery.collectAsStateWithLifecycle()
-    val stealth by viewModel.stealthConfig.collectAsStateWithLifecycle()
-    val appLockConfig by viewModel.appLockConfig.collectAsStateWithLifecycle()
-    val archivedScreenOpen by viewModel.archivedScreenOpen.collectAsStateWithLifecycle()
-    val archivedChats by viewModel.archivedChats.collectAsStateWithLifecycle()
-    val allArchivedThreads by viewModel.allArchivedThreads.collectAsStateWithLifecycle()
-    val archivedScreenGroupFilter by viewModel.archivedScreenGroupFilter.collectAsStateWithLifecycle()
-    val lockedChatsRevealed by viewModel.lockedChatsRevealed.collectAsStateWithLifecycle()
-    val hiddenLockedCount by viewModel.hiddenLockedChatsCount.collectAsStateWithLifecycle()
-    val hiddenLockedJids by viewModel.hiddenLockedJids.collectAsStateWithLifecycle()
-    val showSeconds = LocalWuppShowSeconds.current
-    val bridgeStatus by viewModel.bridgeStatus.collectAsStateWithLifecycle()
-    val heartbeat by viewModel.heartbeatStatus.collectAsStateWithLifecycle()
-    val statuses by viewModel.statuses.collectAsStateWithLifecycle()
-    val callLogs by viewModel.callLogs.collectAsStateWithLifecycle()
-    val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsStateWithLifecycle()
-    val failedMediaIds by viewModel.failedMediaIds.collectAsStateWithLifecycle()
-    // Once Home has been quiet for a moment, load the newest messages of the top few chats so
-    // they open without a stutter. Every list change restarts the wait, so this never runs during
-    // a sync burst, and it stops while the app is in the background. Local database only.
-    val homeLifecycle = androidx.lifecycle.compose.LocalLifecycleOwner.current.lifecycle
-    LaunchedEffect(chats, hiddenLockedJids, homeLifecycle) {
-        val topJids = chats.asSequence()
-            .map { it.jid }
-            .filter { it !in hiddenLockedJids }
-            .take(TOP_CHAT_PREWARM_COUNT)
-            .toList()
-        if (topJids.isEmpty()) return@LaunchedEffect
-        homeLifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
-            delay(HOME_IDLE_PREWARM_DELAY_MS)
-            viewModel.prewarmTopChats(topJids)
-        }
-    }
-    val voVault by viewModel.viewOnceVault.collectAsStateWithLifecycle()
-    val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
-    val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
-    val allEditsHistory by viewModel.allMessageEdits.collectAsStateWithLifecycle()
-    val customStickers by viewModel.customStickers.collectAsStateWithLifecycle()
-    val presenceLogs by viewModel.presenceLogs.collectAsStateWithLifecycle()
-    val profileHistory by viewModel.profileHistory.collectAsStateWithLifecycle()
-    val bulkResult by viewModel.bulkVerifyOutput.collectAsStateWithLifecycle()
-    val updateState by viewModel.updateState.collectAsStateWithLifecycle()
-    val context = LocalContext.current
-    // #560: open the Meta AI chat Wupp already talks to, like the official button.
-    val openMetaAi: () -> Unit = {
-        onOpenChat(resolveHomeMetaAiChatJid(viewModel.allChats.value, WaRealtimeService.savedActiveMetaAiJid(context)))
-    }
-
-    // One count for the tab badges and the Unread chips, the same rows the Unread chip lists.
-    val homeUnreadCounts by viewModel.homeUnreadCounts.collectAsStateWithLifecycle()
-    val unreadChatsCount = homeUnreadCounts.chats
-    val unreadGroupsCount = homeUnreadCounts.groups
-
-    val showChannelsTab = stealth.separateChannelsTab && !stealth.hideChannels
-    // The tab editor (and hiding a tab from the bar) is where Groups and Channels get their own tabs.
-    val setSeparateGroups: (Boolean) -> Unit = { split ->
-        viewModel.updateGlobalStealth { c -> c.copy(separateGroupsAndChats = split) }
-    }
-    val setSeparateChannels: (Boolean) -> Unit = { on ->
-        viewModel.updateGlobalStealth { c ->
-            c.copy(separateChannelsTab = on, hideChannels = if (on) false else c.hideChannels)
-        }
-    }
-
-    var editProfileRequestNonce by remember { mutableIntStateOf(0) }
-    var overflowExpanded by remember { mutableStateOf(false) }
-    var showPairingDialog by remember { mutableStateOf(false) }
-    var showQuickContactPicker by remember { mutableStateOf(false) }
-    var showMultiSendComposer by remember { mutableStateOf(false) }
-    var showContactQrSheet by remember { mutableStateOf(false) }
-    var contactQrInitialTab by remember { mutableIntStateOf(0) }
-    var showHomeCrashDialog by remember { mutableStateOf(AppLogManager.hasPendingCrashNotice(context)) }
-    var showHomeLogsViewer by remember { mutableStateOf(false) }
-    var quickContactTarget by remember { mutableStateOf<ChatEntity?>(null) }
-    val quickContactChat = remember(quickContactTarget, allChats) {
-        quickContactTarget?.let { t -> allChats.firstOrNull { it.jid == t.jid } ?: t }
-    }
-    var activeStatusViewer by remember { mutableStateOf<StatusEntity?>(null) }
-    var statusComposerInitialMode by remember { mutableStateOf<StatusComposerMode?>(null) }
-    var activeVaultViewer by remember { mutableStateOf<MessageEntity?>(null) }
-    var activeFeedbackType by remember { mutableStateOf<GitHubFeedbackType?>(null) }
-    var showAccountSwitcherSheet by remember { mutableStateOf(false) }
-    var showMediaVaultSheet by remember { mutableStateOf(false) }
-    var showScheduledSheet by remember { mutableStateOf(false) }
-    var showScheduleDialog by remember { mutableStateOf(false) }
-    var editingScheduledMessage by remember { mutableStateOf<com.wa.beastclient.domain.scheduling.ScheduledMessage?>(null) }
-    var scheduleDialogChatJid by remember { mutableStateOf("") }
-    var scheduleDialogChatTitle by remember { mutableStateOf("") }
-    var showMessageHistorySheet by remember { mutableStateOf(false) }
-    var messageHistoryChatFilter by remember { mutableStateOf<String?>(null) }
-    var showStickerStudioDialog by remember { mutableStateOf(false) }
-    var quickControlsChatTarget by remember { mutableStateOf<ChatEntity?>(null) }
-    var quickControlsWallpaperChat by remember { mutableStateOf<ChatEntity?>(null) }
-    var showLockedChatsPinPrompt by remember { mutableStateOf(false) }
-    var chatSelectionState by remember { mutableStateOf(ChatSelectionState()) }
-    // Menus read the chat with its Wupp-only pin applied, so a chat pinned past WhatsApp's
-    // 3-pin limit shows "Unpin" instead of "Pin".
-    val localPins = stealth.localPinnedChats
-    val liveSingleSelectedChat = remember(chatSelectionState.singleTarget, allChats, allArchivedThreads, localPins) {
-        chatSelectionState.singleTarget?.let { target ->
-            (allChats.firstOrNull { it.jid == target.jid }
-                ?: allArchivedThreads.firstOrNull { it.jid == target.jid }
-                ?: target).withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
-        }
-    }
-    var selectionOverflowExpanded by remember { mutableStateOf(false) }
-    var pendingDeleteJids by remember { mutableStateOf<List<String>>(emptyList()) }
-    var peekChatTarget by remember { mutableStateOf<ChatEntity?>(null) }
-    val peekChat = remember(peekChatTarget, allChats, allArchivedThreads, localPins) {
-        peekChatTarget?.let { target ->
-            (allChats.firstOrNull { it.jid == target.jid }
-                ?: allArchivedThreads.firstOrNull { it.jid == target.jid }
-                ?: target).withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
-        }
-    }
-    var lastPeekChat by remember { mutableStateOf<ChatEntity?>(null) }
-    LaunchedEffect(peekChat) {
-        if (peekChat != null) lastPeekChat = peekChat
-    }
-    // Where each chat row sits, for the long-press menu. A plain map: rows report their spot on
-    // every scroll frame, and writing that into Compose state made the whole Home screen do extra
-    // work while scrolling. Only the long-pressed row's spot is kept in state, so the menu follows it.
-    val rowBoundsInRoot = remember { HashMap<String, Rect>() }
-    val activeRowJid = remember { mutableStateOf<String?>(null) }
-    val activeRowBounds = remember { mutableStateOf<Rect?>(null) }
-    val recordRowBounds: (String, Rect) -> Unit = remember {
-        { jid, rect ->
-            rowBoundsInRoot[jid] = rect
-            if (jid == activeRowJid.value && activeRowBounds.value != rect) activeRowBounds.value = rect
-        }
-    }
-    var overlayOriginInRoot by remember { mutableStateOf(Offset.Zero) }
-    var overlaySizePx by remember { mutableStateOf(IntSize.Zero) }
-    val haptics = LocalHapticFeedback.current
-    val homeScope = rememberCoroutineScope()
-    // "1 chat archived · Undo" at the bottom after archiving or unarchiving, like WhatsApp (Part C3 H5).
-    val archiveSnackbar = remember { SnackbarHostState() }
-    val archiveWithUndo: (List<String>, Boolean) -> Unit = { jids, archive ->
-        if (jids.isNotEmpty()) {
-            viewModel.archiveChats(jids, archive)
-            val message = context.resources.getQuantityString(
-                if (archive) R.plurals.home_chats_archived else R.plurals.home_chats_unarchived,
-                jids.size,
-                jids.size
-            )
-            val undoLabel = appString(R.string.home_archive_undo)
-            homeScope.launch {
-                // A newer archive replaces the bar instead of queueing behind it.
-                archiveSnackbar.currentSnackbarData?.dismiss()
-                val result = archiveSnackbar.showSnackbar(
-                    message = message,
-                    actionLabel = undoLabel,
-                    duration = SnackbarDuration.Short
-                )
-                if (result == SnackbarResult.ActionPerformed) viewModel.undoArchiveChats(jids, archive)
-            }
-        }
-    }
-    val runChatMenuAction: (ChatEntity, ChatContextMenuAction) -> Unit = { chat, action ->
-        when (action) {
-            ChatContextMenuAction.PIN_UNPIN -> viewModel.togglePinChat(chat)
-            ChatContextMenuAction.MUTE_UNMUTE -> viewModel.muteChats(listOf(chat.jid), !chat.isMuted)
-            ChatContextMenuAction.MARK_UNREAD_READ ->
-                viewModel.setChatsUnreadLocal(listOf(chat.jid), chat.unreadCount == 0)
-            ChatContextMenuAction.ARCHIVE_UNARCHIVE -> archiveWithUndo(listOf(chat.jid), !chat.isArchived)
-            ChatContextMenuAction.FAVORITE_UNFAVORITE -> viewModel.toggleFavoriteChat(chat)
-            ChatContextMenuAction.QUICK_CONTROLS -> quickControlsChatTarget = chat
-            // Straight to the top bar: a single target would open this same menu again on the row.
-            ChatContextMenuAction.SELECT ->
-                chatSelectionState = ChatSelectionState(multiSelectedJids = setOf(chat.jid))
-            ChatContextMenuAction.INFO ->
-                if (chat.jid.endsWith("@newsletter", ignoreCase = true)) {
-                    onOpenContactInfo(chat.jid)
-                } else {
-                    quickContactTarget = chat
-                }
-            ChatContextMenuAction.DELETE -> pendingDeleteJids = listOf(chat.jid)
-        }
-    }
-    var showHomeCallingSetupDialog by remember { mutableStateOf(false) }
-    var pendingHomeCall by remember { mutableStateOf<PendingHomeCallRequest?>(null) }
-
-    val startResolvedHomeCall: (PendingHomeCallRequest) -> Unit = { req ->
-        val isGroup = req.peerJid.endsWith("@g.us")
-        homeScope.launch {
-            val digits = if (isGroup) "" else resolveCallPhoneDigits(req.peerJid)
-            if (stealth.offlineMode) {
-                Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            if (stealth.callBackendMode == CallBackendMode.OFF) {
-                showHomeCallingSetupDialog = true
-                return@launch
-            }
-            if (!isGroup && digits.isEmpty()) {
-                Toast.makeText(context, appString(R.string.chat_unable_to_resolve_contact_phone_number), Toast.LENGTH_SHORT).show()
-                return@launch
-            }
-            CallStateManager.startOutgoingCall(
-                context = context,
-                peerJid = req.peerJid,
-                peerName = req.peerName,
-                peerAvatarPath = req.avatarPath,
-                phoneDigits = digits,
-                isVideo = req.isVideo,
-                isGroup = isGroup
-            )
-        }
-    }
-
-    val homeCallPermissionLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.RequestMultiplePermissions()
-    ) { grants ->
-        val req = pendingHomeCall ?: return@rememberLauncherForActivityResult
-        pendingHomeCall = null
-        val micGranted = grants[Manifest.permission.RECORD_AUDIO] == true ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED
-        val camGranted = !req.isVideo || grants[Manifest.permission.CAMERA] == true ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED
-        if (micGranted && camGranted) {
-            startResolvedHomeCall(req)
-        } else {
-            Toast.makeText(
-                context,
-                if (req.isVideo) appString(R.string.chat_microphone_amp_camera_permissions_are_required)
-                else appString(R.string.chat_microphone_permission_is_required_for_voice),
-                Toast.LENGTH_SHORT
-            ).show()
-        }
-    }
-
-    val launchHomeCall: (String, String, String?, Boolean) -> Unit = { peerJid, peerName, avatarPath, isVideo ->
-        if (com.wa.beastclient.core.calling.isMetaAiCallBlocked(peerJid)) {
-            Toast.makeText(context, appString(R.string.chat_this_chat_doesn_t_support_whatsapp), Toast.LENGTH_SHORT).show()
-        } else if (stealth.offlineMode) {
-            Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
-        } else if (stealth.callBackendMode == CallBackendMode.OFF) {
-            showHomeCallingSetupDialog = true
-        } else {
-            val missing = missingCallPermissions(context, isVideo)
-            val request = PendingHomeCallRequest(peerJid, peerName, avatarPath, isVideo)
-            if (missing.isEmpty()) {
-                startResolvedHomeCall(request)
-            } else {
-                pendingHomeCall = request
-                homeCallPermissionLauncher.launch(missing.toTypedArray())
-            }
-        }
-    }
-
-    val hostActivity = remember(context) { context.findFragmentActivity() }
-    val lockedDeviceAuthLauncher = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        if (result.resultCode == android.app.Activity.RESULT_OK) {
-            viewModel.setLockedChatsRevealed(true)
-        }
-    }
-    val unlockPromptTitle = stringResource(R.string.applock_prompt_title)
-    val unlockPromptSubtitle = stringResource(R.string.applock_prompt_subtitle)
-    val unlockNoDeviceLock = stringResource(R.string.applock_no_device_lock)
-    fun requestRevealLockedChats() {
-        if (!appLockConfig.hideLockedChatsBehindLock || lockedChatsRevealed) {
-            viewModel.setLockedChatsRevealed(true)
-            return
-        }
-        when (appLockConfig.mode) {
-            AppLockMode.DEVICE -> {
-                val host = hostActivity
-                if (host != null) {
-                    launchDeviceAuthPrompt(
-                        activity = host,
-                        title = unlockPromptTitle,
-                        subtitle = unlockPromptSubtitle,
-                        cancelText = unlockNoDeviceLock,
-                        keyguardFallbackLauncher = { intent -> lockedDeviceAuthLauncher.launch(intent) },
-                        onAuthenticated = { viewModel.setLockedChatsRevealed(true) },
-                        onErrorMessage = { msg ->
-                            android.widget.Toast.makeText(context, msg, android.widget.Toast.LENGTH_SHORT).show()
-                        }
-                    )
-                } else {
-                    viewModel.setLockedChatsRevealed(true)
-                }
-            }
-            AppLockMode.CUSTOM_PIN -> {
-                showLockedChatsPinPrompt = true
-            }
-            AppLockMode.OFF -> {
-                viewModel.setLockedChatsRevealed(true)
-            }
-        }
-    }
-    // #468: long-press on New chat jumps to Locked chats (after the usual unlock). Not when a
-    // secret code hides them, since a long-press would give away that they exist.
-    val openLockedChatsFromNewChat: () -> Unit = {
-        if (!appLockConfig.hasSecretCode) {
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            requestRevealLockedChats()
-            if (currentTab == 4 && stealth.separateGroupsAndChats) {
-                viewModel.selectGroupsFilter(HomeFilterChip.LOCKED)
-            } else {
-                viewModel.selectFilter(HomeFilterChip.LOCKED)
-            }
-        }
-    }
-
-    val selectedChats = remember(chatSelectionState, allChats, chats, groupsChats, allArchivedThreads, localPins) {
-        val merged = applyLocalPins(
-            allChats + chats + groupsChats + allArchivedThreads,
-            localPins,
-            WaRealtimeService.persistedLidToPn
-        ).associateBy { it.jid }
-        val jids = if (chatSelectionState.multiSelectedJids.isNotEmpty()) {
-            chatSelectionState.multiSelectedJids
-        } else {
-            chatSelectionState.singleTarget?.let { setOf(it.jid) }.orEmpty()
-        }
-        jids.mapNotNull { merged[it] }
-    }
-
-    LaunchedEffect(currentTab) {
-        if (peekChatTarget != null) {
-            peekChatTarget = null
-        }
-        if (chatSelectionState.hasAnySelection) {
-            chatSelectionState = ChatSelectionState()
-            selectionOverflowExpanded = false
-        }
-    }
-
-    // Back steps out one level at a time, like WhatsApp: another tab goes to Chats first,
-    // and an active search clears before the app closes. Handlers below take priority.
-    BackHandler(enabled = currentTab != 0 && !archivedScreenOpen) {
-        onSelectTab(0)
-    }
-    BackHandler(enabled = searchQuery.isNotEmpty() && !archivedScreenOpen) {
-        viewModel.updateHomeSearch("")
-    }
-
-    BackHandler(enabled = archivedScreenOpen) {
-        viewModel.closeArchivedScreen()
-    }
-
-    BackHandler(enabled = peekChat != null) {
-        peekChatTarget = null
-    }
-
-    BackHandler(enabled = chatSelectionState.hasAnySelection) {
-        chatSelectionState = ChatSelectionState()
-        selectionOverflowExpanded = false
-    }
-
-    val backdropState = rememberWuppBackdropState()
-    val homeAppearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
-    val activeTabOrder = remember(
-        stealth.separateGroupsAndChats,
-        showChannelsTab,
-        homeAppearance.hiddenNavTabs,
-        homeAppearance.navTabOrder
+    val state = rememberHomeScreenState()
+    val look = rememberHomeLook(viewModel)
+    val tabs = rememberHomeTabs(viewModel)
+    val lists = remember(
+        chatsListState, groupsListState, updatesListState, channelsListState,
+        communitiesListState, callsListState, toolsListState
     ) {
-        resolveHomeTabOrder(
-            separateGroupsAndChats = stealth.separateGroupsAndChats,
-            separateChannelsTab = showChannelsTab,
-            hiddenNavTabs = homeAppearance.hiddenNavTabs,
-            navTabOrder = homeAppearance.navTabOrder
+        HomeListStates(
+            chatsListState, groupsListState, updatesListState, channelsListState,
+            communitiesListState, callsListState, toolsListState
         )
     }
-    LaunchedEffect(activeTabOrder, currentTab) {
-        if (currentTab !in activeTabOrder) {
-            onSelectTab(activeTabOrder.first())
-        }
-    }
-    // Settings normally lives on the You tab. When that tab is hidden, the menu opens Settings
-    // as its own screen instead of un-hiding the tab (#335).
-    var settingsScreenOpen by rememberSaveable { mutableStateOf(false) }
-    // Owned up here so the top bar and the tab pill can follow the swipe live, not just its result.
-    val homePagerState = rememberPagerState(
-        initialPage = resolvePagerIndexForTab(activeTabOrder, currentTab),
-        pageCount = { activeTabOrder.size }
+    val highlightTelegram = rememberUpdatedState(highlightTelegramInSettings)
+    val onHintShown by rememberUpdatedState(onTelegramSettingsHighlightConsumed)
+    val hint = remember { HomeSettingsHint(highlightTelegram) { onHintShown() } }
+    val snackbar = remember { SnackbarHostState() }
+    // Photo or video first, then pick the chat (#297, #384). Wupp's own camera unless turned off.
+    val camera = rememberWuppCameraLauncher(onCaptured = onCameraCaptured)
+    val actions = rememberHomeActions(
+        viewModel = viewModel,
+        state = state,
+        snackbar = snackbar,
+        currentTab = currentTab,
+        onOpenChat = onOpenChat,
+        onOpenContactInfo = onOpenContactInfo,
+        onSelectTab = onSelectTab,
+        onOpenCamera = { camera.open() }
     )
-    val homePagerChrome = rememberHomePagerChrome(homePagerState, activeTabOrder)
-    val chromeTab by homePagerChrome.chromeTab
-    val livePagerPosition = homePagerChrome.livePagerPosition
-    LaunchedEffect(activeTabOrder, settingsScreenOpen) {
-        if (settingsScreenOpen && 3 in activeTabOrder) {
-            settingsScreenOpen = false
+    val backdrop = rememberWuppBackdropState()
+    // Owned up here so the top bar and the tab pill can follow the swipe live, not just its result.
+    val pager = rememberPagerState(
+        initialPage = resolvePagerIndexForTab(tabs.order, currentTab),
+        pageCount = { tabs.order.size }
+    )
+    val chrome = rememberHomePagerChrome(pager, tabs.order)
+    val home = remember(viewModel, state, actions, backdrop, pager, chrome, snackbar) {
+        Home(viewModel, state, actions, backdrop, pager, chrome, snackbar)
+    }
+
+    HomeWarmUp(viewModel)
+    HomeBackSteps(home, currentTab)
+    LaunchedEffect(currentTab) {
+        state.peekChatTarget = null
+        if (state.selection.hasAnySelection) state.clearSelection()
+    }
+    LaunchedEffect(tabs.order, currentTab) {
+        if (currentTab !in tabs.order) onSelectTab(tabs.order.first())
+    }
+    LaunchedEffect(tabs.order, state.settingsScreenOpen) {
+        if (state.settingsScreenOpen && 3 in tabs.order) {
+            state.settingsScreenOpen = false
             onSelectTab(3)
         }
     }
-    // Photo or video first, then pick the chat (#297, #384). Wupp's own camera unless turned off.
-    val homeCamera = com.wa.beastclient.ui.camera.rememberWuppCameraLauncher(onCaptured = onCameraCaptured)
-    val openCameraToChat: () -> Unit = { homeCamera.open() }
-    com.wa.beastclient.ui.camera.WuppCameraHost(homeCamera)
-    LaunchedEffect(pendingShortcutAction, activeTabOrder) {
-        if (pendingShortcutAction != null) viewModel.homeSearch.close()
-        when (pendingShortcutAction) {
-            com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.CAMERA -> {
-                settingsScreenOpen = false
-                com.wa.beastclient.core.shortcuts.AppShortcutManager.reportCameraUsed(context)
-                onShortcutActionConsumed()
-                openCameraToChat()
-            }
-            com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.NEW_CHAT -> {
-                settingsScreenOpen = false
-                showQuickContactPicker = true
-                com.wa.beastclient.core.shortcuts.AppShortcutManager.reportNewChatUsed(context)
-                onShortcutActionConsumed()
-            }
-            com.wa.beastclient.core.shortcuts.AppShortcutManager.StaticShortcutAction.SETTINGS -> {
-                if (3 in activeTabOrder) {
-                    settingsScreenOpen = false
-                    onSelectTab(3)
-                } else {
-                    settingsScreenOpen = true
-                }
-                com.wa.beastclient.core.shortcuts.AppShortcutManager.reportSettingsUsed(context)
-                onShortcutActionConsumed()
-            }
-            null -> Unit
-        }
-    }
-    BackHandler(enabled = settingsScreenOpen) {
-        settingsScreenOpen = false
-    }
-    var showNavBarEditor by remember { mutableStateOf(false) }
-    if (showNavBarEditor) {
-        NavBarEditorDialog(
-            separateGroupsAndChats = stealth.separateGroupsAndChats,
-            separateChannelsTab = stealth.separateChannelsTab,
-            channelsAvailable = !stealth.hideChannels,
-            onSetSeparateGroups = setSeparateGroups,
-            onSetSeparateChannels = setSeparateChannels,
-            onDismiss = { showNavBarEditor = false }
-        )
-    }
-    val isReducedMotion = remember(homeAppearance.reducedMotion, context) {
-        HomeAppearanceManager.isReducedMotionEffective(context, homeAppearance)
-    }
-    val homeAccent = homeAppearance.accentStyle.resolve(colors.isDark)
-    val effectiveAppSurface = when (homeAppearance.surfaceTone) {
-        HomeSurfaceTone.OLED_PURE -> if (colors.isDark) Color(0xFF000000) else colors.appSurface
-        HomeSurfaceTone.ELEVATED_CARDS -> if (colors.isDark) Color(0xFF101318) else Color(0xFFF6F7FA)
-        HomeSurfaceTone.ADAPTIVE -> colors.appSurface
-        HomeSurfaceTone.GRADIENT -> colors.appSurface
-    }
-    val useSurfaceGradient = homeAppearance.surfaceTone == HomeSurfaceTone.GRADIENT
-    // Subtle, theme-derived vertical gradient for the Home background: a light accent wash at the
-    // top, the flat surface through the middle, and a touch deeper at the base on dark themes.
-    val surfaceGradientBrush = remember(effectiveAppSurface, colors.accentGreen, colors.isDark) {
-        Brush.verticalGradient(
-            listOf(
-                lerp(effectiveAppSurface, colors.accentGreen, if (colors.isDark) 0.09f else 0.05f),
-                effectiveAppSurface,
-                if (colors.isDark) lerp(effectiveAppSurface, Color.Black, 0.22f)
-                else lerp(effectiveAppSurface, colors.accentGreen, 0.03f)
-            )
-        )
-    }
-    var showHomeAppearanceSheet by remember { mutableStateOf(false) }
-    // With a Home wallpaper the picture runs under the top bar too, so the bar goes see-through (#461).
-    val homeWallpaperOn = stealth.homeWallpaperUri.startsWith("file:")
+    WuppCameraHost(camera)
+    HomeShortcuts(home, tabs, pendingShortcutAction, onShortcutActionConsumed)
+    // After everything above, so back closes Settings before anything under it.
+    BackHandler(enabled = state.settingsScreenOpen) { state.settingsScreenOpen = false }
+    HomeTabEditor(home, tabs)
 
-    val wuppAccounts by com.wa.beastclient.domain.accounts.AccountManager.accounts.collectAsStateWithLifecycle()
-    val activeWuppAccountId by com.wa.beastclient.domain.accounts.AccountManager.activeAccountId.collectAsStateWithLifecycle()
-    // Your own name comes from what Wupp already saved for this account; nothing is fetched for it.
-    val ownPushName = wuppAccounts.firstOrNull { it.id == activeWuppAccountId }?.pushName.orEmpty()
-    val selfChatIdentity = remember(bridgeStatus.ownJid, bridgeStatus.ownLid, ownPushName) {
-        SelfChatIdentity(bridgeStatus.ownJid, bridgeStatus.ownLid, ownPushName)
-    }
-    // These screens cover the tabs, so with a Home wallpaper they draw it again themselves,
-    // full height and lined up with the one behind, instead of a plain dark fill (#507).
-    val overlayBackdrop: @Composable BoxScope.() -> Unit = {
-        Box(
-            Modifier
-                .matchParentSize()
-                .then(
-                    if (useSurfaceGradient) Modifier.background(surfaceGradientBrush)
-                    else Modifier.background(effectiveAppSurface)
-                )
-        )
-        if (homeWallpaperOn) {
-            HomeWallpaperLayer(stealth.homeWallpaperUri, stealth.homeWallpaperDim, stealth.homeWallpaperBlur)
-        }
-    }
-
-    val searchMotion = rememberHomeSearchMotion(viewModel.homeSearch, isReducedMotion)
-    val searchPageOpen by viewModel.homeSearch.isOpen.collectAsStateWithLifecycle()
-    val searchBarRestTop = searchBarRestTopPx()
-    CompositionLocalProvider(
-        LocalHomeWallpaperOn provides homeWallpaperOn,
-        LocalUnsavedGroupSenders provides unsavedGroupSenders,
-        LocalUnsavedPrivateChats provides unsavedPrivateChats,
-        LocalSelfChatIdentity provides selfChatIdentity,
-        LocalContactsByJid provides contactsByJid,
-        LocalLidToPn provides lidToPnMap
-    ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-    Scaffold(
-        // Behind the search page Home is only scenery, also for TalkBack.
-        modifier = if (searchPageOpen) Modifier.clearAndSetSemantics { } else Modifier,
-        containerColor = effectiveAppSurface,
-        topBar = {
-            val motionScheme = MaterialTheme.motionScheme
-            Column(modifier = Modifier.background(if (homeWallpaperOn) Color.Transparent else colors.appSurface)) {
-                val selectionTabActive = chromeTab in listOf(0, 1, 2, 4, 6)
-                val topBarState = when {
-                    settingsScreenOpen -> 4
-                    selectionTabActive && chatSelectionState.multiSelectedJids.isNotEmpty() -> 2
-                    selectionTabActive && liveSingleSelectedChat != null -> 1
-                    archivedScreenOpen -> 3
-                    else -> 0
-                }
-                AnimatedContent(
-                    targetState = topBarState,
-                    transitionSpec = {
-                        (fadeIn(motionScheme.fastEffectsSpec()) + slideInVertically(motionScheme.fastSpatialSpec()) { -it / 4 }) togetherWith
-                            (fadeOut(motionScheme.fastEffectsSpec()) + slideOutVertically(motionScheme.fastSpatialSpec()) { -it / 4 }) using
-                            // The buttons' shadows reach past the bar.
-                            androidx.compose.animation.SizeTransform(clip = false)
-                    },
-                    contentKey = { it },
-                    label = "home_topbar_mode"
-                ) { barState ->
-                when (barState) {
-                4 -> {
-                    WuppGlassTopBar(
-                        backdropState = backdropState,
-                        classicMode = stealth.classicFlatLook,
-                        showBottomDivider = false,
-                        height = 56.dp,
-                        leading = {
-                            WuppGlassBackButton(
-                                onClick = { settingsScreenOpen = false },
-                                contentDescription = appString(R.string.full_screen_status_viewer_back),
-                                backdropState = backdropState,
-                                classicMode = stealth.classicFlatLook
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = stringResource(R.string.nav_settings),
-                                fontSize = WuppTextSize.Headline,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    )
-                }
-                3 -> {
-                    WuppGlassTopBar(
-                        backdropState = backdropState,
-                        classicMode = stealth.classicFlatLook,
-                        showBottomDivider = false,
-                        height = 56.dp,
-                        leading = {
-                            WuppGlassBackButton(
-                                onClick = { viewModel.closeArchivedScreen() },
-                                contentDescription = appString(R.string.full_screen_status_viewer_back),
-                                backdropState = backdropState,
-                                classicMode = stealth.classicFlatLook
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = if (archivedScreenGroupFilter == true) {
-                                    stringResource(R.string.home_archived_groups)
-                                } else {
-                                    stringResource(R.string.home_archived_chats)
-                                },
-                                fontSize = WuppTextSize.Headline,
-                                fontWeight = FontWeight.SemiBold,
-                                color = colors.textPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    )
-                }
-                2 -> {
-                    val selCount = chatSelectionState.multiSelectedJids.size
-                    val allPinned = selectedChats.isNotEmpty() && selectedChats.all { it.isPinned }
-                    val allMuted = selectedChats.isNotEmpty() && selectedChats.all { it.isMuted }
-                    val allArchived = selectedChats.isNotEmpty() && selectedChats.all { it.isArchived }
-                    val allFavorite = selectedChats.isNotEmpty() && selectedChats.all { it.isFavorite }
-                    val anyUnread = selectedChats.any { it.unreadCount > 0 }
-                    val targetJids = chatSelectionState.multiSelectedJids.toList()
-
-                    WuppGlassTopBar(
-                        backdropState = backdropState,
-                        classicMode = stealth.classicFlatLook,
-                        showBottomDivider = false,
-                        height = 56.dp,
-                        leading = {
-                            WuppGlassBackButton(
-                                onClick = {
-                                    chatSelectionState = ChatSelectionState()
-                                    selectionOverflowExpanded = false
-                                },
-                                contentDescription = appString(R.string.chat_clear_selection),
-                                backdropState = backdropState,
-                                classicMode = stealth.classicFlatLook
-                            )
-                            Spacer(modifier = Modifier.width(8.dp))
-                            Text(
-                                text = appString(R.string.chat_selected, selCount),
-                                fontSize = WuppTextSize.TitleLarge,
-                                fontWeight = FontWeight.Medium,
-                                color = colors.textPrimary,
-                                maxLines = 1
-                            )
-                        },
-                        trailing = {
-                            WuppGlassCapsule(
-                                backdropState = backdropState,
-                                classicMode = stealth.classicFlatLook
-                            ) {
-                                GlassCapsuleAction(
-                                    onClick = {
-                                        viewModel.pinChats(targetJids, !allPinned)
-                                        chatSelectionState = ChatSelectionState()
-                                    },
-                                    contentDescription = if (allPinned) appString(R.string.unpin_message) else appString(R.string.pin_message),
-                                    imageVector = Icons.Rounded.PushPin,
-                                    iconSize = 21.dp,
-                                    tint = if (allPinned) colors.brightGreen else colors.textPrimary
-                                )
-                                GlassCapsuleAction(
-                                    onClick = {
-                                        viewModel.muteChats(targetJids, !allMuted)
-                                        chatSelectionState = ChatSelectionState()
-                                    },
-                                    contentDescription = if (allMuted) appString(R.string.chat_action_unmute) else appString(R.string.chat_action_mute),
-                                    imageVector = if (allMuted) Icons.Rounded.Notifications else Icons.Rounded.NotificationsOff,
-                                    iconSize = 21.dp
-                                )
-                                GlassCapsuleAction(
-                                    onClick = {
-                                        archiveWithUndo(targetJids.toList(), !allArchived)
-                                        chatSelectionState = ChatSelectionState()
-                                    },
-                                    contentDescription = if (allArchived) appString(R.string.home_unarchive) else appString(R.string.home_archive),
-                                    imageVector = if (allArchived) Icons.Rounded.Unarchive else Icons.Rounded.Archive,
-                                    iconSize = 21.dp
-                                )
-                                GlassCapsuleAction(
-                                    onClick = { pendingDeleteJids = targetJids },
-                                    contentDescription = appString(R.string.home_delete_locally),
-                                    imageVector = Icons.Rounded.Delete,
-                                    tint = colors.antiDeleteRed
-                                )
-                                Box {
-                                    GlassCapsuleAction(
-                                        onClick = { selectionOverflowExpanded = true },
-                                        contentDescription = appString(R.string.home_more_actions),
-                                        imageVector = Icons.Rounded.MoreVert,
-                                        iconSize = 21.dp
-                                    )
-                                    WuppGlassMenu(
-                                        expanded = selectionOverflowExpanded,
-                                        onDismissRequest = { selectionOverflowExpanded = false },
-                                        backdropState = backdropState,
-                                        classicMode = stealth.classicFlatLook
-                                    ) {
-                                        DropdownMenuItem(
-                                            text = { Text(if (anyUnread) appString(R.string.chat_peek_mark_read) else appString(R.string.chat_peek_mark_unread)) },
-                                            onClick = {
-                                                selectionOverflowExpanded = false
-                                                viewModel.setChatsUnreadLocal(targetJids, !anyUnread)
-                                                chatSelectionState = ChatSelectionState()
-                                            }
-                                        )
-                                        DropdownMenuItem(
-                                            text = { Text(if (allFavorite) appString(R.string.chat_peek_remove_favorite) else appString(R.string.chat_peek_add_favorite)) },
-                                            onClick = {
-                                                selectionOverflowExpanded = false
-                                                viewModel.favoriteChats(targetJids, !allFavorite)
-                                                chatSelectionState = ChatSelectionState()
-                                            }
-                                        )
-                                        if (selectedChats.size == 1) {
-                                            val only = selectedChats.first()
-                                            DropdownMenuItem(
-                                                text = { Text(if (only.jid.endsWith("@newsletter", ignoreCase = true)) appString(R.string.home_channel_info) else appString(R.string.home_view_contact)) },
-                                                onClick = {
-                                                    selectionOverflowExpanded = false
-                                                    chatSelectionState = ChatSelectionState()
-                                                    if (only.jid.endsWith("@newsletter", ignoreCase = true)) {
-                                                        onOpenContactInfo(only.jid)
-                                                    } else {
-                                                        quickContactTarget = only
-                                                    }
-                                                }
-                                            )
-                                        }
-                                        DropdownMenuItem(
-                                            text = { Text(stringResource(R.string.ui_home_select_all)) },
-                                            onClick = {
-                                                selectionOverflowExpanded = false
-                                                val allVisible = when (chromeTab) {
-                                                    1, 6 -> channels
-                                                    4 -> groupsChats
-                                                    2 -> allChats.filter { it.isGroup && !it.isCommunityParent }
-                                                    else -> chats
-                                                }
-                                                chatSelectionState = when {
-                                                    allVisible.size > 1 -> ChatSelectionState(
-                                                        singleTarget = null,
-                                                        multiSelectedJids = allVisible.map { it.jid }.toSet()
-                                                    )
-                                                    allVisible.size == 1 -> ChatSelectionState(singleTarget = allVisible.first())
-                                                    else -> ChatSelectionState()
-                                                }
-                                            }
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    )
-                }
-                1 -> {
-                    WuppGlassTopBar(
-                        backdropState = backdropState,
-                        classicMode = stealth.classicFlatLook,
-                        showBottomDivider = false,
-                        height = 56.dp,
-                        leading = {
-                            WuppGlassBackButton(
-                                onClick = {
-                                    chatSelectionState = ChatSelectionState()
-                                    selectionOverflowExpanded = false
-                                },
-                                contentDescription = appString(R.string.chat_clear_selection),
-                                backdropState = backdropState,
-                                classicMode = stealth.classicFlatLook
-                            )
-                            Spacer(modifier = Modifier.width(12.dp))
-                            Text(
-                                text = stringResource(R.string.ui_chat_1_selected),
-                                fontSize = WuppTextSize.Headline,
-                                fontWeight = FontWeight.Normal,
-                                color = colors.textPrimary,
-                                maxLines = 1
-                            )
-                        }
-                    )
-                }
-                else -> {
-                val showTopBarNewChat = homeAppearance.newChatButtonStyle == HomeNewChatStyle.TOP_BAR_ONLY ||
-                    homeAppearance.newChatButtonStyle == HomeNewChatStyle.BOTH
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(if (homeWallpaperOn) Color.Transparent else effectiveAppSurface)
-                        .statusBarsPadding()
-                        .padding(
-                            horizontal = 16.dp,
-                            vertical = if (homeAppearance.layoutPreset == HomeLayoutPreset.COMPACT) 4.dp else 6.dp
-                        )
-                ) {
-                    // Row 1: round glass buttons
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(44.dp)
-                    ) {
-                        // Left circular control
-                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                            // The Settings tab has no menu: theme and everything else live in Settings.
-                            if (chromeTab != 3) {
-                                WuppGlassCircleButton(
-                                    onClick = { overflowExpanded = true },
-                                    contentDescription = appString(R.string.home_menu),
-                                    imageVector = Icons.Rounded.MoreHoriz,
-                                    size = GlassButtonSize,
-                                    iconSize = 22.dp,
-                                    backdropState = backdropState,
-                                    classicMode = stealth.classicFlatLook
-                                )
-                                WuppGlassMenu(
-                                    expanded = overflowExpanded,
-                                    onDismissRequest = { overflowExpanded = false },
-                                    backdropState = backdropState,
-                                    classicMode = stealth.classicFlatLook
-                                ) {
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.ui_home_linked_devices)) },
-                                        leadingIcon = { Icon(Icons.Rounded.QrCode2, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            showPairingDialog = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.ui_home_starred_messages)) },
-                                        leadingIcon = { Icon(Icons.Rounded.StarOutline, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            viewModel.selectFilter(HomeFilterChip.FAVORITES)
-                                            onSelectTab(0)
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = {
-                                            Text(stringResource(R.string.home_archived_chats))
-                                        },
-                                        leadingIcon = { Icon(Icons.Rounded.Archive, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            viewModel.openArchivedScreen(
-                                                groupFilter = when (chromeTab) {
-                                                    0 -> false
-                                                    4 -> true
-                                                    else -> null
-                                                }
-                                            )
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.nav_settings)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Settings, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            if (3 in activeTabOrder) {
-                                                onSelectTab(3)
-                                            } else {
-                                                chatSelectionState = ChatSelectionState()
-                                                settingsScreenOpen = true
-                                            }
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(appString(R.string.home_home_appearance, homeAppearance.layoutPreset.label)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Tune, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            showHomeAppearanceSheet = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.multi_send_title)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Campaign, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            showMultiSendComposer = true
-                                        }
-                                    )
-                                    DropdownMenuItem(
-                                        text = { Text(stringResource(R.string.ui_chat_scheduled_messages)) },
-                                        leadingIcon = { Icon(Icons.Rounded.Schedule, null) },
-                                        onClick = {
-                                            overflowExpanded = false
-                                            showScheduledSheet = true
-                                        }
-                                    )
-                                }
-                            }
-                        }
-
-
-                        // Right circular controls
-                        Row(
-                            modifier = Modifier.align(Alignment.CenterEnd),
-                            horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            when (chromeTab) {
-                                0, 4 -> {
-                                    if (stealth.metaAiButtonPlace == StealthMatrixManager.META_AI_BUTTON_TOP && bridgeStatus.isLoggedIn) {
-                                        WuppGlassCircleButton(
-                                            onClick = openMetaAi,
-                                            contentDescription = appString(R.string.home_meta_ai_button),
-                                            imageVector = Icons.Rounded.AutoAwesome,
-                                            size = GlassButtonSize,
-                                            iconSize = 20.dp,
-                                            backdropState = backdropState,
-                                            classicMode = stealth.classicFlatLook
-                                        )
-                                    }
-                                    if (!stealth.hideHomeCameraShortcut) {
-                                        WuppGlassCircleButton(
-                                            onClick = openCameraToChat,
-                                            contentDescription = appString(R.string.chat_camera),
-                                            drawableRes = R.drawable.ic_camera_reply,
-                                            size = GlassButtonSize,
-                                            iconSize = 20.dp,
-                                            backdropState = backdropState,
-                                            classicMode = stealth.classicFlatLook
-                                        )
-                                    }
-                                    if (showTopBarNewChat) {
-                                        WuppGlassHoldButton(
-                                            onClick = { showQuickContactPicker = true },
-                                            onLongClick = openLockedChatsFromNewChat,
-                                            onLongClickLabel = appString(R.string.home_open_locked_chats),
-                                            fill = homeAccent,
-                                            backdropState = backdropState,
-                                            classicMode = stealth.classicFlatLook
-                                        ) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Add,
-                                                contentDescription = appString(R.string.home_new_chat),
-                                                tint = homeAccent.contrastingContentColor(),
-                                                modifier = Modifier.size(22.dp)
-                                            )
-                                        }
-                                    }
-                                }
-                                5 -> {
-                                    WuppGlassCircleButton(
-                                        onClick = { showQuickContactPicker = true },
-                                        contentDescription = appString(R.string.home_new_call),
-                                        imageVector = Icons.Rounded.Add,
-                                        size = GlassButtonSize,
-                                        iconSize = 23.dp,
-                                        backdropState = backdropState,
-                                        classicMode = stealth.classicFlatLook
-                                    )
-                                }
-                                3 -> {
-                                    WuppGlassCircleButton(
-                                        onClick = { showAccountSwitcherSheet = true },
-                                        contentDescription = appString(R.string.ui_home_switch_account),
-                                        imageVector = Icons.Rounded.Add,
-                                        size = GlassButtonSize,
-                                        iconSize = 22.dp,
-                                        backdropState = backdropState,
-                                        classicMode = stealth.classicFlatLook
-                                    )
-                                    WuppGlassCircleButton(
-                                        onClick = { editProfileRequestNonce++ },
-                                        contentDescription = appString(R.string.home_edit_profile),
-                                        imageVector = Icons.Rounded.Edit,
-                                        size = GlassButtonSize,
-                                        iconSize = 20.dp,
-                                        backdropState = backdropState,
-                                        classicMode = stealth.classicFlatLook
-                                    )
-                                }
-                            }
-                        }
-                    }
-
-                    // Row 2: Section title — large editorial for iOS-inspired, sleek branded bar for Classic, slim for Compact.
-                    // Every tab has this row, Settings too, so the bar keeps one height while swiping.
-                    // Settings used to drop it, and the height change shoved the whole page up or down.
-                    Spacer(modifier = Modifier.height(if (homeAppearance.layoutPreset == HomeLayoutPreset.COMPACT) 2.dp else 6.dp))
-                    AnimatedContent(
-                        targetState = chromeTab,
-                        transitionSpec = {
-                            fadeIn(WuppMotion.fade(WuppMotion.MEDIUM_SHORT_MS, delayMs = WuppMotion.INSTANT_MS)) togetherWith
-                                fadeOut(WuppMotion.fade(WuppMotion.SHORT_MS)) using
-                                androidx.compose.animation.SizeTransform(clip = false)
-                        },
-                        contentAlignment = Alignment.CenterStart,
-                        label = "home_tab_title"
-                    ) { titleTab ->
-                        val titleText = when (titleTab) {
-                            0 -> if (homeAppearance.layoutPreset == HomeLayoutPreset.CLASSIC) "Wupp" else stringResource(R.string.nav_chats)
-                            4 -> stringResource(R.string.nav_groups)
-                            1 -> stringResource(R.string.nav_updates)
-                            6 -> stringResource(R.string.nav_channels)
-                            2 -> stringResource(R.string.nav_communities)
-                            3 -> stringResource(R.string.nav_settings)
-                            else -> stringResource(R.string.nav_calls)
-                        }
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(10.dp)
-                        ) {
-                            if (homeAppearance.layoutPreset == HomeLayoutPreset.CLASSIC) {
-                                WuppBrandMark(accent = homeAccent, size = 26.dp)
-                            }
-                            Text(
-                                text = titleText,
-                                color = colors.textPrimary,
-                                fontSize = when (homeAppearance.layoutPreset) {
-                                    HomeLayoutPreset.IOS_INSPIRED -> 32.sp
-                                    HomeLayoutPreset.CLASSIC -> 24.sp
-                                    HomeLayoutPreset.COMPACT -> 21.sp
-                                    HomeLayoutPreset.AIRY -> 28.sp
-                                    HomeLayoutPreset.CARDS -> 26.sp
-                                    HomeLayoutPreset.EDITORIAL -> 34.sp
-                                },
-                                fontWeight = when (homeAppearance.layoutPreset) {
-                                    HomeLayoutPreset.AIRY -> FontWeight.Light
-                                    HomeLayoutPreset.EDITORIAL -> FontWeight.Black
-                                    else -> FontWeight.ExtraBold
-                                },
-                                fontFamily = if (homeAppearance.layoutPreset == HomeLayoutPreset.EDITORIAL) {
-                                    androidx.compose.ui.text.font.FontFamily.Serif
-                                } else {
-                                    null
-                                },
-                                letterSpacing = tightLetterSpacing(titleText, (-0.5).sp),
-                                maxLines = 1
-                            )
-                            if (titleTab == 0) {
-                                val badge = resolveTopBarConnectionBadge(
-                                    connectionState = bridgeStatus.connectionState,
-                                    offlineMode = stealth.offlineMode
-                                )
-                                val statusColor by animateColorAsState(
-                                    targetValue = when (badge.tone) {
-                                        TopBarStatusTone.LIVE -> colors.brightGreen
-                                        TopBarStatusTone.SYNCING -> colors.warningAmber
-                                        TopBarStatusTone.OFFLINE -> WuppFixedColors.Danger
-                                        TopBarStatusTone.IDLE -> colors.textSecondary.copy(alpha = 0.55f)
-                                    },
-                                    animationSpec = motionScheme.fastEffectsSpec(),
-                                    label = "top_bar_status_dot"
-                                )
-                                val showBadge = !stealth.hideStealthStatusBadges ||
-                                    badge.tone == TopBarStatusTone.OFFLINE
-                                if (showBadge) {
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(statusColor.copy(alpha = 0.14f))
-                                            .then(
-                                                if (bridgeStatus.isLoggedIn) {
-                                                    Modifier.clickable { viewModel.toggleOfflineMode() }
-                                                } else {
-                                                    Modifier
-                                                }
-                                            )
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(5.dp)
-                                    ) {
-                                        if (badge.tone == TopBarStatusTone.OFFLINE) {
-                                            Icon(
-                                                imageVector = Icons.Rounded.Flight,
-                                                contentDescription = appString(R.string.home_offline_mode),
-                                                tint = statusColor,
-                                                modifier = Modifier.size(11.dp)
-                                            )
-                                        } else {
-                                            Box(
-                                                modifier = Modifier
-                                                    .size(6.5.dp)
-                                                    .clip(CircleShape)
-                                                    .background(statusColor)
-                                            )
-                                        }
-                                        Text(
-                                            text = badge.label,
-                                            color = statusColor,
-                                            fontSize = WuppTextSize.Caption,
-                                            fontWeight = FontWeight.SemiBold,
-                                            lineHeight = 12.sp
-                                        )
-                                    }
-                                }
-                                // #315: one tap flips between the saved Ghost and Visible profiles.
-                                if (stealth.ghostProfilesEnabled && bridgeStatus.isLoggedIn) {
-                                    val visibleLive = stealth.ghostProfileVisibleActive
-                                    val chipTint = if (visibleLive) colors.brightGreen else colors.textSecondary
-                                    Row(
-                                        modifier = Modifier
-                                            .clip(CircleShape)
-                                            .background(chipTint.copy(alpha = 0.14f))
-                                            .clickable { viewModel.switchGhostProfile() }
-                                            .padding(horizontal = 8.dp, vertical = 3.dp),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                                    ) {
-                                        Icon(
-                                            imageVector = WuppGlyphs.Ghost,
-                                            contentDescription = appString(R.string.ghost_profiles_title),
-                                            tint = chipTint,
-                                            modifier = Modifier.size(12.dp)
-                                        )
-                                        Text(
-                                            text = if (visibleLive) appString(R.string.ghost_profile_visible) else appString(R.string.ghost_profile_ghost),
-                                            color = chipTint,
-                                            fontSize = WuppTextSize.Caption,
-                                            fontWeight = FontWeight.SemiBold,
-                                            lineHeight = 12.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-                    }
-                }
-                }
-                }
-                }
-            }
-        },
-        floatingActionButton = {
-            val showFab = (chromeTab == 0 || chromeTab == 4) &&
-                !archivedScreenOpen &&
-                !settingsScreenOpen &&
-                !chatSelectionState.hasAnySelection &&
-                (homeAppearance.newChatButtonStyle == HomeNewChatStyle.FLOATING_CIRCLE ||
-                    homeAppearance.newChatButtonStyle == HomeNewChatStyle.EXTENDED_PILL ||
-                    homeAppearance.newChatButtonStyle == HomeNewChatStyle.BOTH)
-            if (showFab) {
-                val newChatFabInteraction = remember { MutableInteractionSource() }
-                val onNewChatFabClick = rememberFabClickWithLongPress(
-                    interactionSource = newChatFabInteraction,
-                    onLongPress = openLockedChatsFromNewChat,
-                    onClick = { showQuickContactPicker = true }
-                )
-                if (homeAppearance.newChatButtonStyle == HomeNewChatStyle.EXTENDED_PILL) {
-                    ExtendedFloatingActionButton(
-                        onClick = onNewChatFabClick,
-                        interactionSource = newChatFabInteraction,
-                        containerColor = homeAccent,
-                        contentColor = homeAccent.contrastingContentColor(),
-                        shape = RoundedCornerShape(WuppRadius.XLarge),
-                        icon = { Icon(Icons.Rounded.Edit, contentDescription = appString(R.string.ui_home_appearance_new_chat)) },
-                        text = { Text(stringResource(R.string.ui_home_appearance_new_chat), fontWeight = FontWeight.SemiBold) }
-                    )
-                } else {
-                    Column(
-                        horizontalAlignment = Alignment.CenterHorizontally,
-                        verticalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        // #560: Meta AI above New chat, like WhatsApp (the place is picked in Settings).
-                        if (stealth.metaAiButtonPlace == StealthMatrixManager.META_AI_BUTTON_FAB && bridgeStatus.isLoggedIn) {
-                            WuppGlassCircleButton(
-                                onClick = openMetaAi,
-                                contentDescription = appString(R.string.home_meta_ai_button),
-                                imageVector = Icons.Rounded.AutoAwesome,
-                                size = 46.dp,
-                                iconSize = 22.dp,
-                                backdropState = backdropState,
-                                classicMode = stealth.classicFlatLook
-                            )
-                        }
-                        // #384: a separate camera button above New chat (hidden with the camera shortcut setting).
-                        if (!stealth.hideHomeCameraShortcut && bridgeStatus.isLoggedIn) {
-                            WuppGlassCircleButton(
-                                onClick = { openCameraToChat() },
-                                contentDescription = appString(R.string.chat_camera),
-                                imageVector = WuppGlyphs.AttachCamera,
-                                size = 46.dp,
-                                iconSize = 22.dp,
-                                backdropState = backdropState,
-                                classicMode = stealth.classicFlatLook
-                            )
-                        }
-                        FloatingActionButton(
-                            onClick = onNewChatFabClick,
-                            interactionSource = newChatFabInteraction,
-                            containerColor = homeAccent,
-                            contentColor = homeAccent.contrastingContentColor(),
-                            shape = RoundedCornerShape(WuppRadius.XLarge)
-                        ) {
-                            Icon(Icons.Rounded.Edit, contentDescription = appString(R.string.ui_home_appearance_new_chat))
-                        }
-                    }
-                }
-            }
-        },
-        snackbarHost = { SnackbarHost(archiveSnackbar) },
-        bottomBar = {
-            if (!archivedScreenOpen && !settingsScreenOpen) WuppGlassNavBar(
-                currentTab = chromeTab,
-                unreadChatsCount = unreadChatsCount,
-                onSelectTab = onSelectTab,
-                backdropState = backdropState,
-                classicMode = stealth.classicFlatLook || homeAppearance.navBarStyle == HomeNavStyle.DOCKED_BAR,
-                showLabels = homeAppearance.showNavLabels && homeAppearance.navBarStyle != HomeNavStyle.COMPACT_ICONS,
-                compactIcons = homeAppearance.navBarStyle == HomeNavStyle.COMPACT_ICONS,
-                hiddenNavTabs = homeAppearance.hiddenNavTabs,
-                navTabOrder = homeAppearance.navTabOrder,
-                onMoveTab = { tabId, step ->
-                    HomeAppearanceManager.update { cfg ->
-                        cfg.copy(navTabOrder = moveNavTab(cfg.navTabOrder, activeTabOrder, tabId, step))
-                    }
-                },
-                onHideTab = { tabId ->
-                    setNavTabVisible(
-                        tabId,
-                        visible = false,
-                        onSetSeparateGroups = setSeparateGroups,
-                        onSetSeparateChannels = setSeparateChannels
-                    )
-                },
-                onEditTabs = { showNavBarEditor = true },
-                separateGroupsAndChats = stealth.separateGroupsAndChats,
-                unreadGroupsCount = unreadGroupsCount,
-                separateChannelsTab = showChannelsTab,
-                chatsLabel = stringResource(R.string.nav_chats),
-                groupsLabel = stringResource(R.string.nav_groups),
-                updatesLabel = stringResource(R.string.nav_updates),
-                channelsLabel = stringResource(R.string.nav_channels),
-                communitiesLabel = stringResource(R.string.nav_communities),
-                callsLabel = stringResource(R.string.nav_calls),
-                youLabel = stringResource(R.string.nav_you),
-                livePagerPosition = livePagerPosition,
-                pagerTabOrder = activeTabOrder,
-                reducedMotion = isReducedMotion
-            )
-        }
-    ) { innerPadding ->
-        val contentBottomPad = innerPadding.calculateBottomPadding() + 14.dp
-        val mergedChatsByJid = remember(allChats, chats, groupsChats, allArchivedThreads) {
-            (allChats + chats + groupsChats + allArchivedThreads).associateBy { it.jid }
-        }
-        val toggleSelection: (ChatEntity) -> Unit = { chat ->
-            chatSelectionState = applyChatTapInSelection(
-                state = chatSelectionState,
-                target = chat,
-                allChatsByJid = mergedChatsByJid
-            )
-            selectionOverflowExpanded = false
-        }
-        val handleLongClick: (ChatEntity) -> Unit = { chat ->
-            haptics.performHapticFeedback(HapticFeedbackType.LongPress)
-            when (resolveChatLongPressBehavior(stealth.chatPreviewOnLongPress, chatSelectionState.hasAnySelection)) {
-                ChatLongPressBehavior.PREVIEW -> peekChatTarget = chat
-                ChatLongPressBehavior.SELECT -> {
-                    chatSelectionState = applyChatLongPress(
-                        state = chatSelectionState,
-                        target = chat,
-                        allChatsByJid = mergedChatsByJid
-                    )
-                }
-            }
-            selectionOverflowExpanded = false
-        }
-        val handleAvatarClick: (ChatEntity) -> Unit = { chat ->
-            if (chatSelectionState.hasAnySelection) toggleSelection(chat) else quickContactTarget = chat
-        }
-        val handleChatClick: (ChatEntity) -> Unit = { chat ->
-            if (chatSelectionState.hasAnySelection) {
-                toggleSelection(chat)
-            } else {
-                // At its usual place, even if a search result for it was left unopened.
-                viewModel.openedAtMessage(chat.jid)
-                // Names start loading while the chat slides in, not after it has opened.
-                viewModel.prewarmChatNames(chat.jid)
-                onOpenChat(chat.jid)
-            }
-        }
-        val revealIfLockedFilter: (HomeFilterChip) -> Unit = { chip ->
-            if (chip == HomeFilterChip.LOCKED &&
-                appLockConfig.hideLockedChatsBehindLock &&
-                !lockedChatsRevealed
-            ) {
-                requestRevealLockedChats()
-            }
-        }
-        // Same Settings page for the You tab and for the stand-alone screen used while that tab is hidden.
-        val settingsPage: @Composable (isActive: Boolean) -> Unit = { isActive ->
-            ToolsVaultTab(
-                viewModel = viewModel,
-                listState = toolsListState,
-                bottomPadding = contentBottomPad,
-                savedHistoryCount = (deletedHistory.asSequence().map { it.id } + editedHistory.asSequence().map { it.id }).toSet().size,
-                customStickerCount = customStickers.size,
-                editProfileRequestNonce = editProfileRequestNonce,
-                isTabActive = isActive,
-                highlightTelegramInSettings = highlightTelegramInSettings,
-                onTelegramHighlightConsumed = onTelegramSettingsHighlightConsumed,
-                onOpenMessageHistory = {
-                    messageHistoryChatFilter = null
-                    showMessageHistorySheet = true
-                },
-                onOpenMediaVault = { showMediaVaultSheet = true },
-                onOpenStickerStudio = { showStickerStudioDialog = true },
-                onOpenContactQr = {
-                    contactQrInitialTab = 0
-                    showContactQrSheet = true
-                },
-                onOpenNavBarEditor = { showNavBarEditor = true },
-                onOpenFeedback = { activeFeedbackType = it }
-            )
-        }
-
-        // The background and wallpaper fill the whole screen, under the top bar as well;
-        // only the content below starts under the bar (#461).
-        val contentTopPad = innerPadding.calculateTopPadding()
+    val searchMotion = rememberHomeSearchMotion(viewModel.homeSearch, look.reducedMotion)
+    HomeNamesProvider(viewModel, look) {
         Box(modifier = Modifier.fillMaxSize()) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .then(if (!stealth.classicFlatLook) Modifier.wuppBackdropSource(backdropState) else Modifier)
-                    .then(
-                        if (useSurfaceGradient) Modifier.background(surfaceGradientBrush)
-                        else Modifier.background(effectiveAppSurface)
-                    )
-            ) {
-                // Optional picture behind the lists, darkened and blurred to taste (#388).
-                if (homeWallpaperOn) {
-                    HomeWallpaperLayer(stealth.homeWallpaperUri, stealth.homeWallpaperDim, stealth.homeWallpaperBlur)
-                }
-                val tabOrder = activeTabOrder
-                val pagerState = homePagerState
-                val latestTabOrder by rememberUpdatedState(tabOrder)
-                val latestCurrentTab by rememberUpdatedState(currentTab)
-                val latestOnSelectTab by rememberUpdatedState(onSelectTab)
-
-                LaunchedEffect(pagerState) {
-                    snapshotFlow { pagerState.settledPage }
-                        .distinctUntilChanged()
-                        .drop(1)
-                        .collect { settled ->
-                            val resolvedTab = resolveTabIdForPagerIndex(latestTabOrder, settled)
-                            if (resolvedTab != latestCurrentTab) {
-                                latestOnSelectTab(resolvedTab)
-                            }
-                        }
-                }
-
-                var lastSyncedTabOrder by remember { mutableStateOf(tabOrder) }
-                val tabTapReveal = remember { Animatable(1f) }
-                LaunchedEffect(pagerState.isScrollInProgress) {
-                    if (pagerState.isScrollInProgress && tabTapReveal.value < 1f) {
-                        tabTapReveal.snapTo(1f)
-                    }
-                }
-                LaunchedEffect(currentTab, tabOrder) {
-                    val targetPage = resolvePagerIndexForTab(tabOrder, currentTab)
-                    // A reorder or hidden tab moves the open page; jump there instead of sliding past other tabs.
-                    val orderChanged = lastSyncedTabOrder != tabOrder
-                    lastSyncedTabOrder = tabOrder
-                    if (pagerState.currentPage != targetPage && pagerState.targetPage != targetPage) {
-                        pagerState.scrollToPage(targetPage)
-                        if (!orderChanged) {
-                            // Part C3 N4: bottom tab tap crossfades with a tiny 8 dp vertical rise
-                            // instead of sweeping horizontally across unrelated middle tabs.
-                            tabTapReveal.snapTo(0f)
-                            tabTapReveal.animateTo(
-                                targetValue = 1f,
-                                animationSpec = if (isReducedMotion) {
-                                    WuppMotion.fade(WuppMotion.REDUCED_FADE_MS)
-                                } else {
-                                    WuppMotion.enter(WuppMotion.MEDIUM_MS)
-                                }
-                            )
-                        }
-                    }
-                }
-
-                Column(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = contentTopPad)
-                        // The list moves up together with the search bar.
-                        .graphicsLayer {
-                            translationY = -searchMotion.travelPx(searchBarRestTop) * searchMotion.progress.value
-                        }
-                ) {
-                    ActiveCallFloatingBar()
-                    HorizontalPager(
-                        state = pagerState,
-                        beyondViewportPageCount = 1,
-                        userScrollEnabled = !chatSelectionState.hasAnySelection && peekChat == null &&
-                            !archivedScreenOpen && !settingsScreenOpen,
-                        key = { pageIndex -> resolveTabIdForPagerIndex(tabOrder, pageIndex) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                            .graphicsLayer {
-                                val p = tabTapReveal.value
-                                val shiftPx = WuppMotion.TAB_SWITCH_SHIFT.toPx()
-                                alpha = p
-                                translationY = WuppMotion.tabSwitchOffsetPx(p, shiftPx, isReducedMotion)
-                            }
-                    ) { pageIndex ->
-                        when (resolveTabIdForPagerIndex(tabOrder, pageIndex)) {
-                            0, 4 -> {
-                                val tabIndex = resolveTabIdForPagerIndex(tabOrder, pageIndex)
-                                val isGroupsTab = tabIndex == 4 && stealth.separateGroupsAndChats
-                                val tabGroupFilterMode: Boolean? = when {
-                                    isGroupsTab -> true
-                                    stealth.separateGroupsAndChats -> false
-                                    else -> null
-                                }
-                                ChatsTabContent(
-                                    chats = if (isGroupsTab) groupsChats else chats,
-                                    allChats = allChats,
-                                    selectedChip = if (isGroupsTab) selectedGroupsChip else selectedChip,
-                                    unreadChipCount = if (isGroupsTab) unreadGroupsCount else unreadChatsCount,
-                                    listState = if (isGroupsTab) groupsListState else chatsListState,
-                                    selectedChatJids = chatSelectionState.multiSelectedJids,
-                                    singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                    onRowBoundsChanged = recordRowBounds,
-                                    onDismissSelection = { chatSelectionState = ChatSelectionState() },
-                                    bottomPadding = contentBottomPad,
-                                    archivedCount = archivedThreadsFor(allArchivedThreads, tabGroupFilterMode).size,
-                                    archivedUnreadCount = archivedThreadsFor(allArchivedThreads, tabGroupFilterMode).count { it.unreadCount > 0 },
-                                    hiddenLockedCount = hiddenLockedCount,
-                                    hideLockedBehindLock = appLockConfig.hideLockedChatsBehindLock,
-                                    hasSecretCode = appLockConfig.hasSecretCode,
-                                    lockedChatsRevealed = lockedChatsRevealed,
-                                    compactRows = stealth.compactChatRows,
-                                    homeAppearance = homeAppearance,
-                                    reducedMotion = isReducedMotion,
-                                    showSeconds = showSeconds,
-                                    hideStealthBadges = stealth.hideStealthStatusBadges,
-                                    groupFilterMode = tabGroupFilterMode,
-                                    chatLists = chatLists,
-                                    selectedListId = if (isGroupsTab) selectedGroupsListId else selectedListId,
-                                    onSelectList = { id -> viewModel.selectChatList(id, groupsTab = isGroupsTab) },
-                                    onEditList = { list -> chatListEditor = list to isGroupsTab },
-                                    searchBarAlpha = searchMotion::homeBarAlpha,
-                                    onOpenSearch = { barTop ->
-                                        chatSelectionState = ChatSelectionState()
-                                        searchMotion.homeBarTopPx = barTop
-                                        viewModel.homeSearch.open()
-                                    },
-                                    heartbeat = heartbeat,
-                                    bridgeStatus = bridgeStatus,
-                                    onSelectChip = { chip ->
-                                        revealIfLockedFilter(chip)
-                                        if (isGroupsTab) viewModel.selectGroupsFilter(chip) else viewModel.selectFilter(chip)
-                                    },
-                                    onOpenArchived = { viewModel.openArchivedScreen(groupFilter = tabGroupFilterMode) },
-                                    onRequestRevealLockedChats = { requestRevealLockedChats() },
-                                    onHideRevealedLockedChats = { viewModel.setLockedChatsRevealed(false) },
-                                    onResetHeartbeat = { viewModel.recordPrimaryHeartbeatNow() },
-                                    onSeedShowcase = { viewModel.seedShowcaseData() },
-                                    onAvatarClick = handleAvatarClick,
-                                    onChatClick = handleChatClick,
-                                    onChatLongClick = handleLongClick
-                                )
-                            }
-
-                            1 -> UpdatesStatusTab(
-                                statuses = statuses,
-                                channels = channels,
-                                allChats = allChats,
-                                allContacts = allContacts,
-                                hiddenLockedJids = hiddenLockedJids,
-                                preferPhonebookNames = stealth.preferPhonebookContactNames,
-                                ownJid = bridgeStatus.ownJid,
-                                searchQuery = searchQuery,
-                                listState = updatesListState,
-                                bottomPadding = contentBottomPad,
-                                verticalStatusLayout = stealth.statusVerticalLayout,
-                                hideChannels = stealth.hideChannels || showChannelsTab,
-                                hideMutedStatuses = stealth.hideMutedStatuses,
-                                mutedStatusJids = stealth.mutedStatusJids,
-                                lidToPn = lidToPnMap,
-                                showSeconds = showSeconds,
-                                selectedChatJids = chatSelectionState.multiSelectedJids,
-                                singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                onRowBoundsChanged = recordRowBounds,
-                                onChannelLongClick = handleLongClick,
-                                onDismissSelection = { chatSelectionState = ChatSelectionState() },
-                                onSearchChange = { viewModel.updateHomeSearch(it) },
-                                onOpenStatus = { activeStatusViewer = it },
-                                onToggleMuteStatusSender = { rawSenderJid, currentlyMuted ->
-                                    val (byJid, byUser) = buildStatusChatLookup(allChats)
-                                    val canonKey = com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolveCanonicalJid(
-                                        rawSenderJid,
-                                        lidToPn = lidToPnMap
-                                    ).ifBlank { normalizeStatusSenderJid(rawSenderJid) }
-                                    StealthMatrixManager.setStatusSenderMuted(canonKey, !currentlyMuted)
-                                    StealthMatrixManager.setStatusSenderMuted(normalizeStatusSenderJid(rawSenderJid), !currentlyMuted)
-                                    if (currentlyMuted) {
-                                        val matchedChat = resolveStatusSenderChat(rawSenderJid, byJid, byUser, lidToPnMap)
-                                        if (matchedChat?.isMuted == true) {
-                                            viewModel.muteChats(listOf(matchedChat.jid), false)
-                                        }
-                                    }
-                                },
-                                onAddStatus = { mode -> statusComposerInitialMode = mode },
-                                onOpenChannel = handleChatClick,
-                                cardVideosAllowed = pagerState.currentPage == pageIndex &&
-                                    !pagerState.isScrollInProgress &&
-                                    activeStatusViewer == null &&
-                                    statusComposerInitialMode == null &&
-                                    peekChat == null &&
-                                    !archivedScreenOpen &&
-                                    !settingsScreenOpen &&
-                                    !isReducedMotion
-                            )
-
-                            6 -> ChannelsTabContent(
-                                channels = channels,
-                                searchQuery = searchQuery,
-                                listState = channelsListState,
-                                bottomPadding = contentBottomPad,
-                                selectedChatJids = chatSelectionState.multiSelectedJids,
-                                singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                onRowBoundsChanged = recordRowBounds,
-                                onChannelLongClick = handleLongClick,
-                                onDismissSelection = { chatSelectionState = ChatSelectionState() },
-                                onOpenChannel = handleChatClick
-                            )
-
-                            2 -> CommunitiesTab(
-                                allChats = allChats,
-                                listState = communitiesListState,
-                                bottomPadding = contentBottomPad,
-                                selectedChatJids = chatSelectionState.multiSelectedJids,
-                                singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                                onRowBoundsChanged = recordRowBounds,
-                                onGroupLongClick = handleLongClick,
-                                onDismissSelection = { chatSelectionState = ChatSelectionState() },
-                                onOpenGroup = handleChatClick
-                            )
-
-                            5 -> CallsTab(
-                                ownJid = bridgeStatus.ownJid,
-                                stealth = stealth,
-                                callLogs = callLogs,
-                                allChats = allChats,
-                                allContacts = allContacts,
-                                hiddenLockedJids = hiddenLockedJids,
-                                searchQuery = searchQuery,
-                                onSearchChange = { viewModel.updateHomeSearch(it) },
-                                listState = callsListState,
-                                bottomPadding = contentBottomPad,
-                                showSeconds = showSeconds,
-                                onOpenChat = onOpenChat,
-                                onStartCall = launchHomeCall,
-                                onNewCallClick = { showQuickContactPicker = true },
-                                onOpenCallingSettings = { showHomeCallingSetupDialog = true }
-                            )
-
-                            else -> settingsPage(pagerState.settledPage == pageIndex)
-                        }
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = settingsScreenOpen,
-                enter = if (isReducedMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
-                exit = if (isReducedMotion) fadeOut() else slideOutHorizontally { it } + fadeOut()
-            ) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    overlayBackdrop()
-                    Box(modifier = Modifier.fillMaxSize().padding(top = contentTopPad)) {
-                        settingsPage(true)
-                    }
-                }
-            }
-
-            AnimatedVisibility(
-                visible = archivedScreenOpen,
-                enter = if (isReducedMotion) fadeIn() else slideInHorizontally { it } + fadeIn(),
-                exit = if (isReducedMotion) fadeOut() else slideOutHorizontally { it } + fadeOut()
-            ) {
-              Box(modifier = Modifier.fillMaxSize()) {
-                overlayBackdrop()
-                Box(modifier = Modifier.fillMaxSize().padding(top = contentTopPad)) {
-                ArchivedChatsContent(
-                    chats = archivedChats,
-                    emptyText = if (archivedScreenGroupFilter == true) {
-                        stringResource(R.string.home_archived_groups_empty)
-                    } else {
-                        stringResource(R.string.home_archived_empty)
-                    },
-                    selectedChatJids = chatSelectionState.multiSelectedJids,
-                    singleSelectedChatJid = liveSingleSelectedChat?.jid,
-                    compactRows = stealth.compactChatRows,
-                    homeAppearance = homeAppearance,
-                    reducedMotion = isReducedMotion,
-                    showSeconds = showSeconds,
-                    hideStealthBadges = stealth.hideStealthStatusBadges,
-                    background = Color.Transparent,
-                    bottomPadding = contentBottomPad,
-                    onRowBoundsChanged = recordRowBounds,
-                    onAvatarClick = handleAvatarClick,
-                    onChatClick = handleChatClick,
-                    onChatLongClick = handleLongClick
-                )
-                }
-              }
-            }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(top = contentTopPad)
-                    .onGloballyPositioned { coords ->
-                        overlayOriginInRoot = coords.positionInRoot()
-                        overlaySizePx = coords.size
-                    }
-            ) {
-                val activeSingle = if (currentTab in listOf(0, 1, 2, 4, 6) && chatSelectionState.multiSelectedJids.isEmpty()) {
-                    liveSingleSelectedChat
-                } else {
-                    null
-                }
-                SideEffect {
-                    val jid = activeSingle?.jid
-                    if (activeRowJid.value != jid) {
-                        activeRowJid.value = jid
-                        activeRowBounds.value = jid?.let { rowBoundsInRoot[it] }
-                    }
-                }
-                // Read only while the menu is up: this spot moves on every frame of a screen slide.
-                val menuOrigin = remember { arrayOf(Offset.Zero) }
-                if (activeSingle != null) menuOrigin[0] = overlayOriginInRoot
-                FloatingChatSelectionMenuOverlay(
-                    targetChat = activeSingle,
-                    rowBoundsInRoot = activeSingle?.let { active ->
-                        activeRowBounds.value.takeIf { activeRowJid.value == active.jid } ?: rowBoundsInRoot[active.jid]
-                    },
-                    overlayOriginInRoot = menuOrigin[0],
-                    overlaySizePx = overlaySizePx,
-                    backdropState = backdropState,
-                    classicMode = stealth.classicFlatLook,
-                    onDismiss = { chatSelectionState = ChatSelectionState() },
-                    onAction = runChatMenuAction
-                )
-            }
+            HomeFrame(home, look, tabs, currentTab, lists, hint, searchMotion)
+            HomeSearchLayer(home, look, searchMotion)
         }
     }
-    if (searchPageOpen || searchMotion.isShown) {
-        HomeSearchPage(
-            viewModel = viewModel,
-            motion = searchMotion,
-            homeAppearance = homeAppearance,
-            compactRows = stealth.compactChatRows,
-            reducedMotion = isReducedMotion,
-            hideStealthBadges = stealth.hideStealthStatusBadges,
-            background = overlayBackdrop,
-            onAvatarClick = { quickContactTarget = it },
-            onOpenChat = onOpenChat
-        )
-    }
-    }
-    }
+    HomeDialogs(home, tabs)
+    HomeChatPreview(home, look)
+}
 
-    quickContactChat?.let { target ->
-        val cachedBio = remember(target.jid, target.aboutText, allContacts) {
-            target.aboutText.takeIf { it.isNotBlank() }
-                ?: allContacts.firstOrNull { it.jid == target.jid }?.aboutText.orEmpty()
-        }
-        QuickContactDialog(
-            chat = target,
-            aboutOverride = if (stealth.alwaysShowContactBio) cachedBio else "",
-            onDismiss = { quickContactTarget = null },
-            onOpenChat = { onOpenChat(target.jid) },
-            onOpenInfo = {
-                val jid = target.jid
-                quickContactTarget = null
-                onOpenContactInfo(jid)
-            },
-            onAudioCall = {
-                val safeTitle = target.name.ifBlank { target.jid.substringBefore("@") }
-                quickContactTarget = null
-                launchHomeCall(target.jid, safeTitle, target.avatarPath, false)
-            },
-            onVideoCall = {
-                val safeTitle = target.name.ifBlank { target.jid.substringBefore("@") }
-                quickContactTarget = null
-                launchHomeCall(target.jid, safeTitle, target.avatarPath, true)
-            },
-            onRequestFullAvatar = { viewModel.requestFullProfilePicture(target.jid) },
-            onSaveAvatar = {
-                val safeName = target.name.ifBlank { target.jid.substringBefore("@") }
-                viewModel.exportMediaToGallery(target.avatarPath, "${safeName}_avatar.jpg", "image/jpeg")
-            }
-        )
-    }
-
-    if (showHomeAppearanceSheet) {
-        HomeAppearanceSheet(onDismiss = { showHomeAppearanceSheet = false })
-    }
-
-    if (showLockedChatsPinPrompt) {
-        var pinAttempt by remember { mutableStateOf("") }
-        var pinErr by remember { mutableStateOf<String?>(null) }
-        val wrongMsg = stringResource(R.string.applock_wrong_pin)
-        val colors = LocalWaColors.current
-        AlertDialog(
-            onDismissRequest = { showLockedChatsPinPrompt = false },
-            containerColor = colors.elevatedBar,
-            title = {
-                Text(
-                    text = stringResource(R.string.applock_prompt_title),
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = pinAttempt,
-                        onValueChange = { raw ->
-                            pinErr = null
-                            val clean = raw.filter { it.isDigit() }.take(8)
-                            pinAttempt = clean
-                            if (clean.length >= 4 && AppLockManager.verifyCustomPin(clean)) {
-                                viewModel.setLockedChatsRevealed(true)
-                                showLockedChatsPinPrompt = false
-                            }
-                        },
-                        label = { Text(stringResource(R.string.applock_pin_enter_label)) },
-                        visualTransformation = PasswordVisualTransformation(),
-                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth()
-                    )
-                    if (!pinErr.isNullOrBlank()) {
-                        Text(pinErr.orEmpty(), color = colors.antiDeleteRed, fontSize = WuppTextSize.Label)
-                    }
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showLockedChatsPinPrompt = false }) {
-                    Text(stringResource(R.string.common_cancel), color = colors.textSecondary)
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (AppLockManager.verifyCustomPin(pinAttempt)) {
-                            viewModel.setLockedChatsRevealed(true)
-                            showLockedChatsPinPrompt = false
-                        } else {
-                            pinErr = wrongMsg
-                            pinAttempt = ""
-                        }
-                    },
-                    colors = ButtonDefaults.buttonColors(containerColor = colors.accentGreen)
-                ) {
-                    Text(stringResource(R.string.applock_unlock_button), color = colors.accentGreen.contrastingContentColor())
-                }
-            }
-        )
-    }
-
-    if (showMultiSendComposer) {
-        val lockedAnnounce by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsStateWithLifecycle()
-        val hiddenLocked by viewModel.hiddenLockedJids.collectAsStateWithLifecycle()
-        com.wa.beastclient.ui.components.MultiSendComposerDialog(
-            allChats = remember(allChats, hiddenLocked) { allChats.filter { it.jid !in hiddenLocked } },
-            announceLockedGroups = lockedAnnounce,
-            colors = colors,
-            onDismiss = { showMultiSendComposer = false },
-            onSend = { targets, text -> viewModel.sendTextToMany(targets, text) }
-        )
-    }
-
-    if (showPairingDialog) {
-        LinkCompanionDialog(
-            bridgeStatus = bridgeStatus,
-            onDismiss = { showPairingDialog = false },
-            onPairPhone = { digits, cb -> viewModel.pairWithPhoneNumber(digits, cb) },
-            onReconnect = { viewModel.reconnectSocket() }
-        )
-    }
-
-    if (showQuickContactPicker) {
-        SelectContactPage(
-            ownJid = bridgeStatus.ownJid,
-            ownName = ownPushName,
-            chats = allChats,
-            contacts = allContacts,
-            onDismiss = { showQuickContactPicker = false },
-            onSelectChat = { jid ->
-                showQuickContactPicker = false
-                onOpenChat(jid)
-            },
-            onOpenLinkedDevices = {
-                showQuickContactPicker = false
-                showPairingDialog = true
-            },
-            onOpenQrScanner = {
-                showQuickContactPicker = false
-                contactQrInitialTab = 1
-                showContactQrSheet = true
-            },
-            onFindUsername = { initial ->
-                showQuickContactPicker = false
-                usernameLookupQuery = initial
-            }
-        )
-    }
-
-    usernameLookupQuery?.let { initial ->
-        com.wa.beastclient.ui.components.UsernameLookupDialog(
-            initialQuery = initial,
-            onLookup = { username, key -> viewModel.findByUsername(username, key) },
-            onOpenChat = { jid ->
-                usernameLookupQuery = null
-                onOpenChat(jid)
-            },
-            onDismiss = { usernameLookupQuery = null }
-        )
-    }
-
-    if (showHomeLogsViewer) {
-        DiagnosticsLogsDialog(
-            onDismiss = {
-                AppLogManager.dismissCrashNotice(context)
-                showHomeLogsViewer = false
-            }
-        )
-    }
-
-    if (showHomeCrashDialog) {
-        AlertDialog(
-            onDismissRequest = {
-                AppLogManager.dismissCrashNotice(context)
-                showHomeCrashDialog = false
-            },
-            containerColor = colors.elevatedBar,
-            title = {
-                Text(
-                    text = stringResource(R.string.ui_home_crash_log_captured),
-                    color = colors.textPrimary,
-                    fontWeight = FontWeight.Bold
-                )
-            },
-            text = {
-                Text(
-                    text = stringResource(R.string.ui_home_wupp_saved_a_crash_report),
-                    color = colors.textSecondary,
-                    fontSize = WuppTextSize.Body
-                )
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        AppLogManager.dismissCrashNotice(context)
-                        showHomeCrashDialog = false
-                        showHomeLogsViewer = true
-                    },
-                    colors = ButtonDefaults.buttonColors(
-                        containerColor = colors.brightGreen,
-                        contentColor = colors.brightGreen.contrastingContentColor()
-                    )
-                ) {
-                    Text(stringResource(R.string.ui_home_view_share_logs))
-                }
-            },
-            dismissButton = {
-                TextButton(
-                    onClick = {
-                        AppLogManager.dismissCrashNotice(context)
-                        showHomeCrashDialog = false
-                    }
-                ) {
-                    Text(stringResource(R.string.ui_home_dismiss))
-                }
-            }
-        )
-    }
-
-    if (showContactQrSheet) {
-        val ownAvatarPath = remember(bridgeStatus.ownJid, allChats) {
-            val ownUser = bridgeStatus.ownJid.substringBefore("@").substringBefore(":")
-            allChats.firstOrNull { ch ->
-                !ch.avatarPath.isNullOrBlank() &&
-                    ownUser.isNotBlank() &&
-                    ch.jid.substringBefore("@").substringBefore(":") == ownUser
-            }?.avatarPath
-        }
-        val ownDisplayChat = remember(bridgeStatus.ownJid, allChats) {
-            val ownUser = bridgeStatus.ownJid.substringBefore("@").substringBefore(":")
-            allChats.firstOrNull { ch ->
-                ownUser.isNotBlank() && ch.jid.substringBefore("@").substringBefore(":") == ownUser
-            }
-        }
-        ContactQrCodeSheet(
-            ownJid = bridgeStatus.ownJid,
-            ownName = ownDisplayChat?.name.orEmpty(),
-            ownPhone = "",
-            ownAvatarPath = ownAvatarPath,
-            colors = colors,
-            initialTab = contactQrInitialTab,
-            onDismiss = { showContactQrSheet = false },
-            onStartChat = { jid ->
-                showContactQrSheet = false
-                onOpenChat(jid)
-            }
-        )
-    }
-
-    if (showMessageHistorySheet) {
-        LaunchedEffect(deletedHistory, editedHistory) {
-            val histJids = (deletedHistory + editedHistory)
-                .asSequence()
-                .filter { !it.isFromMe }
-                .map { it.senderJid }
-                .filter { it.contains("@") }
-                .distinct()
-                .toList()
-            if (histJids.isNotEmpty()) viewModel.resolveParticipantsLocally(histJids)
-        }
-        MessageHistorySheet(
-            deletedMessages = deletedHistory,
-            editedMessages = editedHistory,
-            allEdits = allEditsHistory,
-            chats = allChats,
-            initialChatJid = messageHistoryChatFilter,
-            onJumpToChat = { targetJid -> onOpenChat(targetJid) },
-            onDeleteEntry = { viewModel.deleteMessageHistoryItem(it) },
-            onClearAll = { scoped -> viewModel.clearAllMessageHistory(scoped) },
-            onDismiss = {
-                showMessageHistorySheet = false
-                messageHistoryChatFilter = null
-            },
-            participantMeta = participantMeta,
-            contacts = allContacts,
-            ownJid = bridgeStatus.ownJid,
-            ownLid = bridgeStatus.ownLid
-        )
-    }
-
-    chatListEditor?.let { (editing, fromGroupsTab) ->
-        val tabGroupMode: Boolean? = when {
-            fromGroupsTab && stealth.separateGroupsAndChats -> true
-            stealth.separateGroupsAndChats -> false
-            else -> null
-        }
-        val pickable = remember(allChats, tabGroupMode) {
-            allChats.filter {
-                !it.jid.endsWith("@newsletter") &&
-                    !it.jid.endsWith("@broadcast") &&
-                    !it.isCommunityParent &&
-                    !it.isPhantomEmptyDm() &&
-                    (tabGroupMode == null || it.isGroup == tabGroupMode)
-            }
-        }
-        ChatListEditorSheet(
-            existing = editing,
-            chats = pickable,
-            titleFor = { chatListTitle(it) },
-            avatar = { chat ->
-                ContactAvatar(
-                    jid = chat.jid,
-                    avatarPath = chat.avatarPath,
-                    isGroup = chat.isGroup,
-                    size = 40.dp,
-                    hideAvatar = stealth.hidesDpsIn(chat.jid)
-                )
-            },
-            onSave = { name, jids ->
-                if (editing == null) {
-                    viewModel.createChatList(name, jids, groupsTab = fromGroupsTab && stealth.separateGroupsAndChats)
-                } else {
-                    viewModel.updateChatList(editing.id, name, jids)
-                }
-                chatListEditor = null
-            },
-            onDelete = {
-                editing?.let { viewModel.deleteChatList(it.id) }
-                chatListEditor = null
-            },
-            onDismiss = { chatListEditor = null },
-            onMuteAll = editing?.let { list ->
-                { muted -> viewModel.muteChatList(list.chatJids, muted) }
-            }
-        )
-    }
-
-    if (showMediaVaultSheet) {
-        val avatarFetchProgress by com.wa.beastclient.core.service.WaRealtimeService.avatarVaultFetchProgress.collectAsStateWithLifecycle()
-        val vaultContacts = remember(allChats, allContacts, contactsByJid, lidToPnMap) {
-            val byCanon = LinkedHashMap<String, String>()
-            val chatsByCleanJid = allChats.associateBy { com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.stripDevice(it.jid) }
-            allChats.filter { !it.isGroup && !it.jid.endsWith("@newsletter") && !it.jid.endsWith("@broadcast") }
-                .forEach { ch ->
-                    val canon = com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolveCanonicalJid(ch.jid, lidToPn = lidToPnMap)
-                    val title = com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolveDisplayName(
-                        jid = canon,
-                        explicitName = ch.name,
-                        chatsByJid = chatsByCleanJid,
-                        contactsByJid = contactsByJid,
-                        lidToPn = lidToPnMap
-                    )
-                    if (canon.isNotBlank()) byCanon.putIfAbsent(canon, title)
-                }
-            allContacts.forEach { ct ->
-                val canon = com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolveCanonicalJid(ct.jid, lidToPn = lidToPnMap)
-                if (canon.isNotBlank() && !canon.endsWith("@g.us") && !canon.endsWith("@newsletter") && !canon.endsWith("@broadcast")) {
-                    val title = com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolveDisplayName(
-                        jid = canon,
-                        chatsByJid = chatsByCleanJid,
-                        contactsByJid = contactsByJid,
-                        lidToPn = lidToPnMap
-                    )
-                    byCanon.putIfAbsent(canon, title)
-                }
-            }
-            byCanon.entries.map { it.key to it.value }.sortedBy { it.second.lowercase() }
-        }
-        MediaVaultSheet(
-            viewOnceMessages = voVault,
-            statuses = statuses,
-            vaultLockEnabled = stealth.vaultLockEnabled,
-            appLockConfig = appLockConfig,
-            onToggleVaultLock = { viewModel.setVaultLockEnabled(it) },
-            onExportFileToGallery = { file, name, mime ->
-                viewModel.exportMediaToGallery(file.absolutePath, name, mime)
-            },
-            onDismiss = { showMediaVaultSheet = false },
-            availableContacts = vaultContacts,
-            avatarAutoFetchEnabled = stealth.avatarVaultAutoFetchEnabled,
-            avatarSelectedOnly = stealth.avatarVaultSelectedOnly,
-            avatarSelectedJids = stealth.avatarVaultSelectedJids,
-            avatarExcludedJids = stealth.avatarVaultExcludedJids,
-            avatarFetchProgress = avatarFetchProgress,
-            onToggleAvatarAutoFetch = { StealthMatrixManager.setAvatarVaultAutoFetchEnabled(it) },
-            onSetAvatarSelectedOnly = { StealthMatrixManager.setAvatarVaultSelectedOnly(it) },
-            onUpdateAvatarSelectedJids = { StealthMatrixManager.setAvatarVaultSelectedJids(it) },
-            onUpdateAvatarExcludedJids = { StealthMatrixManager.setAvatarVaultExcludedJids(it) },
-            onFetchAvatarsNow = {
-                com.wa.beastclient.core.service.WaRealtimeService.triggerAppOpenAvatarVaultFetch(
-                    context = context,
-                    force = true
-                )
-            }
-        )
-    }
-
-    if (showScheduledSheet) {
-        com.wa.beastclient.ui.components.ScheduledMessagesSheet(
-            colors = colors,
-            onDismiss = { showScheduledSheet = false },
-            onOpenComposer = { jid, title ->
-                editingScheduledMessage = null
-                scheduleDialogChatJid = jid
-                scheduleDialogChatTitle = title
-                showScheduleDialog = true
-            },
-            onEditMessage = { msg ->
-                editingScheduledMessage = msg
-                scheduleDialogChatJid = msg.chatJid
-                scheduleDialogChatTitle = msg.chatTitle
-                showScheduleDialog = true
-            },
-            onPauseMessage = { viewModel.pauseScheduledMessage(it) },
-            onResumeMessage = { viewModel.resumeScheduledMessage(it) },
-            onDeleteMessage = { viewModel.deleteScheduledMessage(it) },
-            onRetryMessage = { viewModel.retryScheduledMessage(it) }
-        )
-    }
-
-    if (showScheduleDialog) {
-        com.wa.beastclient.ui.components.ScheduleMessageDialog(
-            chatJid = scheduleDialogChatJid,
-            chatTitle = scheduleDialogChatTitle,
-            initialMessage = editingScheduledMessage,
-            colors = colors,
-            onDismiss = {
-                showScheduleDialog = false
-                editingScheduledMessage = null
-            },
-            onSave = { msg ->
-                if (editingScheduledMessage != null) {
-                    viewModel.updateScheduledMessage(msg)
-                } else {
-                    viewModel.scheduleMessage(msg)
-                }
-                showScheduleDialog = false
-                editingScheduledMessage = null
-            }
-        )
-    }
-
-    if (showStickerStudioDialog) {
-        StickerStudioDialog(
-            canSendNow = false,
-            onSaveToPack = { bmp, label, soundUri -> viewModel.saveCustomSticker(bmp, label, soundUri) },
-            onDismiss = { showStickerStudioDialog = false }
-        )
-    }
-
-    if (showAccountSwitcherSheet) {
-        val accounts by viewModel.accounts.collectAsStateWithLifecycle()
-        val activeAccountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
-        val isSwitchingAccount by viewModel.isSwitchingAccount.collectAsStateWithLifecycle()
-        AccountSwitcherSheet(
-            accounts = accounts,
-            activeAccountId = activeAccountId,
-            isSwitching = isSwitchingAccount,
-            onSelectAccount = { viewModel.switchAccount(it) },
-            onAddAccount = { viewModel.addAndSwitchAccount(it) },
-            onRenameAccount = { id, label -> viewModel.renameAccount(id, label) },
-            onRemoveAccount = { viewModel.removeInactiveAccount(it) },
-            onDismiss = { showAccountSwitcherSheet = false }
-        )
-    }
-
-    quickControlsChatTarget?.let { target ->
-        val liveTarget = remember(target.jid, allChats, localPins) {
-            (allChats.firstOrNull { it.jid == target.jid } ?: target)
-                .withLocalPins(localPins, WaRealtimeService.persistedLidToPn)
-        }
-        val effectivePrivacy by remember(liveTarget.jid) {
-            viewModel.observeEffectivePrivacy(liveTarget.jid)
-        }.collectAsStateWithLifecycle(initialValue = null)
-        val chatSavedCount = remember(deletedHistory, editedHistory, liveTarget.jid) {
-            (deletedHistory.asSequence().filter { it.chatJid == liveTarget.jid }.map { it.id } +
-                editedHistory.asSequence().filter { it.chatJid == liveTarget.jid }.map { it.id }).toSet().size
-        }
-        PerChatQuickControlsSheet(
-            chat = liveTarget,
-            chatJid = liveTarget.jid,
-            effectivePrivacy = effectivePrivacy,
-            stealthConfig = stealth,
-            savedHistoryCount = chatSavedCount,
-            onSavePrivacyOverride = { r, p, t -> viewModel.saveChatPrivacyOverride(liveTarget.jid, r, p, t) },
-            onClearPrivacyOverride = { viewModel.clearChatPrivacyOverride(liveTarget.jid) },
-            onSetGalleryVisibility = { viewModel.setChatMediaVisibility(liveTarget.jid, it) },
-            onTogglePin = { viewModel.togglePinChat(liveTarget) },
-            onToggleMute = { viewModel.muteChats(listOf(liveTarget.jid), !liveTarget.isMuted) },
-            onToggleFavorite = { viewModel.toggleFavoriteChat(liveTarget) },
-            onToggleLock = { viewModel.setChatLock(liveTarget.jid, !liveTarget.isLocked) },
-            onOpenWallpaper = { quickControlsWallpaperChat = liveTarget },
-            onOpenChatHistory = {
-                messageHistoryChatFilter = liveTarget.jid
-                showMessageHistorySheet = true
-            },
-            onSetHideChatNames = { enabled -> viewModel.setChatHideNames(liveTarget.jid, enabled) },
-            onSetHideChatDps = { enabled -> viewModel.setChatHideDps(liveTarget.jid, enabled) },
-            onSetTextDirection = { mode -> viewModel.setPerChatTextDirection(liveTarget.jid, mode) },
-            onSetHideChatNamesAndDps = { enabled -> viewModel.setChatHideNamesAndDps(liveTarget.jid, enabled) },
-            onSetKeepHistory = { keep -> viewModel.setChatKeepsHistory(liveTarget.jid, keep) },
-            contactsByJid = contactsByJid,
-            lidToPn = lidToPnMap,
-            onDismiss = { quickControlsChatTarget = null }
-        )
-    }
-
-    quickControlsWallpaperChat?.let { target ->
-        val effectiveWp = remember(target.jid, stealth) {
-            StealthMatrixManager.resolveChatWallpaper(target.jid, cfg = stealth)
-        }
-        val hasWpOverride = remember(target.jid, stealth) {
-            StealthMatrixManager.hasChatWallpaperOverride(target.jid, cfg = stealth)
-        }
-        WallpaperPickerDialog(
-            currentUri = stealth.chatWallpaperUri,
-            currentDim = stealth.chatWallpaperDim,
-            showDoodleOnPresets = stealth.chatWallpaperShowDoodle,
-            currentScale = stealth.chatWallpaperScale,
-            currentOffsetX = stealth.chatWallpaperOffsetX,
-            currentOffsetY = stealth.chatWallpaperOffsetY,
-            onSelectUri = { viewModel.setChatWallpaper(it) },
-            onPickCustomImage = { viewModel.importChatWallpaperFromUri(it) },
-            onDimChange = { viewModel.setChatWallpaperDim(it) },
-            onToggleDoodle = { viewModel.setChatWallpaperShowDoodle(it) },
-            onPositionChange = { s, ox, oy -> viewModel.setChatWallpaperPosition(s, ox, oy) },
-            onDismiss = { quickControlsWallpaperChat = null },
-            chatTitle = target.name.ifBlank { target.jid.substringBefore("@") },
-            hasChatOverride = hasWpOverride,
-            chatUri = effectiveWp.uri,
-            chatDim = effectiveWp.dim,
-            chatShowDoodle = effectiveWp.showDoodle,
-            chatScale = effectiveWp.scale,
-            chatOffsetX = effectiveWp.offsetXFraction,
-            chatOffsetY = effectiveWp.offsetYFraction,
-            onSelectChatUri = { viewModel.setPerChatWallpaper(target.jid, it) },
-            onPickChatCustomImage = { viewModel.importPerChatWallpaperFromUri(target.jid, it) },
-            onChatDimChange = { viewModel.setPerChatWallpaperDim(target.jid, it) },
-            onToggleChatDoodle = { viewModel.setPerChatWallpaperShowDoodle(target.jid, it) },
-            onChatPositionChange = { s, ox, oy -> viewModel.setPerChatWallpaperPosition(target.jid, s, ox, oy) },
-            onResetChatToGlobal = { viewModel.clearPerChatWallpaper(target.jid) }
-        )
-    }
-
-    // Like WhatsApp: the camera button opens the camera, the pencil opens a full-screen text canvas.
-    val statusMediaPoster = rememberStatusMediaPoster { uri, mime -> viewModel.stageMediaForPreview(uri, mime) }
-    StatusMediaPosterHost(statusMediaPoster)
-    LaunchedEffect(statusComposerInitialMode) {
-        if (statusComposerInitialMode == StatusComposerMode.MEDIA) {
-            statusComposerInitialMode = null
-            statusMediaPoster.open()
-        }
-    }
-    if (statusComposerInitialMode == StatusComposerMode.TEXT) {
-        TextStatusComposer(onDismiss = { statusComposerInitialMode = null })
-    }
-
-    activeStatusViewer?.let { st ->
-        val myStatusLabel = stringResource(R.string.status_my_status)
-        val lockedSenderOrder = remember(st.id) {
-            val (_, initialContacts) = partitionOwnAndContactStatuses(statuses, bridgeStatus.ownJid, filterExpired = true, keepWindowMs = StealthMatrixManager.statusKeepWindowMs(stealth.statusKeepHours))
-            buildContactStatusSummaries(initialContacts, com.wa.beastclient.core.service.LocallySeenStatuses.ids.value).map { it.senderKey }
-        }
-        val preferPhonebookStatusNames = stealth.preferPhonebookContactNames
-        val statusGroups = remember(
-            statuses,
-            allChats,
-            allContacts,
-            preferPhonebookStatusNames,
-            stealth.hideMutedStatuses,
-            lidToPnMap,
-            bridgeStatus.ownJid,
-            myStatusLabel,
-            st.id,
-            lockedSenderOrder
-        ) {
-            val (chatsByJid, chatsByUser) = buildStatusChatLookup(allChats)
-            val (contactsByJid, contactsByUser) = buildStatusContactLookup(allContacts)
-            val (ownStatuses, contactStatuses) = partitionOwnAndContactStatuses(statuses, bridgeStatus.ownJid, filterExpired = true, keepWindowMs = StealthMatrixManager.statusKeepWindowMs(stealth.statusKeepHours))
-            val viewedOwn = isOwnStatusSender(st.senderJid, bridgeStatus.ownJid)
-
-            fun toStatusGroup(senderJid: String, items: List<StatusEntity>, isOwn: Boolean): StatusGroup {
-                val sortedItems = items.sortedBy { it.timestamp }
-                val senderChat = resolveStatusSenderChat(senderJid, chatsByJid, chatsByUser, lidToPnMap)
-                val firstItem = sortedItems.firstOrNull()
-                return StatusGroup(
-                    senderJid = senderJid,
-                    senderName = if (isOwn) {
-                        myStatusLabel
-                    } else {
-                        // #568: the same saved contact name the status list shows.
-                        val nameJid = firstItem?.senderJid ?: senderJid
-                        val norm = normalizeStatusSenderJid(nameJid)
-                        resolveStatusDisplayName(
-                            senderJid = nameJid,
-                            storedName = firstItem?.senderName.orEmpty(),
-                            senderChat = senderChat,
-                            senderContact = contactsByJid[nameJid] ?: contactsByJid[norm]
-                                ?: contactsByUser[norm.substringBefore("@").trim()],
-                            preferPhonebookNames = preferPhonebookStatusNames
-                        )
-                    },
-                    senderAvatarPath = senderChat?.avatarPath,
-                    items = sortedItems,
-                    isOwn = isOwn
-                )
-            }
-
-            if (viewedOwn) {
-                val ownItems = ownStatuses.ifEmpty { listOf(st) }
-                listOf(toStatusGroup(normalizeStatusSenderJid(st.senderJid), ownItems, isOwn = true))
-            } else {
-                val targetSenderNorm = normalizeStatusSenderJid(st.senderJid)
-                val visibleContactStatuses = if (stealth.hideMutedStatuses) {
-                    contactStatuses.filter { item ->
-                        normalizeStatusSenderJid(item.senderJid) == targetSenderNorm ||
-                            !isStatusSenderMuted(item.senderJid, chatsByJid, chatsByUser, lidToPnMap, stealth.mutedStatusJids)
-                    }
-                } else {
-                    contactStatuses
-                }
-                val bySender = visibleContactStatuses.groupBy { normalizeStatusSenderJid(it.senderJid) }
-                val rankBySender = lockedSenderOrder.withIndex().associate { it.value to it.index }
-                val groupsList = bySender.entries
-                    .sortedBy { (senderJid, _) -> rankBySender[senderJid] ?: Int.MAX_VALUE }
-                    .map { (senderJid, items) ->
-                        toStatusGroup(senderJid, items, isOwn = false)
-                    }
-                groupsList.ifEmpty {
-                    listOf(toStatusGroup(targetSenderNorm, listOf(st), isOwn = false))
-                }
-            }
-        }
-        val initialGroupIdx = remember(statusGroups, st.senderJid) {
-            val targetSender = normalizeStatusSenderJid(st.senderJid)
-            statusGroups.indexOfFirst { it.senderJid == targetSender || it.senderJid == st.senderJid }.coerceAtLeast(0)
-        }
-        val initialStoryIdx = remember(statusGroups, initialGroupIdx, st.id) {
-            statusGroups.getOrNull(initialGroupIdx)?.items?.indexOfFirst { it.id == st.id }?.coerceAtLeast(0) ?: 0
-        }
-        val viewerChatLookup = remember(allChats) { buildStatusChatLookup(allChats) }
-        FullScreenStatusViewer(
-            groups = statusGroups,
-            initialGroupIndex = initialGroupIdx,
-            initialStoryIndex = initialStoryIdx,
-            downloadingStatusIds = downloadingMediaIds,
-            failedStatusIds = failedMediaIds,
-            onRequestDownload = { target ->
-                viewModel.requestStatusMediaDownload(target, userInitiated = true)
-            },
-            onStatusViewed = { viewed ->
-                viewModel.markStatusViewed(viewed)
-            },
-            onDismiss = { activeStatusViewer = null },
-            onOpenSenderProfile = { senderJid ->
-                if (senderJid.isNotBlank() && !isOwnStatusSender(senderJid, bridgeStatus.ownJid)) {
-                    val resolved = allChats.firstOrNull { it.jid == senderJid }
-                        ?: statusGroups.firstOrNull { it.senderJid == senderJid }?.let { g ->
-                            ChatEntity(jid = senderJid, name = g.senderName, avatarPath = g.senderAvatarPath)
-                        }
-                    if (resolved != null) {
-                        activeStatusViewer = null
-                        quickContactTarget = resolved
-                    }
-                }
-            },
-            onSaveToGallery = { target ->
-                val ext = if (target.mimeType.contains("mp4", ignoreCase = true)) "mp4" else "png"
-                viewModel.exportMediaToGallery(
-                    target.localMediaPath,
-                    "WA_Status_${target.id}.$ext",
-                    target.mimeType.ifBlank { "image/png" }
-                )
-            },
-            onReply = { target ->
-                if (target.senderJid.isNotBlank() && !isOwnStatusSender(target.senderJid, bridgeStatus.ownJid)) {
-                    onOpenChat(target.senderJid)
-                }
-            },
-            onSendReply = { target, text ->
-                if (target.senderJid.isNotBlank() && !isOwnStatusSender(target.senderJid, bridgeStatus.ownJid)) {
-                    viewModel.sendStatusReply(target, text)
-                }
-            },
-            onSendReaction = { target, emoji ->
-                if (target.senderJid.isNotBlank() && !isOwnStatusSender(target.senderJid, bridgeStatus.ownJid)) {
-                    viewModel.sendStatusReaction(target, emoji)
-                }
-            },
-            onAddStatus = { statusComposerInitialMode = StatusComposerMode.MEDIA },
-            viewersFor = { statusId -> viewModel.observeStatusViewers(statusId) },
-            viewerIdentityFor = { viewer ->
-                val (byJid, byUser) = viewerChatLookup
-                val chat = resolveStatusSenderChat(viewer.jid, byJid, byUser)
-                val contact = allContacts.firstOrNull { it.jid == viewer.jid }
-                StatusViewerIdentity(
-                    name = resolveStatusDisplayName(
-                        senderJid = viewer.jid,
-                        storedName = viewer.storedName,
-                        senderChat = chat,
-                        senderContact = contact
-                    ),
-                    avatarPath = chat?.avatarPath
-                )
-            },
-            isSenderMuted = { rawSenderJid ->
-                val (byJid, byUser) = viewerChatLookup
-                isStatusSenderMuted(rawSenderJid, byJid, byUser, lidToPnMap, stealth.mutedStatusJids)
-            },
-            onToggleMuteSender = { rawSenderJid, currentlyMuted ->
-                val (byJid, byUser) = viewerChatLookup
-                val canonKey = com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolveCanonicalJid(
-                    rawSenderJid,
-                    lidToPn = lidToPnMap
-                ).ifBlank { normalizeStatusSenderJid(rawSenderJid) }
-                StealthMatrixManager.setStatusSenderMuted(canonKey, !currentlyMuted)
-                StealthMatrixManager.setStatusSenderMuted(normalizeStatusSenderJid(rawSenderJid), !currentlyMuted)
-                if (currentlyMuted) {
-                    val matchedChat = resolveStatusSenderChat(rawSenderJid, byJid, byUser, lidToPnMap)
-                    if (matchedChat?.isMuted == true) {
-                        viewModel.muteChats(listOf(matchedChat.jid), false)
-                    }
-                }
-            }
-        )
-    }
-
-    activeVaultViewer?.let { msg ->
-        val chatName = remember(allChats, msg.chatJid, msg.senderName) {
-            allChats.firstOrNull { it.jid == msg.chatJid }?.name ?: msg.senderName
-        }
-        FullScreenMediaViewer(
-            msg = msg,
-            senderDisplayName = chatName,
-            onDismiss = { activeVaultViewer = null },
-            onSaveToGallery = { item ->
-                val ext = if (item.mimeType.contains("mp4", ignoreCase = true)) "mp4" else "png"
-                viewModel.exportMediaToGallery(
-                    item.localMediaPath,
-                    "WA_ViewOnce_${item.id}.$ext",
-                    item.mimeType.ifBlank { "image/png" }
-                )
-            },
-            onReply = { item ->
-                if (item.chatJid.isNotBlank()) {
-                    onOpenChat(item.chatJid)
-                }
-            }
-        )
-    }
-
-    activeFeedbackType?.let { fbType ->
-        GitHubFeedbackDialog(
-            initialType = fbType,
-            onDismiss = { activeFeedbackType = null }
-        )
-    }
-
-    if (pendingDeleteJids.isNotEmpty()) {
-        val count = pendingDeleteJids.size
-        val hasSyncableChats = pendingDeleteJids.any { !it.endsWith("@newsletter") && !it.endsWith("@broadcast") }
-        var alsoDeleteOnWhatsApp by remember(pendingDeleteJids) { mutableStateOf(hasSyncableChats) }
-        AlertDialog(
-            onDismissRequest = { pendingDeleteJids = emptyList() },
-            title = { Text(if (count == 1) appString(R.string.home_delete_this_chat) else appString(R.string.home_delete_chats, count)) },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Text(
-                        if (alsoDeleteOnWhatsApp && hasSyncableChats) {
-                            if (count == 1) appString(R.string.home_delete_chat_sync_one) else appString(R.string.home_delete_chat_sync_many)
-                        } else {
-                            if (count == 1) appString(R.string.home_delete_chat_local_one) else appString(R.string.home_delete_chat_local_many)
-                        }
-                    )
-                    if (hasSyncableChats) {
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable { alsoDeleteOnWhatsApp = !alsoDeleteOnWhatsApp },
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Checkbox(
-                                checked = alsoDeleteOnWhatsApp,
-                                onCheckedChange = { alsoDeleteOnWhatsApp = it }
-                            )
-                            Spacer(modifier = Modifier.width(4.dp))
-                            Text(
-                                text = stringResource(R.string.ui_home_also_delete_on_whatsapp),
-                                fontSize = WuppTextSize.Body,
-                                color = colors.textPrimary
-                            )
-                        }
-                    }
-                }
-            },
-            confirmButton = {
-                TextButton(
-                    onClick = {
-                        viewModel.deleteChats(pendingDeleteJids, syncToWhatsApp = alsoDeleteOnWhatsApp && hasSyncableChats)
-                        pendingDeleteJids = emptyList()
-                        chatSelectionState = ChatSelectionState()
-                    }
-                ) {
-                    Text(stringResource(R.string.chat_peek_delete), color = colors.antiDeleteRed, fontWeight = FontWeight.SemiBold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { pendingDeleteJids = emptyList() }) {
-                    Text(stringResource(R.string.common_cancel))
-                }
-            }
-        )
-    }
-
-    if (showHomeCallingSetupDialog) {
-        CallingSetupDialog(
-            ownJid = bridgeStatus.ownJid,
-            stealth = stealth,
-            onDismiss = { showHomeCallingSetupDialog = false }
-        )
-    }
-
-    AnimatedVisibility(
-        visible = peekChat != null,
-        enter = fadeIn(animationSpec = WuppMotion.orNone(WuppMotion.fade(WuppMotion.MEDIUM_MS), isReducedMotion)),
-        exit = fadeOut(animationSpec = WuppMotion.orNone(WuppMotion.fade(WuppMotion.exitMs(WuppMotion.MEDIUM_MS)), isReducedMotion))
-    ) {
-        lastPeekChat?.let { activePeek ->
-            val recentPeekMessages by remember(activePeek.jid) {
-                viewModel.observeRecentMessages(activePeek.jid, limit = 20)
-            }.collectAsStateWithLifecycle(initialValue = emptyList())
-            ChatPeekPopupOverlay(
-                chat = activePeek,
-                recentMessagesDescending = recentPeekMessages,
-                showSeconds = showSeconds,
-                backdropState = backdropState,
-                classicMode = stealth.classicFlatLook,
-                contactsByJid = contactsByJid,
-                lidToPn = lidToPnMap,
-                onDismiss = { peekChatTarget = null },
-                onOpenChat = {
-                    val jid = activePeek.jid
-                    peekChatTarget = null
-                    onOpenChat(jid)
-                },
-                onAction = { action -> runChatMenuAction(activePeek, action) }
+/**
+ * Loads what the tabs and sheets show, without redrawing anything:
+ * the lists of every tab, so a tab opens filled in even when it's far from the one on screen; the
+ * newest messages of the top chats; and, once, what the history and vault sheets show. Those last
+ * ones are only followed while their sheet is open.
+ */
+@Composable
+private fun HomeWarmUp(viewModel: MainViewModel) {
+    LaunchedEffect(viewModel) {
+        with(viewModel) {
+            listOf(
+                filteredChats, filteredGroups, allChats, allContacts, contactsByJid, channels, chatLists,
+                archivedChats, allArchivedThreads, archivedScreenGroupFilter, hiddenLockedChatsCount,
+                hiddenLockedJids, statuses, callLogs, homeUnreadCounts, groupsWithUnsavedLastSender,
+                unsavedPrivateChats
             )
+        }.forEach { flow -> launch { flow.collect { } } }
+    }
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
+    // Once Home has been quiet for a moment, load the newest messages of the top few chats so
+    // they open without a stutter. Every list change restarts the wait, so this never runs during
+    // a sync burst, and it stops while the app is in the background. Local database only.
+    LaunchedEffect(viewModel, lifecycle) {
+        lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
+            combine(viewModel.filteredChats, viewModel.hiddenLockedJids) { chats, hidden ->
+                chats.asSequence().map { it.jid }.filter { it !in hidden }.take(TOP_CHAT_PREWARM_COUNT).toList()
+            }.collectLatest { topJids ->
+                if (topJids.isEmpty()) return@collectLatest
+                delay(HOME_IDLE_PREWARM_DELAY_MS)
+                viewModel.prewarmTopChats(topJids)
+            }
+        }
+    }
+    val accountId by viewModel.activeAccountId.collectAsStateWithLifecycle()
+    LaunchedEffect(viewModel, lifecycle, accountId) {
+        lifecycle.withResumed { }
+        delay(HOME_IDLE_PREWARM_DELAY_MS)
+        with(viewModel) {
+            listOf(deletedMessagesHistory, editedMessagesHistory, allMessageEdits, viewOnceVault, savedHistoryCount)
+        }.forEach { flow ->
+            // The first value is the one from before; the next is fresh. None comes if nothing is saved.
+            withTimeoutOrNull(HOME_SHEET_LOAD_MS) { flow.drop(1).first() }
         }
     }
 }
 
-private data class PendingHomeCallRequest(
-    val peerJid: String,
-    val peerName: String,
-    val avatarPath: String?,
-    val isVideo: Boolean
-)
+/**
+ * Back steps out one level at a time, like WhatsApp: another tab goes to Chats first, and an
+ * active search clears before the app closes. Handlers further down take priority.
+ */
+@Composable
+private fun HomeBackSteps(home: Home, currentTab: Int) {
+    val viewModel = home.viewModel
+    val state = home.state
+    val archivedScreenOpen by viewModel.archivedScreenOpen.collectAsStateWithLifecycle()
+    val searching by viewModel.homeSearchQuery.collectPart { it.isNotEmpty() }
+    BackHandler(enabled = currentTab != 0 && !archivedScreenOpen) { home.actions.selectTab(0) }
+    BackHandler(enabled = searching && !archivedScreenOpen) { viewModel.updateHomeSearch("") }
+    BackHandler(enabled = archivedScreenOpen) { viewModel.closeArchivedScreen() }
+    BackHandler(enabled = state.peekChatTarget != null) { state.peekChatTarget = null }
+    BackHandler(enabled = state.selection.hasAnySelection) { state.clearSelection() }
+}
+
+/** Camera, New chat and Settings from a long-press on the app icon. */
+@Composable
+private fun HomeShortcuts(
+    home: Home,
+    tabs: HomeTabs,
+    action: AppShortcutManager.StaticShortcutAction?,
+    onConsumed: () -> Unit
+) {
+    val context = LocalContext.current
+    val state = home.state
+    LaunchedEffect(action, tabs.order) {
+        if (action != null) home.viewModel.homeSearch.close()
+        when (action) {
+            AppShortcutManager.StaticShortcutAction.CAMERA -> {
+                state.settingsScreenOpen = false
+                AppShortcutManager.reportCameraUsed(context)
+                onConsumed()
+                home.actions.openCamera()
+            }
+            AppShortcutManager.StaticShortcutAction.NEW_CHAT -> {
+                state.settingsScreenOpen = false
+                state.showQuickContactPicker = true
+                AppShortcutManager.reportNewChatUsed(context)
+                onConsumed()
+            }
+            AppShortcutManager.StaticShortcutAction.SETTINGS -> {
+                if (3 in tabs.order) {
+                    state.settingsScreenOpen = false
+                    home.actions.selectTab(3)
+                } else {
+                    state.settingsScreenOpen = true
+                }
+                AppShortcutManager.reportSettingsUsed(context)
+                onConsumed()
+            }
+            null -> Unit
+        }
+    }
+}
+
+/** Gives every list the saved names and your own number, see [HomeNames]. */
+@Composable
+private fun HomeNamesProvider(viewModel: MainViewModel, look: HomeLook, content: @Composable () -> Unit) {
+    val ownJid by viewModel.bridgeStatus.collectPart { it.ownJid }
+    val ownLid by viewModel.bridgeStatus.collectPart { it.ownLid }
+    val self = rememberUpdatedState(SelfChatIdentity(ownJid, ownLid, rememberOwnPushName()))
+    val contactsByJid = viewModel.contactsByJid.collectAsStateWithLifecycle()
+    val lidToPn = viewModel.lidToPnMap.collectAsStateWithLifecycle()
+    val unsavedPrivateChats = viewModel.unsavedPrivateChats.collectAsStateWithLifecycle()
+    val unsavedGroupSenders = viewModel.groupsWithUnsavedLastSender.collectAsStateWithLifecycle()
+    CompositionLocalProvider(
+        LocalHomeWallpaperOn provides (look.wallpaper != null),
+        LocalHomeNames provides remember(contactsByJid, lidToPn, unsavedPrivateChats, unsavedGroupSenders, self) {
+            HomeNames(contactsByJid, lidToPn, unsavedPrivateChats, unsavedGroupSenders, self)
+        },
+        content = content
+    )
+}
+
+@Composable
+private fun HomeSearchLayer(home: Home, look: HomeLook, motion: HomeSearchMotion) {
+    val open by home.viewModel.homeSearch.isOpen.collectAsStateWithLifecycle()
+    if (!open && !motion.isShown) return
+    val compactRows by home.viewModel.stealthConfig.collectPart { it.compactChatRows }
+    val hideStealthBadges by home.viewModel.stealthConfig.collectPart { it.hideStealthStatusBadges }
+    HomeSearchPage(
+        viewModel = home.viewModel,
+        motion = motion,
+        homeAppearance = look.appearance,
+        compactRows = compactRows,
+        reducedMotion = look.reducedMotion,
+        hideStealthBadges = hideStealthBadges,
+        background = { HomeBackgroundFill(look) },
+        onAvatarClick = { home.state.quickContactTarget = it },
+        onOpenChat = home.actions.openChat
+    )
+}
 
 /**
  * Material FABs only take a click. This watches the button's presses and runs [onLongPress]
  * after the usual hold time; the returned click handler then skips the tap that ends that hold.
  */
 @Composable
-private fun rememberFabClickWithLongPress(
+internal fun rememberFabClickWithLongPress(
     interactionSource: MutableInteractionSource,
     onLongPress: () -> Unit,
     onClick: () -> Unit
@@ -3063,6 +713,9 @@ private const val HOME_WALLPAPER_SURFACE_ALPHA = 0.55f
 
 /** How long Home must sit without list changes before the top chats are pre-loaded. */
 private const val HOME_IDLE_PREWARM_DELAY_MS = 1_500L
+
+/** How long to wait for what one sheet shows. */
+private const val HOME_SHEET_LOAD_MS = 2_000L
 
 /** The fill of every search bar on Home and of the chips and pills on the search page. */
 @Composable
@@ -3184,7 +837,7 @@ internal fun IosInlineSearchBar(
 }
 
 @Composable
-private fun CallsTab(
+internal fun CallsTab(
     ownJid: String,
     stealth: GlobalStealthConfig,
     callLogs: List<MessageEntity>,
@@ -3761,7 +1414,7 @@ private val DEFAULT_AVATAR_BG_LIGHT = Color(0xFFDFE5E7)
 private val DEFAULT_AVATAR_FG_LIGHT = Color(0xFFFFFFFF)
 
 @Composable
-private fun ChatsTabContent(
+internal fun ChatsTabContent(
     chats: List<ChatEntity>,
     allChats: List<ChatEntity>,
     selectedChip: HomeFilterChip,
@@ -3770,7 +1423,7 @@ private fun ChatsTabContent(
     listState: LazyListState,
     selectedChatJids: Set<String> = emptySet(),
     singleSelectedChatJid: String? = null,
-    onRowBoundsChanged: (String, Rect) -> Unit = { _, _ -> },
+    menuSpot: ChatMenuSpot? = null,
     onDismissSelection: () -> Unit = {},
     bottomPadding: Dp = 96.dp,
     archivedCount: Int = 0,
@@ -3793,7 +1446,7 @@ private fun ChatsTabContent(
     /** Opens the search page; given where the bar is, from the top of the screen. */
     onOpenSearch: (barTopPx: Float) -> Unit,
     heartbeat: com.wa.beastclient.domain.stealth.PrimaryHeartbeatStatus,
-    bridgeStatus: com.wa.beastclient.core.service.BridgeStatus,
+    connectionState: String,
     onSelectChip: (HomeFilterChip) -> Unit,
     onOpenArchived: () -> Unit = {},
     onRequestRevealLockedChats: () -> Unit = {},
@@ -3807,7 +1460,7 @@ private fun ChatsTabContent(
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
     val scope = rememberCoroutineScope()
-    val rowActions = rememberRowActions(onAvatarClick, onChatClick, onChatLongClick, onRowBoundsChanged)
+    val rowActions = rememberRowActions(onAvatarClick, onChatClick, onChatLongClick)
     var showExtraFilters by remember { mutableStateOf(false) }
     var isRefreshing by remember { mutableStateOf(false) }
     val pullRefreshState = rememberPullToRefreshState()
@@ -4216,7 +1869,7 @@ private fun ChatsTabContent(
         // Empty state
         if (chats.isEmpty()) {
             item(key = "empty_state") {
-                val syncingNow = bridgeStatus.connectionState == "SYNCING" || bridgeStatus.connectionState == "CONNECTING"
+                val syncingNow = connectionState == "SYNCING" || connectionState == "CONNECTING"
                 Surface(
                     shape = RoundedCornerShape(WuppRadius.Sheet),
                     color = colors.elevatedBar.copy(alpha = if (colors.isDark) 0.72f else 0.94f),
@@ -4249,7 +1902,7 @@ private fun ChatsTabContent(
                         Text(
                             text = when {
                                 syncingNow -> appString(R.string.home_syncing_your_conversations)
-                                bridgeStatus.connectionState == "CONNECTED" -> appString(R.string.home_empty_chats)
+                                connectionState == "CONNECTED" -> appString(R.string.home_empty_chats)
                                 else -> appString(R.string.home_your_chats_will_appear_here)
                             },
                             color = colors.textPrimary,
@@ -4291,7 +1944,7 @@ private fun ChatsTabContent(
                         onAvatarClick = { rowActions.avatar(chat) },
                         onRowClick = { rowActions.open(chat) },
                         onRowLongClick = { rowActions.hold(chat) },
-                        onBoundsChanged = { rect -> rowActions.bounds(chat.jid, rect) }
+                        menuSpot = menuSpot.takeIf { chat.jid == singleSelectedChatJid }
                     )
                     if (homeAppearance.showRowDividers) {
                         HorizontalDivider(
@@ -4431,12 +2084,6 @@ internal data class ChatRowPreview(
     val text: String
 )
 
-/** Private chats with someone you haven't saved (see MainViewModel): their title gets "~ ". */
-internal val LocalUnsavedPrivateChats = androidx.compose.runtime.compositionLocalOf<Set<String>> { emptySet() }
-
-/** Groups whose last message came from someone you haven't saved (see MainViewModel). */
-internal val LocalUnsavedGroupSenders = androidx.compose.runtime.compositionLocalOf<Set<String>> { emptySet() }
-
 /** Emoji the saved previews start with ("📷 Photo"). The list draws a real icon in their place. */
 private val STORED_PREVIEW_EMOJI = listOf("📷", "🎥", "📄", "💟", "📊", "📍", "📞", "🎤", "🎵")
 private val VOICE_DURATION_REGEX = Regex("""\((\d+:\d{2})\)\s*$""")
@@ -4528,7 +2175,7 @@ internal fun resolveChatRowPreview(
  * instead of mixing them into the main Home list.
  */
 @Composable
-private fun ArchivedChatsContent(
+internal fun ArchivedChatsContent(
     chats: List<ChatEntity>,
     emptyText: String,
     selectedChatJids: Set<String>,
@@ -4540,12 +2187,12 @@ private fun ArchivedChatsContent(
     hideStealthBadges: Boolean,
     background: Color,
     bottomPadding: Dp,
-    onRowBoundsChanged: (String, Rect) -> Unit,
+    menuSpot: ChatMenuSpot,
     onAvatarClick: (ChatEntity) -> Unit,
     onChatClick: (ChatEntity) -> Unit,
     onChatLongClick: (ChatEntity) -> Unit
 ) {
-    val rowActions = rememberRowActions(onAvatarClick, onChatClick, onChatLongClick, onRowBoundsChanged)
+    val rowActions = rememberRowActions(onAvatarClick, onChatClick, onChatLongClick)
     val colors = LocalWaColors.current
     Box(
         modifier = Modifier
@@ -4594,7 +2241,7 @@ private fun ArchivedChatsContent(
                             onAvatarClick = { rowActions.avatar(chat) },
                             onRowClick = { rowActions.open(chat) },
                             onRowLongClick = { rowActions.hold(chat) },
-                            onBoundsChanged = { rect -> rowActions.bounds(chat.jid, rect) }
+                            menuSpot = menuSpot.takeIf { chat.jid == singleSelectedChatJid }
                         )
                         if (homeAppearance.showRowDividers) {
                             HorizontalDivider(
@@ -4618,27 +2265,23 @@ private fun ArchivedChatsContent(
 private class ChatRowActions(
     val avatar: (ChatEntity) -> Unit,
     val open: (ChatEntity) -> Unit,
-    val hold: (ChatEntity) -> Unit,
-    val bounds: (String, Rect) -> Unit
+    val hold: (ChatEntity) -> Unit
 )
 
 @Composable
 private fun rememberRowActions(
     onAvatarClick: (ChatEntity) -> Unit,
     onChatClick: (ChatEntity) -> Unit,
-    onChatLongClick: (ChatEntity) -> Unit,
-    onRowBoundsChanged: (String, Rect) -> Unit
+    onChatLongClick: (ChatEntity) -> Unit
 ): ChatRowActions {
     val avatar by rememberUpdatedState(onAvatarClick)
     val open by rememberUpdatedState(onChatClick)
     val hold by rememberUpdatedState(onChatLongClick)
-    val bounds by rememberUpdatedState(onRowBoundsChanged)
     return remember {
         ChatRowActions(
             avatar = { avatar(it) },
             open = { open(it) },
-            hold = { hold(it) },
-            bounds = { jid, rect -> bounds(jid, rect) }
+            hold = { hold(it) }
         )
     }
 }
@@ -4657,7 +2300,7 @@ internal fun ChatListRow(
     onAvatarClick: () -> Unit,
     onRowClick: () -> Unit,
     onRowLongClick: () -> Unit = {},
-    onBoundsChanged: (Rect) -> Unit = {},
+    menuSpot: ChatMenuSpot? = null,
     // Typing, online, last seen, draft and @mention, from this chat's own small flow (Part A3.6).
     live: com.wa.beastclient.ui.components.ChatRowLive =
         com.wa.beastclient.ui.components.rememberChatRowLive(chat.jid, chat.isGroup).value
@@ -4680,8 +2323,12 @@ internal fun ChatListRow(
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
     val homeAccent = homeAppearance.accentStyle.resolve(colors.isDark)
-    val selfChat = LocalSelfChatIdentity.current
-    val isSelfChat = !chat.isGroup && selfChat.isSelfChat(chat.jid)
+    val names = LocalHomeNames.current
+    val isSelfChat by remember(names, chat.jid, chat.isGroup) {
+        derivedStateOf { !chat.isGroup && names.self.isSelfChat(chat.jid) }
+    }
+    val title by remember(names, chat) { derivedStateOf { names.titleOf(chat) } }
+    val unsavedSender by remember(names, chat.jid) { derivedStateOf { chat.jid in names.unsavedGroupSenders } }
     val rowInteraction = remember { MutableInteractionSource() }
     val cardBaseBg = if (homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) {
         if (colors.isDark) Color(0xFF191E26) else Color.White
@@ -4708,7 +2355,7 @@ internal fun ChatListRow(
         modifier = Modifier
             .fillMaxWidth()
             .prewarmChatOnPressDown(chatJid = chat.jid, enabled = !selected)
-            .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
+            .reportMenuSpot(menuSpot, chat.jid)
             .padding(
                 horizontal = if (selected || homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) 8.dp else 0.dp,
                 vertical = if (homeAppearance.surfaceTone == HomeSurfaceTone.ELEVATED_CARDS) 3.dp else 1.dp
@@ -4807,23 +2454,12 @@ internal fun ChatListRow(
                 // Material icon, not WhatsApp's artwork).
                 val isMetaAiChat = !chat.isGroup &&
                     com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chat.jid, chat.name)
-                val contactsByJid = LocalContactsByJid.current
-                val lidToPn = LocalLidToPn.current
                 Row(
                     modifier = Modifier.weight(1f),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Text(
-                        text = if (isSelfChat) {
-                            selfChatTitle(chat, selfChat)
-                        } else {
-                            chatListTitle(
-                                chat = chat,
-                                unsaved = normalizeSenderJid(chat.jid) in LocalUnsavedPrivateChats.current,
-                                contactsByJid = contactsByJid,
-                                lidToPn = lidToPn
-                            )
-                        },
+                        text = title,
                         color = colors.textPrimary,
                         fontWeight = when {
                             airyRows -> if (chat.unreadCount > 0) FontWeight.SemiBold else FontWeight.Normal
@@ -4891,7 +2527,6 @@ internal fun ChatListRow(
                     chat.lastMessagePreview.startsWith("View once")
 
                 val showDraft = draftText.isNotBlank() && typing.isBlank()
-                val unsavedSender = chat.jid in LocalUnsavedGroupSenders.current
                 val rowPreview = remember(chat, unsavedSender, typing, live.typingSender) {
                     resolveChatRowPreview(chat, unsavedSender, typing, live.typingSender)
                 }
@@ -5165,14 +2800,14 @@ private fun ChatPreviewIconGlyph(icon: ChatPreviewIcon, tint: Color) {
 }
 
 @Composable
-private fun ChannelsTabContent(
+internal fun ChannelsTabContent(
     channels: List<ChatEntity>,
     searchQuery: String,
     listState: LazyListState,
     bottomPadding: Dp = 96.dp,
     selectedChatJids: Set<String> = emptySet(),
     singleSelectedChatJid: String? = null,
-    onRowBoundsChanged: (String, Rect) -> Unit = { _, _ -> },
+    menuSpot: ChatMenuSpot? = null,
     onChannelLongClick: (ChatEntity) -> Unit = {},
     onDismissSelection: () -> Unit = {},
     onOpenChannel: (ChatEntity) -> Unit
@@ -5227,7 +2862,7 @@ private fun ChannelsTabContent(
                     selected = isSelected,
                     onClick = { onOpenChannel(ch) },
                     onLongClick = { onChannelLongClick(ch) },
-                    onBoundsChanged = { rect -> onRowBoundsChanged(ch.jid, rect) }
+                    menuSpot = menuSpot.takeIf { ch.jid == singleSelectedChatJid }
                 )
             }
         }
@@ -5235,7 +2870,7 @@ private fun ChannelsTabContent(
 }
 
 @Composable
-private fun UpdatesStatusTab(
+internal fun UpdatesStatusTab(
     statuses: List<StatusEntity>,
     channels: List<ChatEntity>,
     allChats: List<ChatEntity>,
@@ -5254,7 +2889,7 @@ private fun UpdatesStatusTab(
     showSeconds: Boolean = false,
     selectedChatJids: Set<String> = emptySet(),
     singleSelectedChatJid: String? = null,
-    onRowBoundsChanged: (String, Rect) -> Unit = { _, _ -> },
+    menuSpot: ChatMenuSpot? = null,
     onChannelLongClick: (ChatEntity) -> Unit = {},
     onDismissSelection: () -> Unit = {},
     onSearchChange: (String) -> Unit = {},
@@ -5794,7 +3429,7 @@ private fun UpdatesStatusTab(
                         selected = isSelected,
                         onClick = { onOpenChannel(ch) },
                         onLongClick = { onChannelLongClick(ch) },
-                        onBoundsChanged = { rect -> onRowBoundsChanged(ch.jid, rect) }
+                        menuSpot = menuSpot.takeIf { ch.jid == singleSelectedChatJid }
                     )
                 }
             }
@@ -5995,7 +3630,7 @@ private fun isPhoneLikeDisplayName(value: String): Boolean {
     return hasDigit
 }
 
-private fun buildStatusChatLookup(
+internal fun buildStatusChatLookup(
     allChats: List<ChatEntity>
 ): Pair<Map<String, ChatEntity>, Map<String, ChatEntity>> {
     val byJid = LinkedHashMap<String, ChatEntity>(allChats.size * 2)
@@ -6015,7 +3650,7 @@ private fun buildStatusChatLookup(
     return byJid to byUser
 }
 
-private fun resolveStatusSenderChat(
+internal fun resolveStatusSenderChat(
     senderJid: String,
     chatsByJid: Map<String, ChatEntity>,
     chatsByUser: Map<String, ChatEntity>,
@@ -6429,7 +4064,7 @@ private fun ChannelListRow(
     selected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
-    onBoundsChanged: (Rect) -> Unit = {}
+    menuSpot: ChatMenuSpot? = null
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
@@ -6439,7 +4074,7 @@ private fun ChannelListRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
+            .reportMenuSpot(menuSpot, channel.jid)
             .padding(horizontal = if (selected) 8.dp else 0.dp, vertical = 1.dp)
             .clip(RoundedCornerShape(if (selected) WuppRadius.XLarge else WuppRadius.Large))
             .background(if (selected) homeAccent.copy(alpha = 0.16f) else Color.Transparent)
@@ -6565,13 +4200,13 @@ private fun ChannelListRow(
 }
 
 @Composable
-private fun CommunitiesTab(
+internal fun CommunitiesTab(
     allChats: List<ChatEntity>,
     listState: LazyListState,
     bottomPadding: Dp = 96.dp,
     selectedChatJids: Set<String> = emptySet(),
     singleSelectedChatJid: String? = null,
-    onRowBoundsChanged: (String, Rect) -> Unit = { _, _ -> },
+    menuSpot: ChatMenuSpot? = null,
     onGroupLongClick: (ChatEntity) -> Unit = {},
     onDismissSelection: () -> Unit = {},
     onOpenGroup: (ChatEntity) -> Unit
@@ -6824,7 +4459,7 @@ private fun CommunitiesTab(
                     selected = isSelected,
                     onClick = { onOpenGroup(sub) },
                     onLongClick = { onGroupLongClick(sub) },
-                    onBoundsChanged = { rect -> onRowBoundsChanged(sub.jid, rect) }
+                    menuSpot = menuSpot.takeIf { sub.jid == singleSelectedChatJid }
                 )
             }
 
@@ -6891,7 +4526,7 @@ private fun CommunitiesTab(
                     selected = isSelected,
                     onClick = { onOpenGroup(g) },
                     onLongClick = { onGroupLongClick(g) },
-                    onBoundsChanged = { rect -> onRowBoundsChanged(g.jid, rect) }
+                    menuSpot = menuSpot.takeIf { g.jid == singleSelectedChatJid }
                 )
             }
         }
@@ -6905,7 +4540,7 @@ private fun CommunityGroupRow(
     selected: Boolean = false,
     onClick: () -> Unit,
     onLongClick: () -> Unit = {},
-    onBoundsChanged: (Rect) -> Unit = {}
+    menuSpot: ChatMenuSpot? = null
 ) {
     val colors = LocalWaColors.current
     val homeAppearance by HomeAppearanceManager.config.collectAsStateWithLifecycle()
@@ -6924,7 +4559,7 @@ private fun CommunityGroupRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .onGloballyPositioned { coords -> onBoundsChanged(coords.boundsInRoot()) }
+            .reportMenuSpot(menuSpot, chat.jid)
             .padding(horizontal = if (selected) 8.dp else 0.dp, vertical = 1.dp)
             .clip(RoundedCornerShape(if (selected) WuppRadius.XLarge else WuppRadius.Large))
             .background(if (selected) homeAccent.copy(alpha = 0.16f) else Color.Transparent)
@@ -7253,7 +4888,7 @@ internal fun StealthOfflineHero(
 }
 
 @Composable
-private fun ToolsVaultTab(
+internal fun ToolsVaultTab(
     viewModel: MainViewModel,
     listState: LazyListState,
     bottomPadding: Dp = 96.dp,
@@ -10119,7 +7754,7 @@ private fun ToolsVaultTab(
 }
 
 @Composable
-private fun SelectContactPage(
+internal fun SelectContactPage(
     ownJid: String = "",
     ownName: String = "",
     chats: List<ChatEntity>,
@@ -10486,7 +8121,7 @@ private fun SelectContactPersonRow(chat: ChatEntity, subtitle: String, onClick: 
 }
 
 @Composable
-private fun LinkCompanionDialog(
+internal fun LinkCompanionDialog(
     bridgeStatus: com.wa.beastclient.core.service.BridgeStatus,
     onDismiss: () -> Unit,
     onPairPhone: (String, (String) -> Unit) -> Unit,
@@ -10670,10 +8305,6 @@ private fun <T> SettingsChoiceDialog(
     )
 }
 
-/**
- * Title for a chat row. Unsaved people whose name is just their number show it formatted for
- * their country ("+91 98765 43210") instead of a raw run of digits (#395).
- */
 /** Who "you" are, so the Home list can show your own chat as "Name (You)" like WhatsApp. */
 internal data class SelfChatIdentity(val ownJid: String = "", val ownLid: String = "", val pushName: String = "") {
     fun isSelfChat(jid: String): Boolean =
@@ -10681,9 +8312,51 @@ internal data class SelfChatIdentity(val ownJid: String = "", val ownLid: String
             (ownLid.isNotBlank() && StealthMatrixManager.isSelfChatJid(jid, ownLid))
 }
 
-internal val LocalSelfChatIdentity = androidx.compose.runtime.compositionLocalOf { SelfChatIdentity() }
-internal val LocalContactsByJid = androidx.compose.runtime.compositionLocalOf<Map<String, ContactEntity>> { emptyMap() }
-internal val LocalLidToPn = androidx.compose.runtime.compositionLocalOf<Map<String, String>> { emptyMap() }
+/**
+ * The names and numbers chat rows are titled with. Each one is a live value a row reads through
+ * [derivedStateOf][androidx.compose.runtime.derivedStateOf], so saving a contact redraws that
+ * person's row and leaves the others alone.
+ */
+@Stable
+internal class HomeNames(
+    contactsByJid: State<Map<String, ContactEntity>>,
+    lidToPn: State<Map<String, String>>,
+    unsavedPrivateChats: State<Set<String>>,
+    unsavedGroupSenders: State<Set<String>>,
+    self: State<SelfChatIdentity>
+) {
+    val contactsByJid by contactsByJid
+    val lidToPn by lidToPn
+
+    /** People you haven't saved; their name gets WhatsApp's "~ " in front. */
+    val unsavedPrivateChats by unsavedPrivateChats
+
+    /** Groups whose newest message is from someone you haven't saved. */
+    val unsavedGroupSenders by unsavedGroupSenders
+    val self by self
+
+    fun titleOf(chat: ChatEntity): String =
+        if (!chat.isGroup && self.isSelfChat(chat.jid)) {
+            selfChatTitle(chat, self)
+        } else {
+            chatListTitle(chat, normalizeSenderJid(chat.jid) in unsavedPrivateChats, contactsByJid, lidToPn)
+        }
+
+    companion object {
+        fun of(
+            contactsByJid: Map<String, ContactEntity> = emptyMap(),
+            lidToPn: Map<String, String> = emptyMap(),
+            unsavedPrivateChats: Set<String> = emptySet(),
+            unsavedGroupSenders: Set<String> = emptySet(),
+            self: SelfChatIdentity = SelfChatIdentity()
+        ) = HomeNames(
+            mutableStateOf(contactsByJid), mutableStateOf(lidToPn), mutableStateOf(unsavedPrivateChats),
+            mutableStateOf(unsavedGroupSenders), mutableStateOf(self)
+        )
+    }
+}
+
+internal val LocalHomeNames = staticCompositionLocalOf { HomeNames.of() }
 
 /** "Hanzala (You)". Uses your WhatsApp name when Wupp knows it, else the chat's own title. */
 internal fun selfChatTitle(chat: ChatEntity, self: SelfChatIdentity): String {
@@ -10705,6 +8378,9 @@ internal fun selfChatTickStatus(status: String): String =
     if (com.wa.beastclient.data.db.WaDao.deliveryRank(status) >= 1) "READ" else status
 
 /**
+ * Title for a chat row. Unsaved people whose name is just their number show it formatted for
+ * their country ("+91 98765 43210") instead of a raw run of digits (#395).
+ *
  * [unsaved] puts WhatsApp's "~ " before the name of someone you haven't saved, as group
  * previews already do. Never before a bare phone number, a group, or Meta AI.
  */

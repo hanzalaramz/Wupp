@@ -21,7 +21,7 @@ import com.wa.beastclient.data.media.VoiceTranscriptState
 import com.wa.beastclient.data.media.VoiceTranscriptionManager
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
-import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.offlineMainViewModel
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -143,7 +143,7 @@ class ChatLookScreenshotTest(private val name: String, private val theme: WuppTh
                 msg("v3", 24, true, "PTT").copy(durationSec = 14, waveformCsv = speech(9), localMediaPath = sound)
             ).forEachIndexed { i, m -> dao.upsertMessage(m.copy(timestamp = m.timestamp + i)) }
         }
-        val viewModel = MainViewModel(app)
+        val viewModel = offlineMainViewModel(app)
         composeRule.setContent {
             WuppTheme(themeMode = theme, assetManager = LocalContext.current.assets) {
                 val ui = rememberChatScreenState(SARA, viewModel)

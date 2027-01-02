@@ -23,7 +23,7 @@ import com.wa.beastclient.core.service.BusinessInfoStore
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
-import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.offlineMainViewModel
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
 import kotlinx.coroutines.runBlocking
@@ -103,7 +103,7 @@ class BusinessChatScreenshotTest {
             dao.upsertChat(ChatEntity(jid = shop, name = "Nova", lastMessageTimestamp = 2_000, lastMessagePreview = "Sale"))
             messages(picture).forEach { dao.upsertMessage(it) }
         }
-        val viewModel = MainViewModel(app)
+        val viewModel = offlineMainViewModel(app)
         composeRule.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides if (rtl) LayoutDirection.Rtl else LayoutDirection.Ltr) {
                 WuppTheme(themeMode = mode, chatFontScale = fontScale, assetManager = LocalContext.current.assets) {

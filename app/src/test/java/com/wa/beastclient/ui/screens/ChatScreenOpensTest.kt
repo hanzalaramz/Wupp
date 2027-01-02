@@ -23,6 +23,7 @@ import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.offlineMainViewModel
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
 import kotlinx.coroutines.runBlocking
@@ -66,7 +67,7 @@ class ChatScreenOpensTest {
                 )
             }
         }
-        val viewModel = MainViewModel(app)
+        val viewModel = offlineMainViewModel(app)
         viewModel.saveChatDraft(sara, "")
         composeRule.setContent {
             WuppTheme(themeMode = WuppThemeMode.AMOLED, assetManager = LocalContext.current.assets) {
@@ -98,7 +99,7 @@ class ChatScreenOpensTest {
             dao.upsertChat(ChatEntity(jid = sara, name = "Sara Malik", lastMessageTimestamp = now, lastMessagePreview = "x", unreadCount = 3))
             repeat(400) { i -> dao.upsertMessage(message("far$i", "Line number $i.").copy(timestamp = now - (400 - i) * 60_000L)) }
         }
-        val viewModel = MainViewModel(app)
+        val viewModel = offlineMainViewModel(app)
         viewModel.openChatAt(sara, "far40")
         composeRule.setContent {
             WuppTheme(themeMode = WuppThemeMode.DARK, assetManager = LocalContext.current.assets) {

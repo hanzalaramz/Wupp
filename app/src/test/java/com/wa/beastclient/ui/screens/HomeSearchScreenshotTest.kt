@@ -22,11 +22,14 @@ import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.offlineMainViewModel
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
+import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
@@ -61,10 +64,13 @@ class HomeSearchScreenshotTest {
     private val opened = mutableListOf<String>()
     private lateinit var viewModel: MainViewModel
 
+    @Before
+    fun startEmpty() = runBlocking(Dispatchers.IO) { WaUiDatabase.getInstance(app).clearAllTables() }
+
     private fun openHome(theme: WuppThemeMode) {
         runBlocking { seedSearchChats(WaUiDatabase.getInstance(app)) }
         StealthMatrixManager.init(app)
-        viewModel = MainViewModel(app)
+        viewModel = offlineMainViewModel(app)
         composeRule.setContent {
             WuppTheme(themeMode = theme, assetManager = LocalContext.current.assets) {
                 HomeScreen(viewModel = viewModel, onOpenChat = { opened += it })

@@ -96,6 +96,10 @@ object WuppFixedColors {
     val PreviewChip = Color(0xFF20272B)
     /** Text on that chip. */
     val PreviewChipText = Color(0xFFEAEDEE)
+
+    /** Home behind elevated chat cards. */
+    val CardsBackgroundDark = Color(0xFF101318)
+    val CardsBackgroundLight = Color(0xFFF6F7FA)
 }
 
 /** Colors used in chats that have no place in the theme's own palette. */

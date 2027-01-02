@@ -35,6 +35,7 @@ import com.wa.beastclient.data.media.VoiceRecordingState
 import com.wa.beastclient.data.media.VoiceRecordings
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.offlineMainViewModel
 import com.wa.beastclient.ui.components.VoiceRecordPanel
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
@@ -102,7 +103,7 @@ class VoiceRecordScreenshotTest {
                 )
             }
         }
-        viewModel = MainViewModel(app)
+        viewModel = offlineMainViewModel(app)
         viewModel.saveChatDraft(sara, "")
         composeRule.setContent {
             WuppTheme(themeMode = theme, assetManager = LocalContext.current.assets) {

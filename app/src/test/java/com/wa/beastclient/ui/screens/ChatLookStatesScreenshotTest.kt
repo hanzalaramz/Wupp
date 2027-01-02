@@ -23,7 +23,7 @@ import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.domain.stealth.GlobalStealthConfig
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
-import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.offlineMainViewModel
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
 import kotlinx.coroutines.runBlocking
@@ -122,7 +122,7 @@ class ChatLookStatesScreenshotTest {
                 )
             }
         }
-        val viewModel = MainViewModel(app)
+        val viewModel = offlineMainViewModel(app)
         composeRule.setContent {
             WuppTheme(themeMode = theme, assetManager = LocalContext.current.assets) {
                 ui = rememberChatScreenState(chat, viewModel)

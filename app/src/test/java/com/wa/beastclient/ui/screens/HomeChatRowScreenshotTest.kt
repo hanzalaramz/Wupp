@@ -69,8 +69,10 @@ class HomeChatRowScreenshotTest {
                 assetManager = androidx.compose.ui.platform.LocalContext.current.assets
             ) {
                 CompositionLocalProvider(
-                    LocalUnsavedGroupSenders provides setOf("5@g.us"),
-                    LocalSelfChatIdentity provides SelfChatIdentity(ownJid = "6@s.whatsapp.net", pushName = "Hanzala")
+                    LocalHomeNames provides HomeNames.of(
+                        unsavedGroupSenders = setOf("5@g.us"),
+                        self = SelfChatIdentity(ownJid = "6@s.whatsapp.net", pushName = "Hanzala")
+                    )
                 ) {
                     Column(Modifier.fillMaxSize().background(LocalWaColors.current.appSurface)) {
                         rows.forEach { chat ->
