@@ -527,13 +527,13 @@ fun StickerStudioDialog(
                 }
                 res.onSuccess { summary ->
                     val msg = if (summary.importedCount > 0) {
-                        "Imported ${summary.importedCount} WhatsApp stickers"
+                        context.resources.getQuantityString(R.plurals.sticker_import_done, summary.importedCount, summary.importedCount)
                     } else {
-                        "No new stickers found (${summary.skippedCount} already imported)"
+                        appString(R.string.sticker_import_nothing_new, summary.skippedCount)
                     }
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure { err ->
-                    Toast.makeText(context, err.message ?: "Failed to import stickers", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(context, err.message ?: appString(R.string.sticker_import_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1063,7 +1063,7 @@ fun StickerStudioDialog(
                         Icon(Icons.Rounded.FolderOpen, null, modifier = Modifier.size(16.dp))
                         Spacer(Modifier.width(6.dp))
                         Text(
-                            text = "Extract stickers from WhatsApp folder",
+                            text = appString(R.string.sticker_import_from_whatsapp_folder),
                             fontSize = WuppTextSize.BodySmall
                         )
                     }

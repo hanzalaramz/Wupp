@@ -1082,7 +1082,7 @@ fun WallpaperPickerDialog(
                                     modifier = Modifier.size(15.dp)
                                 )
                                 Text(
-                                    text = "Zoom (${String.format("%.1f", activeScale)}x) · drag preview to pan",
+                                    text = appString(R.string.wallpaper_zoom_hint, activeScale),
                                     color = colors.textSecondary,
                                     fontSize = WuppTextSize.Label
                                 )

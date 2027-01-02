@@ -45,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -86,6 +87,8 @@ fun ScheduledMessagesSheet(
         }
     }
 
+    var deleteTarget by remember { mutableStateOf<ScheduledMessage?>(null) }
+
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         containerColor = colors.elevatedBar
@@ -101,7 +104,8 @@ fun ScheduledMessagesSheet(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween
             ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                // The title gives way first, so the Schedule button never breaks mid-word.
+                Row(modifier = Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
                     Icon(
                         imageVector = Icons.Rounded.Schedule,
                         contentDescription = null,
@@ -113,7 +117,10 @@ fun ScheduledMessagesSheet(
                         text = stringResource(R.string.ui_scheduled_messages_scheduled_messages),
                         color = colors.textPrimary,
                         fontSize = WuppTextSize.TitleLarge,
-                        fontWeight = FontWeight.Bold
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
                     )
                     if (displayedMessages.isNotEmpty()) {
                         Spacer(Modifier.width(6.dp))
@@ -141,7 +148,7 @@ fun ScheduledMessagesSheet(
                 ) {
                     Icon(Icons.Rounded.Add, null, modifier = Modifier.size(16.dp), tint = colors.accentGreen)
                     Spacer(Modifier.width(4.dp))
-                    Text(stringResource(R.string.ui_scheduled_messages_schedule), color = colors.accentGreen, fontWeight = FontWeight.SemiBold)
+                    Text(stringResource(R.string.ui_scheduled_messages_schedule), color = colors.accentGreen, fontWeight = FontWeight.SemiBold, maxLines = 1)
                 }
             }
 
@@ -249,13 +256,37 @@ fun ScheduledMessagesSheet(
                                     onPauseMessage(item.id)
                                 }
                             },
-                            onDelete = { onDeleteMessage(item.id) },
+                            onDelete = { deleteTarget = item },
                             onRetry = { onRetryMessage(item.id) }
                         )
                     }
                 }
             }
         }
+    }
+
+    deleteTarget?.let { item ->
+        ConfirmDangerDialog(
+            title = stringResource(R.string.scheduled_messages_delete_title),
+            body = stringResource(
+                if (item.status == ScheduledStatus.SENT) R.string.scheduled_messages_delete_body_sent
+                else R.string.scheduled_messages_delete_body
+            ),
+            confirmLabel = stringResource(R.string.chat_peek_delete),
+            onConfirm = {
+                deleteTarget = null
+                onDeleteMessage(item.id)
+            },
+            onDismiss = { deleteTarget = null }
+        )
+    }
+}
+
+/** One 48dp button under a scheduled message. */
+@Composable
+private fun ScheduledCardAction(icon: ImageVector, label: String, tint: Color, onClick: () -> Unit) {
+    IconButton(onClick = onClick, modifier = Modifier.size(48.dp)) {
+        Icon(icon, label, tint = tint, modifier = Modifier.size(20.dp))
     }
 }
 
@@ -357,36 +388,32 @@ private fun ScheduledMessageCard(
                     text = "${formatScheduledDateTime(item.scheduledEpochMs)} · ${formatRecurrenceLabel(item.repeatType, item.customDaysOfWeek)}",
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Label,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.weight(1f)
                 )
+            }
 
-                // Actions: Pause/Resume, Retry, Edit, Delete
+            // Pause/Resume, Retry, Edit, Delete: on their own row, so each gets a full-size touch area.
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.End,
+                modifier = Modifier.fillMaxWidth()
+            ) {
                 if (item.status == ScheduledStatus.FAILED) {
-                    IconButton(onClick = onRetry, modifier = Modifier.size(28.dp)) {
-                        Icon(Icons.Rounded.Refresh, appString(R.string.scheduled_messages_retry), tint = colors.accentGreen, modifier = Modifier.size(16.dp))
-                    }
+                    ScheduledCardAction(Icons.Rounded.Refresh, appString(R.string.scheduled_messages_retry), colors.accentGreen, onRetry)
                 }
-
                 if (item.status == ScheduledStatus.PENDING || item.status == ScheduledStatus.PAUSED) {
-                    IconButton(onClick = onTogglePause, modifier = Modifier.size(28.dp)) {
-                        Icon(
-                            imageVector = if (item.status == ScheduledStatus.PAUSED) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
-                            contentDescription = if (item.status == ScheduledStatus.PAUSED) appString(R.string.scheduled_messages_resume) else appString(R.string.full_screen_media_viewer_pause),
-                            tint = colors.textSecondary,
-                            modifier = Modifier.size(16.dp)
-                        )
-                    }
+                    val paused = item.status == ScheduledStatus.PAUSED
+                    ScheduledCardAction(
+                        icon = if (paused) Icons.Rounded.PlayArrow else Icons.Rounded.Pause,
+                        label = if (paused) appString(R.string.scheduled_messages_resume) else appString(R.string.full_screen_media_viewer_pause),
+                        tint = colors.textSecondary,
+                        onClick = onTogglePause
+                    )
                 }
-
-                IconButton(onClick = onEdit, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.Edit, appString(R.string.scheduled_messages_edit), tint = colors.textSecondary, modifier = Modifier.size(16.dp))
-                }
-
-                IconButton(onClick = onDelete, modifier = Modifier.size(28.dp)) {
-                    Icon(Icons.Rounded.DeleteOutline, appString(R.string.chat_peek_delete), tint = Color(0xFFF44336), modifier = Modifier.size(16.dp))
-                }
+                ScheduledCardAction(Icons.Rounded.Edit, appString(R.string.scheduled_messages_edit), colors.textSecondary, onEdit)
+                ScheduledCardAction(Icons.Rounded.DeleteOutline, appString(R.string.chat_peek_delete), colors.antiDeleteRed, onDelete)
             }
         }
     }

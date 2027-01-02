@@ -251,7 +251,6 @@ import kotlinx.coroutines.Job
 import com.wa.beastclient.BuildConfig
 import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallStateManager
-import com.wa.beastclient.core.calling.extractDialablePhoneDigits
 import com.wa.beastclient.core.logging.AppLogManager
 import com.wa.beastclient.core.service.OwnProfileUi
 import com.wa.beastclient.core.service.WaRealtimeService
@@ -280,6 +279,8 @@ import com.wa.beastclient.ui.HomeFilterChip
 import com.wa.beastclient.ui.calling.ActiveCallFloatingBar
 import com.wa.beastclient.ui.calling.CallingSetupCard
 import com.wa.beastclient.ui.calling.CallingSetupDialog
+import com.wa.beastclient.ui.calling.missingCallPermissions
+import com.wa.beastclient.ui.calling.resolveCallPhoneDigits
 import com.wa.beastclient.ui.components.AppLanguageDialog
 import com.wa.beastclient.ui.components.AppLockConfigDialog
 import com.wa.beastclient.ui.components.AutoDownloadNetworkDialog
@@ -388,7 +389,6 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import org.json.JSONObject
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.tightLetterSpacing
 import com.wa.beastclient.ui.theme.WuppRadius
@@ -729,18 +729,7 @@ fun HomeScreen(
     val startResolvedHomeCall: (PendingHomeCallRequest) -> Unit = { req ->
         val isGroup = req.peerJid.endsWith("@g.us")
         homeScope.launch {
-            val digits = if (isGroup) "" else withContext(Dispatchers.IO) {
-                val direct = extractDialablePhoneDigits(req.peerJid)
-                if (direct.isNotEmpty()) {
-                    direct
-                } else {
-                    val rawJson = WaRealtimeService.resolveParticipantNamesJson(req.peerJid)
-                    val entry = runCatching { JSONObject(rawJson).optJSONObject(req.peerJid) }.getOrNull()
-                    val altJid = entry?.optString("altJid").orEmpty()
-                    val resolvedPhone = entry?.optString("phone").orEmpty()
-                    extractDialablePhoneDigits(req.peerJid, altJid, resolvedPhone)
-                }
-            }
+            val digits = if (isGroup) "" else resolveCallPhoneDigits(req.peerJid)
             if (stealth.offlineMode) {
                 Toast.makeText(context, appString(R.string.chat_disable_offline_mode_to_place_calls), Toast.LENGTH_SHORT).show()
                 return@launch
@@ -794,19 +783,7 @@ fun HomeScreen(
         } else if (stealth.callBackendMode == CallBackendMode.OFF) {
             showHomeCallingSetupDialog = true
         } else {
-            val missing = buildList {
-                if (ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                    add(Manifest.permission.RECORD_AUDIO)
-                }
-                if (isVideo && ContextCompat.checkSelfPermission(context, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                    add(Manifest.permission.CAMERA)
-                }
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
-                    ContextCompat.checkSelfPermission(context, Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED
-                ) {
-                    add(Manifest.permission.BLUETOOTH_CONNECT)
-                }
-            }
+            val missing = missingCallPermissions(context, isVideo)
             val request = PendingHomeCallRequest(peerJid, peerName, avatarPath, isVideo)
             if (missing.isEmpty()) {
                 startResolvedHomeCall(request)
@@ -4301,7 +4278,7 @@ private fun ChatsTabContent(
             }
             items(ftsHits.take(6), key = { "fts_${it.id}" }) { hit ->
                 val hitLabel = if (hit.isFromMe) {
-                    "You"
+                    appString(R.string.ui_call_you)
                 } else {
                     com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.resolve(
                         rawJidOrText = hit.senderJid.ifBlank { hit.chatJid },
@@ -5381,9 +5358,9 @@ private fun UpdatesStatusTab(
             title = {
                 Text(
                     text = if (currentlyMuted) {
-                        "Unmute $targetName's statuses?"
+                        appString(R.string.status_unmute_title, targetName)
                     } else {
-                        "Mute $targetName's statuses?"
+                        appString(R.string.status_mute_title, targetName)
                     },
                     color = colors.textPrimary,
                     fontWeight = FontWeight.SemiBold
@@ -5392,9 +5369,9 @@ private fun UpdatesStatusTab(
             text = {
                 Text(
                     text = if (currentlyMuted) {
-                        "New status updates from $targetName will appear in your Updates tab again."
+                        appString(R.string.status_unmute_body, targetName)
                     } else {
-                        "New status updates from $targetName will be hidden unless you tap Show Muted."
+                        appString(R.string.status_mute_body, targetName, appString(R.string.status_show_muted))
                     },
                     color = colors.textSecondary,
                     fontSize = WuppTextSize.Body
@@ -6243,7 +6220,7 @@ internal fun resolveStatusDisplayName(
         storedUseful -> storedClean
         norm.endsWith("@lid", ignoreCase = true) ->
             com.wa.beastclient.domain.contacts.ParticipantDisplayResolver.formatUnresolvedLidLabel(norm)
-        else -> user.ifBlank { "Status" }
+        else -> user.ifBlank { appString(R.string.ui_home_status) }
     }
 }
 
@@ -10183,11 +10160,7 @@ private fun SelectContactPage(
                 ?: existingChat?.name?.takeIf { it.isNotBlank() }
                 ?: existingContact?.name?.takeIf { it.isNotBlank() }
                 ?: "+${selfChatJid.substringBefore("@")}"
-            val formattedTitle = if (resolvedName.contains("(You)", ignoreCase = true)) {
-                resolvedName
-            } else {
-                "$resolvedName (You)"
-            }
+            val formattedTitle = withYouSuffix(resolvedName)
             ChatEntity(
                 jid = existingChat?.jid?.takeIf { it.isNotBlank() } ?: selfChatJid,
                 name = formattedTitle,
@@ -10729,9 +10702,13 @@ internal val LocalLidToPn = androidx.compose.runtime.compositionLocalOf<Map<Stri
 
 /** "Hanzala (You)". Uses your WhatsApp name when Wupp knows it, else the chat's own title. */
 internal fun selfChatTitle(chat: ChatEntity, self: SelfChatIdentity): String {
+    return withYouSuffix(self.pushName.trim().ifBlank { chatListTitle(chat) })
+}
+
+/** [name] with "(You)" in the app's language, added once even if it's already there. */
+internal fun withYouSuffix(name: String): String {
     val suffix = appString(R.string.home_self_chat_title, "").trim()
-    val base = self.pushName.trim().ifBlank { chatListTitle(chat) }
-        .removeSuffix("(You)").let { if (suffix.isNotBlank()) it.removeSuffix(suffix) else it }.trim()
+    val base = name.removeSuffix("(You)").let { if (suffix.isNotBlank()) it.removeSuffix(suffix) else it }.trim()
     return appString(R.string.home_self_chat_title, base)
 }
 

@@ -98,7 +98,7 @@ class DesignTokenScanTest {
             "com/wa/beastclient/ui/components/PhotoEditor.kt" to 10,
             "com/wa/beastclient/ui/components/ProfilePhotoLightbox.kt" to 5,
             "com/wa/beastclient/ui/components/QuickContactDialog.kt" to 2,
-            "com/wa/beastclient/ui/components/ScheduledMessagesSheet.kt" to 8,
+            "com/wa/beastclient/ui/components/ScheduledMessagesSheet.kt" to 7,
             "com/wa/beastclient/ui/components/StickerStudioDialog.kt" to 2,
             "com/wa/beastclient/ui/components/ThemePickerComponents.kt" to 2,
             "com/wa/beastclient/ui/components/WhatsAppSettingsDialogs.kt" to 4,

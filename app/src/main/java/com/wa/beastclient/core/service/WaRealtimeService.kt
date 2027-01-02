@@ -2500,7 +2500,7 @@ class WaRealtimeService : Service() {
                 targets.forEachIndexed { idx, target ->
                     if (!runCatching { Whatsbridge.isConnected() }.getOrDefault(false)) return@launch
                     if (SystemClock.elapsedRealtime() < rateLimitedUntilElapsedMs) return@launch
-                    _avatarVaultFetchProgress.value = "Syncing pictures ${idx + 1}/${targets.size}…"
+                    _avatarVaultFetchProgress.value = appString(R.string.media_vault_syncing_pictures, idx + 1, targets.size)
 
                     val existingPath = target.localAvatarPath?.takeIf { it.isNotBlank() }
                     if (existingPath != null) {
@@ -3622,7 +3622,7 @@ class WaRealtimeService : Service() {
             "FAILED" -> {
                 downloadingStartedAtMs.remove(messageId)
                 _downloadingMediaIds.value = _downloadingMediaIds.value - messageId
-                _failedMediaIds.value = _failedMediaIds.value + (messageId to reason.ifBlank { "Tap to retry" })
+                _failedMediaIds.value = _failedMediaIds.value + (messageId to reason.ifBlank { appString(R.string.media_tap_to_retry) })
                 // So an exported log says why a photo or sticker wouldn't load.
                 val mediaType = json.optString("mediaType").ifBlank { "media" }
                 com.wa.beastclient.core.logging.AppLogManager.log(
@@ -6931,7 +6931,7 @@ class WaRealtimeService : Service() {
                 if (_downloadingMediaIds.value.contains(soundId) && !_stickerSoundPaths.value.containsKey(msg.id)) {
                     downloadingStartedAtMs.remove(soundId)
                     _downloadingMediaIds.value = _downloadingMediaIds.value - soundId
-                    _failedMediaIds.value = _failedMediaIds.value + (soundId to "Tap to retry")
+                    _failedMediaIds.value = _failedMediaIds.value + (soundId to appString(R.string.media_tap_to_retry))
                 }
             }
         }
@@ -7027,7 +7027,7 @@ class WaRealtimeService : Service() {
                             val failMsg = if (isViewOnceStubWithoutKeys(msg)) {
                                 appString(R.string.wa_realtime_whatsapp_withheld_keys_on_primary_phone)
                             } else {
-                                "Tap to retry"
+                                appString(R.string.media_tap_to_retry)
                             }
                             _failedMediaIds.value = _failedMediaIds.value + (msg.id to failMsg)
                             com.wa.beastclient.core.logging.AppLogManager.log(
@@ -7074,7 +7074,7 @@ class WaRealtimeService : Service() {
                     val refreshed = dao.getStatusById(status.id)
                     if (refreshed?.localMediaPath.isNullOrBlank() && _downloadingMediaIds.value.contains(status.id)) {
                         _downloadingMediaIds.value = _downloadingMediaIds.value - status.id
-                        _failedMediaIds.value = _failedMediaIds.value + (status.id to "Tap to retry")
+                        _failedMediaIds.value = _failedMediaIds.value + (status.id to appString(R.string.media_tap_to_retry))
                     }
                 }.onFailure {
                     _downloadingMediaIds.value = _downloadingMediaIds.value - status.id

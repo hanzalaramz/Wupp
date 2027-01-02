@@ -177,6 +177,7 @@ fun MessageHistorySheet(
     var searchQuery by remember { mutableStateOf("") }
     var scopedChatJid by remember(initialChatJid) { mutableStateOf(initialChatJid) }
     var showClearConfirm by remember { mutableStateOf(false) }
+    var deleteTarget by remember { mutableStateOf<ChatMessage?>(null) }
     val expandedEditCardIds = remember { mutableStateMapOf<String, Boolean>() }
     val stealthConfig by com.wa.beastclient.domain.stealth.StealthMatrixManager.config.collectAsStateWithLifecycle()
     val appLockConfig by com.wa.beastclient.domain.security.AppLockManager.config.collectAsStateWithLifecycle()
@@ -564,7 +565,7 @@ fun MessageHistorySheet(
                                     horizontalArrangement = Arrangement.SpaceBetween,
                                     verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    TextButton(onClick = { onDeleteEntry(msg) }) {
+                                    TextButton(onClick = { deleteTarget = msg }) {
                                         Icon(
                                             Icons.Rounded.DeleteOutline,
                                             contentDescription = appString(R.string.message_history_delete_history_entry),
@@ -596,6 +597,22 @@ fun MessageHistorySheet(
                 }
             }
         }
+    }
+
+    deleteTarget?.let { msg ->
+        ConfirmDangerDialog(
+            title = stringResource(R.string.message_history_delete_entry_title),
+            body = stringResource(
+                if (msg.isDeletedBySender) R.string.message_history_delete_entry_body_deleted
+                else R.string.message_history_delete_entry_body_edited
+            ),
+            confirmLabel = stringResource(R.string.chat_peek_delete),
+            onConfirm = {
+                deleteTarget = null
+                onDeleteEntry(msg)
+            },
+            onDismiss = { deleteTarget = null }
+        )
     }
 
     if (showClearConfirm) {

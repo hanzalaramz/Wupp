@@ -225,7 +225,7 @@ internal fun resolveStatusQuoteFallback(status: StatusEntity): String {
             "VIDEO" -> appString(R.string.full_screen_status_viewer_video_status)
             "IMAGE" -> appString(R.string.full_screen_status_viewer_photo_status)
             "AUDIO" -> appString(R.string.full_screen_status_viewer_voice_status)
-            else -> "Status"
+            else -> appString(R.string.ui_home_status)
         }
     }
 }
@@ -964,7 +964,7 @@ private fun StatusGroupPage(
                             DropdownMenuItem(
                                 text = {
                                     Text(
-                                        text = if (senderMuted) "Unmute statuses" else "Mute statuses",
+                                        text = if (senderMuted) appString(R.string.status_unmute_action) else appString(R.string.status_mute_action),
                                         color = Color.White
                                     )
                                 },

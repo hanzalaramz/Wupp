@@ -59,7 +59,6 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.Favorite
 import androidx.compose.material.icons.rounded.FavoriteBorder
 import androidx.compose.material.icons.rounded.Folder
-import androidx.compose.material.icons.rounded.GraphicEq
 import androidx.compose.material.icons.rounded.Link
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.MoreHoriz
@@ -121,7 +120,10 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
+import com.wa.beastclient.core.calling.isMetaAiCallBlocked
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
+import com.wa.beastclient.ui.calling.PeerCallRequest
+import com.wa.beastclient.ui.calling.rememberPeerCallLauncher
 import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.GroupMembersUi
 import com.wa.beastclient.ui.ResolvedParticipantUi
@@ -141,6 +143,7 @@ import com.wa.beastclient.ui.components.resolveDocumentTitleLine
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.util.Locale
@@ -465,6 +468,15 @@ fun ContactInfoScreen(
         }
     }
 
+    val canCall = !isMetaAiCallBlocked(chatJid) &&
+        !StealthMatrixManager.isSelfChatJid(chatJid, bridgeStatus.ownJid) &&
+        !com.wa.beastclient.core.service.MetaAiJids.isMetaAi(chatJid, chat?.name)
+    val callPeer = rememberPeerCallLauncher(
+        ownJid = bridgeStatus.ownJid,
+        isKnownPeer = { jid -> viewModel.canInitiateOutbound(jid).first() },
+        onStopGhostPrompt = { viewModel.updateGlobalStealth { c -> c.copy(ghostOutboundGuardPrompt = false) } }
+    )
+
     val mediaVisibilityOverride = remember(stealthConfig, chatJid) {
         StealthMatrixManager.getChatGalleryOverride(chatJid, stealthConfig)
     }
@@ -764,31 +776,19 @@ fun ContactInfoScreen(
                             modifier = Modifier.weight(1f)
                         )
 
-                        if (isGroup) {
-                            InfoActionPill(
-                                icon = Icons.Rounded.GraphicEq,
-                                label = appString(R.string.contact_info_voice_chat),
-                                onClick = {
-                                    Toast.makeText(context, appString(R.string.contact_info_voice_chat_requires_official_whatsapp_app), Toast.LENGTH_SHORT).show()
-                                },
-                                modifier = Modifier.weight(1f)
-                            )
-                        } else {
+                        // Channels, Meta AI and your own chat can't be called, so they get no call buttons.
+                        if (canCall) {
                             InfoActionPill(
                                 icon = Icons.Rounded.Call,
                                 label = appString(R.string.ui_contact_info_audio),
-                                onClick = {
-                                    Toast.makeText(context, appString(R.string.contact_info_calls_require_official_whatsapp_app), Toast.LENGTH_SHORT).show()
-                                },
+                                onClick = { callPeer(PeerCallRequest(chatJid, chatTitle, chat?.avatarPath, isVideo = false)) },
                                 modifier = Modifier.weight(1f)
                             )
 
                             InfoActionPill(
                                 icon = Icons.Rounded.Videocam,
-                                label = "Video",
-                                onClick = {
-                                    Toast.makeText(context, appString(R.string.contact_info_calls_require_official_whatsapp_app), Toast.LENGTH_SHORT).show()
-                                },
+                                label = appString(R.string.contact_info_video_cd),
+                                onClick = { callPeer(PeerCallRequest(chatJid, chatTitle, chat?.avatarPath, isVideo = true)) },
                                 modifier = Modifier.weight(1f)
                             )
                         }
@@ -1861,7 +1861,7 @@ fun ContactInfoScreen(
                 TextButton(
                     onClick = {
                         activeMemberActionTarget = null
-                        Toast.makeText(context, appString(R.string.contact_info_calls_require_official_whatsapp_app), Toast.LENGTH_SHORT).show()
+                        callPeer(PeerCallRequest(pChatJid, pName, pAvatar, isVideo = false))
                     },
                     modifier = Modifier.fillMaxWidth()
                 ) {

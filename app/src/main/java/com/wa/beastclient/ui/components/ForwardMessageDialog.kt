@@ -239,7 +239,7 @@ fun ForwardMessageDialog(
                                     val sub = when {
                                         chat.jid == currentChatJid -> appString(R.string.forward_message_current_chat)
                                         chat.isGroup -> appString(R.string.chat_peek_group_badge)
-                                        else -> "Chat"
+                                        else -> appString(R.string.ui_contact_qr_code_chat)
                                     }
                                     Text(
                                         text = sub,

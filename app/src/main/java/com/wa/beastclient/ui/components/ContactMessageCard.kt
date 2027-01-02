@@ -1,5 +1,6 @@
 package com.wa.beastclient.ui.components
 
+import com.wa.beastclient.core.i18n.appString
 import android.content.Intent
 import android.provider.ContactsContract
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -82,7 +83,8 @@ internal fun extractPhoneFromVCardOrMessage(msg: ChatMessage): String? {
  * Resolves contact display name and phone number from message body and attached vCard.
  */
 internal fun resolveContactNameAndPhone(msg: ChatMessage): Pair<String, String?> {
-    var displayName = "Contact"
+    val unnamed = appString(R.string.chat_attach_contact)
+    var displayName = unnamed
     var phoneNumber: String? = null
 
     val body = msg.body.trim()
@@ -91,7 +93,7 @@ internal fun resolveContactNameAndPhone(msg: ChatMessage): Pair<String, String?>
             val trimmed = line.trim()
             if (trimmed.startsWith("FN:", ignoreCase = true)) {
                 displayName = trimmed.substringAfter(":").trim()
-            } else if (displayName == "Contact" && trimmed.startsWith("N:", ignoreCase = true)) {
+            } else if (displayName == unnamed && trimmed.startsWith("N:", ignoreCase = true)) {
                 val parts = trimmed.substringAfter(":").split(";").filter { it.isNotBlank() }
                 if (parts.isNotEmpty()) displayName = parts.reversed().joinToString(" ")
             } else if (trimmed.startsWith("TEL", ignoreCase = true) && trimmed.contains(":")) {

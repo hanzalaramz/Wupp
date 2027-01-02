@@ -242,13 +242,13 @@ fun ChatEmojiPickerDock(
                 }
                 res.onSuccess { summary ->
                     val msg = if (summary.importedCount > 0) {
-                        "Imported ${summary.importedCount} WhatsApp stickers"
+                        pickerContext.resources.getQuantityString(R.plurals.sticker_import_done, summary.importedCount, summary.importedCount)
                     } else {
-                        "No new stickers found (${summary.skippedCount} already imported)"
+                        appString(R.string.sticker_import_nothing_new, summary.skippedCount)
                     }
                     Toast.makeText(pickerContext, msg, Toast.LENGTH_SHORT).show()
                 }.onFailure { err ->
-                    Toast.makeText(pickerContext, err.message ?: "Failed to import stickers", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(pickerContext, err.message ?: appString(R.string.sticker_import_failed), Toast.LENGTH_SHORT).show()
                 }
             }
         }
@@ -1138,14 +1138,14 @@ private fun ImportWhatsAppStickerTile(
             ) {
                 Icon(
                     imageVector = Icons.Rounded.FolderOpen,
-                    contentDescription = "Import WhatsApp Stickers",
+                    contentDescription = appString(R.string.sticker_import_from_whatsapp),
                     tint = colors.accentGreen,
                     modifier = Modifier.size(20.dp)
                 )
             }
             Spacer(modifier = Modifier.height(4.dp))
             Text(
-                text = "Import WA",
+                text = appString(R.string.sticker_import_short),
                 color = colors.textPrimary,
                 fontSize = WuppTextSize.Caption,
                 fontWeight = FontWeight.Medium,

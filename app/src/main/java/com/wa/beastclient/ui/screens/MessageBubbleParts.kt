@@ -459,10 +459,10 @@ internal fun ColumnScope.ViewOnceBody(
     val showSeconds = LocalWuppShowSeconds.current
     val use24Hour = LocalWuppUse24Hour.current
     val voLabel = when (msg.msgType.uppercase()) {
-        "VIDEO" -> "Video"
+        "VIDEO" -> appString(R.string.contact_info_video_cd)
         "PTT", "AUDIO" -> appString(R.string.full_screen_media_viewer_voice_message)
         "IMAGE" -> appString(R.string.chat_photo)
-        else -> "View once"
+        else -> appString(R.string.view_once_label)
     }
     val tintColor = when {
         isViewOnceOpened -> colors.textSecondary

@@ -1097,7 +1097,6 @@
     <!-- Moved out of ContactInfoScreen.kt -->
     <string name="contact_info_chat_cleared">Chat cleared</string>
     <string name="contact_info_voice_call">Voice call %1$s</string>
-    <string name="contact_info_calls_require_official_whatsapp_app">Calls require official WhatsApp app</string>
     <string name="contact_info_phone_number_copied">Phone number copied</string>
     <string name="contact_info_message">Message %1$s</string>
     <string name="contact_info_phone_number_hidden_by_privacy_settings">Phone number hidden by privacy settings</string>
@@ -1154,8 +1153,6 @@
     <string name="contact_info_media_2">Media</string>
     <string name="contact_info_overview">Overview</string>
     <string name="contact_info_members_2">Members</string>
-    <string name="contact_info_voice_chat_requires_official_whatsapp_app">Voice chat requires official WhatsApp app</string>
-    <string name="contact_info_voice_chat">Voice chat</string>
     <string name="contact_info_online">Online</string>
     <string name="contact_info_public_channel">Public Channel</string>
     <string name="contact_info_group_members">Group · %1$s members</string>
@@ -2408,4 +2405,42 @@
     <string name="home_archive_undo">Undo</string>
     <string name="settings_auto_download_voice_messages_always">Voice messages are always downloaded automatically.</string>
     <string name="home_connecting">Connecting</string>
+    <string name="scheduled_messages_delete_title">Delete scheduled message?</string>
+    <string name="scheduled_messages_delete_body">It won\'t be sent, and you can\'t undo this.</string>
+    <string name="scheduled_messages_delete_body_sent">It was already sent. This only removes it from this list.</string>
+    <string name="message_history_delete_entry_title">Delete this history entry?</string>
+    <string name="message_history_delete_entry_body_deleted">The saved copy of this deleted message will be erased from this phone. You can\'t undo this.</string>
+    <string name="message_history_delete_entry_body_edited">The message stays in the chat, but its older versions will be erased. You can\'t undo this.</string>
+    <string name="secret_code_remove_title">Remove secret code?</string>
+    <string name="secret_code_remove_body">Your locked chats stay locked, but the unlock banner will show in Chats again.</string>
+    <string name="status_mute_action">Mute statuses</string>
+    <string name="status_unmute_action">Unmute statuses</string>
+    <string name="status_mute_title">Mute %1$s\'s statuses?</string>
+    <string name="status_unmute_title">Unmute %1$s\'s statuses?</string>
+    <string name="status_mute_body">New status updates from %1$s will be hidden unless you tap %2$s.</string>
+    <string name="status_unmute_body">New status updates from %1$s will appear in your Updates tab again.</string>
+    <string name="sticker_import_nothing_new">No new stickers found. Already imported: %1$d</string>
+    <string name="sticker_import_failed">Couldn\'t import stickers</string>
+    <string name="sticker_import_from_whatsapp">Import WhatsApp stickers</string>
+    <string name="sticker_import_short">Import</string>
+    <string name="sticker_import_from_whatsapp_folder">Import stickers from WhatsApp folder</string>
+    <string name="media_tap_to_retry">Tap to retry</string>
+    <string name="media_vault_pictures_on_open">Fetch pictures on app open</string>
+    <string name="media_vault_pictures_on_open_desc">Archives old &amp; new profile photos in Vault</string>
+    <string name="media_vault_all_contacts">All contacts</string>
+    <string name="media_vault_selected_count">Selected (%1$d)</string>
+    <string name="media_vault_excluded_count">Excluded (%1$d)</string>
+    <string name="media_vault_fetch_now">Fetch now</string>
+    <string name="media_vault_select_contacts_title">Select contacts (%1$d)</string>
+    <string name="media_vault_exclude_contacts_title">Exclude contacts (%1$d)</string>
+    <string name="media_vault_search_contacts">Search contacts</string>
+    <string name="media_vault_syncing_pictures">Syncing pictures %1$d/%2$d…</string>
+    <string name="call_state_could_not_switch_to_video">Couldn\'t switch to video call</string>
+    <string name="transcript_download_failed">Download failed</string>
+    <string name="view_once_label">View once</string>
+    <string name="wallpaper_zoom_hint">Zoom (%1$.1fx) · drag preview to pan</string>
+    <plurals name="sticker_import_done">
+        <item quantity="one">Imported %1$d WhatsApp sticker</item>
+        <item quantity="other">Imported %1$d WhatsApp stickers</item>
+    </plurals>
 </resources>
