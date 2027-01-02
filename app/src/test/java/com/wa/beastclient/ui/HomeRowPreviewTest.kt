@@ -75,6 +75,12 @@ class HomeRowPreviewTest {
     }
 
     @Test
+    fun hiddenOneTimeCode_saysToLookOnThePhone() {
+        val p = resolveChatRowPreview(dm.copy(lastMessageType = "CODE_ON_PHONE", lastMessagePreview = "saved in another language"))
+        assertEquals("You received a one-time code. Open WhatsApp on your phone to see it.", p.text)
+    }
+
+    @Test
     fun calls_showTitleOnlyAndMissedIsMarked() {
         val out = resolveChatRowPreview(
             dm.copy(lastMessageType = "CALL", lastMessagePreview = "📞 Voice call · 9 sec", lastMessageFromMe = true)

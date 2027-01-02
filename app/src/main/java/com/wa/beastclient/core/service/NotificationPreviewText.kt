@@ -3,6 +3,9 @@ package com.wa.beastclient.core.service
 import com.wa.beastclient.R
 import com.wa.beastclient.core.i18n.appString
 
+/** A one-time code that WhatsApp only shows on the phone. The bridge gives this type to its notice. */
+internal const val MSG_TYPE_CODE_ON_PHONE = "CODE_ON_PHONE"
+
 /**
  * The line a message notification shows for one message, the way WhatsApp writes it:
  * "🎤 Sent a voice message (0:16)", "📷 Photo", or the caption after the media's emoji.

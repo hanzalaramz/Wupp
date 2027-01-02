@@ -5959,6 +5959,10 @@ internal fun MessageBubbleRow(
                         )
                     }
 
+                    msg.msgType == com.wa.beastclient.core.service.MSG_TYPE_CODE_ON_PHONE && !msg.isDeletedBySender -> {
+                        CodeOnPhoneBody(msg = msg)
+                    }
+
                     // Standard Text, Sticker, or Anti-Deleted text bubble
                     else -> {
                         InlineTimestampMessage(

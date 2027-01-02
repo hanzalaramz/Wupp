@@ -4559,6 +4559,7 @@ class WaRealtimeService : Service() {
             )
         }
         val body = json.optString("body")
+        val msgType = json.optString("msgType", "TEXT")
         val ephSec = json.optInt("ephemeralDuration", 0)
         val isFromMe = json.optBoolean("isFromMe", false)
         val defaultStatus = if (isFromMe) "SENT" else "DELIVERED"
@@ -4578,8 +4579,9 @@ class WaRealtimeService : Service() {
             senderName = json.optString("senderName"),
             isFromMe = isFromMe,
             timestamp = json.optLong("timestamp", System.currentTimeMillis()),
-            body = body,
-            msgType = json.optString("msgType", "TEXT"),
+            // WhatsApp keeps one-time codes off linked devices, so the message says where to look.
+            body = if (msgType == MSG_TYPE_CODE_ON_PHONE) appString(R.string.code_on_phone_note) else body,
+            msgType = msgType,
             mimeType = json.optString("mimeType"),
             localMediaPath = existingMediaPath,
             durationSec = json.optInt("durationSec", 0),

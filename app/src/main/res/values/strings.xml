@@ -2298,6 +2298,7 @@
     <string name="interactive_reply_on_phone">Reply with this button on your phone</string>
     <string name="interactive_button_on_phone">This button only works on your phone</string>
     <string name="interactive_open_on_phone_note">Open this message on your phone to see all of it</string>
+    <string name="code_on_phone_note">You received a one-time code. Open WhatsApp on your phone to see it.</string>
     <string name="interactive_pick_on_phone">Pick an option on your phone</string>
     <string name="interactive_code_copied">Code copied</string>
     <string name="interactive_download_picture">Download picture</string>
