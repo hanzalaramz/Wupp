@@ -203,6 +203,7 @@ import com.wa.beastclient.domain.appearance.HomeAppearanceConfig
 import com.wa.beastclient.domain.appearance.HomeAppearanceManager
 import com.wa.beastclient.domain.appearance.DEFAULT_NAV_TAB_ORDER
 import com.wa.beastclient.domain.appearance.sanitizeNavTabOrder
+import com.wa.beastclient.ui.components.ListWindow
 import com.wa.beastclient.ui.components.WuppGlassCircleButton
 import com.wa.beastclient.ui.components.WuppGlassMenu
 import com.wa.beastclient.domain.appearance.HomeAccentStyle
@@ -972,6 +973,7 @@ internal fun CallsTab(
         val callsScope = rememberCoroutineScope()
 
         LazyColumn(
+            cacheWindow = ListWindow,
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(top = 2.dp, bottom = bottomPadding + 18.dp)
@@ -1509,6 +1511,7 @@ internal fun ChatsTabContent(
         modifier = Modifier.fillMaxSize()
     ) {
     LazyColumn(
+        cacheWindow = ListWindow,
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -2212,6 +2215,7 @@ internal fun ArchivedChatsContent(
             )
         } else {
             LazyColumn(
+                cacheWindow = ListWindow,
                 modifier = Modifier
                     .fillMaxSize()
                     .navigationBarsPadding(),
@@ -2818,6 +2822,7 @@ internal fun ChannelsTabContent(
     }
 
     LazyColumn(
+        cacheWindow = ListWindow,
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -3026,6 +3031,7 @@ internal fun UpdatesStatusTab(
     }
 
     LazyColumn(
+        cacheWindow = ListWindow,
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -4284,6 +4290,7 @@ internal fun CommunitiesTab(
     }
 
     LazyColumn(
+        cacheWindow = ListWindow,
         state = listState,
         modifier = Modifier
             .fillMaxSize()
@@ -5375,6 +5382,7 @@ internal fun ToolsVaultTab(
             showHelp || showUpdates || showLanguageResult
 
         LazyColumn(
+            cacheWindow = ListWindow,
             state = listState,
             modifier = Modifier.fillMaxSize(),
             contentPadding = PaddingValues(
@@ -7936,6 +7944,7 @@ internal fun SelectContactPage(
                 }
             }
             androidx.compose.foundation.lazy.LazyColumn(
+                cacheWindow = ListWindow,
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)

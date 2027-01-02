@@ -44,6 +44,7 @@ import com.wa.beastclient.core.service.READ_RECEIPT_MIN_VISIBLE_FRACTION
 import com.wa.beastclient.core.service.READ_RECEIPT_MIN_VISIBLE_MS
 import com.wa.beastclient.core.service.ReadReceiptBatcher
 import com.wa.beastclient.data.db.ChatMessage
+import com.wa.beastclient.ui.components.ChatListWindow
 import com.wa.beastclient.ui.components.DoodleBackground
 import com.wa.beastclient.ui.components.HeaderFadeBelow
 import com.wa.beastclient.ui.components.LoadOlderMessagesRow
@@ -159,6 +160,7 @@ private fun MessageList(c: OpenChat, actions: ChatActions, headerHeight: Dp) {
                 .keepPlaceOnReload(placeKeeper)
                 .drawReadingShift(c.readingKeeper),
             reverseLayout = true,
+            cacheWindow = ChatListWindow,
             // Clear of the fade, so the first message never starts half see-through.
             contentPadding = rememberChatListPadding(
                 top = headerHeight + if (barsFloat) HeaderFadeBelow else 18.dp,

@@ -114,6 +114,7 @@ import com.wa.beastclient.data.media.MediaThumbs
 import com.wa.beastclient.domain.appearance.HomeAppearanceConfig
 import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
 import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.components.ListWindow
 import com.wa.beastclient.ui.components.DeliveryTickIcon
 import com.wa.beastclient.ui.components.FullScreenMediaViewer
 import com.wa.beastclient.ui.components.formatBytesCompact
@@ -686,7 +687,12 @@ private fun SearchResultsList(
     val gridRows = remember(results.messages, filter) {
         if (filter?.isGrid == true) photoGridRows(results.messages) else emptyList()
     }
-    LazyColumn(state = listState, contentPadding = searchListPadding(), modifier = Modifier.fillMaxSize()) {
+    LazyColumn(
+        state = listState,
+        cacheWindow = ListWindow,
+        contentPadding = searchListPadding(),
+        modifier = Modifier.fillMaxSize()
+    ) {
         if (results.chats.isNotEmpty()) {
             if (filter == null) sectionHeader(R.string.nav_chats)
             items(results.chats, key = { "chat_${it.jid}" }, contentType = { "chat" }) { chat ->
