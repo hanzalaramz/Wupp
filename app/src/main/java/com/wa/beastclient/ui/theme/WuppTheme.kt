@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.platform.LocalLayoutDirection
@@ -79,7 +80,8 @@ enum class WuppFontStyle(
     @androidx.annotation.StringRes val labelRes: Int,
     @androidx.annotation.StringRes val subtitleRes: Int
 ) {
-    ROBO_CLEAN("roboto", R.string.wupp_font_style_robo_clean_label, R.string.wupp_font_style_robo_clean_subtitle),
+    // "roboto" was saved for everyone without them picking it, so it means "never chosen" now.
+    ROBO_CLEAN("clean_sans", R.string.wupp_font_style_robo_clean_label, R.string.wupp_font_style_robo_clean_subtitle),
     SYSTEM("system", R.string.wupp_font_style_system_label, R.string.wupp_font_style_system_subtitle),
     SERIF_EDITORIAL("serif", R.string.wupp_font_style_serif_editorial_label, R.string.wupp_font_style_serif_editorial_subtitle),
     MONO_TECH("mono", R.string.wupp_font_style_mono_tech_label, R.string.wupp_font_style_mono_tech_subtitle),
@@ -90,10 +92,8 @@ enum class WuppFontStyle(
     val subtitle: String get() = appString(subtitleRes)
 
     companion object {
-        fun fromStorageKey(key: String?, legacyUseSystemFont: Boolean = false): WuppFontStyle {
-            entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) }?.let { return it }
-            return if (legacyUseSystemFont) SYSTEM else ROBO_CLEAN
-        }
+        fun fromStorageKey(key: String?): WuppFontStyle =
+            entries.firstOrNull { it.storageKey.equals(key, ignoreCase = true) } ?: SYSTEM
     }
 }
 
@@ -293,11 +293,11 @@ val WaAmoledColors = WaColors(
 val WaDarkColors = WaColors(
     themeMode = WuppThemeMode.DARK,
     isDark = true,
-    chatCanvas = Color(0xFF0D1519),
+    chatCanvas = Color(0xFF0A1014),
     appSurface = Color(0xFF0A1014),
     elevatedBar = Color(0xFF20272B),
     outgoingBubble = Color(0xFF0D4F42),
-    incomingBubble = Color(0xFF1C2930),
+    incomingBubble = Color(0xFF20272B),
     accentGreen = Color(0xFF21C063),
     brightGreen = Color(0xFF21C063),
     blueTick = Color(0xFF4FB3E8),
@@ -312,7 +312,7 @@ val WaDarkColors = WaColors(
     divider = Color(0xFF23282C),
     mediaScrim = Color(0x80000000),
     doodleColor = Color(0xFFB9C6CD),
-    doodleTintAlpha = 0.075f
+    doodleTintAlpha = 0.135f
 )
 
 
@@ -573,6 +573,13 @@ val LocalWuppClassicUi = staticCompositionLocalOf { false }
 val LocalWuppSmoothMode = staticCompositionLocalOf { false }
 val LocalWuppBubbleRadiusDp = staticCompositionLocalOf { 15 }
 
+/** The imported font with working bold, or null when its file is gone or broken. */
+private fun fontFileFamily(path: String): FontFamily? {
+    val file = path.takeIf { it.isNotBlank() }?.let { java.io.File(it) } ?: return null
+    if (!file.isFile || file.length() == 0L) return null
+    return runCatching { Typeface.createFromFile(file) }.getOrNull()?.let { FontFamily(Font(file)) }
+}
+
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun WuppTheme(
@@ -581,8 +588,7 @@ fun WuppTheme(
     accentColor: WuppAccentColor = WuppAccentColor.DEFAULT,
     pureBlackOled: Boolean = false,
     dynamicColors: Boolean = false,
-    useSystemFont: Boolean = false,
-    fontStyle: WuppFontStyle = if (useSystemFont) WuppFontStyle.SYSTEM else WuppFontStyle.ROBO_CLEAN,
+    fontStyle: WuppFontStyle = WuppFontStyle.SYSTEM,
     customFontPath: String = "",
     bubbleCornerRadiusDp: Int = 15,
     customOutgoingBubbleArgb: Long = 0L,
@@ -631,27 +637,17 @@ fun WuppTheme(
         }
     }
 
-    val effectiveFontStyle = if (useSystemFont && fontStyle == WuppFontStyle.ROBO_CLEAN) {
-        WuppFontStyle.SYSTEM
-    } else {
-        fontStyle
-    }
-    val sansFamily: FontFamily = remember(assetManager, effectiveFontStyle, customFontPath) {
-        when (effectiveFontStyle) {
+    val sansFamily: FontFamily = remember(assetManager, fontStyle, customFontPath) {
+        when (fontStyle) {
             WuppFontStyle.SYSTEM -> FontFamily.Default
             WuppFontStyle.SERIF_EDITORIAL -> FontFamily.Serif
             WuppFontStyle.MONO_TECH -> FontFamily.Monospace
-            WuppFontStyle.CUSTOM -> {
-                val f = customFontPath.takeIf { it.isNotBlank() }?.let { java.io.File(it) }
-                if (f != null && f.exists() && f.length() > 0L) {
-                    runCatching { FontFamily(Typeface.createFromFile(f)) }.getOrNull() ?: FontFamily.SansSerif
-                } else {
-                    FontFamily.SansSerif
-                }
-            }
-            WuppFontStyle.ROBO_CLEAN -> runCatching {
-                FontFamily(Typeface.createFromAsset(assetManager, "fonts/Roboto-Medium.ttf"))
-            }.getOrDefault(FontFamily.SansSerif)
+            WuppFontStyle.CUSTOM -> fontFileFamily(customFontPath) ?: FontFamily.Default
+            // Given as a Font, not a Typeface: a family made from one Typeface ignores the weight,
+            // so bold text looked like the rest.
+            WuppFontStyle.ROBO_CLEAN -> FontFamily(
+                Font("fonts/Roboto-Medium.ttf", assetManager, weight = FontWeight.Medium)
+            )
         }
     }
 

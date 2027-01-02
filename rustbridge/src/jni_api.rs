@@ -847,6 +847,21 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSubscrib
 }
 
 #[unsafe(no_mangle)]
+pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeBusinessInfoJson<'a>(
+    mut env: JNIEnv<'a>,
+    _cls: JClass<'a>,
+    jid: JString<'a>,
+    may_ask: jboolean,
+) -> jstring {
+    let jid = jstr(&mut env, &jid);
+    let out = match BridgeRuntime::get() {
+        Some(rt) => rt.rt.block_on(crate::business::info_json(&rt, &jid, may_ask == JNI_TRUE)),
+        None => "{}".to_string(),
+    };
+    new_jstr(&mut env, &out)
+}
+
+#[unsafe(no_mangle)]
 pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeResolveParticipantNamesJson<'a>(
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,

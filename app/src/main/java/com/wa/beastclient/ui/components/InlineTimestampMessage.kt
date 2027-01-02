@@ -71,6 +71,8 @@ import kotlin.math.max
 import kotlin.math.roundToInt
 import com.wa.beastclient.ui.theme.WuppFixedColors
 import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppThemeMode
+import com.wa.beastclient.ui.theme.WaColors
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.ui.res.stringResource
 
@@ -333,9 +335,11 @@ fun InlineTimestampMessage(
         }
 
         if (displayText.isNotEmpty()) {
-            Layout(
+            TextWithTime(
+                lastLayout = { lastLayout },
+                forcedRtl = forcedRtl,
                 modifier = if (forcedRtl) Modifier.fillMaxWidth() else Modifier,
-                content = {
+                text = {
                     Text(
                         text = styledText,
                         color = colors.textPrimary,
@@ -355,6 +359,8 @@ fun InlineTimestampMessage(
                             onReadMore = readMore?.let { r -> { r.expand(msg.id) } }
                         )
                     )
+                },
+                time = {
                     MessageMetaCluster(
                         timeText = timeText,
                         isEdited = msg.isEdited,
@@ -366,86 +372,7 @@ fun InlineTimestampMessage(
                         isPinned = msg.isPinned
                     )
                 }
-            ) { measurables, constraints ->
-                val gapPx = 8.dp.roundToPx()
-                val verticalDropGap = 2.dp.roundToPx()
-                // Like WhatsApp: a little room above the text, and the time a little below the
-                // last line instead of level with it.
-                val topInset = 2.5.dp.roundToPx()
-                val sameLineDrop = 3.dp.roundToPx()
-                val textPlaceable = measurables[0].measure(
-                    Constraints(maxWidth = constraints.maxWidth)
-                )
-                val metaPlaceable = measurables[1].measure(
-                    Constraints(maxWidth = constraints.maxWidth)
-                )
-
-                val layoutRes = lastLayout
-                val lastLineIdx = (layoutRes?.lineCount ?: 1) - 1
-
-                if (forcedRtl) {
-                    // Forced right-to-left: text hugs the right edge of the bubble even when the
-                    // bubble is wider than the text, and the time and ticks sit on the left.
-                    val lastLineW = if (layoutRes != null && lastLineIdx >= 0) {
-                        (layoutRes.getLineRight(lastLineIdx) - layoutRes.getLineLeft(lastLineIdx)).roundToInt()
-                    } else {
-                        textPlaceable.width
-                    }
-                    val tuckW = lastLineW + gapPx + metaPlaceable.width
-                    val baseW = (if (tuckW <= constraints.maxWidth) max(textPlaceable.width, tuckW) else max(textPlaceable.width, metaPlaceable.width))
-                        .coerceAtMost(constraints.maxWidth)
-                    val layoutW = max(baseW, constraints.minWidth).coerceAtMost(constraints.maxWidth)
-                    val textX = layoutW - textPlaceable.width
-                    val lastLineLeft = if (layoutRes != null && lastLineIdx >= 0) {
-                        layoutRes.getLineLeft(lastLineIdx).roundToInt()
-                    } else {
-                        0
-                    }
-                    val tuck = textX + lastLineLeft >= metaPlaceable.width + gapPx
-                    val textBottom = topInset + textPlaceable.height
-                    val metaYr = if (tuck) {
-                        (textBottom - metaPlaceable.height + sameLineDrop).coerceAtLeast(0)
-                    } else {
-                        textBottom + verticalDropGap
-                    }
-                    val h = max(textBottom, metaYr + metaPlaceable.height)
-                    return@Layout layout(layoutW, h) {
-                        textPlaceable.place(textX, topInset)
-                        metaPlaceable.place(0, metaYr)
-                    }
-                }
-                val lastLineRight = if (layoutRes != null && lastLineIdx >= 0) {
-                    layoutRes.getLineRight(lastLineIdx).roundToInt()
-                } else {
-                    textPlaceable.width
-                }
-
-                val canTuckSameLine =
-                    lastLineRight + gapPx + metaPlaceable.width <= constraints.maxWidth
-                val totalWidth: Int
-                val totalHeight: Int
-                val metaX: Int
-                val metaY: Int
-
-                if (canTuckSameLine) {
-                    totalWidth = max(textPlaceable.width, lastLineRight + gapPx + metaPlaceable.width)
-                        .coerceAtMost(constraints.maxWidth)
-                    metaX = totalWidth - metaPlaceable.width
-                    metaY = (topInset + textPlaceable.height - metaPlaceable.height + sameLineDrop).coerceAtLeast(0)
-                    totalHeight = max(topInset + textPlaceable.height, metaY + metaPlaceable.height)
-                } else {
-                    totalWidth = max(textPlaceable.width, metaPlaceable.width)
-                        .coerceAtMost(constraints.maxWidth)
-                    totalHeight = topInset + textPlaceable.height + verticalDropGap + metaPlaceable.height
-                    metaX = totalWidth - metaPlaceable.width
-                    metaY = topInset + textPlaceable.height + verticalDropGap
-                }
-
-                layout(totalWidth, totalHeight) {
-                    textPlaceable.placeRelative(0, topInset)
-                    metaPlaceable.placeRelative(metaX, metaY)
-                }
-            }
+            )
         } else {
             Row(
                 modifier = Modifier.align(Alignment.End),
@@ -462,6 +389,110 @@ fun InlineTimestampMessage(
                     isPinned = msg.isPinned
                 )
             }
+        }
+    }
+}
+
+/** Grey text in a received bubble. WhatsApp's is a little lighter there than on other screens. */
+internal fun receivedMetaColor(colors: WaColors): Color =
+    if (colors.themeMode == WuppThemeMode.DARK) colors.textPrimary.copy(alpha = 0.62f) else colors.textSecondary
+
+/**
+ * [text] with [time] tucked at the end of its last line, or below it when there's no room.
+ * [lastLayout] is the text's own layout, read after it's measured.
+ */
+@Composable
+internal fun TextWithTime(
+    lastLayout: () -> TextLayoutResult?,
+    modifier: Modifier = Modifier,
+    forcedRtl: Boolean = false,
+    text: @Composable () -> Unit,
+    time: @Composable () -> Unit
+) {
+    Layout(
+        modifier = modifier,
+        content = {
+            text()
+            time()
+        }
+    ) { measurables, constraints ->
+        val gapPx = 8.dp.roundToPx()
+        val verticalDropGap = 2.dp.roundToPx()
+        // Like WhatsApp: a little room above the text, and the time a little below the
+        // last line instead of level with it.
+        val topInset = 2.5.dp.roundToPx()
+        val sameLineDrop = 3.dp.roundToPx()
+        val textPlaceable = measurables[0].measure(
+            Constraints(maxWidth = constraints.maxWidth)
+        )
+        val metaPlaceable = measurables[1].measure(
+            Constraints(maxWidth = constraints.maxWidth)
+        )
+
+        val layoutRes = lastLayout()
+        val lastLineIdx = (layoutRes?.lineCount ?: 1) - 1
+
+        if (forcedRtl) {
+            // Forced right-to-left: text hugs the right edge of the bubble even when the
+            // bubble is wider than the text, and the time and ticks sit on the left.
+            val lastLineW = if (layoutRes != null && lastLineIdx >= 0) {
+                (layoutRes.getLineRight(lastLineIdx) - layoutRes.getLineLeft(lastLineIdx)).roundToInt()
+            } else {
+                textPlaceable.width
+            }
+            val tuckW = lastLineW + gapPx + metaPlaceable.width
+            val baseW = (if (tuckW <= constraints.maxWidth) max(textPlaceable.width, tuckW) else max(textPlaceable.width, metaPlaceable.width))
+                .coerceAtMost(constraints.maxWidth)
+            val layoutW = max(baseW, constraints.minWidth).coerceAtMost(constraints.maxWidth)
+            val textX = layoutW - textPlaceable.width
+            val lastLineLeft = if (layoutRes != null && lastLineIdx >= 0) {
+                layoutRes.getLineLeft(lastLineIdx).roundToInt()
+            } else {
+                0
+            }
+            val tuck = textX + lastLineLeft >= metaPlaceable.width + gapPx
+            val textBottom = topInset + textPlaceable.height
+            val metaYr = if (tuck) {
+                (textBottom - metaPlaceable.height + sameLineDrop).coerceAtLeast(0)
+            } else {
+                textBottom + verticalDropGap
+            }
+            val h = max(textBottom, metaYr + metaPlaceable.height)
+            return@Layout layout(layoutW, h) {
+                textPlaceable.place(textX, topInset)
+                metaPlaceable.place(0, metaYr)
+            }
+        }
+        val lastLineRight = if (layoutRes != null && lastLineIdx >= 0) {
+            layoutRes.getLineRight(lastLineIdx).roundToInt()
+        } else {
+            textPlaceable.width
+        }
+
+        val canTuckSameLine =
+            lastLineRight + gapPx + metaPlaceable.width <= constraints.maxWidth
+        val totalWidth: Int
+        val totalHeight: Int
+        val metaX: Int
+        val metaY: Int
+
+        if (canTuckSameLine) {
+            totalWidth = max(textPlaceable.width, lastLineRight + gapPx + metaPlaceable.width)
+                .coerceIn(constraints.minWidth, constraints.maxWidth)
+            metaX = totalWidth - metaPlaceable.width
+            metaY = (topInset + textPlaceable.height - metaPlaceable.height + sameLineDrop).coerceAtLeast(0)
+            totalHeight = max(topInset + textPlaceable.height, metaY + metaPlaceable.height)
+        } else {
+            totalWidth = max(textPlaceable.width, metaPlaceable.width)
+                .coerceIn(constraints.minWidth, constraints.maxWidth)
+            totalHeight = topInset + textPlaceable.height + verticalDropGap + metaPlaceable.height
+            metaX = totalWidth - metaPlaceable.width
+            metaY = topInset + textPlaceable.height + verticalDropGap
+        }
+
+        layout(totalWidth, totalHeight) {
+            textPlaceable.placeRelative(0, topInset)
+            metaPlaceable.placeRelative(metaX, metaY)
         }
     }
 }
@@ -483,10 +514,9 @@ fun MessageMetaCluster(
 ) {
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
-    val secondary = tintOverride ?: if (isFromMe && colors.isDark) {
-        Color.White.copy(alpha = 0.66f)
-    } else {
-        colors.textSecondary
+    val secondary = tintOverride ?: when {
+        isFromMe && colors.isDark -> Color.White.copy(alpha = 0.66f)
+        else -> receivedMetaColor(colors)
     }
     val tickMuted = tintOverride ?: if (isFromMe && colors.isDark) {
         Color.White.copy(alpha = 0.88f)

@@ -202,7 +202,6 @@ data class GlobalStealthConfig(
     val hideForwardedFlag: Boolean = false,
     val themeMode: WuppThemeMode = WuppThemeMode.AMOLED,
     val accentColor: WuppAccentColor = WuppAccentColor.DEFAULT,
-    val useSystemFont: Boolean = false,
     val quickReactionEmojis: List<String> = StealthMatrixManager.DEFAULT_QUICK_REACTIONS,
     val classicFlatLook: Boolean = false,
     /** Smooth mode: "auto" (on for lower-end phones), "on" or "off". See DevicePerformance. */
@@ -277,7 +276,7 @@ data class GlobalStealthConfig(
     /** Switch between a light and a dark theme with the phone's own dark mode. */
     val followSystemTheme: Boolean = false,
     val dynamicMaterialYou: Boolean = false,
-    val fontStyle: WuppFontStyle = WuppFontStyle.ROBO_CLEAN,
+    val fontStyle: WuppFontStyle = WuppFontStyle.SYSTEM,
     val customFontPath: String = "",
     val bubbleCornerRadiusDp: Int = 15,
     val bubbleTails: Boolean = true,
@@ -453,7 +452,6 @@ object StealthMatrixManager {
     private const val KEY_CHAT_WALLPAPER_OVERRIDES = "chat_wallpaper_overrides_json"
     private const val KEY_PER_CHAT_AUTO_DL = "per_chat_auto_dl_json"
     private const val KEY_PER_CHAT_TEXT_DIR = "per_chat_text_direction_json"
-    private const val KEY_USE_SYSTEM_FONT = "use_system_font"
     private const val KEY_QUICK_REACTIONS = "quick_reaction_emojis_json"
     private const val KEY_CLASSIC_LOOK = "classic_whatsapp_look"
     private const val KEY_SMOOTH_MODE = "smooth_mode"
@@ -678,7 +676,6 @@ object StealthMatrixManager {
                 prefs.getBoolean(KEY_DARK_THEME, true)
             ),
             accentColor = WuppAccentColor.fromStorageKey(prefs.getString(KEY_ACCENT_COLOR, null)),
-            useSystemFont = prefs.getBoolean(KEY_USE_SYSTEM_FONT, false),
             quickReactionEmojis = parseQuickReactions(prefs.getString(KEY_QUICK_REACTIONS, null)),
             classicFlatLook = prefs.getBoolean(KEY_CLASSIC_LOOK, false),
             smoothMode = prefs.getString(KEY_SMOOTH_MODE, null) ?: "auto",
@@ -744,10 +741,7 @@ object StealthMatrixManager {
             pureBlackOled = prefs.getBoolean(KEY_PURE_BLACK_OLED, false),
             followSystemTheme = prefs.getBoolean(KEY_FOLLOW_SYSTEM_THEME, false),
             dynamicMaterialYou = prefs.getBoolean(KEY_DYNAMIC_MATERIAL_YOU, false),
-            fontStyle = WuppFontStyle.fromStorageKey(
-                prefs.getString(KEY_FONT_STYLE, null),
-                prefs.getBoolean(KEY_USE_SYSTEM_FONT, false)
-            ),
+            fontStyle = WuppFontStyle.fromStorageKey(prefs.getString(KEY_FONT_STYLE, null)),
             customFontPath = prefs.getString(KEY_CUSTOM_FONT_PATH, "") ?: "",
             bubbleCornerRadiusDp = prefs.getInt(KEY_BUBBLE_CORNER_RADIUS_DP, 15).coerceIn(4, 24),
             bubbleTails = prefs.getBoolean(KEY_BUBBLE_TAILS, true),
@@ -845,7 +839,6 @@ object StealthMatrixManager {
                     KEY_DARK_THEME,
                     colorsForTheme(updated.themeMode).isDark
                 )
-                .putBoolean(KEY_USE_SYSTEM_FONT, updated.useSystemFont)
                 .putString(KEY_QUICK_REACTIONS, encodeQuickReactions(updated.quickReactionEmojis))
                 .putBoolean(KEY_CLASSIC_LOOK, updated.classicFlatLook)
                 .putString(KEY_SMOOTH_MODE, updated.smoothMode)
@@ -1023,7 +1016,7 @@ object StealthMatrixManager {
         var parsed = readConfigFromPrefs(merged, System.currentTimeMillis())
         if (parsed.fontStyle == WuppFontStyle.CUSTOM && parsed.customFontPath.isBlank()) {
             // The imported font file is not on this phone; keep the current font instead.
-            parsed = parsed.copy(fontStyle = current.fontStyle, useSystemFont = current.useSystemFont)
+            parsed = parsed.copy(fontStyle = current.fontStyle)
         }
         if (parsed.appLanguage != LocaleHelper.LANG_SYSTEM && parsed.appLanguage !in LocaleHelper.SUPPORTED_LANGUAGES) {
             parsed = parsed.copy(appLanguage = current.appLanguage)

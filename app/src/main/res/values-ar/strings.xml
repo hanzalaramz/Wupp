@@ -2361,4 +2361,5 @@
         <item quantity="many">استُورد %1$d ملصق واتساب</item>
         <item quantity="other">استُورد %1$d ملصق واتساب</item>
     </plurals>
+    <string name="chat_business_account">حساب أعمال</string>
 </resources>

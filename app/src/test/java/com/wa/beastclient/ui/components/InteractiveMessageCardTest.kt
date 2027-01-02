@@ -1,6 +1,10 @@
 package com.wa.beastclient.ui.components
 
 import android.app.Application
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.AnnotatedString
+import com.wa.beastclient.core.service.BusinessInfo
+import com.wa.beastclient.core.service.BusinessInfoStore
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.ui.screens.messageRowContentType
 import com.wa.beastclient.core.service.WaRealtimeService
@@ -110,5 +114,44 @@ class InteractiveMessageCardTest {
         )
         assertFalse(WaRealtimeService.isForwardableMessageType(msg))
         assertEquals("in_interactive", messageRowContentType(msg))
+    }
+
+    @Test
+    fun theLinkUnderThePictureShowsOnlyTheWebsite() {
+        assertEquals("shop.example", linkHost("https://www.Shop.example/sale?x=1#top"))
+        assertEquals("shop.example", linkHost("http://shop.example:8080"))
+        assertEquals("pay.shop.example", linkHost("https://pay.shop.example?to=https://other.example"))
+    }
+
+    /** Ten characters a line, which is enough to check where the text is cut. */
+    private fun cut(text: String, lines: Int = 3) =
+        collapseToLines(AnnotatedString(text), lines, "More", Color.Green) { s -> s.text.split('\n').sumOf { (it.length + 9) / 10 } }.text
+
+    @Test
+    fun longTextIsCutAtAWordWithReadMore() {
+        assertEquals("short text", cut("short text"))
+        assertEquals("one two three four five… More", cut("one two three four five six seven eight nine"))
+        // A full stop before the dots would read as four dots.
+        assertEquals("one two three four… More", cut("one two three four. " + "x".repeat(40)))
+    }
+
+    @Test
+    fun textWithoutSpacesIsCutBetweenLettersAndNeverInsideAnEmoji() {
+        val cut = cut("👍🏽".repeat(30))
+        val kept = cut.removeSuffix("… More")
+        assertTrue(kept.isNotEmpty() && kept.length % 4 == 0)
+        assertTrue("👍🏽".repeat(30).startsWith(kept))
+    }
+
+    @Test
+    fun businessInfoIsReadFromTheBridge() {
+        assertEquals(
+            BusinessInfo(verified = true, callable = false),
+            BusinessInfoStore.parse("""{"known":true,"business":true,"verified":true,"callable":false}""")
+        )
+        assertEquals(BusinessInfo(verified = false, callable = true), BusinessInfoStore.parse("""{"business":true}"""))
+        assertNull(BusinessInfoStore.parse("""{"known":true,"business":false}"""))
+        assertNull(BusinessInfoStore.parse("{}"))
+        assertNull(BusinessInfoStore.parse("broken"))
     }
 }

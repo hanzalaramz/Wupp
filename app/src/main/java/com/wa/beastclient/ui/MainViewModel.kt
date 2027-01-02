@@ -1401,12 +1401,9 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setUseSystemFont(enabled: Boolean) {
-        StealthMatrixManager.updateConfig {
-            it.copy(
-                useSystemFont = enabled,
-                fontStyle = if (enabled) com.wa.beastclient.ui.theme.WuppFontStyle.SYSTEM else com.wa.beastclient.ui.theme.WuppFontStyle.ROBO_CLEAN
-            )
-        }
+        setFontStyle(
+            if (enabled) com.wa.beastclient.ui.theme.WuppFontStyle.SYSTEM else com.wa.beastclient.ui.theme.WuppFontStyle.ROBO_CLEAN
+        )
     }
 
     fun setFollowSystemTheme(enabled: Boolean) {
@@ -1470,12 +1467,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
     }
 
     fun setFontStyle(style: com.wa.beastclient.ui.theme.WuppFontStyle) {
-        StealthMatrixManager.updateConfig {
-            it.copy(
-                fontStyle = style,
-                useSystemFont = style == com.wa.beastclient.ui.theme.WuppFontStyle.SYSTEM
-            )
-        }
+        StealthMatrixManager.updateConfig { it.copy(fontStyle = style) }
     }
 
     fun importCustomFontFromUri(uri: Uri) {
@@ -1496,8 +1488,7 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
                 StealthMatrixManager.updateConfig {
                     it.copy(
                         fontStyle = com.wa.beastclient.ui.theme.WuppFontStyle.CUSTOM,
-                        customFontPath = dest.absolutePath,
-                        useSystemFont = false
+                        customFontPath = dest.absolutePath
                     )
                 }
                 showToast(appString(R.string.main_view_model_custom_font_applied))

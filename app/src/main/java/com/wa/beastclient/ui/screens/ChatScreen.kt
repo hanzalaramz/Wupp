@@ -159,6 +159,7 @@ import com.wa.beastclient.ui.motion.awaitScreenSettled
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.lerp
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
@@ -282,6 +283,7 @@ import com.wa.beastclient.ui.components.ChatEmojiPickerDock
 import com.wa.beastclient.ui.components.ReactionQuickAddDialog
 import com.wa.beastclient.ui.components.DoodleBackground
 import com.wa.beastclient.ui.components.InlineTimestampMessage
+import com.wa.beastclient.ui.components.BusinessCardInset
 import com.wa.beastclient.ui.components.LocalReadMore
 import com.wa.beastclient.ui.components.ReadMoreState
 import com.wa.beastclient.ui.components.jumboEmojiCount
@@ -354,6 +356,7 @@ import java.io.File
 import java.util.Calendar
 import java.util.Locale
 import kotlin.math.abs
+import com.wa.beastclient.ui.theme.WuppThemeMode
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.WuppRadius
 import androidx.compose.animation.SizeTransform
@@ -922,6 +925,9 @@ internal fun ChatScreen(
     // reading. Meta AI's own answers show whole, like WhatsApp, so you can read them as typed.
     // A very long text opens step by step: each "Read more" shows the next part (#581).
     val expandedLongTexts = remember(chatJid) { mutableStateMapOf<String, Int>() }
+    // The header of a shop or bank: its blue tick, "Business Account", and whether it takes calls.
+    val business = com.wa.beastclient.core.service.rememberBusinessInfo(chatJid, askIfNeeded = true)
+    val showCallButtons = !isBotChat && !isChannel && business?.callable != false
     val readMore = remember(readingKeeper, isBotChat, expandedLongTexts) {
         ReadMoreState(
             openedSteps = { id -> expandedLongTexts[id] ?: 0 },
@@ -1735,11 +1741,11 @@ internal fun ChatScreen(
                                 modifier = Modifier.padding(
                                     start = 4.dp,
                                     // Clear of the glass on the right: three buttons, two in a
-                                    // channel, one for bots.
+                                    // channel, one for bots and shops that take no calls.
                                     end = when {
                                         isChannel -> 88.dp
-                                        isBotChat -> 52.dp
-                                        else -> 125.dp
+                                        showCallButtons -> 125.dp
+                                        else -> 52.dp
                                     }
                                 )
                             ) {
@@ -1816,7 +1822,7 @@ internal fun ChatScreen(
                                             modifier = Modifier.weight(1f, fill = false)
                                         )
                                         // Same small verified mark as on Home (Wupp's own Material icon).
-                                        if (isMetaAiChat) {
+                                        if (isMetaAiChat || business?.verified == true) {
                                             Icon(
                                                 imageVector = Icons.Rounded.Verified,
                                                 contentDescription = appString(R.string.home_verified_badge),
@@ -1950,6 +1956,8 @@ internal fun ChatScreen(
                                                 isChannel -> appString(R.string.chat_public_channel)
                                                 chat?.isGroup == true && groupMembersSubtitle.isNotBlank() -> groupMembersSubtitle
                                                 livePresence.isOnline -> stringResource(R.string.chat_status_online)
+                                                business != null && (stealthConfig.ghostPresence || lastSeen <= 0L) ->
+                                                    stringResource(R.string.chat_business_account)
                                                 // #789: WhatsApp only sends online / last seen to people who show as
                                                 // online themselves, so with Ghost Mode on nothing ever arrives. Say
                                                 // why instead of an old last seen or a blank line.
@@ -2030,8 +2038,7 @@ internal fun ChatScreen(
                                         contentDescription = if (isMuted) appString(R.string.chat_unmute_channel) else appString(R.string.chat_mute_channel),
                                         imageVector = if (isMuted) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications
                                     )
-                                } else if (!isBotChat) {
-                                    // Bots like Meta AI can't take WhatsApp calls, so no call buttons.
+                                } else if (showCallButtons) {
                                     GlassCapsuleAction(
                                         onClick = { initiateCall(true) },
                                         contentDescription = appString(R.string.chat_video_call),
@@ -5474,12 +5481,14 @@ internal fun MessageBubbleRow(
         }
     }
     val isLocationCard = parsedLocation != null
+    val isBusinessCard = msg.msgType == "INTERACTIVE" && !msg.isDeletedBySender
 
     val tailOffsetDp = 5.5.dp
     val sideStartPad = when {
         isSticker -> 0.dp
         isBareJumboEmoji -> 2.dp
         isMediaCard || isLocationCard -> if (!isChannel && drawTail && !effectiveOutgoing) 8.5.dp else 3.dp
+        isBusinessCard -> BusinessCardInset + if (!isChannel && drawTail && !effectiveOutgoing) tailOffsetDp else 0.dp
         isDocCard || isContactCard -> if (!isChannel && drawTail && !effectiveOutgoing) 11.5.dp else 6.dp
         else -> if (!isChannel && drawTail && !effectiveOutgoing) 15.5.dp else 10.dp
     }
@@ -5487,6 +5496,7 @@ internal fun MessageBubbleRow(
         isSticker -> 0.dp
         isBareJumboEmoji -> 2.dp
         isMediaCard || isLocationCard -> if (!isChannel && drawTail && effectiveOutgoing) 8.5.dp else 3.dp
+        isBusinessCard -> BusinessCardInset + if (!isChannel && drawTail && effectiveOutgoing) tailOffsetDp else 0.dp
         isDocCard || isContactCard -> if (!isChannel && drawTail && effectiveOutgoing) 11.5.dp else 6.dp
         else -> if (!isChannel && drawTail && effectiveOutgoing) 15.5.dp else 10.dp
     }
@@ -5494,6 +5504,7 @@ internal fun MessageBubbleRow(
         isSticker -> 0.dp
         isBareJumboEmoji -> 2.dp
         isMediaCard || isLocationCard -> 3.dp
+        isBusinessCard -> BusinessCardInset
         isDocCard || isContactCard -> 5.dp
         else -> 6.dp
     }
@@ -5615,7 +5626,13 @@ internal fun MessageBubbleRow(
                 },
                 onLongClick = if (album.isNotEmpty()) onLongPressAlbum else onLongPress
             )
-            .padding(start = sideStartPad, end = sideEndPad, top = topBottomPad, bottom = topBottomPad)
+            .padding(
+                start = sideStartPad,
+                end = sideEndPad,
+                top = topBottomPad,
+                // A business message's last button reaches the bottom of the bubble.
+                bottom = if (isBusinessCard) 0.dp else topBottomPad
+            )
         ) {
             val useTightIntrinsicWidth = !msg.quotedId.isNullOrBlank() &&
                 !isChannel && !isMediaCard && !isDocCard && !isContactCard &&
@@ -5647,7 +5664,7 @@ internal fun MessageBubbleRow(
                         senderPrimary = senderPrimary,
                         cleanSenderJid = cleanSenderJid,
                         isSenderAdmin = isSenderAdmin,
-                        isMediaCard = isMediaCard,
+                        isMediaCard = isMediaCard || isBusinessCard,
                         isDocCard = isDocCard,
                         isSelectionMode = isSelectionMode,
                         hideContactNames = hideContactNames,
@@ -5657,7 +5674,7 @@ internal fun MessageBubbleRow(
                 }
 
                 val tagLabelModifier = when {
-                    isMediaCard -> Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    isMediaCard || isBusinessCard -> Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
                     isDocCard -> Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
                     else -> Modifier.padding(top = 1.dp, bottom = 4.dp)
                 }
@@ -5694,7 +5711,7 @@ internal fun MessageBubbleRow(
                         quotedIsViewOnce = quotedIsViewOnce,
                         quotedDurationSec = quotedDurationSec,
                         mentionDisplayResolver = mentionDisplayResolver,
-                        isMediaCard = isMediaCard,
+                        isMediaCard = isMediaCard || isBusinessCard,
                         isSelectionMode = isSelectionMode,
                         hideContactNames = hideContactNames,
                         onToggleSelect = onToggleSelect,
@@ -6019,19 +6036,15 @@ private fun isSameCalendarDay(ts1: Long, ts2: Long): Boolean {
         Math.floorDiv(ts2 + zone.getOffset(ts2), 86_400_000L)
 }
 
-private fun formatChatDateHeader(timestamp: Long): String {
-    val now = System.currentTimeMillis()
-    val today = Calendar.getInstance().apply { timeInMillis = now }
-    val yesterday = Calendar.getInstance().apply {
-        timeInMillis = now
-        add(Calendar.DAY_OF_YEAR, -1)
-    }
-    val target = Calendar.getInstance().apply { timeInMillis = timestamp }
-    return when {
-        target.get(Calendar.YEAR) == today.get(Calendar.YEAR) &&
-            target.get(Calendar.DAY_OF_YEAR) == today.get(Calendar.DAY_OF_YEAR) -> appString(R.string.chat_today)
-        target.get(Calendar.YEAR) == yesterday.get(Calendar.YEAR) &&
-            target.get(Calendar.DAY_OF_YEAR) == yesterday.get(Calendar.DAY_OF_YEAR) -> appString(R.string.chat_yesterday)
+/** Today, Yesterday, the weekday for the rest of the past week, then the full date, like WhatsApp. */
+internal fun formatChatDateHeader(timestamp: Long, now: Long = System.currentTimeMillis()): String {
+    val zone = java.util.TimeZone.getDefault()
+    fun dayNumber(ts: Long) = Math.floorDiv(ts + zone.getOffset(ts), 86_400_000L)
+    return when (dayNumber(now) - dayNumber(timestamp)) {
+        0L -> appString(R.string.chat_today)
+        1L -> appString(R.string.chat_yesterday)
+        in 2L..6L -> com.wa.beastclient.core.i18n.DateFormatCache.format("EEEE", timestamp)
+            .replaceFirstChar { it.titlecase(Locale.getDefault()) }
         else -> com.wa.beastclient.core.i18n.DateFormatCache.format("MMMM d, yyyy", timestamp)
     }
 }
@@ -6039,9 +6052,15 @@ private fun formatChatDateHeader(timestamp: Long): String {
 @Composable
 internal fun DateHeaderPill(timestamp: Long) {
     val colors = LocalWaColors.current
-    // Solid enough to read over any bubble it floats above, with brighter text.
-    val pillBg = if (colors.isDark) Color(0xFA1B2127) else Color(0xFAECF2F6)
-    val pillBorder = if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
+    // Solid, so it reads over any bubble it floats above. In dark mode it's a quiet shade between
+    // the chat and a bubble, with no line around it, like WhatsApp's.
+    val pillBg = when {
+        !colors.isDark -> Color(0xFAECF2F6)
+        // The other dark themes have a darker chat, where that shade would vanish.
+        colors.themeMode != WuppThemeMode.DARK -> lerp(colors.chatCanvas, colors.incomingBubble, 0.7f)
+        else -> lerp(colors.chatCanvas, colors.incomingBubble, 0.35f)
+    }
+    val pillBorder = if (colors.isDark) Color.Transparent else Color.Black.copy(alpha = 0.08f)
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -6057,7 +6076,7 @@ internal fun DateHeaderPill(timestamp: Long) {
         ) {
             Text(
                 text = formatChatDateHeader(timestamp),
-                color = colors.textPrimary.copy(alpha = 0.88f),
+                color = if (colors.isDark) colors.textSecondary else colors.textPrimary.copy(alpha = 0.88f),
                 fontSize = WuppTextSize.Label,
                 fontWeight = FontWeight.Medium
             )

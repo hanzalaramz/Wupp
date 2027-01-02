@@ -2348,4 +2348,5 @@
         <item quantity="many">%1$d sticker di WhatsApp importati</item>
         <item quantity="other">%1$d sticker di WhatsApp importati</item>
     </plurals>
+    <string name="chat_business_account">Account business</string>
 </resources>

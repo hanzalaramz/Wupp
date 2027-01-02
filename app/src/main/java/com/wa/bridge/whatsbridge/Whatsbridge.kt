@@ -415,6 +415,11 @@ object Whatsbridge {
     @JvmStatic
     fun subscribeContactPresence(jidStr: String) = nativeSubscribeContactPresence(jidStr)
 
+    /** What is known about a chat as a business, or `{}`. [mayAsk] allows one lookup if nothing is saved. */
+    @JvmStatic
+    fun businessInfoJson(jid: String, mayAsk: Boolean): String =
+        nativeBusinessInfoJson(jid, mayAsk) ?: "{}"
+
     @JvmStatic
     fun resolveParticipantNamesJson(jidsCsv: String): String =
         nativeResolveParticipantNamesJson(jidsCsv) ?: "{}"
@@ -792,6 +797,7 @@ object Whatsbridge {
         blockedByGhost: Boolean
     )
     private external fun nativeSubscribeContactPresence(jidStr: String)
+    private external fun nativeBusinessInfoJson(jid: String, mayAsk: Boolean): String?
     private external fun nativeResolveParticipantNamesJson(jidsCsv: String): String?
     private external fun nativeResolveLocalDmAliasesJson(jidsCsv: String): String?
     private external fun nativeGetGroupParticipantsJson(groupJid: String): String?

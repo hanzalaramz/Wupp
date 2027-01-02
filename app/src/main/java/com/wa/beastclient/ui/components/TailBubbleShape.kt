@@ -50,8 +50,11 @@ class TailBubbleShape(
         val w = size.width
         val h = size.height
 
+        // Right to left puts your own messages on the left, so the tail changes sides too.
+        val tailOnRight = isFromMe == (layoutDirection == LayoutDirection.Ltr)
+
         val path = Path().apply {
-            if (tailOnTop && isFromMe) {
+            if (tailOnTop && tailOnRight) {
                 // Square top corner with the tail running out from it, toward the sender's side.
                 val bodyRight = (w - tailW).coerceAtLeast(r * 1.5f)
                 moveTo(r, 0f)
@@ -78,7 +81,7 @@ class TailBubbleShape(
                 quadraticTo(bodyLeft, 3f, 1f, 1.5f)
                 quadraticTo(-0.5f, 0f, 3.5f, 0f)
                 close()
-            } else if (isFromMe) {
+            } else if (tailOnRight) {
                 val bodyRight = (w - tailW).coerceAtLeast(r * 1.5f)
                 moveTo(r, 0f)
                 lineTo(bodyRight - r, 0f)
