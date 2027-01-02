@@ -103,7 +103,7 @@ class ChatReadingPositionTest {
                     .drawReadingShift(keeper)
             ) {
                 items(count = 13, key = { it }) { index ->
-                    Column(Modifier.reportRowHeight(keeper, index, index).fillMaxWidth()) {
+                    Column(Modifier.reportRowHeight(keeper, index) { index }.fillMaxWidth()) {
                         // A marker on the first line of each message.
                         Box(Modifier.height(1.dp).fillMaxWidth().testTag("top$index"))
                         Box(Modifier.height(heights.getValue(index) - 1.dp).fillMaxWidth())

@@ -1,44 +1,117 @@
 package com.wa.beastclient.ui.screens
 
-import androidx.compose.ui.platform.SoftwareKeyboardController
-import androidx.lifecycle.LifecycleOwner
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.PressInteraction
-import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.lifecycle.LifecycleEventObserver
-import androidx.paging.compose.LazyPagingItems
-import com.wa.beastclient.core.linkpreview.LinkPreviewData
+import androidx.lifecycle.LifecycleOwner
+import androidx.lifecycle.compose.LifecycleEventEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.repeatOnLifecycle
 import com.wa.beastclient.core.linkpreview.LinkPreviewFetcher
 import com.wa.beastclient.core.service.CHAT_STATE_RESEND_MS
 import com.wa.beastclient.core.service.CHAT_STATE_TYPING_IDLE_MS
 import com.wa.beastclient.core.service.ChatStateActivity
 import com.wa.beastclient.core.service.ChatStatePacer
-import com.wa.beastclient.data.db.ChatEntity
-import com.wa.beastclient.data.db.ChatMessage
-import com.wa.beastclient.data.db.MessageRow
-import com.wa.beastclient.domain.stealth.EffectiveChatPrivacy
-import com.wa.beastclient.domain.stealth.GlobalStealthConfig
+import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.ui.MainViewModel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
+
+// What a chat does while it's open, apart from drawing. Each effect reads what it needs by itself,
+// so none of them makes the screen redraw.
+
+@Composable
+internal fun ChatEffects(c: OpenChat, actions: ChatActions) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val isAppLocked by c.viewModel.isAppLocked.collectAsStateWithLifecycle()
+    OpenChatEffect(c.jid, c.viewModel, isAppLocked, lifecycleOwner)
+    GroupMembersEffect(c)
+    PresenceEffect(c, lifecycleOwner)
+    ReadPopupEffect(c)
+    NamesInViewEffect(c)
+    SaveDraftEffect(c.jid, c.viewModel, c.ui, lifecycleOwner)
+    ComposerEffects(c, actions)
+    DraftLinkPreviewEffect(c.ui)
+    TypingStateEffects(c)
+    VoiceRecordingEffects(c.jid, c.viewModel, c.ui)
+    ChatBackHandlers(c.ui)
+    SearchInChatEffect(c)
+}
+
+/** Asks WhatsApp for the group's members when the saved list is missing, stale or old. */
+@Composable
+private fun GroupMembersEffect(c: OpenChat) {
+    val isGroup = c.isGroupThread.value
+    if (!isGroup) return
+    if (c.jid.endsWith("@g.us")) {
+        LaunchedEffect(c, c.connection.value) { c.viewModel.refreshGroupMembers(c.jid) }
+    }
+    val members = c.members.value.members
+    LaunchedEffect(members) {
+        if (members.isNotEmpty()) c.viewModel.resolveParticipantsLocally(members)
+    }
+}
+
+/**
+ * Asks for this contact's online / last seen while the chat is on screen (#289), also after
+ * coming back to Wupp or turning Ghost Mode off.
+ */
+@Composable
+private fun PresenceEffect(c: OpenChat, lifecycleOwner: LifecycleOwner) {
+    val ghostPresence by c.settings.part { ghostPresence }
+    LaunchedEffect(c, c.connection.value, ghostPresence) {
+        if (c.connection.value == "CONNECTED" && !ghostPresence) {
+            lifecycleOwner.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                WaRealtimeService.subscribePresenceForChat(c.jid, c.own.value.jid)
+            }
+        }
+    }
+}
+
+@Composable
+private fun SearchInChatEffect(c: OpenChat) {
+    val ui = c.ui
+    LaunchedEffect(ui.inChatQuery, ui.showSearchInChat) {
+        ui.inChatMatches = if (ui.showSearchInChat && ui.inChatQuery.trim().length >= 2) {
+            c.viewModel.searchInChat(c.jid, ui.inChatQuery)
+        } else emptyList()
+    }
+}
+
+@Composable
+private fun ComposerEffects(c: OpenChat, actions: ChatActions) {
+    val ui = c.ui
+    LaunchedEffect(ui.showEmojiPicker) {
+        if (!ui.showEmojiPicker) ui.isDockExpanded = false
+    }
+    DockEffects(
+        ui = ui,
+        isGroupComposerBlocked = c.cantWrite.value,
+        isRecordingVoice = c.isRecording.value,
+        showKeyboard = { actions.keyboard?.show() },
+        draftInteractionSource = c.kept.draftTouches,
+        keyboard = c.keyboard
+    )
+}
 
 /** Tells the app which chat is on screen, and clears the unread line on leaving. */
 @Composable
-internal fun OpenChatEffect(
+private fun OpenChatEffect(
     chatJid: String,
     viewModel: MainViewModel,
     isAppLocked: Boolean,
@@ -77,47 +150,35 @@ internal fun OpenChatEffect(
 
 /** Shows the "read" pop-up when a recent message of yours gets read, and hides it again. */
 @Composable
-internal fun ReadPopupEffect(
-    chatJid: String,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    isChannel: Boolean,
-    stealthConfig: GlobalStealthConfig,
-    loadedSnapshot: List<ChatMessage>
-) {
-    val prevOutgoingStatusById = remember(chatJid) { mutableStateMapOf<String, String>() }
-
-    LaunchedEffect(chatJid, loadedSnapshot) {
-        if (isChannel || loadedSnapshot.isEmpty()) return@LaunchedEffect
-        val outgoing = loadedSnapshot.filter { it.isFromMe }
-        if (!ui.statusTrackerSeeded) {
-            outgoing.forEach { m -> prevOutgoingStatusById[m.id] = m.deliveryStatus }
-            ui.statusTrackerSeeded = true
-            return@LaunchedEffect
-        }
-        val nowMs = System.currentTimeMillis()
-        var newlyReadMsg: ChatMessage? = null
-        outgoing.forEach { m ->
-            val prev = prevOutgoingStatusById[m.id]
-            val curr = m.deliveryStatus
-            if (prev != null &&
-                !prev.equals("READ", ignoreCase = true) &&
-                !prev.equals("PLAYED", ignoreCase = true) &&
-                curr.equals("READ", ignoreCase = true) &&
-                (nowMs - m.timestamp) <= 7_200_000L
-            ) {
-                newlyReadMsg = m
+private fun ReadPopupEffect(c: OpenChat) {
+    val ui = c.ui
+    LaunchedEffect(c) {
+        if (c.isChannel) return@LaunchedEffect
+        var statusById: Map<String, String>? = null
+        snapshotFlow { c.loaded.value.list }.collect { loaded ->
+            if (loaded.isEmpty()) return@collect
+            val before = statusById
+            val nowMs = System.currentTimeMillis()
+            val newlyRead = withContext(Dispatchers.Default) {
+                val outgoing = loaded.filter { it.isFromMe }
+                statusById = before.orEmpty() + outgoing.associate { it.id to it.deliveryStatus }
+                before != null && outgoing.any { m ->
+                    val prev = before[m.id]
+                    prev != null &&
+                        !prev.equals("READ", ignoreCase = true) &&
+                        !prev.equals("PLAYED", ignoreCase = true) &&
+                        m.deliveryStatus.equals("READ", ignoreCase = true) &&
+                        (nowMs - m.timestamp) <= 7_200_000L
+                }
             }
-            prevOutgoingStatusById[m.id] = curr
-        }
-        // Settings → Notifications → Read Pop-up: chats, groups, both or off.
-        val popupAllowedHere = stealthConfig.readPopupScope.allows(
-            isGroup = chat?.isGroup == true || chatJid.endsWith("@g.us")
-        )
-        if (newlyReadMsg != null && popupAllowedHere && (nowMs - ui.lastReadToastAtMs) >= 12_000L) {
-            ui.lastReadToastAtMs = nowMs
-            val title = chat?.name?.takeIf { it.isNotBlank() } ?: chatJid.substringBefore("@")
-            ui.readReceiptBannerTitle = title
+            // Settings → Notifications → Read Pop-up: chats, groups, both or off.
+            if (newlyRead &&
+                c.settings.value.readPopupScope.allows(isGroup = c.isGroupThread.value) &&
+                (nowMs - ui.lastReadToastAtMs) >= 12_000L
+            ) {
+                ui.lastReadToastAtMs = nowMs
+                ui.readReceiptBannerTitle = c.chat.value?.name?.takeIf { it.isNotBlank() } ?: c.jid.substringBefore("@")
+            }
         }
     }
 
@@ -131,45 +192,40 @@ internal fun ReadPopupEffect(
 
 /** Looks up the names of the people in the loaded messages, on the phone only. */
 @Composable
-internal fun NamesInViewEffect(
-    chatJid: String,
-    viewModel: MainViewModel,
-    loadedMessagesById: Map<String, ChatMessage>,
-    pagedItems: LazyPagingItems<MessageRow>
-) {
-    LaunchedEffect(chatJid, pagedItems.itemCount) {
-        val snap = pagedItems.itemSnapshotList.items
+private fun NamesInViewEffect(c: OpenChat) {
+    LaunchedEffect(c, c.messages.itemCount) {
+        val loaded = c.loaded.value
         val jids = linkedSetOf<String>()
         val quotedIds = linkedSetOf<String>()
-        for (m in snap) {
-            if (m.senderJid.contains("@")) jids += m.senderJid
-            val q = m.quotedSender?.trim().orEmpty()
-            if (q.contains("@")) jids += q
-            if (m.mentionsCsv.isNotBlank()) {
-                m.mentionsCsv.split(',').forEach { mj ->
-                    val cleanM = mj.trim()
-                    if (cleanM.contains("@")) jids += cleanM
+        withContext(Dispatchers.Default) {
+            for (m in loaded.list) {
+                if (m.senderJid.contains("@")) jids += m.senderJid
+                val q = m.quotedSender?.trim().orEmpty()
+                if (q.contains("@")) jids += q
+                if (m.mentionsCsv.isNotBlank()) {
+                    m.mentionsCsv.split(',').forEach { mj ->
+                        val cleanM = mj.trim()
+                        if (cleanM.contains("@")) jids += cleanM
+                    }
                 }
-            }
-            val qid = m.quotedId?.trim().orEmpty()
-            if (qid.isNotBlank() && !loadedMessagesById.containsKey(qid)) {
-                quotedIds += qid
+                val qid = m.quotedId?.trim().orEmpty()
+                if (qid.isNotBlank() && !loaded.byId.containsKey(qid)) quotedIds += qid
             }
         }
-        if (jids.isNotEmpty()) viewModel.resolveParticipantsLocally(jids)
-        if (quotedIds.isNotEmpty()) viewModel.resolveQuotedSendersLocally(quotedIds)
+        if (jids.isNotEmpty()) c.viewModel.resolveParticipantsLocally(jids)
+        if (quotedIds.isNotEmpty()) c.viewModel.resolveQuotedSendersLocally(quotedIds)
     }
 }
 
 /** Keeps the unsent text, also when the app goes to the background. */
 @Composable
-internal fun SaveDraftEffect(
+private fun SaveDraftEffect(
     chatJid: String,
     viewModel: MainViewModel,
     ui: ChatScreenState,
     lifecycleOwner: LifecycleOwner
 ) {
-    val latestDraftText by androidx.compose.runtime.rememberUpdatedState(ui.draftValue.text)
+    val latestDraftText by rememberUpdatedState(ui.draftValue.text)
     LaunchedEffect(chatJid, ui.draftValue.text) {
         viewModel.saveChatDraft(chatJid, ui.draftValue.text)
     }
@@ -188,15 +244,13 @@ internal fun SaveDraftEffect(
 }
 
 /**
- * Link preview for the first link in the draft, or null. Fetched from the website itself after a
- * short pause in typing; the user can remove it before sending.
+ * Link preview for the first link in the draft. Fetched from the website itself after a short pause
+ * in typing; the user can remove it before sending.
  */
 @Composable
-internal fun rememberDraftLinkPreview(ui: ChatScreenState): LinkPreviewData? {
-    // Derived, so typing a letter that doesn't change the link doesn't run the chat again.
-    val draftLinkUrl by remember(ui) { derivedStateOf { LinkPreviewFetcher.firstUrl(ui.draftValue.text) } }
-    LaunchedEffect(draftLinkUrl, ui.dismissedLinkUrl) {
-        val url = draftLinkUrl
+private fun DraftLinkPreviewEffect(ui: ChatScreenState) {
+    LaunchedEffect(ui.draftLinkUrl, ui.dismissedLinkUrl) {
+        val url = ui.draftLinkUrl
         if (ui.draftLinkPreview?.url != url) ui.draftLinkPreview = null
         if (url == null || url == ui.dismissedLinkUrl) {
             ui.draftLinkPreview = null
@@ -204,9 +258,6 @@ internal fun rememberDraftLinkPreview(ui: ChatScreenState): LinkPreviewData? {
         }
         delay(700)
         ui.draftLinkPreview = LinkPreviewFetcher.fetch(url)
-    }
-    return ui.draftLinkPreview?.takeIf {
-        it.url == draftLinkUrl && draftLinkUrl != ui.dismissedLinkUrl
     }
 }
 
@@ -217,10 +268,9 @@ private const val KEYBOARD_RISE_TIMEOUT_MS = 1_000L
 @Composable
 internal fun DockEffects(
     ui: ChatScreenState,
-    canSendOutbound: Boolean,
     isGroupComposerBlocked: Boolean,
     isRecordingVoice: Boolean,
-    keyboardController: SoftwareKeyboardController?,
+    showKeyboard: () -> Unit,
     draftInteractionSource: MutableInteractionSource,
     keyboard: KeyboardSpace
 ) {
@@ -243,13 +293,13 @@ internal fun DockEffects(
                 if (ui.showEmojiPicker) {
                     ui.holdDockForIme = true
                     ui.showEmojiPicker = false
-                    keyboardController?.show()
+                    showKeyboard()
                 }
             }
         }
     }
-    LaunchedEffect(isRecordingVoice, isGroupComposerBlocked, canSendOutbound) {
-        if (isRecordingVoice || isGroupComposerBlocked || !canSendOutbound) {
+    LaunchedEffect(isRecordingVoice, isGroupComposerBlocked) {
+        if (isRecordingVoice || isGroupComposerBlocked) {
             ui.showAttachTray = false
             ui.showEmojiPicker = false
             ui.holdDockForIme = false
@@ -259,24 +309,26 @@ internal fun DockEffects(
 
 /** Tells the other person you are typing or recording (Part A5). */
 @Composable
-internal fun TypingStateEffects(
-    chatJid: String,
-    viewModel: MainViewModel,
-    ui: ChatScreenState,
-    stealthConfig: GlobalStealthConfig,
-    effectivePrivacy: EffectiveChatPrivacy?,
-    isRecordingVoice: Boolean,
-    isVoiceRecordingPaused: Boolean
-) {
+private fun TypingStateEffects(c: OpenChat) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val isRecordingVoice by c.isRecording
+    val isVoiceRecordingPaused by remember(c) { derivedStateOf { c.recording.value?.isPaused == true } }
+    val canSendChatState by remember(c) {
+        derivedStateOf {
+            val settings = c.settings.value
+            !settings.offlineMode &&
+                !settings.ghostPresence &&
+                (c.privacy.value?.sendChatPresence ?: !settings.hideTypingRecording)
+        }
+    }
     // Typing / recording state for the other person (Part A5): "typing" on the first keystroke,
     // again every 5 s while you keep going, "paused" 2.5 s after the last key, on send and on leave.
     val chatStatePacer = remember(chatJid) { ChatStatePacer() }
     // A saved draft shown when the chat opens isn't typing; only a real change to it is.
     val draftAtOpen = remember(chatJid) { ui.draftValue.text }
     if (!ui.typedThisVisit && ui.draftValue.text != draftAtOpen) ui.typedThisVisit = true
-    val canSendChatState = !stealthConfig.offlineMode &&
-        !stealthConfig.ghostPresence &&
-        (effectivePrivacy?.sendChatPresence ?: !stealthConfig.hideTypingRecording)
     val chatStateActivity = when {
         isRecordingVoice && !isVoiceRecordingPaused -> ChatStateActivity.RECORDING
         !isRecordingVoice && ui.typedThisVisit && ui.draftValue.text.isNotEmpty() -> ChatStateActivity.TYPING
@@ -323,7 +375,7 @@ internal fun TypingStateEffects(
  * It waits here, with the message it replies to, until you come back.
  */
 @Composable
-internal fun VoiceRecordingEffects(chatJid: String, viewModel: MainViewModel, ui: ChatScreenState) {
+private fun VoiceRecordingEffects(chatJid: String, viewModel: MainViewModel, ui: ChatScreenState) {
     LaunchedEffect(chatJid) {
         if (ui.replyTarget == null) ui.replyTarget = viewModel.voiceRecordings.replyTo(chatJid)
     }
@@ -338,7 +390,7 @@ internal fun VoiceRecordingEffects(chatJid: String, viewModel: MainViewModel, ui
 
 /** What the back button closes first. */
 @Composable
-internal fun ChatBackHandlers(ui: ChatScreenState) {
+private fun ChatBackHandlers(ui: ChatScreenState) {
     BackHandler(enabled = ui.showAttachTray) {
         ui.showAttachTray = false
     }

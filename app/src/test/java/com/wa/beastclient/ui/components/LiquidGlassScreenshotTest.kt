@@ -211,7 +211,7 @@ class LiquidGlassScreenshotTest(private val look: Look, private val theme: WuppT
             if (floating) {
                 SoftGlassHeaderEdge(glass, headerEdge)
                 Box(Modifier.fillMaxSize().padding(bottom = gestureBar)) {
-                    SoftGlassBarEdge(glass, barEdge, below = gestureBar, Modifier.align(Alignment.BottomCenter))
+                    SoftGlassBarEdge(glass, { barEdge }, below = gestureBar, Modifier.align(Alignment.BottomCenter))
                 }
             }
             WuppGlassTopBar(

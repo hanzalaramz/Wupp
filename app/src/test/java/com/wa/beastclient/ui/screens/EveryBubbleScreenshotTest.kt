@@ -18,9 +18,12 @@ import androidx.compose.ui.unit.dp
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.domain.contacts.MemberLabelStore
+import com.wa.beastclient.ui.saveForScreen
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import java.io.File
+import java.util.TimeZone
 import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
@@ -31,8 +34,6 @@ import org.robolectric.ParameterizedRobolectricTestRunner
 import org.robolectric.RuntimeEnvironment
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
-import java.util.TimeZone
 
 /** Draws every kind of message, so a change to the bubble's parts (#825) shows up as a picture. */
 @RunWith(ParameterizedRobolectricTestRunner::class)
@@ -69,7 +70,7 @@ class EveryBubbleScreenshotTest(private val look: String) {
     private fun picture(): String {
         val file = File(folder.root, "photo.png")
         val bitmap = Bitmap.createBitmap(64, 48, Bitmap.Config.ARGB_8888).apply { eraseColor(0xFF3F7FBF.toInt()) }
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.saveForScreen(file)
         return file.path
     }
 
@@ -168,7 +169,10 @@ class EveryBubbleScreenshotTest(private val look: String) {
     }
 
     private fun draw(name: String, messages: List<MessageEntity>, album: List<MessageEntity> = emptyList(), expect: List<String>) {
-        val selecting = look == "selecting"
+        val actions = object : BubbleActions {
+            override val isPicking = look == "selecting"
+            override val canForward = true
+        }
         composeRule.setContent {
             WuppTheme(
                 themeMode = if (look == "light") WuppThemeMode.LIGHT else WuppThemeMode.AMOLED,
@@ -177,22 +181,17 @@ class EveryBubbleScreenshotTest(private val look: String) {
                 Box(modifier = Modifier.fillMaxSize().background(LocalWaColors.current.chatCanvas)) {
                     Column(modifier = Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         messages.forEach { m ->
-                            MessageBubbleRow(
-                                msg = m,
-                                isGroup = true,
-                                showTail = true,
-                                isSenderAdmin = m.id == "t1",
-                                senderDisplay = SenderDisplayInfo("Sara", "+1 555 0100001"),
-                                quotedDisplay = SenderDisplayInfo("Sara"),
-                                ghostPlayedActive = false,
-                                isSelectionMode = selecting,
-                                isSelected = selecting && m.isFromMe,
-                                onQuickForward = {},
-                                onClickEditBadge = {},
-                                onManualSendPlayedReceipt = {},
-                                onOpenMedia = {},
-                                onLongPress = {},
-                                album = if (m.id == album.lastOrNull()?.id) album else emptyList()
+                            val photos = if (m.id == album.lastOrNull()?.id) album else emptyList()
+                            MessageBubble(
+                                plan = RowPlan(m, hidden = false, album = photos, startsRun = true, endsRun = true),
+                                facts = bubbleFacts(
+                                    msg = m,
+                                    album = photos,
+                                    sender = SenderDisplayInfo("Sara", "+1 555 0100001"),
+                                    quote = QuoteFacts(sender = SenderDisplayInfo("Sara"))
+                                ),
+                                look = BubbleLook(isGroup = true, sendersAreAdmins = m.id == "t1"),
+                                actions = actions
                             )
                         }
                     }

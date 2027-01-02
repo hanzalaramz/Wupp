@@ -10,6 +10,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.IntrinsicSize
@@ -25,7 +26,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -48,7 +48,6 @@ import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -60,11 +59,10 @@ import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -88,7 +86,6 @@ import com.wa.beastclient.ui.components.QuotedPreview
 import com.wa.beastclient.ui.components.TranscriptDownload
 import com.wa.beastclient.ui.components.UploadStateOverlay
 import com.wa.beastclient.ui.components.VoiceNoteBubble
-import com.wa.beastclient.ui.components.expressivePressScale
 import com.wa.beastclient.ui.components.formatMessageClock
 import com.wa.beastclient.ui.components.resolveMentionsInText
 import com.wa.beastclient.ui.components.trackMediaOrigin
@@ -114,24 +111,23 @@ import kotlinx.coroutines.withContext
 @Composable
 internal fun BubbleSenderLine(
     msg: ChatMessage,
-    senderDisplay: SenderDisplayInfo?,
-    senderPrimary: String,
-    cleanSenderJid: String,
+    facts: BubbleFacts,
     isSenderAdmin: Boolean,
     isMediaCard: Boolean,
     isDocCard: Boolean,
-    isSelectionMode: Boolean,
     hideContactNames: Boolean,
     hideProfilePictures: Boolean,
-    onClickSenderAvatar: () -> Unit
+    actions: BubbleActions
 ) {
     val colors = LocalWaColors.current
+    val senderDisplay = facts.sender
+    val cleanSenderJid = facts.senderJid
     val palette = WuppChatColors.SenderNames
     val colorKey = senderDisplay?.keyForColor?.takeIf {
         it.isNotBlank() && it != "participant" && it != "group"
     } ?: cleanSenderJid.takeIf { it.isNotBlank() } ?: msg.senderName.ifBlank { msg.id }
     val c = palette[abs(colorKey.hashCode()) % palette.size]
-    val resolvedPrimary = StealthMatrixManager.maskGroupSenderIfHidden(senderPrimary, hideContactNames)
+    val resolvedPrimary = StealthMatrixManager.maskGroupSenderIfHidden(facts.senderName, hideContactNames)
     val resolvedPhone = if (hideContactNames) "" else senderDisplay?.secondaryPhone.orEmpty()
     val nameInset = when {
         isMediaCard -> 6.dp
@@ -141,11 +137,11 @@ internal fun BubbleSenderLine(
     Row(
         modifier = Modifier
             .then(
-                if (!isSelectionMode && !hideProfilePictures) {
+                if (!hideProfilePictures) {
                     Modifier.clickable(
                         interactionSource = remember { MutableInteractionSource() },
                         indication = null,
-                        onClick = onClickSenderAvatar
+                        onClick = { if (actions.isPicking) actions.pick(msg) else actions.openSender(msg, facts) }
                     )
                 } else {
                     Modifier
@@ -226,23 +222,16 @@ internal fun BubbleSenderLine(
 @Composable
 internal fun BubbleQuote(
     msg: ChatMessage,
+    quote: QuoteFacts,
     isChannel: Boolean,
     channelDisplayName: String,
-    quotedDisplay: SenderDisplayInfo?,
-    quotedMentionsCsv: String,
-    quotedMediaPath: String?,
-    quotedMsgType: String?,
-    quotedIsViewOnce: Boolean,
-    quotedDurationSec: Int,
     mentionDisplayResolver: ((String) -> String?)?,
     isMediaCard: Boolean,
-    isSelectionMode: Boolean,
     hideContactNames: Boolean,
-    onToggleSelect: () -> Unit,
-    onClickQuoted: (String) -> Unit,
-    onLongPress: () -> Unit
+    actions: BubbleActions
 ) {
     val colors = LocalWaColors.current
+    val (quotedDisplay, quotedMentionsCsv, quotedMediaPath, quotedMsgType, quotedIsViewOnce, quotedDurationSec) = quote
     val rawQuoted = msg.quotedSender.orEmpty()
     val rawQPrimary = quotedDisplay?.primary?.takeIf { it.isNotBlank() } ?: when {
         isChannel && (rawQuoted.isBlank() || rawQuoted == msg.chatJid || rawQuoted.endsWith("@newsletter")) ->
@@ -313,16 +302,13 @@ internal fun BubbleQuote(
             .background(colors.quotedBg)
             .combinedClickable(
                 onClick = {
-                    if (isSelectionMode) {
-                        onToggleSelect()
-                    } else {
-                        val targetId = msg.quotedId?.trim().orEmpty()
-                        if (targetId.isNotEmpty()) {
-                            onClickQuoted(targetId)
-                        }
+                    val targetId = msg.quotedId?.trim().orEmpty()
+                    when {
+                        actions.isPicking -> actions.pick(msg)
+                        targetId.isNotEmpty() -> actions.openQuoted(targetId)
                     }
                 },
-                onLongClick = onLongPress
+                onLongClick = { actions.pick(msg) }
             ),
         verticalAlignment = Alignment.CenterVertically
     ) {
@@ -463,10 +449,8 @@ internal fun ColumnScope.ViewOnceBody(
     isViewOnceOpened: Boolean,
     isDownloadingMedia: Boolean,
     mediaDownloadError: String?,
-    isSelectionMode: Boolean,
-    onToggleSelect: () -> Unit,
-    handleViewOnceTap: () -> Unit,
-    onLongPress: () -> Unit
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
 ) {
     val colors = LocalWaColors.current
     val showSeconds = LocalWuppShowSeconds.current
@@ -498,10 +482,8 @@ internal fun ColumnScope.ViewOnceBody(
             .widthIn(min = 195.dp)
             .clip(RoundedCornerShape(WuppRadius.Medium))
             .combinedClickable(
-                onClick = {
-                    if (isSelectionMode) onToggleSelect() else handleViewOnceTap()
-                },
-                onLongClick = onLongPress
+                onClick = onClick,
+                onLongClick = onLongClick
             )
             .padding(horizontal = 2.dp, vertical = 3.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -579,51 +561,38 @@ internal fun ColumnScope.ViewOnceBody(
 internal fun VoiceBody(
     msg: ChatMessage,
     isGroup: Boolean,
-    senderDisplay: SenderDisplayInfo?,
-    senderAvatarPath: String?,
-    ownAvatarJid: String,
-    ownAvatarPath: String?,
+    facts: BubbleFacts,
     ghostPlayedActive: Boolean,
     isDownloadingMedia: Boolean,
     mediaDownloadError: String?,
-    isSelectionMode: Boolean,
     hideProfilePictures: Boolean,
-    onClickSenderAvatar: () -> Unit,
-    onManualSendPlayedReceipt: () -> Unit,
-    onAutoRequestDownload: () -> Unit,
-    onRequestDownload: () -> Unit,
-    onRequestTranscribe: (() -> Unit)?,
-    onToggleSelect: () -> Unit,
-    onLongPress: () -> Unit
+    actions: BubbleActions
 ) {
-    val hasAudioFile = remember(msg.localMediaPath) {
-        !msg.localMediaPath.isNullOrBlank() &&
-            File(msg.localMediaPath).let { it.exists() && it.length() > 0L }
-    }
+    val hasAudioFile = facts.localPath != null
     val transcriptState by com.wa.beastclient.data.media.VoiceTranscriptionManager.state
         .collectAsStateWithLifecycle()
     LaunchedEffect(msg.id, hasAudioFile) {
         if (!hasAudioFile && !isDownloadingMedia && mediaDownloadError == null) {
-            onAutoRequestDownload()
+            actions.download(msg, askedFor = false)
         }
     }
     Box {
         VoiceNoteBubble(
             msg = msg,
             ghostPlayedActive = ghostPlayedActive,
-            onManualSendPlayedReceipt = onManualSendPlayedReceipt,
-            onRequestDownload = onRequestDownload,
+            onManualSendPlayedReceipt = { actions.markPlayed(msg) },
+            onRequestDownload = { actions.download(msg, askedFor = true) },
             isDownloadingMedia = isDownloadingMedia,
             mediaDownloadError = mediaDownloadError,
             avatarJid = when {
-                msg.isFromMe -> ownAvatarJid
+                msg.isFromMe -> facts.ownAvatarJid
                 isGroup -> msg.senderJid
                 else -> msg.chatJid
             },
-            avatarPath = if (msg.isFromMe) ownAvatarPath else senderAvatarPath,
+            avatarPath = if (msg.isFromMe) facts.ownAvatarPath else facts.senderAvatarPath,
             hideAvatar = hideProfilePictures,
-            onClickAvatar = if (msg.isFromMe || isSelectionMode) null else onClickSenderAvatar,
-            resolvedSenderLabel = senderDisplay?.primary,
+            onClickAvatar = if (msg.isFromMe) null else ({ actions.openSender(msg, facts) }),
+            resolvedSenderLabel = facts.sender?.primary,
             transcriptEnabled = transcriptState.isReady,
             isTranscribing = msg.id in transcriptState.activeMessageIds,
             transcriptError = transcriptState.failedMessageIds[msg.id],
@@ -635,20 +604,9 @@ internal fun VoiceBody(
                     progress = (transcriptState.downloadState as? TranscriptModelDownloadState.Downloading)?.progress
                 )
             },
-            onRequestTranscribe = onRequestTranscribe
+            onRequestTranscribe = if (actions.canTranscribe) ({ actions.transcribe(msg) }) else null
         )
-        if (isSelectionMode) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onToggleSelect,
-                        onLongClick = onLongPress
-                    )
-            )
-        }
+        PickCover(msg, actions)
     }
 }
 
@@ -661,31 +619,24 @@ internal fun AlbumBody(
     albumCaption: String,
     edge: MediaEdge,
     mentionDisplayResolver: ((String) -> String?)?,
-    isSelectionMode: Boolean,
-    isAlbumItemDownloading: (String) -> Boolean,
-    onOpenAlbumItem: (ChatMessage) -> Unit,
-    onDownloadAlbumItem: (ChatMessage, Boolean) -> Unit,
-    onOpenAlbum: () -> Unit,
-    onCancelAlbumItemUpload: (ChatMessage) -> Unit,
-    onRetryAlbumItemUpload: (ChatMessage) -> Unit,
-    onToggleSelect: () -> Unit,
-    onLongPressAlbum: () -> Unit
+    downloading: Set<String>,
+    actions: BubbleActions
 ) {
     Column {
         MediaAlbumGrid(
             items = album,
             newest = msg,
             edge = edge,
-            isSelectionMode = isSelectionMode,
-            isItemDownloading = isAlbumItemDownloading,
-            onOpenItem = onOpenAlbumItem,
-            onDownloadItem = onDownloadAlbumItem,
-            onOpenAlbum = onOpenAlbum,
-            onToggleSelect = onToggleSelect,
-            onLongPress = onLongPressAlbum,
+            isSelectionMode = actions.isPicking,
+            isItemDownloading = { it in downloading },
+            onOpenItem = { actions.openMedia(it) },
+            onDownloadItem = { item, askedFor -> actions.download(item, askedFor) },
+            onOpenAlbum = { actions.openAlbum(album) },
+            onToggleSelect = { actions.pick(msg) },
+            onLongPress = { actions.pickAlbum(album) },
             showTime = albumCaption.isBlank(),
-            onCancelItemUpload = onCancelAlbumItemUpload,
-            onRetryItemUpload = onRetryAlbumItemUpload
+            onCancelItemUpload = { actions.cancelUpload(it) },
+            onRetryItemUpload = { actions.retryUpload(it) }
         )
         // The caption goes under the whole album, with the time, like WhatsApp (#622).
         if (albumCaption.isNotBlank()) {
@@ -715,26 +666,16 @@ internal fun PhotoOrVideoBody(
     msg: ChatMessage,
     isChannel: Boolean,
     edge: MediaEdge,
+    localPath: String?,
     mentionDisplayResolver: ((String) -> String?)?,
     isDownloadingMedia: Boolean,
     mediaDownloadError: String?,
-    isSelectionMode: Boolean,
-    onAutoRequestDownload: () -> Unit,
-    onRequestDownload: () -> Unit,
-    onOpenMedia: () -> Unit,
-    onCancelUpload: () -> Unit,
-    onRetryUpload: () -> Unit,
-    onToggleSelect: () -> Unit,
-    onLongPress: () -> Unit
+    actions: BubbleActions
 ) {
     val colors = LocalWaColors.current
     val showSeconds = LocalWuppShowSeconds.current
     val use24Hour = LocalWuppUse24Hour.current
-    val localFile = remember(msg.localMediaPath) {
-        msg.localMediaPath?.takeIf { it.isNotBlank() }?.let { p ->
-            File(p).takeIf { it.exists() && it.length() > 0L }
-        }
-    }
+    val localFile = remember(localPath) { localPath?.let(::File) }
     val isImageGif = msg.mimeType.equals("image/gif", ignoreCase = true) ||
         localFile?.extension.equals("gif", ignoreCase = true) == true
     val isVideo = !isImageGif && (
@@ -745,8 +686,9 @@ internal fun PhotoOrVideoBody(
     val isPureVideo = msg.msgType == "VIDEO" ||
         (msg.mimeType.startsWith("video/", ignoreCase = true) && msg.msgType != "GIF")
     // Part A6.5: your own photo or video on its way up, or not sent.
-    val showUploadState = msg.isFromMe && !isSelectionMode &&
-        (msg.deliveryStatus == OutboxStatus.PENDING || msg.deliveryStatus == OutboxStatus.FAILED)
+    val showUploadState = msg.isFromMe &&
+        (msg.deliveryStatus == OutboxStatus.PENDING || msg.deliveryStatus == OutboxStatus.FAILED) &&
+        !actions.isPicking
     // Cached previews show at once and at their real size when a bubble scrolls
     // back in; before, every bubble re-decoded its photo (or re-extracted a video
     // frame) each time it appeared, and jumped in size when that finished.
@@ -778,7 +720,7 @@ internal fun PhotoOrVideoBody(
     LaunchedEffect(msg.id, localFile != null) {
         // Never auto-request full VIDEO on scroll so large videos never auto-download
         if (localFile == null && !isPureVideo && !isDownloadingMedia && mediaDownloadError == null) {
-            onAutoRequestDownload()
+            actions.download(msg, askedFor = false)
         }
     }
     val loadedBmp = previewMeta?.bitmap
@@ -857,15 +799,13 @@ internal fun PhotoOrVideoBody(
             .clip(RoundedCornerShape(mediaCornerRadius))
             .combinedClickable(
                 onClick = {
-                    if (isSelectionMode) {
-                        onToggleSelect()
-                    } else if (localFile != null) {
-                        onOpenMedia()
-                    } else {
-                        onRequestDownload()
+                    when {
+                        actions.isPicking -> actions.pick(msg)
+                        localFile != null -> actions.openMedia(msg)
+                        else -> actions.download(msg, askedFor = true)
                     }
                 },
-                onLongClick = onLongPress
+                onLongClick = { actions.pick(msg) }
             )
     ) {
         // Behind a photo that isn't here yet, or one with see-through parts, so the wallpaper
@@ -933,7 +873,7 @@ internal fun PhotoOrVideoBody(
             if (isGif && !showUploadState) {
                 InlineGif(
                     file = localFile,
-                    canReplay = !isSelectionMode,
+                    canReplay = !actions.isPicking,
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -1135,8 +1075,8 @@ internal fun PhotoOrVideoBody(
             UploadStateOverlay(
                 messageId = msg.id,
                 notSent = msg.deliveryStatus == OutboxStatus.FAILED,
-                onCancel = onCancelUpload,
-                onRetry = onRetryUpload,
+                onCancel = { actions.cancelUpload(msg) },
+                onRetry = { actions.retryUpload(msg) },
                 modifier = Modifier.align(Alignment.Center).offset(x = centerShift)
             )
         }
@@ -1157,11 +1097,7 @@ internal fun PhotoOrVideoBody(
 internal fun ColumnScope.PollBody(
     msg: ChatMessage,
     effectiveOutgoing: Boolean,
-    isSelectionMode: Boolean,
-    pollVoterName: (com.wa.beastclient.data.db.PollVoteEntity) -> String,
-    onPollVote: ((List<String>) -> Unit)?,
-    onToggleSelect: () -> Unit,
-    onLongPress: () -> Unit
+    actions: BubbleActions
 ) {
     val showSeconds = LocalWuppShowSeconds.current
     val use24Hour = LocalWuppUse24Hour.current
@@ -1175,24 +1111,13 @@ internal fun ColumnScope.PollBody(
             poll = poll,
             votes = pollVotes,
             isFromMe = effectiveOutgoing,
-            canVote = onPollVote != null && !isSelectionMode && poll != null,
-            voterName = pollVoterName,
-            onVote = { picked -> onPollVote?.invoke(picked) },
-            onLongClick = onLongPress,
-            onBlockedTap = { if (isSelectionMode) onToggleSelect() }
+            canVote = actions.canVote && poll != null && !actions.isPicking,
+            voterName = { actions.voterName(it) },
+            onVote = { picked -> actions.vote(msg, picked) },
+            onLongClick = { actions.pick(msg) },
+            onBlockedTap = { if (actions.isPicking) actions.pick(msg) }
         )
-        if (isSelectionMode) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onToggleSelect,
-                        onLongClick = onLongPress
-                    )
-            )
-        }
+        PickCover(msg, actions)
     }
     Row(
         modifier = Modifier
@@ -1219,12 +1144,7 @@ internal fun BusinessBody(
     msg: ChatMessage,
     isDownloadingMedia: Boolean,
     mediaDownloadError: String?,
-    isSelectionMode: Boolean,
-    onAutoRequestDownload: () -> Unit,
-    onRequestDownload: () -> Unit,
-    onOpenMedia: () -> Unit,
-    onToggleSelect: () -> Unit,
-    onLongPress: () -> Unit
+    actions: BubbleActions
 ) {
     val showSeconds = LocalWuppShowSeconds.current
     val use24Hour = LocalWuppUse24Hour.current
@@ -1235,14 +1155,14 @@ internal fun BusinessBody(
     com.wa.beastclient.ui.components.InteractiveMessageCard(
         msg = msg,
         card = card,
-        isSelectionMode = isSelectionMode,
+        isSelectionMode = actions.isPicking,
         isDownloading = isDownloadingMedia,
         downloadError = mediaDownloadError,
-        onRequestDownload = onRequestDownload,
-        onAutoRequestDownload = onAutoRequestDownload,
-        onOpenPicture = onOpenMedia,
-        onToggleSelect = onToggleSelect,
-        onLongClick = onLongPress,
+        onRequestDownload = { actions.download(msg, askedFor = true) },
+        onAutoRequestDownload = { actions.download(msg, askedFor = false) },
+        onOpenPicture = { actions.openMedia(msg) },
+        onToggleSelect = { actions.pick(msg) },
+        onLongClick = { actions.pick(msg) },
         metaCluster = {
             MessageMetaCluster(
                 timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
@@ -1263,10 +1183,7 @@ internal fun BusinessBody(
 @Composable
 internal fun ColumnScope.ContactBody(
     msg: ChatMessage,
-    isSelectionMode: Boolean,
-    onNavigateToChat: (String) -> Unit,
-    onToggleSelect: () -> Unit,
-    onLongPress: () -> Unit
+    actions: BubbleActions
 ) {
     val colors = LocalWaColors.current
     val showSeconds = LocalWuppShowSeconds.current
@@ -1275,31 +1192,16 @@ internal fun ColumnScope.ContactBody(
         ContactMessageCard(
             msg = msg,
             colors = colors,
-            onLongClick = onLongPress,
+            onLongClick = { actions.pick(msg) },
             onMessageClick = { phone ->
-                if (isSelectionMode) {
-                    onToggleSelect()
-                } else {
-                    val digits = phone.filter { it.isDigit() }
-                    if (digits.isNotBlank()) {
-                        val targetJid = "$digits@s.whatsapp.net"
-                        onNavigateToChat(targetJid)
-                    }
+                val digits = phone.filter { it.isDigit() }
+                when {
+                    actions.isPicking -> actions.pick(msg)
+                    digits.isNotBlank() -> actions.openChat("$digits@s.whatsapp.net")
                 }
             }
         )
-        if (isSelectionMode) {
-            Box(
-                modifier = Modifier
-                    .matchParentSize()
-                    .combinedClickable(
-                        interactionSource = remember { MutableInteractionSource() },
-                        indication = null,
-                        onClick = onToggleSelect,
-                        onLongClick = onLongPress
-                    )
-            )
-        }
+        PickCover(msg, actions)
     }
     Spacer(modifier = Modifier.height(4.dp))
     Row(
@@ -1325,27 +1227,18 @@ internal fun ColumnScope.ContactBody(
 @Composable
 internal fun ColumnScope.DocumentBody(
     msg: ChatMessage,
+    localPath: String?,
     isDownloadingMedia: Boolean,
     mediaDownloadError: String?,
-    isSelectionMode: Boolean,
-    onAutoRequestDownload: () -> Unit,
-    onRequestDownload: () -> Unit,
-    onOpenDocument: () -> Unit,
-    onSaveDocument: () -> Unit,
-    onToggleSelect: () -> Unit,
-    onLongPress: () -> Unit
+    actions: BubbleActions
 ) {
     val colors = LocalWaColors.current
     val showSeconds = LocalWuppShowSeconds.current
     val use24Hour = LocalWuppUse24Hour.current
-    val localDocFile = remember(msg.localMediaPath) {
-        msg.localMediaPath?.takeIf { it.isNotBlank() }?.let { p ->
-            File(p).takeIf { it.exists() && it.length() > 0L }
-        }
-    }
+    val localDocFile = remember(localPath) { localPath?.let(::File) }
     LaunchedEffect(msg.id, localDocFile != null) {
         if (localDocFile == null && !isDownloadingMedia && mediaDownloadError == null) {
-            onAutoRequestDownload()
+            actions.download(msg, askedFor = false)
         }
     }
     DocumentMessageCard(
@@ -1355,12 +1248,14 @@ internal fun ColumnScope.DocumentBody(
         isDownloading = isDownloadingMedia,
         errorMsg = mediaDownloadError,
         onClick = {
-            if (isSelectionMode) onToggleSelect()
-            else if (localDocFile != null) onOpenDocument()
-            else onRequestDownload()
+            when {
+                actions.isPicking -> actions.pick(msg)
+                localDocFile != null -> actions.openDocument(msg)
+                else -> actions.download(msg, askedFor = true)
+            }
         },
-        onLongClick = onLongPress,
-        onSaveToDownloads = if (localDocFile != null && !isSelectionMode) onSaveDocument else null
+        onLongClick = { actions.pick(msg) },
+        onSaveToDownloads = if (localDocFile != null && !actions.isPicking) ({ actions.saveDocument(msg) }) else null
     )
     Spacer(modifier = Modifier.height(4.dp))
     Row(
@@ -1444,13 +1339,30 @@ private fun ColumnScope.NoticeBody(
     }
 }
 
+/** Lies over buttons and players while messages are being picked, so a tap anywhere picks this one. */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun BoxScope.PickCover(msg: ChatMessage, actions: BubbleActions) {
+    if (!actions.isPicking) return
+    Box(
+        modifier = Modifier
+            .matchParentSize()
+            .combinedClickable(
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null,
+                onClick = { actions.pick(msg) },
+                onLongClick = { actions.pick(msg) }
+            )
+    )
+}
+
 /** The reactions, overlapping the bottom of the bubble. A tap shows who reacted. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ReactionPill(
+    msg: ChatMessage,
     resolvedReactionText: String,
-    isSelectionMode: Boolean,
-    onClickReaction: (() -> Unit)?
+    actions: BubbleActions
 ) {
     val colors = LocalWaColors.current
     val reactInteraction = remember { MutableInteractionSource() }
@@ -1462,11 +1374,11 @@ internal fun ReactionPill(
             .background(if (colors.isDark) WuppChatColors.ReactionPillDark else colors.elevatedBar)
             .border(1.4.dp, colors.chatCanvas, CircleShape)
             .then(
-                if (onClickReaction != null && !isSelectionMode) {
+                if (actions.canOpenReactions) {
                     Modifier.clickable(
                         interactionSource = reactInteraction,
                         indication = ripple(),
-                        onClick = onClickReaction
+                        onClick = { if (actions.isPicking) actions.pick(msg) else actions.openReactions(msg) }
                     )
                 } else {
                     Modifier
@@ -1508,6 +1420,103 @@ internal fun QuickForwardButton(onQuickForward: () -> Unit, modifier: Modifier) 
                 contentDescription = appString(R.string.chat_forward_media),
                 tint = if (colors.isDark) Color.White else colors.textPrimary,
                 modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+internal fun resolveCallMessageIsVideo(callBody: String): Boolean =
+    callBody.substringBefore("|").contains("Video", ignoreCase = true)
+
+/** Touch size of the forward button beside photos and videos. Its circle is smaller, see [QUICK_FORWARD_CIRCLE_DP]. */
+internal const val QUICK_FORWARD_BUTTON_DP = 40
+/** The circle you see, as big as WhatsApp's. */
+internal const val QUICK_FORWARD_CIRCLE_DP = 32
+/** Between the photo and the touch area, which leaves about 8 dp to the circle. */
+internal const val QUICK_FORWARD_GAP_DP = 4
+
+/**
+ * How a photo, video or album meets its bubble. [flush]: it is the whole bubble, with no frame.
+ * The tail is then part of the picture, so what sits on top moves in by [tailStart] or [tailEnd].
+ */
+internal data class MediaEdge(val flush: Boolean, val tailStart: Dp = 0.dp, val tailEnd: Dp = 0.dp) {
+    val tail: Dp get() = tailStart + tailEnd
+
+    companion object {
+        val Framed = MediaEdge(flush = false)
+    }
+}
+
+/**
+ * Width and height to shape a photo or video bubble by (A6.1): the decoded file when there is
+ * one, else the size the sender reported, else the small preview that came inside the message.
+ * (0, 0) when none is known.
+ */
+internal fun inlineMediaShape(
+    decodedW: Int,
+    decodedH: Int,
+    reportedW: Int,
+    reportedH: Int,
+    thumbW: Int,
+    thumbH: Int
+): Pair<Int, Int> = when {
+    decodedW > 0 && decodedH > 0 -> decodedW to decodedH
+    reportedW > 0 && reportedH > 0 -> reportedW to reportedH
+    thumbW > 0 && thumbH > 0 -> thumbW to thumbH
+    else -> 0 to 0
+}
+
+/**
+ * A view-once message as one slim line, like WhatsApp: the "1" ring, a short label, and the time
+ * on the same line. Used for "Opened" and for "Open in official WhatsApp".
+ */
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+internal fun ViewOnceSlimRow(
+    text: String,
+    iconTint: Color,
+    textColor: Color,
+    italic: Boolean,
+    contentDescription: String,
+    timeText: String,
+    msg: ChatMessage,
+    onClick: () -> Unit,
+    onLongClick: () -> Unit
+) {
+    Row(
+        modifier = Modifier
+            .clip(RoundedCornerShape(WuppRadius.Medium))
+            .combinedClickable(onClick = onClick, onLongClick = onLongClick)
+            .padding(horizontal = 2.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(
+            painter = painterResource(R.drawable.ic_view_once),
+            contentDescription = contentDescription,
+            tint = iconTint,
+            modifier = Modifier.size(20.dp)
+        )
+        Spacer(modifier = Modifier.width(8.dp))
+        Text(
+            text = text,
+            color = textColor,
+            fontSize = WuppTextSize.Body,
+            fontStyle = if (italic) androidx.compose.ui.text.font.FontStyle.Italic else androidx.compose.ui.text.font.FontStyle.Normal,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false)
+        )
+        Spacer(modifier = Modifier.width(10.dp))
+        Box(modifier = Modifier.align(Alignment.Bottom)) {
+            MessageMetaCluster(
+                timeText = timeText,
+                isEdited = false,
+                isEphemeral = msg.isEphemeral,
+                isDeleted = msg.isDeletedBySender,
+                deletedAtMs = msg.deletedAt,
+                isFromMe = msg.isFromMe,
+                deliveryStatus = msg.deliveryStatus,
+                isPinned = msg.isPinned
             )
         }
     }

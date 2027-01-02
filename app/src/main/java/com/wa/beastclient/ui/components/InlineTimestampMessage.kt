@@ -1,7 +1,11 @@
 package com.wa.beastclient.ui.components
 
-import com.wa.beastclient.core.i18n.appString
-
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
@@ -12,39 +16,31 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.PushPin
-import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
-import androidx.compose.animation.animateColorAsState
-import androidx.compose.ui.semantics.semantics
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.foundation.Canvas
-import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.animation.core.tween
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.Layout
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
-
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextLayoutResult
-
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -52,32 +48,31 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
-
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.wa.beastclient.R
+import com.wa.beastclient.core.i18n.appString
 import com.wa.beastclient.data.db.ChatMessage
+import com.wa.beastclient.domain.stealth.ChatTextDirection
+import com.wa.beastclient.ui.icons.Icon
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppChatFontScale
 import com.wa.beastclient.ui.theme.LocalWuppChatTextDirection
-import com.wa.beastclient.ui.theme.LocalWuppEmojiFontFamily
-import com.wa.beastclient.domain.stealth.ChatTextDirection
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
+import com.wa.beastclient.ui.theme.WaColors
+import com.wa.beastclient.ui.theme.WuppFixedColors
+import com.wa.beastclient.ui.theme.WuppRadius
+import com.wa.beastclient.ui.theme.WuppTextSize
+import com.wa.beastclient.ui.theme.WuppThemeMode
 import java.text.SimpleDateFormat
 import java.util.Locale
 import kotlin.math.max
 import kotlin.math.roundToInt
-import com.wa.beastclient.ui.theme.WuppFixedColors
-import com.wa.beastclient.ui.theme.WuppTextSize
-import com.wa.beastclient.ui.theme.WuppThemeMode
-import com.wa.beastclient.ui.theme.WaColors
-import com.wa.beastclient.ui.theme.WuppRadius
-import androidx.compose.ui.res.stringResource
 
 /** A message that couldn't be sent (same red as the call screen's hang-up). */
 internal val NotSentRed = WuppFixedColors.Danger
@@ -231,7 +226,7 @@ fun InlineTimestampMessage(
     val forcedRtl = chatTextDirection == ChatTextDirection.RTL
     var lastLayout: TextLayoutResult? = null
     // Survives recompositions so the tap handler never reads a stale layout.
-    val linkLayout = androidx.compose.runtime.remember { arrayOfNulls<TextLayoutResult>(1) }
+    val linkLayout = remember { arrayOfNulls<TextLayoutResult>(1) }
 
     // A chat row holds only the start of a very long text. Fetch the rest once it's needed:
     // after the first "Read more", or right away where the text isn't collapsed.
@@ -244,58 +239,17 @@ fun InlineTimestampMessage(
         if (needsWholeText) value = runCatching { fullTextLoader(msg.id) }.getOrNull()
     }
     val sourceText = wholeText?.takeIf { it.length >= msg.body.length } ?: msg.body
-    // #723/#724: keep the names we put in, so a name with spaces ("@John Smith") is colored whole.
-    val resolvedMentions = if (msg.mentionsCsv.isNotBlank() && mentionDisplayResolver != null) {
-        resolveMentions(sourceText, msg.mentionsCsv, mentionDisplayResolver)
-    } else {
-        ResolvedMentions(sourceText, emptyList())
-    }
-    val displayText = resolvedMentions.text
-    val mentionTokens = resolvedMentions.tokens
-    val mentionJids = resolvedMentions.jids
-    val timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour)
-    val linkColor = colors.accentGreen
-    val codeBg = colors.elevatedBar.copy(alpha = 0.65f)
-    // #497: the emoji style picked in Settings, applied to just the emoji.
-    val emojiFamily = LocalWuppEmojiFontFamily.current
-    // Long texts in the chat show their start and "Read more", like WhatsApp.
     val readMore = LocalReadMore.current
-    val shortText = if (readMore != null && readMore.canCollapse(msg)) {
-        readMoreCut(displayText, readMore.openedSteps(msg.id))
-    } else {
-        null
+    val look = rememberTextLook()
+    val openedSteps = readMore.openedStepsOf(msg)
+    val prepared = remember(msg, sourceText, mentionDisplayResolver, openedSteps, look) {
+        MessageTexts.of(msg, sourceText, mentionDisplayResolver, openedSteps, look)
     }
-    val readMoreLabel = stringResource(R.string.chat_read_more)
-    val styledText = androidx.compose.runtime.remember(displayText, shortText, msg.mentionsCsv, mentionTokens, mentionJids, linkColor, codeBg, emojiFamily, readMoreLabel) {
-        val body = formatWhatsAppBody(
-            text = shortText ?: displayText,
-            linkColor = linkColor,
-            codeBg = codeBg,
-            highlightMentions = msg.mentionsCsv.isNotBlank(),
-            mentionTokens = mentionTokens,
-            mentionJids = mentionJids
-        )
-        if (shortText == null) {
-            body.withEmojiFont(emojiFamily)
-        } else {
-            buildAnnotatedString {
-                append(body)
-                append("… ")
-                pushStringAnnotation(MESSAGE_URL_TAG, READ_MORE_LINK)
-                withStyle(SpanStyle(color = linkColor, fontWeight = FontWeight.SemiBold)) { append(readMoreLabel) }
-                pop()
-            }.withEmojiFont(emojiFamily)
-        }
-    }
-
-    // A text of one to three emoji and nothing else is drawn big, like WhatsApp.
-    val jumboCount = androidx.compose.runtime.remember(displayText, msg.msgType, msg.isDeletedBySender, msg.linkUrl) {
-        if (msg.msgType == "TEXT" && !msg.isDeletedBySender && msg.linkUrl.isBlank()) {
-            jumboEmojiCount(displayText)
-        } else {
-            0
-        }
-    }
+    val displayText = prepared.plain
+    val styledText = prepared.styled
+    val jumboCount = prepared.bigEmoji
+    val timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour)
+    val emojiFamily = look.emojiFont
 
     if (bareEmoji && jumboCount > 0) {
         Column(modifier = modifier, horizontalAlignment = Alignment.End) {

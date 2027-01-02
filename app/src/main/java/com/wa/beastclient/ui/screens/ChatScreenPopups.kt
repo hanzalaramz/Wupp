@@ -1,13 +1,9 @@
 package com.wa.beastclient.ui.screens
 
-import com.wa.beastclient.ui.theme.WuppChatColors
-import com.wa.beastclient.ui.camera.WuppCameraLauncher
-import com.wa.beastclient.domain.stealth.ChatTextDirection
 import android.Manifest
 import android.content.Intent
 import android.provider.ContactsContract
 import android.widget.Toast
-import androidx.activity.compose.ManagedActivityResultLauncher
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -31,7 +27,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.contextmenu.builder.item
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AddReaction
@@ -60,15 +55,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.TextFieldValue
+import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -76,12 +69,8 @@ import com.wa.beastclient.R
 import com.wa.beastclient.core.calling.CallStateManager
 import com.wa.beastclient.core.calling.extractDialablePhoneDigits
 import com.wa.beastclient.core.i18n.appString
-import com.wa.beastclient.core.service.BridgeStatus
 import com.wa.beastclient.core.service.WaRealtimeService
-import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.ChatMessage
-import com.wa.beastclient.data.db.ContactEntity
-import com.wa.beastclient.data.db.MessageEditEntity
 import com.wa.beastclient.data.db.MessageReactionEntity
 import com.wa.beastclient.data.db.displayCopy
 import com.wa.beastclient.data.media.isStickerMatchedByFavoriteKeys
@@ -90,20 +79,18 @@ import com.wa.beastclient.domain.contacts.ParticipantDisplayResolver
 import com.wa.beastclient.domain.scheduling.ScheduledMessage
 import com.wa.beastclient.domain.scheduling.withMentions
 import com.wa.beastclient.domain.security.AppLockManager
-import com.wa.beastclient.domain.stealth.ChatWallpaperOverride
-import com.wa.beastclient.domain.stealth.EffectiveChatPrivacy
-import com.wa.beastclient.domain.stealth.GlobalStealthConfig
+import com.wa.beastclient.domain.stealth.ChatTextDirection
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
-import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.calling.CallingSetupDialog
+import com.wa.beastclient.ui.calling.resolveCallPhoneDigits
 import com.wa.beastclient.ui.components.AnimatedStickerImage
 import com.wa.beastclient.ui.components.CallBackConfirmSheet
+import com.wa.beastclient.ui.components.ColdCallDialog
 import com.wa.beastclient.ui.components.ContactSharingHelper
 import com.wa.beastclient.ui.components.DoodleBackground
-import com.wa.beastclient.ui.components.ColdCallDialog
 import com.wa.beastclient.ui.components.ForwardMessageDialog
-import com.wa.beastclient.ui.components.GhostGuardDialog
 import com.wa.beastclient.ui.components.FullScreenMediaViewer
+import com.wa.beastclient.ui.components.GhostGuardDialog
 import com.wa.beastclient.ui.components.InAppContactPickerSheet
 import com.wa.beastclient.ui.components.InAppPdfViewerDialog
 import com.wa.beastclient.ui.components.MessageHistorySheet
@@ -125,6 +112,7 @@ import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
+import com.wa.beastclient.ui.theme.WuppChatColors
 import com.wa.beastclient.ui.theme.WuppRadius
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.ui.theme.contrastingContentColor
@@ -132,38 +120,35 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 /** Privacy settings, sticker sheets, message history and wallpaper of this chat. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ChatSettingsPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    onOpenContactInfo: (String) -> Unit,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    people: ChatPeople,
-    bridgeStatus: BridgeStatus,
-    stealthConfig: GlobalStealthConfig,
-    effectivePrivacy: EffectiveChatPrivacy?,
-    effectiveWallpaper: ChatWallpaperOverride,
-    hasChatWallpaperOverride: Boolean,
-    allowUnsavedColdStartFlag: Boolean,
-    canSendOutbound: Boolean,
-    allChats: List<ChatEntity>,
-    allContacts: List<ContactEntity>,
-    deletedHistory: List<ChatMessage>,
-    editedHistory: List<ChatMessage>,
-    allEditsHistory: List<MessageEditEntity>,
-    favoriteStickerKeys: Set<String>,
-    runWithOutboundGuard: (() -> Unit) -> Unit
-) {
+internal fun ChatSettingsPopups(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val chat by c.chat
+    val people by c.people
+    val bridgeStatus by c.bridge
+    val stealthConfig by c.settings
+    val effectivePrivacy by c.privacy
+    val effectiveWallpaper by c.wallpaper
     val colors = LocalWaColors.current
+    // The saved deleted and edited messages load once something that leads to them is open, so the
+    // sheets don't start out empty and the chat doesn't listen to them the rest of the time.
+    if (ui.showOverflow || ui.showAttachTray || ui.showGhostOverrideSheet || ui.showChatHistorySheet) {
+        viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
+        viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
+        viewModel.allMessageEdits.collectAsStateWithLifecycle()
+    }
+
     // Per-Chat Quick Controls & Privacy Sheet
     if (ui.showGhostOverrideSheet) {
+        val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
+        val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
         val chatSavedCount = remember(deletedHistory, editedHistory, chatJid) {
             (deletedHistory.asSequence().filter { it.chatJid == chatJid }.map { it.id } +
                 editedHistory.asSequence().filter { it.chatJid == chatJid }.map { it.id }).toSet().size
@@ -209,16 +194,16 @@ internal fun ChatSettingsPopups(
 
     if (ui.showStickerStudioDialog) {
         StickerStudioDialog(
-            canSendNow = canSendOutbound,
+            canSendNow = true,
             onSaveToPack = { bmp, label, soundUri -> viewModel.saveCustomSticker(bmp, label, soundUri) },
             onSaveAndSend = { bmp, label, soundUri ->
-                runWithOutboundGuard {
+                actions.withSendGuards {
                     viewModel.saveCustomStickerAndSend(
                         chatJid = chatJid,
                         bitmap = bmp,
                         label = label,
                         soundUri = soundUri,
-                        allowUnsavedColdStart = allowUnsavedColdStartFlag,
+                        allowUnsavedColdStart = c.allowUnsavedColdStart,
                         quoted = ui.replyTarget
                     )
                     ui.replyTarget = null
@@ -229,6 +214,7 @@ internal fun ChatSettingsPopups(
     }
 
     ui.activeStickerActionMsg?.let { stickerMsg ->
+        val favoriteStickerKeys by viewModel.favoriteStickerKeys.collectAsStateWithLifecycle()
         val file = stickerMsg.localMediaPath?.let { File(it) }?.takeIf { it.exists() }
         val isFav = isStickerMatchedByFavoriteKeys(
             sha256 = stickerMsg.mediaSha256,
@@ -295,6 +281,11 @@ internal fun ChatSettingsPopups(
     }
 
     if (ui.showChatHistorySheet) {
+        val deletedHistory by viewModel.deletedMessagesHistory.collectAsStateWithLifecycle()
+        val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
+        val allEditsHistory by viewModel.allMessageEdits.collectAsStateWithLifecycle()
+        val allChats by viewModel.allChats.collectAsStateWithLifecycle()
+        val allContacts by viewModel.allContacts.collectAsStateWithLifecycle()
         LaunchedEffect(deletedHistory, editedHistory) {
             val histJids = (deletedHistory + editedHistory)
                 .asSequence()
@@ -312,7 +303,7 @@ internal fun ChatSettingsPopups(
             chats = allChats,
             initialChatJid = chatJid,
             onJumpToChat = { targetJid ->
-                if (targetJid != chatJid) onOpenContactInfo(targetJid)
+                if (targetJid != chatJid) actions.onOpenContactInfo(targetJid)
             },
             onDeleteEntry = { viewModel.deleteMessageHistoryItem(it) },
             onClearAll = { scoped -> viewModel.clearAllMessageHistory(scoped) },
@@ -340,7 +331,7 @@ internal fun ChatSettingsPopups(
             onPositionChange = { scale, ox, oy -> viewModel.setChatWallpaperPosition(scale, ox, oy) },
             onDismiss = { ui.showWallpaperDialog = false },
             chatTitle = chatTitle,
-            hasChatOverride = hasChatWallpaperOverride,
+            hasChatOverride = StealthMatrixManager.hasChatWallpaperOverride(chatJid, cfg = stealthConfig),
             chatUri = effectiveWallpaper.uri,
             chatDim = effectiveWallpaper.dim,
             chatShowDoodle = effectiveWallpaper.showDoodle,
@@ -360,13 +351,11 @@ internal fun ChatSettingsPopups(
 /** Sending a message later, and the messages waiting to go out. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ChatSchedulePopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    pendingMentions: MutableMap<String, String>
-) {
+internal fun ChatSchedulePopups(c: OpenChat) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val chat by c.chat
     val colors = LocalWaColors.current
     val context = LocalContext.current
     if (ui.showScheduleDialog) {
@@ -386,7 +375,7 @@ internal fun ChatSchedulePopups(
                 val fromDraft = ui.editingScheduledMessage == null
                 val (wireText, pickedCsv) = buildOutboundMentionPayload(
                     typed.text,
-                    if (fromDraft) pendingMentions else emptyMap()
+                    if (fromDraft) c.pendingMentions else emptyMap()
                 )
                 val msg = typed.withMentions(
                     wireText = wireText,
@@ -399,7 +388,7 @@ internal fun ChatSchedulePopups(
                     viewModel.scheduleMessage(msg)
                     if (ui.draftValue.text.isNotBlank() && ui.draftValue.text == typed.text) {
                         ui.draftValue = androidx.compose.ui.text.input.TextFieldValue("")
-                        pendingMentions.clear()
+                        c.pendingMentions.clear()
                         ui.ghostMentionEveryone = false
                     }
                 }
@@ -418,7 +407,7 @@ internal fun ChatSchedulePopups(
                 val text = ui.draftValue.text.trim()
                 if (text.isNotEmpty()) {
                     // #707: send the @mentions picked in the composer, like the Send button does.
-                    val (wireText, pickedCsv) = buildOutboundMentionPayload(text, pendingMentions)
+                    val (wireText, pickedCsv) = buildOutboundMentionPayload(text, c.pendingMentions)
                     viewModel.scheduleMessage(
                         com.wa.beastclient.domain.scheduling.ScheduledMessage(
                             chatJid = chatJid,
@@ -431,7 +420,7 @@ internal fun ChatSchedulePopups(
                             everyoneFromComposer = ui.ghostMentionEveryone
                         )
                     )
-                    pendingMentions.clear()
+                    c.pendingMentions.clear()
                     ui.ghostMentionEveryone = false
                     ui.draftValue = androidx.compose.ui.text.input.TextFieldValue("")
                     viewModel.saveChatDraft(chatJid, "")
@@ -481,17 +470,11 @@ internal fun ChatSchedulePopups(
 /** Picks a contact to share, then asks before sending it. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ShareContactPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    ui: ChatScreenState,
-    bridgeStatus: BridgeStatus,
-    allowUnsavedColdStartFlag: Boolean,
-    scope: CoroutineScope,
-    runWithOutboundGuard: (() -> Unit) -> Unit,
-    scrollToNewest: suspend () -> Unit,
-    contactPermissionLauncher: ManagedActivityResultLauncher<String, Boolean>
-) {
+internal fun ShareContactPopups(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val bridgeStatus by c.bridge
     val colors = LocalWaColors.current
     if (ui.showInAppContactPicker) {
         val allContactsList by viewModel.allContacts.collectAsStateWithLifecycle(initialValue = emptyList())
@@ -503,7 +486,7 @@ internal fun ShareContactPopups(
             chats = allChatsList,
             ownJid = bridgeStatus.ownJid,
             onRequestPermission = {
-                contactPermissionLauncher.launch(Manifest.permission.READ_CONTACTS)
+                actions.launchers.contactsPermission.launch(Manifest.permission.READ_CONTACTS)
             },
             onDismiss = { ui.showInAppContactPicker = false },
             onContactSelected = { preview ->
@@ -520,7 +503,7 @@ internal fun ShareContactPopups(
             onDismiss = { ui.pendingShareContact = null },
             onSend = { confirmedContact ->
                 ui.pendingShareContact = null
-                runWithOutboundGuard {
+                actions.withSendGuards {
                     ui.scrollToBottomPending = true
                     val phones = if (confirmedContact.allPhones.isNotEmpty()) {
                         val chosen = confirmedContact.allPhones.firstOrNull { it.first == confirmedContact.phoneNumber }
@@ -538,11 +521,11 @@ internal fun ShareContactPopups(
                         phoneNumber = confirmedContact.phoneNumber,
                         vcard = vcard,
                         quoted = ui.replyTarget,
-                        allowUnsavedColdStart = allowUnsavedColdStartFlag
+                        allowUnsavedColdStart = c.allowUnsavedColdStart
                     )
                     ui.replyTarget = null
                     ui.draftValue = androidx.compose.ui.text.input.TextFieldValue("")
-                    scope.launch { scrollToNewest() }
+                    actions.jumps.goToNewest()
                 }
             }
         )
@@ -552,13 +535,12 @@ internal fun ShareContactPopups(
 /** The replies under a community announcement (#395). */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun AnnouncementThreadPopup(
-    chatJid: String,
-    ui: ChatScreenState,
-    people: ChatPeople,
-    stealthConfig: GlobalStealthConfig,
-    announcementReplies: Map<String, List<ChatMessage>>
-) {
+internal fun AnnouncementThreadPopup(c: OpenChat) {
+    val chatJid = c.jid
+    val ui = c.ui
+    val people by c.people
+    val stealthConfig by c.settings
+    val announcementReplies by c.announcementReplies
     val colors = LocalWaColors.current
     // Replies to a community announcement (#395). Local only: these messages are already synced.
     ui.announcementThreadTarget?.let { root ->
@@ -652,14 +634,11 @@ internal fun AnnouncementThreadPopup(
 /** Asks before calling back from a call in the chat. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun CallBackPopup(
-    chatJid: String,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    isChannel: Boolean,
-    stealthConfig: GlobalStealthConfig,
-    initiateCall: (Boolean) -> Unit
-) {
+internal fun CallBackPopup(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val ui = c.ui
+    val chat by c.chat
+    val stealthConfig by c.settings
     ui.callBackConfirmIsVideo?.let { preferVideo ->
         val hideNames = stealthConfig.hidesNamesIn(chatJid)
         val hideDps = stealthConfig.hidesDpsIn(chatJid)
@@ -667,7 +646,7 @@ internal fun CallBackPopup(
             StealthMatrixManager.maskChatTitleIfHidden(
                 rawTitle = chat?.name?.ifBlank { chatJid.substringBefore("@") } ?: chatJid.substringBefore("@"),
                 isGroup = chat?.isGroup == true,
-                isChannel = isChannel,
+                isChannel = c.isChannel,
                 hideNames = hideNames
             )
         }
@@ -686,7 +665,7 @@ internal fun CallBackPopup(
             },
             onCall = { isVideo ->
                 ui.callBackConfirmIsVideo = null
-                initiateCall(isVideo)
+                actions.call(isVideo)
             },
             onDismiss = { ui.callBackConfirmIsVideo = null }
         )
@@ -696,18 +675,15 @@ internal fun CallBackPopup(
 /** Who reacted to a message, and with what. Read on the phone, no server calls. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ReactionDetailsPopup(
-    chatJid: String,
-    viewModel: MainViewModel,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    people: ChatPeople,
-    isChannel: Boolean,
-    bridgeStatus: BridgeStatus,
-    stealthConfig: GlobalStealthConfig,
-    isGroupComposerBlocked: Boolean,
-    runWithOutboundGuard: (() -> Unit) -> Unit
-) {
+internal fun ReactionDetailsPopup(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val chat by c.chat
+    val people by c.people
+    val bridgeStatus by c.bridge
+    val stealthConfig by c.settings
+    val isGroupComposerBlocked by c.cantWrite
     val colors = LocalWaColors.current
     ui.reactionDetailsTarget?.let { target ->
         // Wait for the first read of the reactor list (a quick local query) before showing the
@@ -802,7 +778,7 @@ internal fun ReactionDetailsPopup(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     // Quick-react toggle chip (add or switch your own reaction)
-                    if (!isChannel && !isGroupComposerBlocked) {
+                    if (!c.isChannel && !isGroupComposerBlocked) {
                         Box(
                             modifier = Modifier
                                 .height(36.dp)
@@ -887,7 +863,7 @@ internal fun ReactionDetailsPopup(
                                 modifier = Modifier
                                     .clip(CircleShape)
                                     .clickable {
-                                        runWithOutboundGuard {
+                                        actions.withSendGuards {
                                             viewModel.sendReaction(chatJid, target, emoji)
                                         }
                                         showSheetQuickReact = false
@@ -953,15 +929,15 @@ internal fun ReactionDetailsPopup(
                                     .clip(RoundedCornerShape(WuppRadius.Large))
                                     .then(
                                         when {
-                                            isMe && !isChannel && !isGroupComposerBlocked -> Modifier.clickable {
-                                                runWithOutboundGuard {
+                                            isMe && !c.isChannel && !isGroupComposerBlocked -> Modifier.clickable {
+                                                actions.withSendGuards {
                                                     viewModel.sendReaction(chatJid, target, "")
                                                 }
                                                 if (effectiveReactions.size <= 1) {
                                                     ui.reactionDetailsTarget = null
                                                 }
                                             }
-                                            !isMe && !isLegacy && chat?.isGroup == true && !isChannel -> Modifier.clickable {
+                                            !isMe && !isLegacy && chat?.isGroup == true && !c.isChannel -> Modifier.clickable {
                                                 ui.reactionDetailsTarget = null
                                                 ui.participantPopupTarget = ParticipantPopupTarget(
                                                     jid = reactorInfo?.canonicalJid?.ifBlank { item.actor } ?: item.actor,
@@ -995,7 +971,7 @@ internal fun ReactionDetailsPopup(
                                         maxLines = 1,
                                         overflow = TextOverflow.Ellipsis
                                     )
-                                    if (isMe && !isChannel && !isGroupComposerBlocked) {
+                                    if (isMe && !c.isChannel && !isGroupComposerBlocked) {
                                         Text(
                                             text = stringResource(R.string.ui_chat_tap_to_remove),
                                             color = colors.textSecondary,
@@ -1021,17 +997,16 @@ internal fun ReactionDetailsPopup(
 /** Edit history, message info and editing a sent message. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun MessageDetailsPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    people: ChatPeople,
-    bridgeStatus: BridgeStatus,
-    stealthConfig: GlobalStealthConfig,
-    effectiveWallpaper: ChatWallpaperOverride,
-    chatTextDirection: ChatTextDirection
-) {
+internal fun MessageDetailsPopups(c: OpenChat) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val chat by c.chat
+    val people by c.people
+    val bridgeStatus by c.bridge
+    val stealthConfig by c.settings
+    val effectiveWallpaper by c.wallpaper
+    val chatTextDirection by c.textDirection
     val colors = LocalWaColors.current
     val mono = LocalWaMonoFamily.current
     val showSeconds = LocalWuppShowSeconds.current
@@ -1128,21 +1103,18 @@ internal fun MessageDetailsPopups(
             bubble = {
                 // The real bubble, read-only: taps do nothing and playing a voice note here
                 // never sends a played receipt.
-                MessageBubbleRow(
-                    msg = target,
-                    isGroup = infoIsGroup,
-                    showTail = stealthConfig.bubbleTails,
-                    showSenderHeader = false,
-                    tailOnTop = stealthConfig.bubbleTailOnTop,
-                    ghostPlayedActive = true,
-                    onClickEditBadge = {},
-                    onManualSendPlayedReceipt = {},
-                    onOpenMedia = {},
-                    onLongPress = {},
-                    hideContactNames = stealthConfig.hidesNamesIn(chatJid),
-                    hideProfilePictures = stealthConfig.hidesDpsIn(chatJid),
-                    ownAvatarJid = people.ownAvatarJid,
-                    ownAvatarPath = people.ownAvatarPath
+                MessageBubble(
+                    plan = RowPlan(target, hidden = false, startsRun = true, endsRun = true, showsSender = false),
+                    facts = bubbleFacts(target, ownAvatarJid = people.ownAvatarJid, ownAvatarPath = people.ownAvatarPath),
+                    look = BubbleLook(
+                        isGroup = infoIsGroup,
+                        tails = stealthConfig.bubbleTails,
+                        tailOnTop = stealthConfig.bubbleTailOnTop,
+                        hidesNames = stealthConfig.hidesNamesIn(chatJid),
+                        hidesPictures = stealthConfig.hidesDpsIn(chatJid),
+                        playedReceiptsBlocked = true
+                    ),
+                    actions = BubbleActions.None
                 )
             },
             participantMeta = people.participantMeta,
@@ -1194,16 +1166,11 @@ internal fun MessageDetailsPopups(
 /** The chat photo in full, a new poll and sharing a location. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ChatAttachPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    isKnownChatOrContact: Boolean,
-    scope: CoroutineScope,
-    runWithOutboundGuard: (() -> Unit) -> Unit,
-    scrollToNewest: suspend () -> Unit
-) {
+internal fun ChatAttachPopups(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val chat by c.chat
     val colors = LocalWaColors.current
     if (ui.showProfilePhotoLightbox) {
         val avatarTitle = chat?.name?.takeIf { it.isNotBlank() } ?: chatJid.substringBefore("@")
@@ -1235,8 +1202,8 @@ internal fun ChatAttachPopups(
             onDismiss = { ui.showShareLocationSheet = false },
             onSendLocation = { lat, lng, name, address ->
                 ui.showShareLocationSheet = false
-                runWithOutboundGuard {
-                    val allowUnsaved = !isKnownChatOrContact && ui.coldStartConfirmed
+                actions.withSendGuards {
+                    val allowUnsaved = !c.isKnown.value && ui.coldStartConfirmed
                     ui.scrollToBottomPending = true
                     viewModel.sendLocationMessage(
                         chatJid = chatJid,
@@ -1248,7 +1215,7 @@ internal fun ChatAttachPopups(
                         allowUnsavedColdStart = allowUnsaved
                     )
                     ui.replyTarget = null
-                    scope.launch { scrollToNewest() }
+                    actions.jumps.goToNewest()
                 }
             }
         )
@@ -1258,10 +1225,8 @@ internal fun ChatAttachPopups(
 /** What you can do with a call in the chat, and its details. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun CallMessagePopups(
-    ui: ChatScreenState,
-    initiateCall: (Boolean) -> Unit
-) {
+internal fun CallMessagePopups(c: OpenChat, actions: ChatActions) {
+    val ui = c.ui
     val colors = LocalWaColors.current
     ui.callMessageActionTarget?.let { callMsg ->
         val defaultVideo = resolveCallMessageIsVideo(callMsg.body)
@@ -1288,14 +1253,14 @@ internal fun CallMessagePopups(
                     icon = if (defaultVideo) Icons.Rounded.Videocam else Icons.Rounded.Call
                 ) {
                     ui.callMessageActionTarget = null
-                    initiateCall(defaultVideo)
+                    actions.call(defaultVideo)
                 }
                 ActionSheetRow(
                     title = if (defaultVideo) appString(R.string.chat_voice_call_instead) else appString(R.string.chat_video_call_instead),
                     icon = if (defaultVideo) Icons.Rounded.Call else Icons.Rounded.Videocam
                 ) {
                     ui.callMessageActionTarget = null
-                    initiateCall(!defaultVideo)
+                    actions.call(!defaultVideo)
                 }
                 ActionSheetRow(
                     title = appString(R.string.chat_view_call_info),
@@ -1356,7 +1321,7 @@ internal fun CallMessagePopups(
                     onClick = {
                         val isVideo = resolveCallMessageIsVideo(callMsg.body)
                         ui.callInfoDialogTarget = null
-                        initiateCall(isVideo)
+                        actions.call(isVideo)
                     },
                     colors = ButtonDefaults.buttonColors(
                         containerColor = colors.brightGreen,
@@ -1378,14 +1343,9 @@ internal fun CallMessagePopups(
 /** The sheet for a person in a group, and their photo in full. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun GroupPersonPopups(
-    viewModel: MainViewModel,
-    onOpenContactInfo: (String) -> Unit,
-    onNavigateToChat: (String) -> Unit,
-    ui: ChatScreenState,
-    initiateCallFor: (ParticipantPopupTarget?, Boolean) -> Unit,
-    resolvePhoneDigitsForJid: suspend (String) -> String
-) {
+internal fun GroupPersonPopups(c: OpenChat, actions: ChatActions) {
+    val viewModel = c.viewModel
+    val ui = c.ui
     val context = LocalContext.current
     ui.participantPopupTarget?.let { popup ->
         var resolvedDigits by remember(popup.jid, popup.altJid, popup.phoneDisplay) {
@@ -1395,7 +1355,7 @@ internal fun GroupPersonPopups(
         }
         LaunchedEffect(popup.jid) {
             if (resolvedDigits.isEmpty()) {
-                resolvedDigits = resolvePhoneDigitsForJid(popup.jid)
+                resolvedDigits = resolveCallPhoneDigits(popup.jid)
             }
         }
         val formattedPhone = remember(resolvedDigits, popup.phoneDisplay) {
@@ -1418,16 +1378,16 @@ internal fun GroupPersonPopups(
             onDismiss = { ui.participantPopupTarget = null },
             onCall = {
                 ui.participantPopupTarget = null
-                initiateCallFor(popup, false)
+                actions.call(isVideo = false, person = popup)
             },
             onVideoCall = {
                 ui.participantPopupTarget = null
-                initiateCallFor(popup, true)
+                actions.call(isVideo = true, person = popup)
             },
             onMessage = {
                 val dmJid = resolveDirectChatJid()
                 ui.participantPopupTarget = null
-                onNavigateToChat(dmJid)
+                actions.onNavigateToChat(dmJid)
             },
             onSaveContact = {
                 ui.participantPopupTarget = null
@@ -1449,7 +1409,7 @@ internal fun GroupPersonPopups(
             onOpenContactInfo = {
                 val infoJid = resolveDirectChatJid()
                 ui.participantPopupTarget = null
-                onOpenContactInfo(infoJid)
+                actions.onOpenContactInfo(infoJid)
             }
         )
     }
@@ -1471,19 +1431,14 @@ internal fun GroupPersonPopups(
 /** View-once, the album page, full-screen photos and videos, and PDFs. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun ChatMediaPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    people: ChatPeople,
-    isChannel: Boolean,
-    isGroupComposerBlocked: Boolean,
-    loadedMessagesById: Map<String, ChatMessage>,
-    downloadingMediaIds: Set<String>,
-    runWithOutboundGuard: (() -> Unit) -> Unit,
-    startReplyTo: (ChatMessage) -> Unit
-) {
+internal fun ChatMediaPopups(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val chat by c.chat
+    val people by c.people
+    val isGroupComposerBlocked by c.cantWrite
+    val downloadingMediaIds by c.downloading
     val colors = LocalWaColors.current
     val context = LocalContext.current
     ui.pendingViewOnceSheetTarget?.let { target ->
@@ -1537,7 +1492,7 @@ internal fun ChatMediaPopups(
     }
 
     ui.albumPageIds?.let { ids ->
-        val items = ids.mapNotNull { id -> loadedMessagesById[id] }
+        val items = ids.mapNotNull { id -> c.loaded.value.byId[id] }
         if (items.isEmpty()) {
             ui.albumPageIds = null
         } else {
@@ -1562,7 +1517,7 @@ internal fun ChatMediaPopups(
 
     // Full-screen Media / View Once Lightbox
     ui.mediaLightboxTarget?.let { target ->
-        val liveTarget = loadedMessagesById[target.id] ?: target
+        val liveTarget = c.loaded.value.byId[target.id] ?: target
         val galleryItems by remember(chatJid, liveTarget.isViewOnce) {
             if (liveTarget.isViewOnce) kotlinx.coroutines.flow.flowOf(emptyList())
             else viewModel.observeChatGalleryMedia(chatJid)
@@ -1614,12 +1569,12 @@ internal fun ChatMediaPopups(
                     mime
                 )
             },
-            onReply = if (isChannel || isGroupComposerBlocked) null else {
-                { item -> startReplyTo(item) }
+            onReply = if (c.isChannel || isGroupComposerBlocked) null else {
+                { item -> actions.replyTo(item) }
             },
-            onQuickReaction = if (isChannel) null else {
+            onQuickReaction = if (c.isChannel) null else {
                 { item, emoji ->
-                    runWithOutboundGuard {
+                    actions.withSendGuards {
                         viewModel.sendReaction(chatJid, item, emoji)
                     }
                 }
@@ -1647,18 +1602,12 @@ internal fun ChatMediaPopups(
 /** The camera, and the preview of photos and videos before they go out. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun OutgoingMediaPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    chat: ChatEntity?,
-    ui: ChatScreenState,
-    allowUnsavedColdStartFlag: Boolean,
-    scope: CoroutineScope,
-    runWithOutboundGuard: (() -> Unit) -> Unit,
-    scrollToNewest: suspend () -> Unit,
-    chatCamera: WuppCameraLauncher
-) {
-    com.wa.beastclient.ui.camera.WuppCameraHost(chatCamera)
+internal fun OutgoingMediaPopups(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val chat by c.chat
+    com.wa.beastclient.ui.camera.WuppCameraHost(actions.launchers.camera)
 
     // Part A4.3: a video that needs converting starts while the preview is open.
     LaunchedEffect(ui.pendingOutboundPreviews) {
@@ -1679,26 +1628,26 @@ internal fun OutgoingMediaPopups(
             },
             onAddMore = {
                 ui.addingToPreview = true
-                chatCamera.open(startWithVideo = false)
+                actions.launchers.camera.open(startWithVideo = false)
             },
             onSendBatch = { items, chosenQuality, isViewOnce ->
                 ui.pendingOutboundPreviews = emptyList()
                 ui.addingToPreview = false
                 ui.qualityMode = chosenQuality
-                runWithOutboundGuard {
+                actions.withSendGuards {
                     ui.scrollToBottomPending = true
                     viewModel.sendStagedMediaBatch(
                         chatJid = chatJid,
                         items = items,
                         qualityMode = chosenQuality,
                         isViewOnce = isViewOnce,
-                        allowUnsavedColdStart = allowUnsavedColdStartFlag,
+                        allowUnsavedColdStart = c.allowUnsavedColdStart,
                         quoted = ui.replyTarget
                     )
                     ui.replyTarget = null
                     ui.draftValue = TextFieldValue("")
                     viewModel.saveChatDraft(chatJid, "")
-                    scope.launch { scrollToNewest() }
+                    actions.jumps.goToNewest()
                 }
             }
         )
@@ -1708,16 +1657,12 @@ internal fun OutgoingMediaPopups(
 /** Questions before something goes out: ghost mode, stickers, unsaved numbers and calls. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun SendGuardPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    ui: ChatScreenState,
-    bridgeStatus: BridgeStatus,
-    stealthConfig: GlobalStealthConfig,
-    allowUnsavedColdStartFlag: Boolean,
-    runWithOutboundGuard: (() -> Unit) -> Unit,
-    launchOutgoingCallFlow: (Boolean) -> Unit
-) {
+internal fun SendGuardPopups(c: OpenChat, actions: ChatActions) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val bridgeStatus by c.bridge
+    val stealthConfig by c.settings
     val colors = LocalWaColors.current
     val context = LocalContext.current
     ui.pendingGhostGuardAction?.let { pendingAction ->
@@ -1758,11 +1703,11 @@ internal fun SendGuardPopups(
                 TextButton(
                     onClick = {
                         ui.pendingStickerConfirm = null
-                        runWithOutboundGuard {
+                        actions.withSendGuards {
                             viewModel.sendSticker(
                                 chatJid,
                                 pending.file,
-                                allowUnsavedColdStart = allowUnsavedColdStartFlag,
+                                allowUnsavedColdStart = c.allowUnsavedColdStart,
                                 quoted = ui.replyTarget,
                                 soundPath = pending.soundPath,
                                 soundMimeType = pending.soundMimeType,
@@ -1823,7 +1768,7 @@ internal fun SendGuardPopups(
         ColdCallDialog(
             onConfirm = {
                 ui.pendingColdCallVideo = null
-                launchOutgoingCallFlow(targetIsVideo)
+                actions.callThisChat(targetIsVideo)
             },
             onDismiss = { ui.pendingColdCallVideo = null }
         )
@@ -1845,13 +1790,11 @@ internal fun SendGuardPopups(
 /** Deleting, pinning and forwarding. */
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-internal fun MessageActionPopups(
-    chatJid: String,
-    viewModel: MainViewModel,
-    ui: ChatScreenState,
-    people: ChatPeople,
-    allChats: List<ChatEntity>
-) {
+internal fun MessageActionPopups(c: OpenChat) {
+    val chatJid = c.jid
+    val viewModel = c.viewModel
+    val ui = c.ui
+    val people by c.people
     val colors = LocalWaColors.current
     ui.deleteConfirmTarget?.let { target ->
         val mode = resolveMessageDeleteDialogMode(target)
@@ -1949,6 +1892,7 @@ internal fun MessageActionPopups(
     }
 
     ui.forwardTarget?.let { target ->
+        val allChats by viewModel.allChats.collectAsStateWithLifecycle()
         val lockedGroups by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsStateWithLifecycle()
         ForwardMessageDialog(
             allChats = allChats,
@@ -1968,6 +1912,7 @@ internal fun MessageActionPopups(
 
     // Bulk-forward dialog (from multi-select)
     if (ui.forwardTargets.isNotEmpty()) {
+        val allChats by viewModel.allChats.collectAsStateWithLifecycle()
         val lockedGroups by com.wa.beastclient.core.service.WaRealtimeService.announceLockedGroups.collectAsStateWithLifecycle()
         ForwardMessageDialog(
             allChats = allChats,
@@ -2023,3 +1968,54 @@ internal fun MessageActionPopups(
         )
     }
 }
+
+internal enum class MessageDeleteDialogMode {
+    PERMANENT_DELETE_CAPTURED,
+    DELETE_FOR_ME_INCOMING,
+    DELETE_OUTGOING_OPTIONS
+}
+
+internal fun resolveMessageDeleteDialogMode(msg: ChatMessage): MessageDeleteDialogMode = when {
+    msg.isDeletedBySender -> MessageDeleteDialogMode.PERMANENT_DELETE_CAPTURED
+    msg.isFromMe -> MessageDeleteDialogMode.DELETE_OUTGOING_OPTIONS
+    else -> MessageDeleteDialogMode.DELETE_FOR_ME_INCOMING
+}
+
+@Composable
+internal fun ActionSheetRow(
+    title: String,
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    onClick: () -> Unit
+) {
+    val colors = LocalWaColors.current
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Icon(icon, null, tint = colors.accentGreen, modifier = Modifier.size(20.dp))
+        Spacer(modifier = Modifier.width(14.dp))
+        Text(title, color = colors.textPrimary, fontSize = WuppTextSize.BodyLarge)
+    }
+}
+
+/** Text for a thread reply with no body (photo, sticker...). */
+internal fun threadReplyFallbackText(msg: ChatMessage): String = when (msg.msgType) {
+    "IMAGE" -> appString(R.string.home_photo)
+    "VIDEO" -> appString(R.string.home_video)
+    "STICKER" -> appString(R.string.home_sticker)
+    "PTT" -> appString(R.string.home_voice_message)
+    "AUDIO" -> appString(R.string.home_audio)
+    "DOCUMENT" -> appString(R.string.home_document)
+    else -> appString(R.string.chat_quoted_message)
+}
+
+/** How the edit window lines up text for the chat's direction; Auto follows the text itself. */
+internal fun editTextDirection(mode: com.wa.beastclient.domain.stealth.ChatTextDirection): TextDirection =
+    when (mode) {
+        com.wa.beastclient.domain.stealth.ChatTextDirection.RTL -> TextDirection.Rtl
+        com.wa.beastclient.domain.stealth.ChatTextDirection.LTR -> TextDirection.Ltr
+        else -> TextDirection.Content
+    }

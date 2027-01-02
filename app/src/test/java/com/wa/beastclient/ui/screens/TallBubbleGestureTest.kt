@@ -24,6 +24,7 @@ import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.unit.dp
+import com.wa.beastclient.data.db.ChatMessage
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.ui.components.LocalReadMore
 import com.wa.beastclient.ui.components.ReadMoreState
@@ -97,17 +98,15 @@ class TallBubbleGestureTest {
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 70.dp)
                     ) {
                         item(key = msg.id) {
-                            MessageBubbleRow(
-                                msg = msg,
-                                isGroup = false,
-                                showTail = true,
-                                isFirstInCluster = !joinedToOthers,
-                                isLastInCluster = !joinedToOthers,
-                                ghostPlayedActive = false,
-                                onClickEditBadge = {},
-                                onManualSendPlayedReceipt = {},
-                                onOpenMedia = {},
-                                onLongPress = { longPresses += msg.id }
+                            MessageBubble(
+                                plan = RowPlan(msg, hidden = false, startsRun = !joinedToOthers, endsRun = !joinedToOthers),
+                                facts = bubbleFacts(msg),
+                                look = BubbleLook(isGroup = false),
+                                actions = object : BubbleActions {
+                                    override fun pick(msg: ChatMessage) {
+                                        longPresses += msg.id
+                                    }
+                                }
                             )
                         }
                     }

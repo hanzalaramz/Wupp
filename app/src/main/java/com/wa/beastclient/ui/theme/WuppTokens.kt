@@ -126,4 +126,60 @@ object WuppChatColors {
     /** The round forward button beside a photo or video. */
     val ForwardButtonDark = Color(0x80141F26)
     val ForwardButtonLight = Color(0xE0FFFFFF)
+    /** Labels between messages: the day, notices, and the "unread messages" line with its band. */
+    val DayLabelLight = Color(0xFAECF2F6)
+    val NoticeDark = Color(0xE60F1318)
+    val NoticeLight = Color(0xF0ECF2F6)
+    val UnreadBandDark = Color(0x4D0C1317)
+    val UnreadBandLight = Color(0x33D9E6EE)
+    val UnreadLabelDark = Color(0xEB151E24)
+    val UnreadLabelLight = Color(0xF5FFFFFF)
+    /** Small buttons under a message: "5 replies", "Not sent". */
+    val UnderMessageDark = Color(0xE61E2327)
+    val UnderMessageLight = Color(0xF0FFFFFF)
+    val WaitingDark = Color(0xCC1E2327)
+    val WaitingLight = Color(0xE6FFFFFF)
+    /** Behind the time on a sticker. */
+    val StickerTimePill = Color(0x66000000)
+    /** The letters on the white HD badge. */
+    val HdBadgeInk = Color(0xFF121619)
+    /** The cards on the sheet of someone in a group, in dark mode. */
+    val PersonCardDark = Color(0xFF1F2428)
+    /** The reaction bar and menu of a long-pressed message. */
+    val MenuGlassDark = Color(0xFF2B2E33)
+    val MenuGlassLight = Color(0xFFF8FAFC)
+    val MenuTextDark = Color(0xFFF3F5F7)
+    val MenuDeleteDark = Color(0xFFD92626)
+    val MenuDeleteLight = Color(0xFFD32F2F)
+    val MenuIconOnDisc = Color(0xFF14171A)
+    /** Short messages that float over the chat ("Forwarding 2 of 5"). */
+    val ToastDark = Color(0xED15181C)
+    val ToastLight = Color(0xF5FFFFFF)
+    /** The warning above a chat with someone new. */
+    val Warning = Color(0xFFFFB020)
+    /** The message box in light mode. */
+    val MessageBoxLight = Color(0xFFE9EDF0)
+    /** The attach tray: behind it, its tiles, their line and the names under them. */
+    val AttachTrayDark = Color(0xFF0A0C0E)
+    val AttachTileDark = Color(0xFF161A1D)
+    val AttachTileLight = Color(0xFFF0F3F6)
+    val AttachTileLineDark = Color(0xFF23282D)
+    val AttachTileLineLight = Color(0xFFE1E6EB)
+    val AttachNameDark = Color(0xFFB8C0C7)
+}
+
+/** Icon colors for the attach tray. Bright enough for dark and light themes. */
+internal object AttachTint {
+    val Gallery = Color(0xFF22C55E)
+    val Camera = Color(0xFFF43F5E)
+    val Document = Color(0xFF8B5CF6)
+    val Location = Color(0xFF10B981)
+    val Contact = Color(0xFF0EA5E9)
+    val Poll = Color(0xFFF59E0B)
+    val Audio = Color(0xFFF97316)
+    val Schedule = Color(0xFF6366F1)
+    val Privacy = Schedule
+    val Quality = Color(0xFF22C55E)
+    val Scheduled = Color(0xFF0EA5E9)
+    val Idle = Color(0xFF8A939B)
 }

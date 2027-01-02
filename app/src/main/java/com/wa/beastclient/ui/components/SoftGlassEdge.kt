@@ -1,11 +1,14 @@
 package com.wa.beastclient.ui.components
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Stable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.drawWithContent
@@ -19,6 +22,8 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.unit.Constraints
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.constrainHeight
 import androidx.compose.ui.unit.dp
 import com.kyant.backdrop.drawPlainBackdrop
 import com.kyant.backdrop.effects.blur
@@ -96,8 +101,8 @@ internal fun softEdgeInset(full: Dp, fade: Dp, end: Float): Dp = (full + fade - 
 private fun SoftGlassEdge(
     backdropState: WuppBackdropState,
     atTop: Boolean,
-    /** How much of the screen's edge is under full blur. */
-    full: Dp,
+    /** How much of the screen's edge is under full blur. Read while placing and drawing, so a bar can grow without rebuilding this. */
+    full: () -> Dp,
     fade: Dp,
     modifier: Modifier = Modifier
 ) {
@@ -105,25 +110,30 @@ private fun SoftGlassEdge(
     val colors = LocalWaColors.current
     val tint = resolveChromeBarTintColor(colors)
     val tintAlpha = if (colors.isDark) SOFT_EDGE_TINT_DARK else SOFT_EDGE_TINT_LIGHT
-    val edgeAt = (full + fade) / fade
-    Box(modifier = modifier.fillMaxWidth().height(full + fade)) {
+    val edgeAt = { (full() + fade) / fade }
+    Box(
+        modifier = modifier.fillMaxWidth().layout { measurable, constraints ->
+            val height = constraints.constrainHeight((full() + fade).roundToPx())
+            val placeable = measurable.measure(constraints.copy(minHeight = height, maxHeight = height))
+            layout(placeable.width, height) { placeable.place(0, 0) }
+        }
+    ) {
         SoftEdgeSteps.forEachIndexed { i, step ->
             // A step stops where the next one covers it, so no blur is drawn that nobody sees.
-            val end = SoftEdgeSteps.getOrNull(i + 1)?.to ?: edgeAt
-            val outer = fade * step.from
-            val inner = softEdgeInset(full, fade, end)
+            val end = { SoftEdgeSteps.getOrNull(i + 1)?.to ?: edgeAt() }
             Box(
                 modifier = Modifier
                     .fillMaxSize()
                     .padding(
-                        top = if (atTop) inner else outer,
-                        bottom = if (atTop) outer else inner
+                        remember(atTop, fade, step, end) {
+                            StepPadding(atTop, outer = fade * step.from, inner = { softEdgeInset(full(), fade, end()) })
+                        }
                     )
                     .graphicsLayer { compositingStrategy = CompositingStrategy.Offscreen }
                     .drawWithContent {
                         drawContent()
                         drawRect(
-                            brush = softEdgeBrush(Color.Black, 1f, step.from, step.to, step.from, end, atTop),
+                            brush = softEdgeBrush(Color.Black, 1f, step.from, step.to, step.from, end(), atTop),
                             blendMode = BlendMode.DstIn
                         )
                     }
@@ -142,9 +152,18 @@ private fun SoftGlassEdge(
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .drawBehind { drawRect(softEdgeBrush(tint, tintAlpha, 0f, 1f, 0f, edgeAt, atTop)) }
+                .drawBehind { drawRect(softEdgeBrush(tint, tintAlpha, 0f, 1f, 0f, edgeAt(), atTop)) }
         )
     }
+}
+
+/** Room around one blur step. Asked for while placing it, see [SoftGlassEdge]. */
+@Stable
+private class StepPadding(private val atTop: Boolean, private val outer: Dp, private val inner: () -> Dp) : PaddingValues {
+    override fun calculateLeftPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+    override fun calculateRightPadding(layoutDirection: LayoutDirection): Dp = 0.dp
+    override fun calculateTopPadding(): Dp = if (atTop) inner() else outer
+    override fun calculateBottomPadding(): Dp = if (atTop) outer else inner()
 }
 
 /** How far below a header the blur reaches, and how much of the header it needs to be complete. */
@@ -161,7 +180,7 @@ fun SoftGlassHeaderEdge(backdropState: WuppBackdropState, height: Dp, modifier: 
     SoftGlassEdge(
         backdropState = backdropState,
         atTop = true,
-        full = (height - HeaderFadeInside).coerceAtLeast(0.dp),
+        full = { (height - HeaderFadeInside).coerceAtLeast(0.dp) },
         fade = HeaderFadeBelow + HeaderFadeInside,
         modifier = modifier
     )
@@ -172,11 +191,11 @@ fun SoftGlassHeaderEdge(backdropState: WuppBackdropState, height: Dp, modifier: 
  * phone's own navigation bar sits on the same blur.
  */
 @Composable
-fun SoftGlassBarEdge(backdropState: WuppBackdropState, height: Dp, below: Dp, modifier: Modifier = Modifier) {
+fun SoftGlassBarEdge(backdropState: WuppBackdropState, height: () -> Dp, below: Dp, modifier: Modifier = Modifier) {
     SoftGlassEdge(
         backdropState = backdropState,
         atTop = false,
-        full = (height - BarFadeInside).coerceAtLeast(0.dp) + below,
+        full = { (height() - BarFadeInside).coerceAtLeast(0.dp) + below },
         fade = BarFadeAbove + BarFadeInside,
         modifier = modifier.layout { measurable, constraints ->
             val placeable = measurable.measure(constraints.copy(minHeight = 0, maxHeight = Constraints.Infinity))

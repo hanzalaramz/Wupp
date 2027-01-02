@@ -23,8 +23,10 @@ import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.MainViewModel
 import com.wa.beastclient.ui.offlineMainViewModel
+import com.wa.beastclient.ui.saveForScreen
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import java.io.File
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -37,7 +39,6 @@ import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.annotation.Config
 import org.robolectric.annotation.GraphicsMode
-import java.io.File
 
 /** Pictures of searching from the real Home screen: the bar tapped, then a word typed. */
 @RunWith(RobolectricTestRunner::class)
@@ -206,7 +207,7 @@ private suspend fun seedSearchPhotos(db: WaUiDatabase, dir: File) {
     colors.forEachIndexed { i, argb ->
         val file = File(dir, "p$i.png")
         val bitmap = Bitmap.createBitmap(90, 90, Bitmap.Config.ARGB_8888).apply { eraseColor(argb.toInt()) }
-        file.outputStream().use { bitmap.compress(Bitmap.CompressFormat.PNG, 100, it) }
+        bitmap.saveForScreen(file)
         db.waDao().upsertMessage(
             MessageEntity(
                 id = "photo$i", chatJid = "15550100002@s.whatsapp.net", senderJid = "15550100002@s.whatsapp.net",
