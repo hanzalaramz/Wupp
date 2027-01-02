@@ -181,8 +181,9 @@ kotlin {
 
 val dexCheck: Configuration by configurations.creating { isCanBeConsumed = false }
 
-// Reads the finished release code and stops the build if Android would refuse to run it. Tests and
-// debug builds never go through R8, so they can't see what it breaks (#825).
+// Reads the finished release code and stops the build if Android would refuse to run it, or if one
+// of Wupp's functions is too long for Android to compile. Tests and debug builds never go through
+// R8, so they can't see what it breaks (#825).
 val checkReleaseDex by tasks.registering(JavaExec::class) {
     group = "verification"
     description = "Checks the code R8 made for the release build."

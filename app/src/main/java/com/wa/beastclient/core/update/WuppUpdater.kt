@@ -16,6 +16,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
 import android.provider.Settings
+import androidx.annotation.VisibleForTesting
 import androidx.core.app.NotificationCompat
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
@@ -80,6 +81,10 @@ object WuppUpdater {
 
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
     val state: StateFlow<UpdateUiState> = _state.asStateFlow()
+
+    /** Keeps tests off the internet. */
+    @VisibleForTesting
+    internal var isOffline = false
 
     private val _autoCheckEnabled = MutableStateFlow(true)
     val autoCheckEnabled: StateFlow<Boolean> = _autoCheckEnabled.asStateFlow()
@@ -229,6 +234,7 @@ object WuppUpdater {
     }
 
     suspend fun checkForUpdates(context: Context, silent: Boolean): UpdateUiState {
+        if (isOffline) return _state.value
         val appCtx = context.applicationContext
         init(appCtx)
         val prefs = appCtx.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

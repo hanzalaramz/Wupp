@@ -103,7 +103,7 @@ class DesignTokenScanTest {
             "com/wa/beastclient/ui/components/ThemePickerComponents.kt" to 2,
             "com/wa/beastclient/ui/components/WhatsAppSettingsDialogs.kt" to 4,
             "com/wa/beastclient/ui/screens/ChatScreen.kt" to 48,
-            "com/wa/beastclient/ui/screens/HomeScreen.kt" to 34,
+            "com/wa/beastclient/ui/screens/HomeScreen.kt" to 31,
             "com/wa/beastclient/ui/screens/LinkDeviceScreen.kt" to 9
         )
 

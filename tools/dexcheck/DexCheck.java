@@ -36,13 +36,16 @@ import java.util.stream.Stream;
  *
  * R8, which shrinks release builds, has produced code that Android rejects with a VerifyError the
  * moment it's used (#825: opening any chat crashed). Tests don't notice, because they run on code
- * R8 never touched. Two checks:
+ * R8 never touched. Three checks:
  *
  * 1. Registers. Every instruction must read a register holding the kind of value it needs: one
  *    word, both halves of a long, or an object. This is the part of Android's verifier that R8's
  *    register mix-ups run into. It's not the whole verifier.
  * 2. Size. A function with parameters may use at most 255 registers. Most instructions can't
  *    reach past that, and that's where R8 went wrong.
+ * 3. Length. Android never compiles a function longer than 10,000 code units: it reads it line by
+ *    line every time it runs (ART's SkipCompilation, compiler/optimizing/builder.cc). One screen
+ *    function that long makes the whole screen stutter, so none of Wupp's own may be.
  *
  * Release builds run it by themselves (checkReleaseDex in app/build.gradle.kts). By hand:
  * java -cp <dexlib2 and guava> DexCheck.java <apk, .dex files or a folder of them> [mapping.txt]
@@ -50,14 +53,21 @@ import java.util.stream.Stream;
 public class DexCheck {
     private static final int REGISTER_LIMIT = 255;
 
-    /** Above this many code units Android doesn't compile a function ahead of time, so it runs slowly. */
+    /** Above this many code units Android never compiles a function, so it always runs slowly. */
     private static final int SLOW_CODE_UNITS = 10_000;
+
+    private static final String OWN_CODE = "com.wa.beastclient.";
 
     private enum Kind { WORD, WIDE, OBJECT, WORD_OR_OBJECT }
 
     private record Read(int register, Kind kind) {}
 
-    private record Size(String method, int registers, int codeUnits, int parameters) {}
+    private record Size(String method, int registers, int codeUnits, int parameters) {
+        /** Written for Wupp, and run more than once (a class's setup runs a single time). */
+        boolean isOwn() {
+            return method.startsWith(OWN_CODE) && !method.contains(".<clinit>");
+        }
+    }
 
     public static void main(String[] args) throws Exception {
         List<DexFile> dexFiles = new ArrayList<>();
@@ -88,24 +98,29 @@ public class DexCheck {
             int units = 0;
             for (Instruction i : code.getInstructions()) units += i.getCodeUnits();
             int parameters = MethodUtil.getParameterRegisterCount(m);
-            sizes.add(new Size(name, code.getRegisterCount(), units, parameters));
+            Size size = new Size(name, code.getRegisterCount(), units, parameters);
+            sizes.add(size);
             if (code.getRegisterCount() > REGISTER_LIMIT && parameters > 0) {
                 problems.add(name + "\n    uses " + code.getRegisterCount() + " registers, " + REGISTER_LIMIT
                     + " is the most that's safe. Split it into smaller functions.");
+            }
+            if (size.isOwn() && units > SLOW_CODE_UNITS) {
+                problems.add(name + "\n    is " + units + " code units long. Android never compiles one over "
+                    + SLOW_CODE_UNITS + ", so it would always run slowly. Split it into smaller functions.");
             }
         });
 
         System.out.println("Checked " + methods.size() + " functions. The biggest:");
         sizes.stream().sorted(Comparator.comparingInt(Size::registers).reversed()).limit(12).forEach(s ->
             System.out.printf("  %4d registers %6d code units  %s%n", s.registers, s.codeUnits, s.method));
-        System.out.println("Too long for Android to compile ahead of time:");
-        sizes.stream().filter(s -> s.codeUnits > SLOW_CODE_UNITS && s.parameters > 0)
-            .sorted(Comparator.comparingInt(Size::codeUnits).reversed()).forEach(s ->
+        System.out.println("Wupp's longest, of at most " + SLOW_CODE_UNITS + ":");
+        sizes.stream().filter(Size::isOwn)
+            .sorted(Comparator.comparingInt(Size::codeUnits).reversed()).limit(12).forEach(s ->
                 System.out.printf("  %4d registers %6d code units  %s%n", s.registers, s.codeUnits, s.method));
 
         if (!problems.isEmpty()) {
             Collections.sort(problems);
-            System.err.println("\n" + problems.size() + " problem(s). Android would refuse this code, or R8 is likely to break it:");
+            System.err.println("\n" + problems.size() + " problem(s). Android would refuse this code, run it slowly, or R8 is likely to break it:");
             problems.forEach(p -> System.err.println("  " + p));
             System.exit(1);
         }
@@ -299,8 +314,12 @@ public class DexCheck {
                 } else if (line.contains("(")) {
                     String original = line.substring(0, line.indexOf('(')).trim();
                     original = original.substring(original.lastIndexOf(' ') + 1);
+                    String key = current + "." + line.substring(arrow + 4);
                     // Inlined functions come first; the last line of a group is the function itself.
-                    functions.put(current + "." + line.substring(arrow + 4), original);
+                    // R8 repeats some with the file's name alone in front ("HomeScreenKt.CallsTab").
+                    int dot = original.lastIndexOf('.');
+                    if (dot > 0 && original.lastIndexOf('.', dot - 1) < 0) functions.putIfAbsent(key, original);
+                    else functions.put(key, original);
                 }
             }
         }

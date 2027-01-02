@@ -338,8 +338,9 @@ internal fun HomeSearchPage(
             results.messages.filter { it.msgType == target.msgType && !it.localMediaPath.isNullOrBlank() }.asReversed()
         }
         val chatsByJid = rememberChatsByJid(viewModel)
-        val contactsByJid = LocalContactsByJid.current
-        val lidToPn = LocalLidToPn.current
+        val names = LocalHomeNames.current
+        val contactsByJid = names.contactsByJid
+        val lidToPn = names.lidToPn
         FullScreenMediaViewer(
             msg = target,
             senderDisplayName = hitTitle(target.chatJid, chatsByJid, contactsByJid, lidToPn),
@@ -580,6 +581,7 @@ private fun FilterChips(onPick: (SearchFilter) -> Unit) {
 private fun RecentSearches(recents: List<ChatEntity>, onOpen: (String) -> Unit, onClearAll: () -> Unit) {
     if (recents.isEmpty()) return
     val colors = LocalWaColors.current
+    val names = LocalHomeNames.current
     LazyColumn(contentPadding = searchListPadding()) {
         item(key = "recents_header") {
             Row(
@@ -614,6 +616,9 @@ private fun RecentSearches(recents: List<ChatEntity>, onOpen: (String) -> Unit, 
         items(recents.chunked(RECENTS_PER_ROW), key = { row -> "recents_${row.first().jid}" }) { row ->
             Row(Modifier.fillMaxWidth()) {
                 row.forEach { chat ->
+                    val title by remember(names, chat) {
+                        derivedStateOf { chatListTitle(chat, contactsByJid = names.contactsByJid, lidToPn = names.lidToPn) }
+                    }
                     Column(
                         modifier = Modifier
                             .weight(1f)
@@ -625,7 +630,7 @@ private fun RecentSearches(recents: List<ChatEntity>, onOpen: (String) -> Unit, 
                         ContactAvatar(jid = chat.jid, avatarPath = chat.avatarPath, isGroup = chat.isGroup, size = 64.dp)
                         Spacer(Modifier.height(8.dp))
                         Text(
-                            text = chatListTitle(chat, contactsByJid = LocalContactsByJid.current, lidToPn = LocalLidToPn.current),
+                            text = title,
                             color = colors.textSecondary,
                             fontSize = WuppTextSize.BodySmall,
                             textAlign = TextAlign.Center,
@@ -803,17 +808,18 @@ private fun MessageHitRow(
     onClick: () -> Unit
 ) {
     val colors = LocalWaColors.current
-    val contactsByJid = LocalContactsByJid.current
-    val lidToPn = LocalLidToPn.current
-    val title = remember(chatsByJid, msg.chatJid, contactsByJid, lidToPn) {
-        hitTitle(msg.chatJid, chatsByJid, contactsByJid, lidToPn)
+    val names = LocalHomeNames.current
+    val title by remember(names, chatsByJid, msg.chatJid) {
+        derivedStateOf { hitTitle(msg.chatJid, chatsByJid, names.contactsByJid, names.lidToPn) }
     }
-    val line = remember(msg, query, chatsByJid, contactsByJid, lidToPn) {
-        val body = hitBody(msg) { jid -> personName(jid, "", chatsByJid, contactsByJid, lidToPn) }
-        val snippet = searchSnippet(body, query)
-        val isGroup = chatsByJid[msg.chatJid]?.isGroup ?: msg.chatJid.endsWith("@g.us")
-        val sender = if (isGroup && !msg.isFromMe) "${personName(msg.senderJid, msg.senderName, chatsByJid, contactsByJid, lidToPn)}: " else ""
-        highlighted(snippet, colors.accentGreen, prefix = sender)
+    val line by remember(names, msg, query, chatsByJid, colors.accentGreen) {
+        derivedStateOf {
+            val name = { jid: String, fallback: String -> personName(jid, fallback, chatsByJid, names.contactsByJid, names.lidToPn) }
+            val snippet = searchSnippet(hitBody(msg) { jid -> name(jid, "") }, query)
+            val isGroup = chatsByJid[msg.chatJid]?.isGroup ?: msg.chatJid.endsWith("@g.us")
+            val sender = if (isGroup && !msg.isFromMe) "${name(msg.senderJid, msg.senderName)}: " else ""
+            highlighted(snippet, colors.accentGreen, prefix = sender)
+        }
     }
     Row(
         modifier = Modifier

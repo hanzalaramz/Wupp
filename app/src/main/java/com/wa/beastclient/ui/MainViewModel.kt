@@ -39,8 +39,6 @@ import com.wa.beastclient.data.db.MessagePageStart
 import com.wa.beastclient.data.db.MessagePagerControl
 import com.wa.beastclient.data.db.MessageRow
 import com.wa.beastclient.data.db.MessageReactionEntity
-import com.wa.beastclient.data.db.PresenceLogEntity
-import com.wa.beastclient.data.db.ProfileHistoryEntity
 import com.wa.beastclient.data.db.StatusEntity
 import com.wa.beastclient.data.db.WaDao
 import com.wa.beastclient.data.db.WaUiDatabase
@@ -674,6 +672,12 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flowOn(Dispatchers.Default)
         .stateIn(viewModelScope, SharingStarted.Lazily, emptyList())
 
+    /** [allContacts] by their jid, built once for every screen and off the main thread. */
+    val contactsByJid: StateFlow<Map<String, ContactEntity>> = allContacts
+        .map { contacts -> contacts.associateBy { ParticipantDisplayResolver.stripDevice(it.jid) } }
+        .flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.Lazily, emptyMap())
+
     val lidToPnMap: StateFlow<Map<String, String>> = WaRealtimeService.lidToPnFlow
 
     /** Every chat, archived ones too. Search finds those as well. */
@@ -1066,13 +1070,14 @@ class MainViewModel(application: Application) : AndroidViewModel(application) {
         .flatMapLatest { it.observeAllMessageEdits() }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-    val presenceLogs: StateFlow<List<PresenceLogEntity>> = activeDaoFlow
-        .flatMapLatest { it.observeAllPresenceLogs() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
-
-    val profileHistory: StateFlow<List<ProfileHistoryEntity>> = activeDaoFlow
-        .flatMapLatest { it.observeAllProfileHistory() }
-        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+    /** How many deleted and edited messages are saved, for the line in Settings. */
+    val savedHistoryCount: StateFlow<Int> = combine(deletedMessagesHistory, editedMessagesHistory) { deleted, edited ->
+        val ids = HashSet<String>(deleted.size + edited.size)
+        deleted.forEach { ids += it.id }
+        edited.forEach { ids += it.id }
+        ids.size
+    }.flowOn(Dispatchers.Default)
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), 0)
 
     fun selectFilter(chip: HomeFilterChip) {
         _selectedFilter.value = chip

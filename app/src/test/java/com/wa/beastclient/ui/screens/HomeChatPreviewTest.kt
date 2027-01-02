@@ -3,6 +3,7 @@ package com.wa.beastclient.ui.screens
 import android.app.Application
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.getUnclippedBoundsInRoot
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithText
@@ -11,17 +12,20 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.wa.beastclient.data.db.ChatEntity
 import com.wa.beastclient.data.db.MessageEntity
 import com.wa.beastclient.data.db.WaUiDatabase
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
-import com.wa.beastclient.ui.MainViewModel
+import com.wa.beastclient.ui.offlineMainViewModel
 import com.wa.beastclient.ui.theme.WuppTheme
 import com.wa.beastclient.ui.theme.WuppThemeMode
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.After
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -46,8 +50,11 @@ class HomeChatPreviewTest {
         composeRule.onAllNodesWithText(text, substring = true).fetchSemanticsNodes().isNotEmpty()
     }
 
-    private fun holdSara(preview: Boolean = true) {
+    private fun holdSara(preview: Boolean = true) = hold("Sara Malik", preview)
+
+    private fun hold(name: String, preview: Boolean) {
         val now = System.currentTimeMillis()
+        runBlocking(Dispatchers.IO) { WaUiDatabase.getInstance(app).clearAllTables() }
         runBlocking {
             val dao = WaUiDatabase.getInstance(app).waDao()
             listOf("Sara Malik" to "See you at 7", "Omar" to "Thanks!", "Family" to "Dinner on Sunday").forEachIndexed { i, (name, text) ->
@@ -63,14 +70,14 @@ class HomeChatPreviewTest {
         }
         StealthMatrixManager.init(app)
         StealthMatrixManager.updateConfig { it.copy(chatPreviewOnLongPress = preview) }
-        val viewModel = MainViewModel(app)
+        val viewModel = offlineMainViewModel(app)
         composeRule.setContent {
             WuppTheme(themeMode = WuppThemeMode.AMOLED, assetManager = LocalContext.current.assets) {
                 HomeScreen(viewModel = viewModel, onOpenChat = {})
             }
         }
         waitFor("Sara Malik")
-        composeRule.onAllNodesWithText("Sara Malik").onFirst().performTouchInput { longClick() }
+        composeRule.onAllNodesWithText(name).onFirst().performTouchInput { longClick() }
         waitFor("Mute notifications")
         composeRule.waitForIdle()
     }
@@ -91,6 +98,16 @@ class HomeChatPreviewTest {
         composeRule.onNodeWithText("Open").assertDoesNotExist()
         composeRule.onNodeWithText("More").performClick()
         composeRule.onNodeWithText("Select").assertDoesNotExist()
+    }
+
+    /** Only the held row says where it is, and only once it's held. The menu must still find it. */
+    @Test
+    fun theMenuOpensNextToTheRowThatWasHeld() {
+        hold("Family", preview = false)
+        val row = composeRule.onAllNodesWithText("Family").onFirst().getUnclippedBoundsInRoot()
+        val firstEntry = composeRule.onNodeWithText("Pin chat").getUnclippedBoundsInRoot()
+        val gap = firstEntry.top - row.bottom
+        assertTrue("row $row, menu $firstEntry", gap in 0.dp..90.dp)
     }
 
     @Test
