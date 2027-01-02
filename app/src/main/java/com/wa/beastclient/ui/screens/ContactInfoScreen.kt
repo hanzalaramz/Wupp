@@ -2,6 +2,7 @@ package com.wa.beastclient.ui.screens
 
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.foundation.layout.PaddingValues
+import com.wa.beastclient.ui.components.ListWindow
 import com.wa.beastclient.ui.components.WuppGlassMenu
 import com.wa.beastclient.ui.components.GlassButtonSize
 import com.wa.beastclient.ui.components.HeaderFadeBelow
@@ -647,6 +648,7 @@ fun ContactInfoScreen(
         containerColor = colors.appSurface
     ) { innerPadding ->
         LazyColumn(
+            cacheWindow = ListWindow,
             modifier = Modifier
                 .fillMaxSize()
                 .then(

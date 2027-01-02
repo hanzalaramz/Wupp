@@ -35,6 +35,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.layout.onVisibilityChanged
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
@@ -251,7 +252,8 @@ private fun StickerSoundButton(msg: ChatMessage, modifier: Modifier = Modifier) 
             playWhenReady = false
         }
     }
-    // Stop when this bubble leaves the screen.
+    // Stop when the chat closes. Scrolling away is caught below, because the list keeps the bubble
+    // around a little longer than it's on screen.
     DisposableEffect(msg.id) {
         onDispose { StickerSoundPlayer.stopIfPlaying(msg.id) }
     }
@@ -259,6 +261,12 @@ private fun StickerSoundButton(msg: ChatMessage, modifier: Modifier = Modifier) 
     val label = appString(if (isPlaying) R.string.chat_sticker_sound_stop else R.string.chat_sticker_sound_play)
     Box(
         modifier = modifier
+            .onVisibilityChanged(minFractionVisible = 0f) { visible ->
+                if (!visible) {
+                    playWhenReady = false
+                    StickerSoundPlayer.stopIfPlaying(msg.id)
+                }
+            }
             .size(28.dp)
             .clip(CircleShape)
             .background(Color.Black.copy(alpha = 0.45f))
