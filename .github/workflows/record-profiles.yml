@@ -91,7 +91,7 @@ jobs:
           path: ${{ matrix.files }}
           if-no-files-found: error
 
-      - name: Upload pictures of every step
+      - name: Upload pictures of every step and the emulator's log
         if: always()
         uses: actions/upload-artifact@v4
         with:
@@ -100,4 +100,5 @@ jobs:
             baselineprofile/build/outputs/managed_device_android_test_additional_output/**/*.png
             baselineprofile/build/outputs/managed_device_android_test_additional_output/**/missing.xml
             baselineprofile/build/reports/androidTests
+            baselineprofile/build/outputs/androidTest-results
           if-no-files-found: ignore

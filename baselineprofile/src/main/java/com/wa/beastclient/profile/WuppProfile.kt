@@ -7,6 +7,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.SearchCondition
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
 import androidx.test.uiautomator.Until
@@ -51,16 +52,17 @@ class WuppProfile {
         openWupp()
         step("chat list")
         repeat(4) { swipeUp() }
-        repeat(5) { swipeDown() }
-        tap(By.textStartsWith("Unread"), "the Unread filter")
+        findUpwards(By.textStartsWith("Unread"), "the Unread filter").click()
+        phone.waitForIdle()
+        step("unread")
         tap(By.text("All"), "the All filter")
 
         tap(By.text("Search chats or contacts…"), "the search box")
         type("tent")
         step("search")
         swipeUp()
-        back()
-        back()
+        // The tabs are still there behind the search page, so wait for its text box to go.
+        backUntil(Until.gone(TEXT_BOX), "a way out of search")
 
         for (tab in listOf("Updates", "Communities", "Calls")) {
             tap(By.text(tab), "the $tab tab")
@@ -95,22 +97,22 @@ class WuppProfile {
         phone.longPress(see(By.textContains("See you all there"), "the newest message"))
         see(By.text("Copy"), "the message menu")
         step("message menu")
-        back()
+        backTo(By.desc("Attach"), "the message bar")
 
         tap(By.desc("Attach"), "the attach button")
         see(By.text("Document"), "the attach tray")
         step("attach tray")
-        back()
+        backTo(By.desc("Sticker"), "the sticker button")
 
-        tap(By.desc("Emoji"), "the emoji button")
+        tap(By.desc("Sticker"), "the sticker button")
+        step("stickers")
+        tap(By.desc("Emoji"), "the emoji tab")
         step("emoji")
-        back()
+        backTo(By.desc("Sticker"), "the sticker button")
 
         type("On my way")
         step("typing")
-        back()
-        back()
-        see(By.text("Mina Park"), "the chat list again")
+        backTo(By.text("Updates"), "the tabs")
     }
 
     @Test
@@ -121,13 +123,14 @@ class WuppProfile {
         findUpwards(By.desc("Look at this"), "a photo").click()
         phone.waitForIdle()
         step("photo")
-        back()
-        tap(By.text("Sara Lind"), "the name on top")
+        backTo(By.desc("Attach"), "the message bar")
+        // Quotes in the chat have the same name, so take the highest one.
+        phone.findObjects(By.text("Sara Lind")).minBy { it.visibleBounds.top }.click()
+        phone.waitForIdle()
         step("contact")
         repeat(3) { swipeUp() }
         repeat(3) { swipeDown() }
-        back()
-        back()
+        backTo(By.text("Updates"), "the tabs")
     }
 
     private fun MacrobenchmarkScope.openWupp() {
@@ -152,7 +155,7 @@ class WuppProfile {
     }
 
     private fun findUpwards(what: BySelector, name: String): UiObject2 {
-        repeat(12) {
+        repeat(20) {
             phone.findObject(what)?.let { return it }
             swipeDown()
         }
@@ -160,7 +163,7 @@ class WuppProfile {
     }
 
     private fun type(text: String) {
-        val box = see(By.clazz("android.widget.EditText"), "a text box")
+        val box = see(TEXT_BOX, "a text box")
         box.click()
         text.indices.forEach { box.text = text.take(it + 1) }
         phone.waitForIdle()
@@ -177,13 +180,20 @@ class WuppProfile {
 
     private fun swipe(from: Double, to: Double) {
         val h = phone.displayHeight
-        phone.swipe(phone.displayWidth / 2, (h * from).toInt(), phone.displayWidth / 2, (h * to).toInt(), 12)
+        phone.swipe(phone.displayWidth / 2, (h * from).toInt(), phone.displayWidth / 2, (h * to).toInt(), 30)
         phone.waitForIdle()
     }
 
-    private fun back() {
-        phone.pressBack()
-        phone.waitForIdle()
+    private fun backTo(what: BySelector, name: String) = backUntil(Until.hasObject(what), name)
+
+    /** Back may only close a keyboard first, so press it until it did what it's for. */
+    private fun backUntil(done: SearchCondition<Boolean>, name: String) {
+        repeat(4) {
+            phone.pressBack()
+            phone.waitForIdle()
+            if (phone.wait(done, 2_000L)) return
+        }
+        missing(name)
     }
 
     private fun missing(name: String): Nothing {
@@ -204,5 +214,6 @@ class WuppProfile {
 
     private companion object {
         const val WAIT_MS = 10_000L
+        val TEXT_BOX: BySelector = By.clazz("android.widget.EditText")
     }
 }
