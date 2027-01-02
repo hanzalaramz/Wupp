@@ -61,25 +61,34 @@ class HomeSearchModel(
 
     private val more = Channel<Unit>(Channel.CONFLATED)
 
+    /** What was found last. The page stops looking while a chat covers it, and looks again after. */
+    @Volatile
+    private var lastFound: Found? = null
+
     /** Each new request drops the one before it, so a slow older search can't land on top of it. */
     private val found: Flow<Found> = _request.transformLatest { req ->
         if (!req.looksThroughMessages()) {
+            lastFound = null
             emit(Found(req, emptyList(), hasMore = false))
             return@transformLatest
         }
-        if (req.query.isNotBlank()) delay(TYPING_PAUSE_MS)
+        // Coming back to the same search loads as much as there was, so the list keeps its place.
+        val before = lastFound?.takeIf { it.request == req }?.messages?.size ?: 0
+        var limit = maxOf(before, PAGE_SIZE)
+        if (req.query.isNotBlank() && before == 0) delay(TYPING_PAUSE_MS)
         more.tryReceive()
         val all = LinkedHashMap<String, MessageEntity>()
         var offset = 0
         while (true) {
-            val page = runCatching { loadPage(req, offset) }.getOrElse {
+            val page = runCatching { loadPage(req, offset, limit) }.getOrElse {
                 if (it is kotlinx.coroutines.CancellationException) throw it
                 emptyList()
             }
             offset += page.size
             page.forEach { all.putIfAbsent(it.id, it) }
-            val hasMore = page.size == PAGE_SIZE
-            emit(Found(req, all.values.toList(), hasMore))
+            val hasMore = page.size == limit
+            limit = PAGE_SIZE
+            emit(Found(req, all.values.toList(), hasMore).also { lastFound = it })
             if (!hasMore) break
             more.receive()
         }
@@ -157,22 +166,22 @@ class HomeSearchModel(
         more.trySend(Unit)
     }
 
-    private suspend fun loadPage(req: SearchRequest, offset: Int): List<MessageEntity> {
+    private suspend fun loadPage(req: SearchRequest, offset: Int, limit: Int): List<MessageEntity> {
         val types = req.filter?.types.orEmpty()
         val links = req.filter == SearchFilter.LINKS
         if (req.query.isBlank()) {
             // A link always starts with one of these words, and the word index finds them fast.
             return if (links) {
-                dao().searchMessagesPage("http", "https", "www", true, types, true, PAGE_SIZE, offset)
+                dao().searchMessagesPage("http", "https", "www", true, types, true, limit, offset)
             } else {
-                dao().messagesOfTypesPage(types, PAGE_SIZE, offset)
+                dao().messagesOfTypesPage(types, limit, offset)
             }
         }
         val fts = buildFtsQuery(req.query) ?: return emptyList()
         return dao().searchMessagesPage(
             fts.asTyped, fts.lower, fts.title,
             anyType = types.isEmpty(), types = types, linksOnly = links,
-            limit = PAGE_SIZE, offset = offset
+            limit = limit, offset = offset
         )
     }
 
@@ -186,6 +195,6 @@ class HomeSearchModel(
         const val PAGE_SIZE = 60
         const val TYPING_PAUSE_MS = 120L
         private const val MAX_CONTACTS = 30
-        private const val STOP_AFTER_MS = 5_000L
+        internal const val STOP_AFTER_MS = 5_000L
     }
 }

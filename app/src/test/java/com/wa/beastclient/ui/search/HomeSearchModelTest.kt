@@ -79,6 +79,24 @@ class HomeSearchModelTest {
         assertEquals((149 downTo 0).map { "m$it" }, all.messages.map { it.id })
     }
 
+    /** Reading a result far down for a while and going back used to throw you up to the first 60. */
+    @Test
+    fun comingBackToASearchStillHasEverythingYouScrolledThrough() = runBlocking {
+        repeat(150) { say("m$it", "dinner plan $it", it.toLong()) }
+        val search = model()
+        search.setQuery("dinner")
+        withTimeout(10_000) {
+            search.results.first { if (it.messages.size == HomeSearchModel.PAGE_SIZE) search.loadMore(); it.messages.size == 120 }
+        }
+        // A chat covers the page long enough for it to stop looking.
+        delay(HomeSearchModel.STOP_AFTER_MS + 500)
+        say("new", "dinner now", 1_000)
+        val sizes = mutableListOf<Int>()
+        withTimeout(10_000) { search.results.first { sizes += it.messages.size; it.messages.firstOrNull()?.id == "new" } }
+        assertTrue("$sizes", sizes.all { it >= 120 })
+        assertTrue(search.results.value.hasMore)
+    }
+
     @Test
     fun aSlowOlderSearchNeverLandsOnTopOfANewerOne() = runBlocking {
         say("old", "din din", 1)
