@@ -772,6 +772,29 @@ pub(crate) async fn send_own_presence(
     }
 }
 
+/// Asks WhatsApp for a contact's online and last seen. WhatsApp ignores this from someone who isn't
+/// online, so our own "online" always goes out first. Returns false, with nothing asked, while we
+/// stay hidden or couldn't go online yet.
+pub async fn subscribe_contact_presence(runtime: &BridgeRuntime, jid: &str) -> Result<bool, String> {
+    let client = runtime
+        .client_arc()
+        .ok_or_else(|| "client not connected".to_string())?;
+    let jid = crate::jid_helpers::parse_jid_flexible(jid)?;
+    if runtime.ghost_presence.load(Ordering::SeqCst) || !runtime.is_authenticated_now() {
+        return Ok(false);
+    }
+    send_own_presence(runtime, &client, false).await;
+    if runtime.own_presence_sent.load(Ordering::Acquire) != 1 {
+        return Ok(false);
+    }
+    client
+        .presence()
+        .subscribe(jid)
+        .await
+        .map(|()| true)
+        .map_err(|e| format!("subscribe presence failed: {e}"))
+}
+
 pub fn is_logged_in(runtime: &BridgeRuntime) -> bool {
     if let Some(client) = runtime.client_arc() {
         let snap = client.persistence_manager().get_device_snapshot();

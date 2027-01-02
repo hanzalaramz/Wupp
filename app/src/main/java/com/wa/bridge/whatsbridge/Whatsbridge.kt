@@ -412,8 +412,9 @@ object Whatsbridge {
         blockedByGhost: Boolean
     ) = nativeSendChatPresenceManual(chatJid, state, media, blockedByGhost)
 
+    /** False when nothing was asked because we are hidden or not online yet. */
     @JvmStatic
-    fun subscribeContactPresence(jidStr: String) = nativeSubscribeContactPresence(jidStr)
+    fun subscribeContactPresence(jidStr: String): Boolean = nativeSubscribeContactPresence(jidStr)
 
     /** What is known about a chat as a business, or `{}`. [mayAsk] allows one lookup if nothing is saved. */
     @JvmStatic
@@ -796,7 +797,7 @@ object Whatsbridge {
         media: String,
         blockedByGhost: Boolean
     )
-    private external fun nativeSubscribeContactPresence(jidStr: String)
+    private external fun nativeSubscribeContactPresence(jidStr: String): Boolean
     private external fun nativeBusinessInfoJson(jid: String, mayAsk: Boolean): String?
     private external fun nativeResolveParticipantNamesJson(jidsCsv: String): String?
     private external fun nativeResolveLocalDmAliasesJson(jidsCsv: String): String?

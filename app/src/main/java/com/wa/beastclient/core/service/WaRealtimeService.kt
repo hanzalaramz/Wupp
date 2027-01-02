@@ -1738,6 +1738,8 @@ class WaRealtimeService : Service() {
                     "CONNECTED" -> {
                         terminalSyncHalted = false
                         rateLimitedUntilElapsedMs = 0L
+                        // Before open chats hear about the connection, or their new request is forgotten.
+                        clearPresenceSubscriptions()
                     }
                     "LOGGED_OUT", "TEMPORARY_BAN", "STREAM_REPLACED" -> {
                         terminalSyncHalted = true
@@ -1879,7 +1881,6 @@ class WaRealtimeService : Service() {
                     watchdogConsecutiveFailures = 0
                     // Messages written while offline go out now; their clocks turn into ticks.
                     MessageOutbox.kick(applicationContext)
-                    clearPresenceSubscriptions()
                     SyncWatchdogJobService.schedulePeriodic(applicationContext)
                     runCatching {
                         Whatsbridge.setGhostPresence(effectiveGhostPresence(StealthMatrixManager.config.value.ghostPresence, AppVisibilityTracker.isAnyScreenVisible))
@@ -6645,48 +6646,40 @@ class WaRealtimeService : Service() {
                 .getOrDefault("{}")
         }
 
-        private val presenceSubscribedAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
-        /** Last real send per contact. Survives reconnects so a shaky network can't repeat it fast. */
-        private val presenceLastSentAt = java.util.concurrent.ConcurrentHashMap<String, Long>()
+        private val lastSeenRequests = LastSeenRequests(SystemClock::elapsedRealtime) { jid ->
+            withContext(Dispatchers.IO) {
+                runCatching {
+                    // The screen can be open before the bridge heard about it, so tell it first.
+                    Whatsbridge.setGhostPresence(
+                        effectiveGhostPresence(StealthMatrixManager.config.value.ghostPresence, AppVisibilityTracker.isAnyScreenVisible)
+                    )
+                    Whatsbridge.subscribeContactPresence(jid)
+                }.onFailure { Log.w(TAG, "subscribePresenceForChat failed for $jid: ${it.message}") }
+                    .getOrDefault(false)
+            }
+        }
 
         /**
-         * Asks WhatsApp to push online / last-seen updates for a 1:1 chat. Only called when the
-         * user opens that chat; nothing on Home or in the background asks for it. WhatsApp only
-         * sends presence for contacts a client has subscribed to, so without this the chat header
-         * never shows "online" or "last seen" (#289). Throttled to once per contact per 10 minutes.
-         * The cache is cleared on reconnect because the server forgets subscriptions then, but a
-         * repeat is still held back for at least a minute.
+         * Asks WhatsApp to push online / last-seen updates for a 1:1 chat. Only runs while that chat
+         * is open; nothing on Home or in the background asks for it. WhatsApp only sends presence for
+         * contacts a client has subscribed to, so without this the chat header never shows "online"
+         * or "last seen" (#289). [LastSeenRequests] limits how often.
          */
-        fun subscribePresenceForChat(jid: String, ownJid: String = "") {
+        suspend fun subscribePresenceForChat(jid: String, ownJid: String = "") {
             val trimmed = jid.trim()
             val server = trimmed.substringAfter("@", "")
             val clean = if (server.isBlank()) trimmed else "${trimmed.substringBefore("@").substringBefore(":")}@$server"
             if (!isPresenceSubscribable(clean, ownJid)) return
-            if (StealthMatrixManager.config.value.offlineMode) return
-            // Ghost Mode shows you as offline, and WhatsApp doesn't send presence to an offline
-            // client (#789), so this would be a request with no answer.
-            if (StealthMatrixManager.config.value.ghostPresence) return
-            if (!AppVisibilityTracker.isAnyScreenVisible) return
-            val now = SystemClock.elapsedRealtime()
-            val last = presenceSubscribedAt[clean]
-            if (last != null && now - last < PRESENCE_RESUBSCRIBE_MS) return
-            val lastSent = presenceLastSentAt[clean]
-            if (lastSent != null && now - lastSent < PRESENCE_MIN_GAP_MS) return
-            presenceSubscribedAt[clean] = now
-            presenceLastSentAt[clean] = now
-            if (presenceLastSentAt.size > 500) {
-                presenceLastSentAt.entries.removeIf { now - it.value > PRESENCE_RESUBSCRIBE_MS }
-            }
-            companionScope.launch {
-                runCatching { Whatsbridge.subscribeContactPresence(clean) }
-                    .onFailure {
-                        presenceSubscribedAt.remove(clean)
-                        Log.w(TAG, "subscribePresenceForChat failed for $clean: ${it.message}")
-                    }
+            lastSeenRequests.ask(clean) {
+                val config = StealthMatrixManager.config.value
+                // Ghost Mode shows you as offline, and WhatsApp doesn't send presence to an offline
+                // client (#789), so this would be a request with no answer.
+                !config.offlineMode && !config.ghostPresence && AppVisibilityTracker.isAnyScreenVisible &&
+                    bridgeStatus.value.connectionState == "CONNECTED"
             }
         }
 
-        internal fun clearPresenceSubscriptions() = presenceSubscribedAt.clear()
+        internal fun clearPresenceSubscriptions() = lastSeenRequests.onReconnected()
 
         enum class OlderMessagesResult { REQUESTED, COOLDOWN, NOTHING_TO_ANCHOR, OFFLINE, FAILED }
 
@@ -6729,9 +6722,6 @@ class WaRealtimeService : Service() {
         }
 
         private const val OLDER_MESSAGES_BATCH = 50
-
-        private const val PRESENCE_RESUBSCRIBE_MS = 10 * 60_000L
-        private const val PRESENCE_MIN_GAP_MS = 60_000L
 
         fun requestAvatarIfNeeded(jid: String) {
             val clean = jid.trim()

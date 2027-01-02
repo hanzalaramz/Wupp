@@ -827,22 +827,15 @@ pub extern "system" fn Java_com_wa_bridge_whatsbridge_Whatsbridge_nativeSubscrib
     mut env: JNIEnv<'a>,
     _cls: JClass<'a>,
     jid_str: JString<'a>,
-) {
+) -> jboolean {
     let js = jstr(&mut env, &jid_str);
-    let Some(rt) = get_rt(&mut env) else { return };
-    let res = rt.rt.block_on(async {
-        let client = rt
-            .client_arc()
-            .ok_or_else(|| "client not connected".to_string())?;
-        let jid = parse_jid_flexible(&js)?;
-        client
-            .presence()
-            .subscribe(jid)
-            .await
-            .map_err(|e| format!("subscribe presence failed: {e}"))
-    });
-    if let Err(e) = res {
-        throw_rt(&mut env, &e);
+    let Some(rt) = get_rt(&mut env) else { return JNI_FALSE };
+    match rt.rt.block_on(client::subscribe_contact_presence(&rt, &js)) {
+        Ok(sent) => sent as jboolean,
+        Err(e) => {
+            throw_rt(&mut env, &e);
+            JNI_FALSE
+        }
     }
 }
 
