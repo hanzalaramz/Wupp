@@ -8483,7 +8483,8 @@ private fun ToolsVaultTab(
                                 viewModel.updateGlobalStealth { c -> c.copy(composerSwapCameraAndAttach = it) }
                             }
                         )
-                        ExpressiveSegmentedSwitchRow(
+                        // In Classic it is always in there.
+                        if (!stealth.classicFlatLook) ExpressiveSegmentedSwitchRow(
                             icon = WuppGlyphs.AttachGallery,
                             title = stringResource(R.string.settings_composer_attach_inside_title),
                             checked = stealth.composerAttachInsideField,

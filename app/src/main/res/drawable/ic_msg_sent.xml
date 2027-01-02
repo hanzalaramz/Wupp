@@ -1,7 +1,14 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
-<!-- Material Symbols, Apache License 2.0 (https://github.com/google/material-design-icons) -->
-<vector android:height="24.0dp" android:width="24.0dp" android:viewportWidth="24.0" android:viewportHeight="24.0"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <path android:fillColor="#8A979F" android:pathData="m9.55,15.15 l8.475,-8.475q0.3,-0.3 0.713,-0.3 0.412,0 0.712,0.3t0.3,0.713q0,0.411 -0.3,0.712l-9.2,9.2q-0.3,0.3 -0.7,0.3a0.96,0.96 0,0 1,-0.7 -0.3L4.55,13a0.93,0.93 0,0 1,-0.287 -0.713,1.02 1.02,0 0,1 0.312,-0.712q0.3,-0.3 0.713,-0.3 0.412,0 0.712,0.3z" />
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The front tick of ic_msg_delivered, in the same place, so the second one appears beside it.
+     Material Symbols, Apache License 2.0 (https://github.com/google/material-design-icons) -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="16.4dp"
+    android:height="9.2dp"
+    android:viewportWidth="800"
+    android:viewportHeight="449">
+    <group android:translateX="-80" android:translateY="702">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M464-328l363-363q9-9 21.5-9t21.5 9q9 9 9 21.5t-9 21.5L485-263q-9 9-21 9t-21-9L261-445q-9-9-8.5-21.5T262-488q9-9 21.5-9t21.5 9l159 160Z" />
+    </group>
 </vector>
-

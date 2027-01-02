@@ -31,10 +31,10 @@ import androidx.compose.material.icons.rounded.KeyboardArrowDown
 import androidx.compose.material.icons.rounded.KeyboardArrowUp
 import androidx.compose.material.icons.rounded.Mic
 import androidx.compose.material.icons.rounded.Pause
-import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Subtitles
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import com.wa.beastclient.ui.icons.ChatIcons
 import com.wa.beastclient.ui.icons.Icon
 import androidx.compose.material3.LoadingIndicator
 import androidx.compose.material3.Text
@@ -49,6 +49,13 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -75,6 +82,7 @@ import com.wa.beastclient.ui.motion.WuppMotion
 import com.wa.beastclient.ui.screens.ContactAvatar
 import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWaMonoFamily
+import com.wa.beastclient.ui.theme.LocalWuppBubbleStyle
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
 import kotlin.math.roundToInt
@@ -83,6 +91,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import java.io.File
 import kotlin.math.max
+import com.wa.beastclient.ui.theme.WuppBubbleStyle
 import com.wa.beastclient.ui.theme.WuppFixedColors
 import com.wa.beastclient.ui.theme.WuppTextSize
 import com.wa.beastclient.data.db.WaUiDatabase
@@ -93,14 +102,27 @@ private const val VOICE_WAVEFORM_BARS = 42
 /** Shown until a real waveform is known: an even row of dots, never a made-up shape. */
 private val FLAT_WAVEFORM = List(VOICE_WAVEFORM_BARS) { 0f }
 
-// One 46 dp row, like WhatsApp's: picture, play button and waveform side by side, with the
-// length and the time tucked under the waveform. The middle of the wave sits 21 dp from the top.
-private val VOICE_ROW_HEIGHT = 46.dp
-private val VOICE_AVATAR_SIZE = 46.dp
-private val VOICE_PLAY_SIZE = 34.dp
-private val VOICE_WAVE_TOP = 6.dp
+// One 48 dp row, like WhatsApp's: picture, play button and waveform side by side, with the
+// length and the time tucked under the waveform. The middle of the wave sits 22 dp from the top.
+private val VOICE_ROW_HEIGHT = 48.dp
+private val VOICE_AVATAR_SIZE = 48.dp
+private val VOICE_PLAY_SIZE = 40.dp
+private val VOICE_WAVE_TOP = 7.dp
 private val VOICE_WAVE_HEIGHT = 30.dp
 private val VOICE_PLAY_TOP = VOICE_WAVE_TOP + VOICE_WAVE_HEIGHT / 2 - VOICE_PLAY_SIZE / 2
+
+/** Widest the row gets. With [VoiceSidePad] on both sides that is WhatsApp's 316 dp bubble. */
+private val VOICE_MAX_WIDTH = 301.dp
+private val VOICE_DOT_RADIUS = 6.dp
+
+/** Room beside the play button. A narrow phone keeps it for the waveform instead. */
+private val VOICE_PLAY_GAP = 11.5.dp
+private val VOICE_PLAY_GAP_NARROW = 3.dp
+
+/** Padding of a voice message's bubble. The bottom is part of [VoiceNoteBubble], so Transcribe can reach the edge. */
+internal val VoiceSidePad = 7.5.dp
+internal val VoiceTopPad = 7.5.dp
+private val VOICE_BOTTOM_PAD = 7.5.dp
 
 /** The language a voice message needs, and how far its download is ([progress] is 0 to 1, null before it starts). */
 data class TranscriptDownload(val language: String, val sizeMb: Int, val progress: Float?)
@@ -278,12 +300,21 @@ fun VoiceNoteBubble(
     }
 
     val showSeconds = LocalWuppShowSeconds.current
-    val bubbleSurfaceColor = if (msg.isFromMe) colors.outgoingBubble else colors.incomingBubble
+    val bubbleSurfaceColor = when {
+        LocalWuppBubbleStyle.current == WuppBubbleStyle.OUTLINE -> colors.chatCanvas
+        msg.isFromMe -> colors.outgoingBubble
+        else -> colors.incomingBubble
+    }
     val showSpeedPill = isPlaying || isScrubbing || playbackFraction > 0.005f
     val isMusicFile = msg.msgType == "AUDIO"
     val isPlayed = msg.deliveryStatus.equals("PLAYED", ignoreCase = true)
     val onDarkOutgoing = msg.isFromMe && colors.isDark
-    val neutralTint = if (onDarkOutgoing) Color.White.copy(alpha = 0.66f) else colors.textSecondary
+    // The same grey on both sides, like WhatsApp, unless a theme's sent color would swallow it.
+    val neutralTint = if (onDarkOutgoing && !isReadableOn(colors.textSecondary, bubbleSurfaceColor)) {
+        Color.White.copy(alpha = 0.66f)
+    } else {
+        colors.textSecondary
+    }
     // Blue once played. Before that, green on a note you got (not played yet, or Ghost mode held
     // the receipt back) and grey on a note you sent.
     val playedTint = when {
@@ -404,17 +435,25 @@ fun VoiceNoteBubble(
                                 Modifier
                             }
                         )
-                        // Filled whatever icon pack is picked, like WhatsApp's badge.
+                        // Filled whatever icon pack is picked, like WhatsApp's badge, with a rim in the
+                        // bubble's color that keeps it apart from the picture.
+                        val micModifier = Modifier
+                            .align(if (msg.isFromMe) Alignment.BottomEnd else Alignment.BottomStart)
+                            .offset(x = if (msg.isFromMe) 8.3.dp else (-8.3).dp, y = 2.dp)
+                            .size(22.dp)
+                        androidx.compose.material3.Icon(
+                            imageVector = VoiceMicRim,
+                            contentDescription = null,
+                            tint = bubbleSurfaceColor,
+                            modifier = micModifier
+                        )
                         androidx.compose.material3.Icon(
                             imageVector = Icons.Rounded.Mic,
                             contentDescription = appString(
                                 if (isPlayed) R.string.voice_note_bubble_played else R.string.voice_note_bubble_not_played
                             ),
                             tint = playedTint,
-                            modifier = Modifier
-                                .align(if (msg.isFromMe) Alignment.BottomEnd else Alignment.BottomStart)
-                                .offset(x = if (msg.isFromMe) 5.dp else (-5).dp, y = 2.dp)
-                                .size(20.dp)
+                            modifier = micModifier
                         )
                     }
                 }
@@ -487,15 +526,11 @@ fun VoiceNoteBubble(
                     imageVector = when {
                         isPlaying -> Icons.Rounded.Pause
                         !mediaFileExists -> Icons.Rounded.Download
-                        else -> Icons.Rounded.PlayArrow
+                        else -> ChatIcons.Play
                     },
                     contentDescription = null,
-                    tint = if (onDarkOutgoing) {
-                        Color.White.copy(alpha = 0.90f)
-                    } else {
-                        colors.textSecondary.copy(alpha = 0.95f)
-                    },
-                    modifier = Modifier.size(if (!mediaFileExists) 24.dp else 32.dp)
+                    tint = neutralTint,
+                    modifier = Modifier.size(if (isPlaying) 32.dp else 24.dp)
                 )
             }
         }
@@ -507,16 +542,21 @@ fun VoiceNoteBubble(
         colors.textPrimary.copy(alpha = 0.85f)
     }
     val inactiveBarColor = if (onDarkOutgoing) {
-        Color.White.copy(alpha = 0.34f)
+        Color.White.copy(alpha = 0.20f)
     } else {
-        colors.textSecondary.copy(alpha = 0.38f)
+        colors.textSecondary.copy(alpha = 0.41f)
     }
+    val playGap = if (LocalConfiguration.current.screenWidthDp >= 360) VOICE_PLAY_GAP else VOICE_PLAY_GAP_NARROW
+    // Where the wave starts and ends inside its box. On a note you sent the ticks reach past it.
+    val waveEndInset = if (msg.isFromMe) 10.dp else 2.dp
+    val isRtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val waveLeft = if (isRtl) waveEndInset else VOICE_DOT_RADIUS
+    val waveRight = if (isRtl) VOICE_DOT_RADIUS else waveEndInset
 
     Column(
         modifier = modifier
-            .widthIn(min = 240.dp, max = 290.dp)
+            .widthIn(max = VOICE_MAX_WIDTH)
             .fillMaxWidth()
-            .padding(vertical = 1.dp)
     ) {
         Row(
             verticalAlignment = Alignment.Top,
@@ -526,10 +566,10 @@ fun VoiceNoteBubble(
         ) {
             if (msg.isFromMe) {
                 avatarSlot()
-                Spacer(modifier = Modifier.width(6.dp))
             }
+            Spacer(modifier = Modifier.width(playGap))
             playButtonSlot()
-            Spacer(modifier = Modifier.width(2.dp))
+            Spacer(modifier = Modifier.width(1.dp))
 
             // Waveform with the dot, and under it the length (start) and the time and ticks (end).
             Box(
@@ -558,7 +598,7 @@ fun VoiceNoteBubble(
                         }
                         .pointerInput(msg.id, isThisActive, peaks, totalDurationSec) {
                             detectTapGestures { offset ->
-                                val frac = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                val frac = waveFractionAt(offset.x, waveLeft, waveRight)
                                 scrubFraction = frac
                                 if (isThisActive) {
                                     VoiceNotePlaybackManager.seekToFraction(msg.id, frac)
@@ -569,11 +609,11 @@ fun VoiceNoteBubble(
                             detectHorizontalDragGestures(
                                 onDragStart = { offset ->
                                     isScrubbing = true
-                                    scrubFraction = (offset.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    scrubFraction = waveFractionAt(offset.x, waveLeft, waveRight)
                                 },
                                 onHorizontalDrag = { change, _ ->
                                     change.consume()
-                                    scrubFraction = (change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+                                    scrubFraction = waveFractionAt(change.position.x, waveLeft, waveRight)
                                 },
                                 onDragEnd = {
                                     if (isThisActive) {
@@ -594,9 +634,9 @@ fun VoiceNoteBubble(
                             (liveMs / dotDurationMs.toDouble()).toFloat().coerceIn(0f, 1f)
                         else -> playbackFraction
                     }
-                    val thumbRadius = (if (isScrubbing) 7.dp else 6.dp).toPx()
-                    val padH = thumbRadius
-                    val trackW = (size.width - padH * 2f).coerceAtLeast(1f)
+                    val thumbRadius = (if (isScrubbing) 7.dp else VOICE_DOT_RADIUS).toPx()
+                    val trackX = waveLeft.toPx()
+                    val trackW = (size.width - trackX - waveRight.toPx()).coerceAtLeast(1f)
                     val barCount = peaks.size.coerceAtLeast(1)
                     val slotW = trackW / barCount
                     val barW = (slotW * 0.52f).coerceIn(1.9.dp.toPx(), 2.6.dp.toPx())
@@ -608,7 +648,7 @@ fun VoiceNoteBubble(
                         val ratio = (idx + 0.5f) / barCount.toFloat()
                         val clamped = normAmp.coerceIn(0f, 1f)
                         val barH = minBarH + clamped * (maxBarH - minBarH)
-                        val x = padH + idx * slotW + (slotW - barW) / 2f
+                        val x = trackX + idx * slotW + (slotW - barW) / 2f
                         val active = ratio <= fraction && (fraction > 0f || isPlaying || isScrubbing)
                         drawRoundRect(
                             color = if (active) activeBarColor else inactiveBarColor,
@@ -618,7 +658,7 @@ fun VoiceNoteBubble(
                         )
                     }
 
-                    val thumbX = (padH + trackW * fraction).coerceIn(padH, size.width - padH)
+                    val thumbX = trackX + trackW * fraction
                     drawCircle(
                         color = bubbleSurfaceColor,
                         radius = thumbRadius + 1.dp.toPx(),
@@ -635,15 +675,15 @@ fun VoiceNoteBubble(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
                         .fillMaxWidth()
-                        .padding(start = 4.dp),
+                        .padding(start = 5.5.dp),
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     val shownSec = if (isPlaying || isScrubbing || currentSec > 0) currentSec else totalDurationSec
                     Text(
                         text = "%d:%02d".format(shownSec / 60, shownSec % 60),
-                        fontSize = WuppTextSize.Caption,
-                        lineHeight = WuppTextSize.Caption,
+                        fontSize = WuppTextSize.Label,
+                        lineHeight = 13.sp,
                         color = if (isScrubbing) colors.textPrimary else neutralTint,
                         fontWeight = if (isScrubbing) FontWeight.SemiBold else FontWeight.Normal,
                         maxLines = 1,
@@ -661,14 +701,15 @@ fun VoiceNoteBubble(
                         isDeleted = msg.isDeletedBySender,
                         deletedAtMs = msg.deletedAt,
                         isFromMe = msg.isFromMe,
-                        deliveryStatus = msg.deliveryStatus
+                        deliveryStatus = msg.deliveryStatus,
+                        timeTint = neutralTint
                     )
                 }
             }
 
             if (!msg.isFromMe) {
                 // Wider here: the mic badge sits on this side of the picture, next to the time.
-                Spacer(modifier = Modifier.width(14.dp))
+                Spacer(modifier = Modifier.width(18.5.dp))
                 avatarSlot()
             }
         }
@@ -680,28 +721,25 @@ fun VoiceNoteBubble(
             !transcriptError.isNullOrBlank() ||
             (transcriptEnabled && mediaFileExists && onRequestTranscribe != null)
 
-        if (showTranscriptBlock) {
-            val dividerColor = if (msg.isFromMe && colors.isDark) {
-                Color.White.copy(alpha = 0.14f)
-            } else {
-                colors.divider.copy(alpha = 0.55f)
-            }
+        if (!showTranscriptBlock) {
+            Spacer(modifier = Modifier.height(VOICE_BOTTOM_PAD))
+        } else {
+            val dividerColor = if (colors.isDark) Color.White.copy(alpha = 0.12f) else Color.Black.copy(alpha = 0.08f)
             val mutedColor = if (msg.isFromMe && colors.isDark) {
                 Color.White.copy(alpha = 0.72f)
             } else {
                 colors.textSecondary
             }
 
-            Spacer(modifier = Modifier.height(6.dp))
-            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
             Spacer(modifier = Modifier.height(5.dp))
+            HorizontalDivider(thickness = 0.5.dp, color = dividerColor)
 
             when {
                 isTranscribing && transcriptText.isEmpty() -> {
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
@@ -741,7 +779,7 @@ fun VoiceNoteBubble(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable(enabled = hasOverflow || expanded) { expanded = !expanded }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.Bottom
                     ) {
                         Text(
@@ -788,7 +826,7 @@ fun VoiceNoteBubble(
                             .clickable(enabled = onRequestTranscribe != null) {
                                 onRequestTranscribe?.invoke()
                             }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
@@ -827,7 +865,7 @@ fun VoiceNoteBubble(
                         modifier = Modifier
                             .fillMaxWidth()
                             .clickable { onRequestTranscribe() }
-                            .padding(horizontal = 4.dp, vertical = 2.dp),
+                            .padding(horizontal = 4.dp, vertical = 7.dp),
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
@@ -850,4 +888,20 @@ fun VoiceNoteBubble(
             }
         }
     }
+}
+
+/** The mic badge, a little bigger all round. */
+private val VoiceMicRim: ImageVector by lazy { ChatIcons.grown(Icons.Rounded.Mic, by = 2f) }
+
+/** How far along the voice message a touch at [x] is. */
+private fun PointerInputScope.waveFractionAt(x: Float, left: Dp, right: Dp): Float {
+    val track = (size.width - left.toPx() - right.toPx()).coerceAtLeast(1f)
+    return ((x - left.toPx()) / track).coerceIn(0f, 1f)
+}
+
+/** At least 3 to 1, what icons and big text need. */
+private fun isReadableOn(color: Color, background: Color): Boolean {
+    val a = color.luminance() + 0.05f
+    val b = background.luminance() + 0.05f
+    return maxOf(a, b) / minOf(a, b) >= 3f
 }

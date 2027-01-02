@@ -17,6 +17,7 @@ import androidx.compose.ui.graphics.drawscope.clipPath
 import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import com.wa.beastclient.ui.theme.DEFAULT_BUBBLE_RADIUS_DP
 import com.wa.beastclient.ui.theme.WuppRadius
 
 /**
@@ -26,7 +27,7 @@ import com.wa.beastclient.ui.theme.WuppRadius
 class TailBubbleShape(
     private val isFromMe: Boolean,
     private val showTail: Boolean,
-    private val cornerRadiusDp: Int = 15,
+    private val cornerRadiusDp: Int = DEFAULT_BUBBLE_RADIUS_DP,
     private val tailOnTop: Boolean = false
 ) : Shape {
     override fun createOutline(
@@ -61,22 +62,16 @@ class TailBubbleShape(
                 lineTo(w - 3.5f, 0f)
                 quadraticTo(w + 0.5f, 0f, w - 1f, 1.5f)
                 quadraticTo(bodyRight, 3f, bodyRight, tailRise)
-                lineTo(bodyRight, h - r)
-                quadraticTo(bodyRight, h, bodyRight - r, h)
-                lineTo(r, h)
-                quadraticTo(0f, h, 0f, h - r)
-                lineTo(0f, r)
-                quadraticTo(0f, 0f, r, 0f)
+                roundCorner(bodyRight - r, h - r, r, startAngle = 0f)
+                roundCorner(r, h - r, r, startAngle = 90f)
+                roundCorner(r, r, r, startAngle = 180f)
                 close()
             } else if (tailOnTop) {
                 val bodyLeft = tailW.coerceAtMost(w * 0.25f)
                 moveTo(3.5f, 0f)
-                lineTo(w - r, 0f)
-                quadraticTo(w, 0f, w, r)
-                lineTo(w, h - r)
-                quadraticTo(w, h, w - r, h)
-                lineTo(bodyLeft + r, h)
-                quadraticTo(bodyLeft, h, bodyLeft, h - r)
+                roundCorner(w - r, r, r, startAngle = 270f)
+                roundCorner(w - r, h - r, r, startAngle = 0f)
+                roundCorner(bodyLeft + r, h - r, r, startAngle = 90f)
                 lineTo(bodyLeft, tailRise)
                 quadraticTo(bodyLeft, 3f, 1f, 1.5f)
                 quadraticTo(-0.5f, 0f, 3.5f, 0f)
@@ -84,34 +79,35 @@ class TailBubbleShape(
             } else if (tailOnRight) {
                 val bodyRight = (w - tailW).coerceAtLeast(r * 1.5f)
                 moveTo(r, 0f)
-                lineTo(bodyRight - r, 0f)
-                quadraticTo(bodyRight, 0f, bodyRight, r)
+                roundCorner(bodyRight - r, r, r, startAngle = 270f)
                 lineTo(bodyRight, h - tailRise)
                 quadraticTo(bodyRight, h - 3f, w - 1f, h - 1.5f)
                 quadraticTo(w + 0.5f, h, w - 3.5f, h)
-                lineTo(r, h)
-                quadraticTo(0f, h, 0f, h - r)
-                lineTo(0f, r)
-                quadraticTo(0f, 0f, r, 0f)
+                roundCorner(r, h - r, r, startAngle = 90f)
+                roundCorner(r, r, r, startAngle = 180f)
                 close()
             } else {
                 val bodyLeft = tailW.coerceAtMost(w * 0.25f)
                 moveTo(bodyLeft + r, 0f)
-                lineTo(w - r, 0f)
-                quadraticTo(w, 0f, w, r)
-                lineTo(w, h - r)
-                quadraticTo(w, h, w - r, h)
+                roundCorner(w - r, r, r, startAngle = 270f)
+                roundCorner(w - r, h - r, r, startAngle = 0f)
                 lineTo(3.5f, h)
                 quadraticTo(-0.5f, h, 1f, h - 1.5f)
                 quadraticTo(bodyLeft, h - 3f, bodyLeft, h - tailRise)
-                lineTo(bodyLeft, r)
-                quadraticTo(bodyLeft, 0f, bodyLeft + r, 0f)
+                roundCorner(bodyLeft + r, r, r, startAngle = 180f)
                 close()
             }
         }
         return Outline.Generic(path)
     }
 }
+
+/**
+ * A quarter circle around ([cx], [cy]), joined to the path by a straight line. The same corner as
+ * [RoundedCornerShape]'s, so a bubble with a tail is as round as the ones above it.
+ */
+private fun Path.roundCorner(cx: Float, cy: Float, r: Float, startAngle: Float) =
+    arcTo(Rect(cx - r, cy - r, cx + r, cy + r), startAngle, 90f, forceMoveTo = false)
 
 /**
  * Clips a message bubble to [shape].

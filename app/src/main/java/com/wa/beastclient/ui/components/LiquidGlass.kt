@@ -268,12 +268,13 @@ fun GlassCapsuleAction(
     imageVector: ImageVector,
     modifier: Modifier = Modifier,
     iconSize: Dp = 22.dp,
+    width: Dp = 37.dp,
     tint: Color = LocalWaColors.current.textPrimary
 ) {
     val interactionSource = remember { MutableInteractionSource() }
     Box(
         modifier = modifier
-            .size(width = 37.dp, height = GlassButtonSize)
+            .size(width = width, height = GlassButtonSize)
             .expressivePressScale(interactionSource, pressedScale = 0.92f)
             .clip(CircleShape)
             .clickable(

@@ -29,7 +29,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.rounded.Forward
 import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
@@ -92,6 +91,7 @@ import com.wa.beastclient.ui.components.expressivePressScale
 import com.wa.beastclient.ui.components.formatMessageClock
 import com.wa.beastclient.ui.components.resolveMentionsInText
 import com.wa.beastclient.ui.components.trackMediaOrigin
+import com.wa.beastclient.ui.icons.ChatIcons
 import com.wa.beastclient.ui.icons.Icon
 import com.wa.beastclient.ui.motion.LocalScreenSettled
 import com.wa.beastclient.ui.motion.WuppMotion
@@ -649,6 +649,7 @@ internal fun AlbumBody(
     msg: ChatMessage,
     album: List<ChatMessage>,
     albumCaption: String,
+    edge: MediaEdge,
     mentionDisplayResolver: ((String) -> String?)?,
     isSelectionMode: Boolean,
     isAlbumItemDownloading: (String) -> Boolean,
@@ -664,6 +665,7 @@ internal fun AlbumBody(
         MediaAlbumGrid(
             items = album,
             newest = msg,
+            edge = edge,
             isSelectionMode = isSelectionMode,
             isItemDownloading = isAlbumItemDownloading,
             onOpenItem = onOpenAlbumItem,
@@ -691,14 +693,18 @@ internal fun AlbumBody(
     }
 }
 
+/** Where the time sits on a photo, and its color, measured from WhatsApp's chat. */
+internal val PhotoTimeEnd = 11.dp
+internal val PhotoTimeBottom = 7.dp
+internal val PhotoTimeColor = Color.White.copy(alpha = 0.92f)
+
 /** One photo, video or GIF, with its caption. */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun PhotoOrVideoBody(
     msg: ChatMessage,
     isChannel: Boolean,
-    isBareMedia: Boolean,
-    outlineBubbles: Boolean,
+    edge: MediaEdge,
     mentionDisplayResolver: ((String) -> String?)?,
     isDownloadingMedia: Boolean,
     mediaDownloadError: String?,
@@ -819,14 +825,14 @@ internal fun PhotoOrVideoBody(
             mediaHeight = shapeH,
             maxWidthDp = MediaBubbleSizing.maxWidthFor(mediaScreenWidthDp)
         )
-        fitted.widthDp.dp to fitted.heightDp.dp
+        fitted.widthDp.dp + edge.tail to fitted.heightDp.dp
     }
-    // Image corners follow the bubble: inset by the thin edge, or flush when the
-    // outline style draws no frame around a bare photo.
+    // Image corners follow the bubble: inset by the thin edge, or cut by the bubble
+    // itself when the photo has no frame.
     val bubbleRadiusDp = LocalWuppBubbleRadiusDp.current.toFloat()
     val mediaCornerRadius = when {
         isChannel -> WuppRadius.Medium
-        outlineBubbles && isBareMedia -> bubbleRadiusDp.dp
+        edge.flush -> 0.dp
         else -> (bubbleRadiusDp - 3f).coerceAtLeast(4f).dp
     }
     val mediaBoxSizeMod = if (mediaWidthDp != null) {
@@ -852,6 +858,13 @@ internal fun PhotoOrVideoBody(
                 onLongClick = onLongPress
             )
     ) {
+        // Behind a photo that isn't here yet, or one with see-through parts, so the wallpaper
+        // doesn't show in them.
+        if (edge.flush && (loadedBmp ?: previewThumb)?.hasAlpha != false) {
+            Box(Modifier.matchParentSize().background(if (msg.isFromMe) colors.outgoingBubble else colors.incomingBubble))
+        }
+        // The middle of the photo without the tail, where the round buttons belong.
+        val centerShift = (edge.tailStart - edge.tailEnd) / 2
         if (localFile != null) {
             if (isImageGif) {
                 coil3.compose.AsyncImage(
@@ -914,16 +927,18 @@ internal fun PhotoOrVideoBody(
                     modifier = Modifier.fillMaxSize()
                 )
             }
-            // Soft bottom gradient scrim for legible HD badge, duration, and timestamp
-            if (isVideo || isHdMedia || msg.body.isBlank()) {
+            // A photo keeps its own colors down to the edge, like WhatsApp. Only where the white
+            // time or video length would be hard to read does the bottom get a little darker.
+            val needsFade = isVideo || isImageGif || (msg.body.isBlank() && previewMeta?.isBrightUnderTime == true)
+            if (needsFade) {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(48.dp)
+                        .height(44.dp)
                         .background(
                             Brush.verticalGradient(
-                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f))
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.45f))
                             )
                         )
                 )
@@ -932,6 +947,7 @@ internal fun PhotoOrVideoBody(
                 Box(
                     modifier = Modifier
                         .align(Alignment.Center)
+                        .offset(x = centerShift)
                         .size(52.dp)
                         .clip(CircleShape)
                         .background(Color.Black.copy(alpha = 0.50f)),
@@ -949,7 +965,7 @@ internal fun PhotoOrVideoBody(
                 Row(
                     modifier = Modifier
                         .align(Alignment.BottomStart)
-                        .padding(start = 8.dp, bottom = 7.dp),
+                        .padding(start = PhotoTimeEnd + edge.tailStart, bottom = PhotoTimeBottom),
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
@@ -1071,11 +1087,11 @@ internal fun PhotoOrVideoBody(
                     Box(
                         modifier = Modifier
                             .align(Alignment.BottomStart)
-                            .padding(start = 8.dp, bottom = 7.dp)
+                            .padding(start = PhotoTimeEnd + edge.tailStart, bottom = PhotoTimeBottom)
                     ) {
                         Text(
                             text = formatVideoDuration(msg.durationSec),
-                            color = Color.White,
+                            color = if (thumb != null) Color.White else colors.textSecondary,
                             fontSize = WuppTextSize.BodySmall,
                             fontWeight = FontWeight.Medium
                         )
@@ -1084,10 +1100,12 @@ internal fun PhotoOrVideoBody(
             }
         }
         if (msg.body.isBlank()) {
+            // White on a picture. On an empty box, which is light in the light themes, the bubble's own color.
+            val onPicture = localFile != null || previewThumb != null
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
-                    .padding(end = 8.dp, bottom = 6.dp)
+                    .padding(end = PhotoTimeEnd + edge.tailEnd, bottom = PhotoTimeBottom)
             ) {
                 MessageMetaCluster(
                     timeText = formatMessageClock(msg.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
@@ -1097,9 +1115,9 @@ internal fun PhotoOrVideoBody(
                     deletedAtMs = msg.deletedAt,
                     isFromMe = msg.isFromMe,
                     deliveryStatus = msg.deliveryStatus,
-                    tintOverride = Color.White.copy(alpha = 0.94f),
+                    tintOverride = PhotoTimeColor.takeIf { onPicture },
                     isPinned = msg.isPinned,
-                    compact = true
+                    onPhoto = onPicture
                 )
             }
         }
@@ -1109,7 +1127,7 @@ internal fun PhotoOrVideoBody(
                 notSent = msg.deliveryStatus == OutboxStatus.FAILED,
                 onCancel = onCancelUpload,
                 onRetry = onRetryUpload,
-                modifier = Modifier.align(Alignment.Center)
+                modifier = Modifier.align(Alignment.Center).offset(x = centerShift)
             )
         }
     }
@@ -1464,15 +1482,24 @@ internal fun QuickForwardButton(onQuickForward: () -> Unit, modifier: Modifier) 
         modifier = modifier
             .size(QUICK_FORWARD_BUTTON_DP.dp)
             .clip(CircleShape)
-            .background(if (colors.isDark) WuppChatColors.ForwardButtonDark else WuppChatColors.ForwardButtonLight)
             .clickable(onClick = onQuickForward),
         contentAlignment = Alignment.Center
     ) {
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.Forward,
-            contentDescription = appString(R.string.chat_forward_media),
-            tint = if (colors.isDark) Color.White else colors.textPrimary,
-            modifier = Modifier.size(21.dp)
-        )
+        Box(
+            modifier = Modifier
+                .size(QUICK_FORWARD_CIRCLE_DP.dp)
+                .background(
+                    if (colors.isDark) WuppChatColors.ForwardButtonDark else WuppChatColors.ForwardButtonLight,
+                    CircleShape
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Icon(
+                imageVector = ChatIcons.Forward,
+                contentDescription = appString(R.string.chat_forward_media),
+                tint = if (colors.isDark) Color.White else colors.textPrimary,
+                modifier = Modifier.size(24.dp)
+            )
+        }
     }
 }

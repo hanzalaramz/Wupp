@@ -296,7 +296,7 @@ val WaDarkColors = WaColors(
     chatCanvas = Color(0xFF0A1014),
     appSurface = Color(0xFF0A1014),
     elevatedBar = Color(0xFF20272B),
-    outgoingBubble = Color(0xFF0D4F42),
+    outgoingBubble = Color(0xFF144D37),
     incomingBubble = Color(0xFF20272B),
     accentGreen = Color(0xFF21C063),
     brightGreen = Color(0xFF21C063),
@@ -571,7 +571,7 @@ val LocalWuppChatTextDirection = staticCompositionLocalOf { com.wa.beastclient.d
 val LocalWuppClassicUi = staticCompositionLocalOf { false }
 /** Smooth mode: no live glass blur, so scrolling keeps full frame rate on weaker phones. */
 val LocalWuppSmoothMode = staticCompositionLocalOf { false }
-val LocalWuppBubbleRadiusDp = staticCompositionLocalOf { 15 }
+val LocalWuppBubbleRadiusDp = staticCompositionLocalOf { DEFAULT_BUBBLE_RADIUS_DP }
 
 /** The imported font with working bold, or null when its file is gone or broken. */
 private fun fontFileFamily(path: String): FontFamily? {
@@ -590,7 +590,7 @@ fun WuppTheme(
     dynamicColors: Boolean = false,
     fontStyle: WuppFontStyle = WuppFontStyle.SYSTEM,
     customFontPath: String = "",
-    bubbleCornerRadiusDp: Int = 15,
+    bubbleCornerRadiusDp: Int = DEFAULT_BUBBLE_RADIUS_DP,
     customOutgoingBubbleArgb: Long = 0L,
     customIncomingBubbleArgb: Long = 0L,
     showSecondsInTimestamps: Boolean = false,

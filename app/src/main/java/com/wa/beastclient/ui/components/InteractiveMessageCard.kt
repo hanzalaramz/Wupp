@@ -291,7 +291,7 @@ internal fun InteractiveMessageCard(
                     text = card.header,
                     color = colors.textPrimary,
                     fontWeight = FontWeight.Bold,
-                    fontSize = (15.5f * fontScale).sp,
+                    fontSize = (MESSAGE_TEXT_SP * fontScale).sp,
                     lineHeight = (20.5f * fontScale).sp,
                     style = textStyle
                 )
@@ -433,7 +433,7 @@ private fun InteractiveBodyText(
         formatWhatsAppBody(text = text, linkColor = linkColor, codeBg = codeBg).withEmojiFont(emojiFamily)
     }
     val style = LocalTextStyle.current.copy(
-        fontSize = (15.5f * fontScale).sp,
+        fontSize = (MESSAGE_TEXT_SP * fontScale).sp,
         lineHeight = (20.5f * fontScale).sp,
         textDirection = LocalWuppChatTextDirection.current.toComposeTextDirection()
     )

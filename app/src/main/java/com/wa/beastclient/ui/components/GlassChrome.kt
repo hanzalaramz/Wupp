@@ -587,6 +587,7 @@ fun WuppGlassTopBar(
     /** Draws nothing behind the header, for a screen that puts a [SoftGlassHeaderEdge] there. */
     floating: Boolean = false,
     height: Dp = 54.dp,
+    sidePadding: Dp = 12.dp,
     leading: @Composable RowScope.() -> Unit = {},
     center: @Composable BoxScope.() -> Unit = {},
     trailing: @Composable RowScope.() -> Unit = {}
@@ -679,7 +680,7 @@ fun WuppGlassTopBar(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(height)
-                    .padding(horizontal = 12.dp),
+                    .padding(horizontal = sidePadding),
                 contentAlignment = Alignment.Center
             ) {
                 Row(
@@ -725,7 +726,7 @@ fun WuppGlassBottomBar(
     backdropState: WuppBackdropState? = null,
     classicMode: Boolean = LocalWuppClassicUi.current,
     fadeBottom: Boolean = true,
-    /** Draws nothing behind the bar, for a screen that puts a [SoftGlassBarEdge] there. */
+    /** Draws nothing behind the bar, for a screen that puts a [SoftGlassBarEdge] or its wallpaper there. */
     floating: Boolean = false,
     content: @Composable BoxScope.() -> Unit
 ) {
@@ -740,10 +741,10 @@ fun WuppGlassBottomBar(
     )
     // A plain full-width gradient scrim. No blur here: a blurred rectangle behind the floating pill
     // showed up as a hard-edged dark band, so the fade goes smoothly to transparent instead.
-    val glassBgModifier = if (classicMode) {
-        Modifier.background(colors.appSurface)
-    } else if (floating) {
+    val glassBgModifier = if (floating) {
         Modifier
+    } else if (classicMode) {
+        Modifier.background(colors.appSurface)
     } else {
         val scrimAlpha = if (hasLiveBackdrop) barAlpha * 0.78f else barAlpha
         Modifier.drawBehind {

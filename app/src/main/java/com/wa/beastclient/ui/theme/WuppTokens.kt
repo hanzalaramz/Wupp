@@ -23,6 +23,8 @@ object WuppTextSize {
     val BodyLarge = 15.sp
     /** Card and sheet titles. */
     val Title = 16.sp
+    /** The name at the top of a chat in Classic style. */
+    val ChatName = 17.sp
     /** Top bar and dialog titles. */
     val TitleLarge = 18.sp
     /** Screen headers. */
@@ -34,6 +36,9 @@ object WuppTextSize {
     /** Largest hero text. */
     val DisplayLarge = 32.sp
 }
+
+/** How round chat bubbles are until someone picks their own size. Measured from WhatsApp's chat. */
+const val DEFAULT_BUBBLE_RADIUS_DP = 19
 
 /**
  * Wupp's corner radius scale. Small parts get small radii and big surfaces get
@@ -75,6 +80,8 @@ object WuppFixedColors {
     val Danger = Color(0xFFE53935)
     /** The disc behind a music file's headphones in a chat, like WhatsApp's orange. */
     val MusicFile = Color(0xFFF5A623)
+    /** Read and played ticks on always-dark screens. */
+    val Seen = Color(0xFF4FB3E8)
 
     // The photo and video preview before sending, measured from WhatsApp's own screen.
     /** Round buttons along the top, and the Filters pill. */
@@ -113,6 +120,6 @@ object WuppChatColors {
     val Retry = Color(0xFFFFB74D)
     val ReactionPillDark = Color(0xFF23282C)
     /** The round forward button beside a photo or video. */
-    val ForwardButtonDark = Color(0xD41F2428)
+    val ForwardButtonDark = Color(0x80141F26)
     val ForwardButtonLight = Color(0xE0FFFFFF)
 }

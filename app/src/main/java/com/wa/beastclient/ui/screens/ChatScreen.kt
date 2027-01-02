@@ -22,6 +22,8 @@ import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.ExitTransition
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
@@ -29,11 +31,13 @@ import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
+import androidx.compose.animation.expandHorizontally
 import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.animation.shrinkVertically
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
@@ -93,7 +97,6 @@ import androidx.compose.material.icons.rounded.Visibility
 import androidx.compose.material.icons.rounded.VisibilityOff
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.automirrored.rounded.Chat
-import androidx.compose.material.icons.automirrored.rounded.Forward
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowLeft
 import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Send
@@ -147,6 +150,7 @@ import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.HorizontalDivider
+import com.wa.beastclient.ui.icons.ChatIcons
 import com.wa.beastclient.ui.icons.Icon
 import com.wa.beastclient.ui.icons.WuppGlyphs
 import com.wa.beastclient.ui.components.TypingBubble
@@ -230,6 +234,7 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.TextUnit
 import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.ui.zIndex
 import androidx.compose.ui.unit.dp
@@ -375,6 +380,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import com.wa.beastclient.ui.components.VOICE_LEVEL_BARS
 import com.wa.beastclient.ui.components.VOICE_LEVEL_SAMPLE_MS
 import com.wa.beastclient.ui.components.VoiceHoldEnd
+import com.wa.beastclient.ui.components.VoiceSidePad
+import com.wa.beastclient.ui.components.VoiceTopPad
 import com.wa.beastclient.ui.components.VoiceHoldHandlers
 import com.wa.beastclient.ui.components.VoiceHoldLockDistance
 import com.wa.beastclient.ui.components.VoiceHoldMicOverlay
@@ -1548,7 +1555,7 @@ internal fun ChatScreen(
     val iconForSingleAction: (SelectionBarAction) -> androidx.compose.ui.graphics.vector.ImageVector = { action ->
         when (action) {
             SelectionBarAction.REPLY -> Icons.AutoMirrored.Rounded.Reply
-            SelectionBarAction.FORWARD -> Icons.AutoMirrored.Rounded.Forward
+            SelectionBarAction.FORWARD -> ChatIcons.Forward
             SelectionBarAction.PIN_UNPIN -> Icons.Rounded.PushPin
             SelectionBarAction.EDIT -> Icons.Rounded.Edit
             SelectionBarAction.COPY -> Icons.Rounded.ContentCopy
@@ -1675,7 +1682,7 @@ internal fun ChatScreen(
                                                 ui.selectedMessages = emptyMap()
                                             },
                                             contentDescription = appString(R.string.chat_forward),
-                                            imageVector = Icons.AutoMirrored.Rounded.Forward
+                                            imageVector = ChatIcons.Forward
                                         )
                                     }
                                     GlassCapsuleAction(
@@ -1721,19 +1728,23 @@ internal fun ChatScreen(
                     )
                     }
                     0 -> {
+                    val classicChat = stealthConfig.classicFlatLook
                     WuppGlassTopBar(
                         backdropState = wallpaperBackdropState,
                         classicMode = stealthConfig.classicFlatLook,
-                        showBottomDivider = false,
+                        // Classic: the same places and sizes as WhatsApp's own bar.
+                        showBottomDivider = classicChat,
                         floating = floatingBars,
                         height = 56.dp,
+                        sidePadding = if (classicChat) 4.dp else 12.dp,
                         leading = {
                             WuppGlassBackButton(
                                 onClick = onBack,
                                 contentDescription = appString(R.string.full_screen_status_viewer_back),
-                                imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
-                                iconSize = 28.dp,
+                                imageVector = if (classicChat) Icons.AutoMirrored.Rounded.ArrowBack else Icons.AutoMirrored.Rounded.KeyboardArrowLeft,
+                                iconSize = if (classicChat) 24.dp else 28.dp,
                                 badge = when {
+                                    classicChat -> ""
                                     unreadChatsCount > 99 -> "99+"
                                     unreadChatsCount > 0 -> unreadChatsCount.toString()
                                     else -> ""
@@ -1744,13 +1755,13 @@ internal fun ChatScreen(
                             Row(
                                 verticalAlignment = Alignment.CenterVertically,
                                 modifier = Modifier.padding(
-                                    start = 4.dp,
+                                    start = if (classicChat) 2.dp else 4.dp,
                                     // Clear of the glass on the right: three buttons, two in a
                                     // channel, one for bots and shops that take no calls.
                                     end = when {
                                         isChannel -> 88.dp
-                                        showCallButtons -> 125.dp
-                                        else -> 52.dp
+                                        showCallButtons -> if (classicChat) 136.dp else 125.dp
+                                        else -> if (classicChat) 40.dp else 52.dp
                                     }
                                 )
                             ) {
@@ -1771,7 +1782,7 @@ internal fun ChatScreen(
                                         jid = chatJid,
                                         avatarPath = if (stealthConfig.hidesDpsIn(chatJid)) null else chat?.avatarPath,
                                         isGroup = chat?.isGroup == true,
-                                        size = 38.dp,
+                                        size = if (classicChat) 36.dp else 38.dp,
                                         initialChar = if (stealthConfig.hidesDpsIn(chatJid) || stealthConfig.hidesNamesIn(chatJid)) {
                                             null
                                         } else {
@@ -1780,7 +1791,7 @@ internal fun ChatScreen(
                                         hideAvatar = stealthConfig.hidesDpsIn(chatJid)
                                     )
                                 }
-                                Spacer(modifier = Modifier.width(10.dp))
+                                Spacer(modifier = Modifier.width(if (classicChat) 12.dp else 10.dp))
                                 Column(
                                     modifier = Modifier
                                         .weight(1f, fill = false)
@@ -1820,8 +1831,8 @@ internal fun ChatScreen(
                                         Text(
                                             text = displayChatTitle,
                                             color = colors.textPrimary,
-                                            fontSize = WuppTextSize.Title,
-                                            fontWeight = FontWeight.SemiBold,
+                                            fontSize = if (classicChat) WuppTextSize.ChatName else WuppTextSize.Title,
+                                            fontWeight = if (classicChat) FontWeight.Normal else FontWeight.SemiBold,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                             modifier = Modifier.weight(1f, fill = false)
@@ -2032,6 +2043,7 @@ internal fun ChatScreen(
                             }
                         },
                         trailing = {
+                            val barActionWidth = if (classicChat) 48.dp else 37.dp
                             WuppGlassCapsule(
                                 backdropState = wallpaperBackdropState,
                                 classicMode = stealthConfig.classicFlatLook
@@ -2041,26 +2053,32 @@ internal fun ChatScreen(
                                     GlassCapsuleAction(
                                         onClick = { viewModel.toggleChannelMute(chatJid, isMuted) },
                                         contentDescription = if (isMuted) appString(R.string.chat_unmute_channel) else appString(R.string.chat_mute_channel),
-                                        imageVector = if (isMuted) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications
+                                        imageVector = if (isMuted) Icons.Rounded.NotificationsOff else Icons.Rounded.Notifications,
+                                        width = barActionWidth
                                     )
                                 } else if (showCallButtons) {
                                     GlassCapsuleAction(
                                         onClick = { initiateCall(true) },
                                         contentDescription = appString(R.string.chat_video_call),
-                                        imageVector = Icons.Rounded.Videocam,
-                                        iconSize = 24.dp
+                                        imageVector = if (classicChat) ChatIcons.Videocam else Icons.Rounded.Videocam,
+                                        iconSize = 24.dp,
+                                        width = barActionWidth
                                     )
                                     GlassCapsuleAction(
                                         onClick = { initiateCall(false) },
                                         contentDescription = appString(R.string.chat_voice_call),
-                                        imageVector = Icons.Rounded.Call
+                                        imageVector = if (classicChat) ChatIcons.Call else Icons.Rounded.Call,
+                                        iconSize = if (classicChat) 24.dp else 22.dp,
+                                        width = barActionWidth
                                     )
                                 }
                                 Box {
                                     GlassCapsuleAction(
                                         onClick = { ui.showOverflow = true },
                                         contentDescription = appString(R.string.full_screen_status_viewer_more),
-                                        imageVector = Icons.Rounded.MoreVert
+                                        imageVector = Icons.Rounded.MoreVert,
+                                        iconSize = if (classicChat) 24.dp else 22.dp,
+                                        width = if (classicChat) 36.dp else 37.dp
                                     )
                                     WuppGlassMenu(
                                         expanded = ui.showOverflow,
@@ -2492,7 +2510,7 @@ internal fun ChatScreen(
                             if (unreadDividerForMsg != null) {
                                 UnreadMessagesDividerPill(unreadCount = unreadDividerForMsg.unreadCount)
                             }
-                            Spacer(modifier = Modifier.height(if (isFirstInCluster || showDateHeader || unreadDividerForMsg != null) 5.dp else 1.5.dp))
+                            Spacer(modifier = Modifier.height(if (isFirstInCluster || showDateHeader || unreadDividerForMsg != null) 11.dp else 3.dp))
 
                             if (msg.msgType == "SYSTEM") {
                                 SystemNoticePill(text = msg.body)
@@ -4045,7 +4063,13 @@ internal fun ChatScreen(
                             val draftIsEmpty by rememberDraftIsEmpty(ui)
                             // The message box's fill; the @mention list uses it too, like WhatsApp.
                             // In Dark that's #20272B, the theme's raised surface.
-                            val composerPillColor = if (colors.isDark) colors.elevatedBar else Color(0xFFE9EDF0)
+                            val classicBox = stealthConfig.classicFlatLook
+                            val composerPillColor = when {
+                                colors.isDark -> colors.elevatedBar
+                                // Straight on the wallpaper, like WhatsApp's white box.
+                                classicBox -> colors.appSurface
+                                else -> Color(0xFFE9EDF0)
+                            }
                             DisposableEffect(Unit) { onDispose { ui.mentionListPx = 0 } }
                             AnimatedVisibility(
                                 visible = isGroupThread && activeMentionQuery != null,
@@ -4197,22 +4221,33 @@ internal fun ChatScreen(
                                 backdropState = wallpaperBackdropState,
                                 classicMode = stealthConfig.classicFlatLook,
                                 fadeBottom = !ui.showAttachTray && !ui.showEmojiPicker,
-                                floating = floatingBars
+                                // Classic has no bar: the wallpaper runs on behind the box, like WhatsApp.
+                                floating = floatingBars || classicBox
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .fillMaxWidth()
-                                        .padding(horizontal = 8.dp, vertical = 7.dp),
+                                        .padding(
+                                            if (classicBox) PaddingValues(start = 8.dp, end = 9.5.dp, top = 3.dp, bottom = 5.dp)
+                                            else PaddingValues(horizontal = 8.dp, vertical = 7.dp)
+                                        ),
                                     verticalAlignment = Alignment.Bottom,
-                                    horizontalArrangement = Arrangement.spacedBy(6.dp)
+                                    horizontalArrangement = Arrangement.spacedBy(if (classicBox) 8.5.dp else 6.dp)
                                 ) {
+                                    // The send button, the mic and everything in the Classic box share one size.
+                                    val composerButtonSize = if (classicBox) 48.dp else GlassButtonSize
                                     // #483: the attach (+) and camera buttons can trade places, and the
-                                    // attach button can move inside the message field.
+                                    // attach button can move inside the message field. In Classic both are
+                                    // always inside it, and swapping changes their order.
                                     val swapCameraAndAttach = stealthConfig.composerSwapCameraAndAttach
-                                    val attachInsideField = stealthConfig.composerAttachInsideField
+                                    val attachInsideField = classicBox || stealthConfig.composerAttachInsideField
                                     // (+) / keyboard toggle for the attachment tray.
                                     val attachButton: @Composable (modifier: Modifier, insideField: Boolean) -> Unit = { modifier, insideField ->
-                                        val attachIcon = if (ui.showAttachTray) Icons.Rounded.Keyboard else Icons.Rounded.Add
+                                        val attachIcon = when {
+                                            ui.showAttachTray -> Icons.Rounded.Keyboard
+                                            classicBox -> ChatIcons.AttachFile
+                                            else -> Icons.Rounded.Add
+                                        }
                                         val attachLabel = when {
                                             isChannel -> appString(R.string.poll_label)
                                             ui.showAttachTray -> appString(R.string.chat_show_keyboard)
@@ -4233,12 +4268,16 @@ internal fun ChatScreen(
                                                 ui.showAttachTray = true
                                             }
                                         }
-                                        if (insideField || stealthConfig.classicFlatLook) {
+                                        if (insideField) {
                                             val attachInteraction = remember { MutableInteractionSource() }
-                                            val idleIconSize = if (insideField) 22.dp else 28.dp
+                                            val iconSize = when {
+                                                classicBox -> 24.dp
+                                                ui.showAttachTray -> 18.dp
+                                                else -> 22.dp
+                                            }
                                             Box(
                                                 modifier = modifier
-                                                    .size(if (insideField) 34.dp else GlassButtonSize)
+                                                    .size(if (classicBox) composerButtonSize else 34.dp)
                                                     .expressivePressScale(attachInteraction, pressedScale = 0.88f)
                                                     .clip(CircleShape)
                                                     .clickable(
@@ -4251,8 +4290,8 @@ internal fun ChatScreen(
                                                 Icon(
                                                     imageVector = attachIcon,
                                                     contentDescription = attachLabel,
-                                                    tint = colors.textPrimary,
-                                                    modifier = Modifier.size(if (ui.showAttachTray) idleIconSize - 4.dp else idleIconSize)
+                                                    tint = if (classicBox) colors.textSecondary else colors.textPrimary,
+                                                    modifier = Modifier.size(iconSize)
                                                 )
                                             }
                                         } else {
@@ -4274,14 +4313,15 @@ internal fun ChatScreen(
                                             onClick = { openCameraOrRequestPermission() },
                                             onLongClick = { openCameraOrRequestPermission(video = true) },
                                             modifier = modifier,
+                                            size = composerButtonSize,
                                             backdropState = wallpaperBackdropState,
-                                            classicMode = stealthConfig.classicFlatLook
+                                            classicMode = classicBox
                                         ) {
                                             Icon(
-                                                imageVector = Icons.Rounded.PhotoCamera,
+                                                imageVector = if (classicBox) ChatIcons.PhotoCamera else Icons.Rounded.PhotoCamera,
                                                 contentDescription = appString(R.string.chat_camera_photo_or_video),
-                                                tint = colors.textPrimary,
-                                                modifier = Modifier.size(23.dp)
+                                                tint = if (classicBox) colors.textSecondary else colors.textPrimary,
+                                                modifier = Modifier.size(if (classicBox) 24.dp else 23.dp)
                                             )
                                         }
                                     }
@@ -4290,6 +4330,7 @@ internal fun ChatScreen(
                                     // Hidden while you hold the mic, like WhatsApp; they keep their place.
                                     val voiceHoldChromeAlpha = if (voiceHold.holding) 0f else 1f
                                     when {
+                                        classicBox -> Unit
                                         isChannel -> attachButton(Modifier, false)
                                         swapCameraAndAttach -> cameraButton(Modifier.alpha(voiceHoldChromeAlpha))
                                         !attachInsideField -> attachButton(Modifier.alpha(voiceHoldChromeAlpha), false)
@@ -4435,17 +4476,70 @@ internal fun ChatScreen(
                                                 }
                                             }
 
-                                            // Text Entry Row: Message input LEFT + Sticker/Emoji icon INSIDE RIGHT
+                                            // Stickers and emoji. Keyboard icon while that panel is open.
+                                            // Stickers and GIFs can't go to a channel; the keyboard's emoji still can.
+                                            val stickerButton: @Composable () -> Unit = {
+                                                if (!isChannel) IconButton(
+                                                    enabled = canSendOutbound,
+                                                    onClick = {
+                                                        if (ui.showEmojiPicker) {
+                                                            ui.holdDockForIme = true
+                                                            ui.showEmojiPicker = false
+                                                            draftFocusRequester.requestFocus()
+                                                            keyboardController?.show()
+                                                        } else {
+                                                            ui.showAttachTray = false
+                                                            ui.holdDockForIme = false
+                                                            ui.showEmojiPicker = true
+                                                            keyboardController?.hide()
+                                                        }
+                                                    },
+                                                    modifier = Modifier.size(if (classicBox) composerButtonSize else 34.dp)
+                                                ) {
+                                                    if (ui.showEmojiPicker) {
+                                                        Icon(
+                                                            imageVector = Icons.Rounded.Keyboard,
+                                                            contentDescription = stringResource(R.string.chat_switch_to_keyboard),
+                                                            tint = if (classicBox) colors.textSecondary else colors.brightGreen,
+                                                            modifier = Modifier.size(if (classicBox) 24.dp else 21.dp)
+                                                        )
+                                                    } else if (classicBox) {
+                                                        Icon(
+                                                            imageVector = ChatIcons.Mood,
+                                                            contentDescription = stringResource(R.string.ui_chat_sticker),
+                                                            tint = colors.textSecondary,
+                                                            modifier = Modifier.size(24.dp)
+                                                        )
+                                                    } else {
+                                                        ComposerStickerIcon(
+                                                            tint = colors.textPrimary.copy(alpha = 0.86f),
+                                                            modifier = Modifier.size(21.dp)
+                                                        )
+                                                    }
+                                                }
+                                            }
+
+                                            // Text entry row. Glass: the text, then stickers at the end.
+                                            // Classic: stickers, the text, then attach and the camera, like WhatsApp.
                                             Row(
                                                 modifier = Modifier
                                                     .fillMaxWidth()
-                                                    .heightIn(min = 40.dp)
-                                                    .padding(start = 14.dp, end = 5.dp, top = 2.dp, bottom = 2.dp),
-                                                verticalAlignment = Alignment.CenterVertically
+                                                    .heightIn(min = if (classicBox) 48.dp else 40.dp)
+                                                    .padding(
+                                                        when {
+                                                            classicBox && isChannel -> PaddingValues(start = 16.dp)
+                                                            classicBox -> PaddingValues(0.dp)
+                                                            else -> PaddingValues(start = 14.dp, end = 5.dp, top = 2.dp, bottom = 2.dp)
+                                                        }
+                                                    ),
+                                                // With more than one line, Classic's buttons stay down beside the last one.
+                                                verticalAlignment = if (classicBox) Alignment.Bottom else Alignment.CenterVertically
                                             ) {
+                                                if (classicBox) stickerButton()
                                                 if (ui.ghostMentionEveryone && chat?.isGroup == true) {
                                                     Box(
                                                         modifier = Modifier
+                                                            .align(Alignment.CenterVertically)
                                                             .clip(CircleShape)
                                                             .background(colors.pillActiveBg)
                                                             .padding(horizontal = 7.dp, vertical = 2.dp)
@@ -4454,12 +4548,22 @@ internal fun ChatScreen(
                                                     }
                                                     Spacer(modifier = Modifier.width(6.dp))
                                                 }
-                                                Box(modifier = Modifier.weight(1f).padding(vertical = 5.dp)) {
+                                                val composerTextSize = if (classicBox) WuppTextSize.TitleLarge else WuppTextSize.Title
+                                                val composerLineHeight = if (classicBox) 22.sp else 20.5.sp
+                                                Box(
+                                                    modifier = Modifier
+                                                        .weight(1f)
+                                                        .align(Alignment.CenterVertically)
+                                                        .padding(vertical = if (classicBox) 12.dp else 5.dp)
+                                                ) {
                                                     if (draftIsEmpty) {
                                                         Text(
                                                             text = stringResource(R.string.chat_input_placeholder),
                                                             color = colors.textSecondary,
-                                                            fontSize = WuppTextSize.Title,
+                                                            fontSize = composerTextSize,
+                                                            lineHeight = if (classicBox) composerLineHeight else TextUnit.Unspecified,
+                                                            maxLines = 1,
+                                                            overflow = TextOverflow.Ellipsis,
                                                             // Follow the chat's text direction (right edge for RTL).
                                                             style = TextStyle(
                                                                 textDirection = when (chatTextDirection) {
@@ -4510,8 +4614,8 @@ internal fun ChatScreen(
                                                             interactionSource = draftInteractionSource,
                                                             textStyle = TextStyle(
                                                                 color = colors.textPrimary,
-                                                                fontSize = WuppTextSize.Title,
-                                                                lineHeight = 20.5.sp,
+                                                                fontSize = composerTextSize,
+                                                                lineHeight = composerLineHeight,
                                                                 // Pick LTR/RTL from the first strong character so
                                                                 // Arabic, Hebrew, Persian, Urdu, etc. type right-to-left.
                                                                 textDirection = when (chatTextDirection) {
@@ -4557,40 +4661,25 @@ internal fun ChatScreen(
                                                         )
                                                     }
                                                 }
-                                                if (attachInsideField && !isChannel) {
-                                                    attachButton(Modifier, true)
-                                                }
-                                                // Stickers and GIFs can't go to a channel; the keyboard's emoji still can.
-                                                if (!isChannel) IconButton(
-                                                    enabled = canSendOutbound,
-                                                    onClick = {
-                                                        if (ui.showEmojiPicker) {
-                                                            ui.holdDockForIme = true
-                                                            ui.showEmojiPicker = false
-                                                            draftFocusRequester.requestFocus()
-                                                            keyboardController?.show()
-                                                        } else {
-                                                            ui.showAttachTray = false
-                                                            ui.holdDockForIme = false
-                                                            ui.showEmojiPicker = true
-                                                            keyboardController?.hide()
-                                                        }
-                                                    },
-                                                    modifier = Modifier.size(34.dp)
-                                                ) {
-                                                    if (ui.showEmojiPicker) {
-                                                        Icon(
-                                                            imageVector = Icons.Rounded.Keyboard,
-                                                            contentDescription = stringResource(R.string.chat_switch_to_keyboard),
-                                                            tint = colors.brightGreen,
-                                                            modifier = Modifier.size(21.dp)
-                                                        )
-                                                    } else {
-                                                        ComposerStickerIcon(
-                                                            tint = colors.textPrimary.copy(alpha = 0.86f),
-                                                            modifier = Modifier.size(21.dp)
-                                                        )
+                                                if (classicBox) {
+                                                    // The camera makes room for what you type, like WhatsApp.
+                                                    val cameraInBox: @Composable () -> Unit = {
+                                                        androidx.compose.animation.AnimatedVisibility(
+                                                            visible = !hasDraftText && !isChannel,
+                                                            enter = if (chatReducedMotion) EnterTransition.None
+                                                            else fadeIn(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                                                expandHorizontally(MaterialTheme.motionScheme.fastSpatialSpec()),
+                                                            exit = if (chatReducedMotion) ExitTransition.None
+                                                            else fadeOut(MaterialTheme.motionScheme.fastEffectsSpec()) +
+                                                                shrinkHorizontally(MaterialTheme.motionScheme.fastSpatialSpec())
+                                                        ) { cameraButton(Modifier) }
                                                     }
+                                                    if (swapCameraAndAttach) cameraInBox()
+                                                    attachButton(Modifier, true)
+                                                    if (!swapCameraAndAttach) cameraInBox()
+                                                } else {
+                                                    if (attachInsideField && !isChannel) attachButton(Modifier, true)
+                                                    stickerButton()
                                                 }
                                             }
                                         }
@@ -4610,6 +4699,7 @@ internal fun ChatScreen(
 
                                     // Far right: camera and mic when empty, a green send button when typing.
                                     val fabMotion = MaterialTheme.motionScheme
+                                    // In Classic the camera is in the box, so only the mic turns into send.
                                     AnimatedContent(
                                         targetState = hasDraftText,
                                         transitionSpec = {
@@ -4634,7 +4724,7 @@ internal fun ChatScreen(
                                             )
                                             Box(
                                                 modifier = Modifier
-                                                    .size(GlassButtonSize)
+                                                    .size(composerButtonSize)
                                                     .expressivePressScale(sendInteraction, pressedScale = 0.88f)
                                                     .clip(sendMorphShape)
                                                     .background(if (canSendOutbound) colors.brightGreen else colors.textSecondary)
@@ -4684,7 +4774,7 @@ internal fun ChatScreen(
                                                     imageVector = Icons.AutoMirrored.Rounded.Send,
                                                     contentDescription = appString(R.string.chat_sticker_send),
                                                     tint = if (canSendOutbound) colors.brightGreen.contrastingContentColor() else Color.White,
-                                                    modifier = Modifier.size(18.dp)
+                                                    modifier = Modifier.size(if (classicBox) 22.dp else 18.dp)
                                                 )
                                             }
                                         } else if (!isChannel) {
@@ -4694,6 +4784,7 @@ internal fun ChatScreen(
                                             ) {
                                                 // Next to the mic: the camera by default, (+) when swapped.
                                                 when {
+                                                    classicBox -> Unit
                                                     !swapCameraAndAttach -> cameraButton(Modifier.alpha(voiceHoldChromeAlpha))
                                                     !attachInsideField -> attachButton(Modifier.alpha(voiceHoldChromeAlpha), false)
                                                 }
@@ -4703,7 +4794,7 @@ internal fun ChatScreen(
                                                 // Scheduling, which used to be on a long press here, is in the (+) tray.
                                                 Box(
                                                     modifier = Modifier
-                                                        .size(GlassButtonSize)
+                                                        .size(composerButtonSize)
                                                         .semantics {
                                                             role = Role.Button
                                                             contentDescription = recordVoiceLabel
@@ -4734,16 +4825,17 @@ internal fun ChatScreen(
                                                             imageVector = Icons.Rounded.Mic,
                                                             contentDescription = null,
                                                             tint = tint,
-                                                            modifier = Modifier.size(23.dp)
+                                                            modifier = Modifier.size(if (classicBox) 24.dp else 23.dp)
                                                         )
                                                     }
-                                                    if (stealthConfig.classicFlatLook) {
-                                                        Box(modifier = micModifier, contentAlignment = Alignment.Center) {
-                                                            micIcon(if (canSendOutbound) colors.textPrimary else colors.textSecondary)
-                                                        }
+                                                    val micFill = if (canSendOutbound) colors.brightGreen else colors.textSecondary
+                                                    if (classicBox) {
+                                                        Box(
+                                                            modifier = micModifier.background(micFill, CircleShape),
+                                                            contentAlignment = Alignment.Center
+                                                        ) { micIcon(micFill.contrastingContentColor()) }
                                                     } else {
                                                         // Green glass like the send button it turns into.
-                                                        val micFill = if (canSendOutbound) colors.brightGreen else colors.textSecondary
                                                         WuppGlassTintedCircle(
                                                             color = micFill,
                                                             modifier = micModifier,
@@ -5412,9 +5504,12 @@ internal fun MessageBubbleRow(
     val outlineBubbles = bubbleStyle == com.wa.beastclient.ui.theme.WuppBubbleStyle.OUTLINE && !isSticker && !isBareJumboEmoji && !isChannel
     // Only the classic style draws a tail; the others keep the same footprint without one.
     val drawTail = showTail && classicBubbles
+    // Such a photo is the bubble: it reaches every edge, the tail included, like WhatsApp.
+    val isFlushMedia = isBareMedia && !msg.isForwarded && !(msg.isBroadcast && !msg.isFromMe)
     val bubbleColor = when {
         isSticker || isBareJumboEmoji -> Color.Transparent
-        outlineBubbles && isBareMedia -> Color.Transparent
+        // An album shows the bubble between its tiles; a single photo leaves none of it to see.
+        (isFlushMedia && album.isEmpty()) || (outlineBubbles && isBareMedia) -> Color.Transparent
         outlineBubbles -> colors.chatCanvas.copy(alpha = 0.88f)
         effectiveOutgoing -> colors.outgoingBubble
         else -> colors.incomingBubble
@@ -5487,30 +5582,38 @@ internal fun MessageBubbleRow(
     }
     val isLocationCard = parsedLocation != null
     val isBusinessCard = msg.msgType == "INTERACTIVE" && !msg.isDeletedBySender
+    val isVoiceCard = (msg.msgType == "PTT" || msg.msgType == "AUDIO") &&
+        !msg.isViewOnce && !(isViewOnceOpened && !hasVaultFile)
 
     val tailOffsetDp = 5.5.dp
     val sideStartPad = when {
         isSticker -> 0.dp
         isBareJumboEmoji -> 2.dp
+        isFlushMedia -> 0.dp
         isMediaCard || isLocationCard -> if (!isChannel && drawTail && !effectiveOutgoing) 8.5.dp else 3.dp
         isBusinessCard -> BusinessCardInset + if (!isChannel && drawTail && !effectiveOutgoing) tailOffsetDp else 0.dp
         isDocCard || isContactCard -> if (!isChannel && drawTail && !effectiveOutgoing) 11.5.dp else 6.dp
+        isVoiceCard -> VoiceSidePad + if (!isChannel && drawTail && !effectiveOutgoing) tailOffsetDp else 0.dp
         else -> if (!isChannel && drawTail && !effectiveOutgoing) 15.5.dp else 10.dp
     }
     val sideEndPad = when {
         isSticker -> 0.dp
         isBareJumboEmoji -> 2.dp
+        isFlushMedia -> 0.dp
         isMediaCard || isLocationCard -> if (!isChannel && drawTail && effectiveOutgoing) 8.5.dp else 3.dp
         isBusinessCard -> BusinessCardInset + if (!isChannel && drawTail && effectiveOutgoing) tailOffsetDp else 0.dp
         isDocCard || isContactCard -> if (!isChannel && drawTail && effectiveOutgoing) 11.5.dp else 6.dp
+        isVoiceCard -> VoiceSidePad + if (!isChannel && drawTail && effectiveOutgoing) tailOffsetDp else 0.dp
         else -> if (!isChannel && drawTail && effectiveOutgoing) 15.5.dp else 10.dp
     }
     val topBottomPad = when {
         isSticker -> 0.dp
         isBareJumboEmoji -> 2.dp
+        isFlushMedia -> 0.dp
         isMediaCard || isLocationCard -> 3.dp
         isBusinessCard -> BusinessCardInset
         isDocCard || isContactCard -> 5.dp
+        isVoiceCard -> VoiceTopPad
         else -> 6.dp
     }
     val stickerSizeDp = LocalWuppStickerSizeDp.current
@@ -5520,14 +5623,21 @@ internal fun MessageBubbleRow(
         isLocationCard -> 276.dp
         isContactCard -> 270.dp
         isDocCard -> 285.dp
+        isVoiceCard -> 322.dp
         else -> 305.dp
+    }
+    val mediaEdge = when {
+        !isFlushMedia -> MediaEdge.Framed
+        drawTail && effectiveOutgoing -> MediaEdge(flush = true, tailEnd = tailOffsetDp)
+        drawTail -> MediaEdge(flush = true, tailStart = tailOffsetDp)
+        else -> MediaEdge(flush = true)
     }
     val showGroupGutter = isGroup && !effectiveOutgoing
     // Forward button beside a downloaded photo or video (an album passes it only when all of it is).
     val showQuickForward = isMediaCard && (hasVaultFile || album.isNotEmpty()) &&
         onQuickForward != null && !isSelectionMode && !isChannel
     // The button sits in the row's side margin; without this it was squeezed out on narrow phones.
-    val quickForwardRoom = if (showQuickForward) QUICK_FORWARD_BUTTON_DP.dp + 8.dp else 0.dp
+    val quickForwardRoom = if (showQuickForward) QUICK_FORWARD_BUTTON_DP.dp + QUICK_FORWARD_GAP_DP.dp else 0.dp
     val nonTailStartAlign = if (classicBubbles && !isChannel && !isSticker && !isBareJumboEmoji && !effectiveOutgoing && !showTail) tailOffsetDp else 0.dp
     val nonTailEndAlign = if (classicBubbles && !isChannel && !isSticker && !isBareJumboEmoji && effectiveOutgoing && !showTail) tailOffsetDp else 0.dp
 
@@ -5545,15 +5655,15 @@ internal fun MessageBubbleRow(
             )
             .padding(
                 start = when {
-                    isChannel -> 4.dp
-                    effectiveOutgoing -> (52.dp - quickForwardRoom).coerceAtLeast(0.dp)
+                    isChannel -> 0.5.dp
+                    effectiveOutgoing -> (48.5.dp - quickForwardRoom).coerceAtLeast(0.dp)
                     else -> nonTailStartAlign
                 },
                 end = when {
-                    isChannel -> 4.dp
+                    isChannel -> 0.5.dp
                     effectiveOutgoing -> nonTailEndAlign
-                    showGroupGutter -> (34.dp - quickForwardRoom).coerceAtLeast(0.dp)
-                    else -> (48.dp - quickForwardRoom).coerceAtLeast(0.dp)
+                    showGroupGutter -> (30.5.dp - quickForwardRoom).coerceAtLeast(0.dp)
+                    else -> (44.5.dp - quickForwardRoom).coerceAtLeast(0.dp)
                 }
             ),
         horizontalArrangement = when {
@@ -5595,7 +5705,7 @@ internal fun MessageBubbleRow(
             }
         }
         if (effectiveOutgoing && showQuickForward) {
-            QuickForwardButton(onQuickForward, Modifier.align(Alignment.CenterVertically).padding(end = 8.dp))
+            QuickForwardButton(onQuickForward, Modifier.align(Alignment.CenterVertically).padding(end = QUICK_FORWARD_GAP_DP.dp))
         }
         Column(
             // Measured after the forward button, so the bubble narrows a little rather than
@@ -5635,8 +5745,9 @@ internal fun MessageBubbleRow(
                 start = sideStartPad,
                 end = sideEndPad,
                 top = topBottomPad,
-                // A business message's last button reaches the bottom of the bubble.
-                bottom = if (isBusinessCard) 0.dp else topBottomPad
+                // A business message's last button reaches the bottom of the bubble, and so does
+                // a voice message's Transcribe.
+                bottom = if (isBusinessCard || isVoiceCard) 0.dp else topBottomPad
             )
         ) {
             val useTightIntrinsicWidth = !msg.quotedId.isNullOrBlank() &&
@@ -5670,7 +5781,7 @@ internal fun MessageBubbleRow(
                         cleanSenderJid = cleanSenderJid,
                         isSenderAdmin = isSenderAdmin,
                         isMediaCard = isMediaCard || isBusinessCard,
-                        isDocCard = isDocCard,
+                        isDocCard = isDocCard || isVoiceCard,
                         isSelectionMode = isSelectionMode,
                         hideContactNames = hideContactNames,
                         hideProfilePictures = hideProfilePictures,
@@ -5680,7 +5791,7 @@ internal fun MessageBubbleRow(
 
                 val tagLabelModifier = when {
                     isMediaCard || isBusinessCard -> Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                    isDocCard -> Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
+                    isDocCard || isVoiceCard -> Modifier.padding(horizontal = 4.dp, vertical = 3.dp)
                     else -> Modifier.padding(top = 1.dp, bottom = 4.dp)
                 }
                 // "Broadcast" on a message the sender sent through their broadcast list.
@@ -5691,13 +5802,14 @@ internal fun MessageBubbleRow(
                         modifier = tagLabelModifier
                     )
                 }
-                // "Forwarded" above the message, like WhatsApp; 5 forwards or more reads "Forwarded many times".
+                // "Forwarded" above the message, like WhatsApp; 5 forwards or more reads "Forwarded many times"
+                // and gets the double arrow.
                 if (msg.isForwarded && !msg.isDeletedBySender) {
+                    val manyTimes = WaRealtimeService.isFrequentlyForwarded(msg)
                     MessageTagLabel(
-                        icon = Icons.AutoMirrored.Rounded.Forward,
+                        icon = if (manyTimes) ChatIcons.Forward else ChatIcons.ForwardedOnce,
                         text = stringResource(
-                            if (WaRealtimeService.isFrequentlyForwarded(msg)) R.string.chat_forwarded_many_times
-                            else R.string.chat_forwarded
+                            if (manyTimes) R.string.chat_forwarded_many_times else R.string.chat_forwarded
                         ),
                         modifier = tagLabelModifier
                     )
@@ -5828,6 +5940,7 @@ internal fun MessageBubbleRow(
                             msg = msg,
                             album = album,
                             albumCaption = albumCaption,
+                            edge = mediaEdge,
                             mentionDisplayResolver = mentionDisplayResolver,
                             isSelectionMode = isSelectionMode,
                             isAlbumItemDownloading = isAlbumItemDownloading,
@@ -5844,8 +5957,7 @@ internal fun MessageBubbleRow(
                         PhotoOrVideoBody(
                             msg = msg,
                             isChannel = isChannel,
-                            isBareMedia = isBareMedia,
-                            outlineBubbles = outlineBubbles,
+                            edge = mediaEdge,
                             mentionDisplayResolver = mentionDisplayResolver,
                             isDownloadingMedia = isDownloadingMedia,
                             mediaDownloadError = mediaDownloadError,
@@ -5990,7 +6102,7 @@ internal fun MessageBubbleRow(
         }
         }
         if (!effectiveOutgoing && showQuickForward) {
-            QuickForwardButton(onQuickForward, Modifier.align(Alignment.CenterVertically).padding(start = 8.dp))
+            QuickForwardButton(onQuickForward, Modifier.align(Alignment.CenterVertically).padding(start = QUICK_FORWARD_GAP_DP.dp))
         }
     }
 }
@@ -6526,7 +6638,9 @@ private fun ComposerAttachTile(
 internal data class MediaPreviewMeta(
     val bitmap: ImageBitmap?,
     val origWidth: Int,
-    val origHeight: Int
+    val origHeight: Int,
+    /** The corner under the time is light, so white text there needs help. */
+    val isBrightUnderTime: Boolean = false
 )
 
 internal fun mediaPreviewCacheKey(path: String, isVideo: Boolean): String =
@@ -6730,6 +6844,25 @@ private fun ensureSoftwareBitmap(bmp: Bitmap): Bitmap {
     return bmp
 }
 
+/** Looks at a few dots along the bottom of a photo, where the time is drawn (either side, for right to left). */
+internal fun isBrightUnderTime(bmp: Bitmap): Boolean {
+    if (bmp.width < 8 || bmp.height < 8) return false
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O && bmp.config == Bitmap.Config.HARDWARE) return true
+    fun brightness(xs: IntRange): Int {
+        var sum = 0
+        for (x in xs) for (y in 89..97 step 4) {
+            val px = bmp.getPixel(bmp.width * x / 100, bmp.height * y / 100)
+            sum += ((px shr 16 and 0xFF) * 3 + (px shr 8 and 0xFF) * 6 + (px and 0xFF)) / 10
+        }
+        return sum / (xs.count() * 3)
+    }
+    val sides = if (bmp.width > bmp.height) 75..95 else 55..95
+    return maxOf(brightness(sides), brightness(100 - sides.last..100 - sides.first)) > BRIGHT_PHOTO
+}
+
+/** From about here on a 0 to 255 scale, white text with a soft shadow is no longer easy to read. */
+private const val BRIGHT_PHOTO = 150
+
 private fun isMostlyBlackFrame(bmp: Bitmap): Boolean {
     val w = bmp.width
     val h = bmp.height
@@ -6914,7 +7047,8 @@ private fun decodeImagePreviewMeta(path: String): MediaPreviewMeta {
         MediaPreviewMeta(
             bitmap = bmp?.asImageBitmap(),
             origWidth = origW.takeIf { it > 0 } ?: (bmp?.width ?: 0),
-            origHeight = origH.takeIf { it > 0 } ?: (bmp?.height ?: 0)
+            origHeight = origH.takeIf { it > 0 } ?: (bmp?.height ?: 0),
+            isBrightUnderTime = bmp?.let(::isBrightUnderTime) ?: false
         )
     }.getOrElse { MediaPreviewMeta(null, 0, 0) }
 }
@@ -7989,8 +8123,24 @@ private fun stickerPreviewFile(context: android.content.Context, messageId: Stri
  */
 internal fun playedReceiptsBlocked(sendPlayed: Boolean?): Boolean = sendPlayed != true
 
-/** Size of the round forward button beside photos and videos (WhatsApp's is about this big). */
-internal const val QUICK_FORWARD_BUTTON_DP = 36
+/** Touch size of the forward button beside photos and videos. Its circle is smaller, see [QUICK_FORWARD_CIRCLE_DP]. */
+internal const val QUICK_FORWARD_BUTTON_DP = 40
+/** The circle you see, as big as WhatsApp's. */
+internal const val QUICK_FORWARD_CIRCLE_DP = 32
+/** Between the photo and the touch area, which leaves about 8 dp to the circle. */
+internal const val QUICK_FORWARD_GAP_DP = 4
+
+/**
+ * How a photo, video or album meets its bubble. [flush]: it is the whole bubble, with no frame.
+ * The tail is then part of the picture, so what sits on top moves in by [tailStart] or [tailEnd].
+ */
+internal data class MediaEdge(val flush: Boolean, val tailStart: Dp = 0.dp, val tailEnd: Dp = 0.dp) {
+    val tail: Dp get() = tailStart + tailEnd
+
+    companion object {
+        val Framed = MediaEdge(flush = false)
+    }
+}
 
 private fun hasLocalMediaFile(m: ChatMessage): Boolean =
     !m.localMediaPath.isNullOrBlank() && File(m.localMediaPath).let { it.exists() && it.length() > 0L }
@@ -8003,6 +8153,7 @@ private fun hasLocalMediaFile(m: ChatMessage): Boolean =
 internal fun MediaAlbumGrid(
     items: List<ChatMessage>,
     newest: ChatMessage,
+    edge: MediaEdge,
     isSelectionMode: Boolean,
     isItemDownloading: (String) -> Boolean,
     onOpenItem: (ChatMessage) -> Unit,
@@ -8020,7 +8171,8 @@ internal fun MediaAlbumGrid(
     val gap = 3.dp
     val gridWidth = MediaBubbleSizing.maxWidthFor(screenWidthDp).dp
     val tileSize = (gridWidth - gap) / 2
-    val cornerRadius = (LocalWuppBubbleRadiusDp.current.toFloat() - 3f).coerceAtLeast(4f).dp
+    // Without a frame the bubble itself rounds the corners.
+    val cornerRadius = if (edge.flush) 0.dp else (LocalWuppBubbleRadiusDp.current.toFloat() - 3f).coerceAtLeast(4f).dp
     val shown = items.take(MediaAlbum.GRID_TILES)
     val extra = MediaAlbum.hiddenCount(items.size)
     // Rows of tiles, keeping the album square: two stacked, three as one wide and two below,
@@ -8032,20 +8184,23 @@ internal fun MediaAlbumGrid(
     }
     Box(
         modifier = Modifier
-            .width(gridWidth)
+            .width(gridWidth + edge.tail)
             .clip(RoundedCornerShape(cornerRadius))
     ) {
         Column(verticalArrangement = Arrangement.spacedBy(gap)) {
             var tileIdx = 0
             rows.forEach { row ->
                 Row(horizontalArrangement = Arrangement.spacedBy(gap)) {
-                    row.forEach { item ->
+                    row.forEachIndexed { column, item ->
+                        // The tile beside the tail fills it.
+                        val tailWidth = (if (column == 0) edge.tailStart else 0.dp) +
+                            (if (column == row.lastIndex) edge.tailEnd else 0.dp)
                         val isPlusTile = extra > 0 && tileIdx == MediaAlbum.GRID_TILES - 1
                         tileIdx++
                         MediaAlbumTile(
                             item = item,
                             size = tileSize,
-                            modifier = Modifier.size(if (row.size == 1) gridWidth else tileSize, tileSize),
+                            modifier = Modifier.size((if (row.size == 1) gridWidth else tileSize) + tailWidth, tileSize),
                             plusCount = if (isPlusTile) extra else 0,
                             isDownloading = isItemDownloading(item.id),
                             onClick = {
@@ -8072,7 +8227,7 @@ internal fun MediaAlbumGrid(
         if (showTime) Box(
             modifier = Modifier
                 .align(Alignment.BottomEnd)
-                .padding(end = 8.dp, bottom = 6.dp)
+                .padding(end = PhotoTimeEnd + edge.tailEnd, bottom = PhotoTimeBottom)
         ) {
             MessageMetaCluster(
                 timeText = formatMessageClock(newest.timestamp, includeSeconds = showSeconds, use24Hour = use24Hour),
@@ -8080,9 +8235,9 @@ internal fun MediaAlbumGrid(
                 isEphemeral = newest.isEphemeral,
                 isFromMe = newest.isFromMe,
                 deliveryStatus = newest.deliveryStatus,
-                tintOverride = Color.White.copy(alpha = 0.94f),
+                tintOverride = PhotoTimeColor,
                 isPinned = newest.isPinned,
-                compact = true
+                onPhoto = true
             )
         }
     }
