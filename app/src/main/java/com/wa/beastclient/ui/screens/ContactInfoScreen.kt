@@ -346,7 +346,9 @@ fun ContactInfoScreen(
     val colors = LocalWaColors.current
     val dao = remember { WaUiDatabase.getInstance(context).waDao() }
 
-    val chat by viewModel.observeChat(chatJid).collectAsStateWithLifecycle(initialValue = null)
+    // Starts from the copy the chat list already has, so the page opens with the name and photo.
+    val chat by remember(chatJid) { viewModel.observeChat(chatJid) }
+        .collectAsStateWithLifecycle(initialValue = remember(chatJid) { viewModel.cachedChat(chatJid) })
     // Online comes from memory, not the chat row (Part A3.6).
     val presenceState = com.wa.beastclient.ui.components.rememberChatPresence(chatJid, chatJid.endsWith("@g.us"))
     val allChats by viewModel.allChats.collectAsStateWithLifecycle()
@@ -357,10 +359,14 @@ fun ContactInfoScreen(
     val editedHistory by viewModel.editedMessagesHistory.collectAsStateWithLifecycle()
     val allEditsHistory by viewModel.allMessageEdits.collectAsStateWithLifecycle()
     var showChatHistorySheet by remember { mutableStateOf(false) }
-    val galleryMedia by viewModel.observeChatGalleryMedia(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
-    val wallMediaItems by viewModel.observeChatMediaWallItems(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
-    val rawDocMessages by viewModel.observeChatDocuments(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
-    val rawLinkMessages by viewModel.observeChatLinkMessages(chatJid).collectAsStateWithLifecycle(initialValue = emptyList())
+    val galleryMedia by remember(chatJid) { viewModel.observeChatGalleryMedia(chatJid) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val wallMediaItems by remember(chatJid) { viewModel.observeChatMediaWallItems(chatJid) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val rawDocMessages by remember(chatJid) { viewModel.observeChatDocuments(chatJid) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
+    val rawLinkMessages by remember(chatJid) { viewModel.observeChatLinkMessages(chatJid) }
+        .collectAsStateWithLifecycle(initialValue = emptyList())
     val downloadingMediaIds by viewModel.downloadingMediaIds.collectAsStateWithLifecycle()
     val docItems = remember(rawDocMessages) { rawDocMessages.filter { isDocumentMessage(it) } }
     val linkItems = remember(rawLinkMessages) { extractChatWallLinks(rawLinkMessages) }
@@ -370,7 +376,7 @@ fun ContactInfoScreen(
     val isChannel = remember(chatJid) { chatJid.endsWith("@newsletter") }
 
     val chatTitle = remember(chat?.name, contact?.name, chatJid) {
-        chat?.name?.ifBlank { contact?.name }.orEmpty().ifBlank { chatJid.substringBefore("@") }
+        chat?.name.orEmpty().ifBlank { contact?.name.orEmpty() }.ifBlank { chatJid.substringBefore("@") }
     }
     // #458: the person's phone number, for the system contact editor (LID chats map to it).
     val contactPhoneDigits = remember(chatJid) {
@@ -495,7 +501,7 @@ fun ContactInfoScreen(
         StealthMatrixManager.hasChatWallpaperOverride(chatJid, cfg = stealthConfig)
     }
 
-    val effectivePrivacy by viewModel.observeEffectivePrivacy(chatJid)
+    val effectivePrivacy by remember(chatJid) { viewModel.observeEffectivePrivacy(chatJid) }
         .collectAsStateWithLifecycle(
             initialValue = com.wa.beastclient.domain.stealth.EffectiveChatPrivacy(
                 sendReadReceipts = !stealthConfig.hideReadReceipts && !stealthConfig.blueTicksAfterReply,
