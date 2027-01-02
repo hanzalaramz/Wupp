@@ -65,9 +65,10 @@ class ContactInfoOpeningTest {
             WaUiDatabase.getInstance(app).waDao().upsertChat(
                 ChatEntity(jid = jid, name = name, isGroup = group, isArchived = archived, lastMessageTimestamp = 1_000L)
             )
-            // Home has loaded the list by the time anyone opens this page.
+            // Home has loaded the list by the time anyone opens this page. Other tests use the same
+            // database and IDs, so wait for this name and not just for a chat.
             val home = launch(Dispatchers.Default) { viewModel.allChats.collect { } }
-            withTimeout(10_000L) { while (viewModel.cachedChat(jid) == null) delay(20) }
+            withTimeout(10_000L) { while (viewModel.cachedChat(jid)?.name != name) delay(20) }
             home.cancel()
         }
 
