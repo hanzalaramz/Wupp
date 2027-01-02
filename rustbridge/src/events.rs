@@ -919,7 +919,13 @@ pub async fn handle_sdk_event(runtime: Arc<BridgeRuntime>, event: Arc<Event>, cl
                         "reason": "",
                     }),
                 ).await;
-            } else if !und.is_unavailable {
+            } else if und.is_unavailable {
+                // The phone is asked for it when it can share it. If it never comes, this says why.
+                runtime.emit_log(format!(
+                    "Message {} in {chat_jid} isn't available on linked devices (type={:?})",
+                    und.info.id, und.unavailable_type
+                ));
+            } else {
                 if und.decrypt_fail_mode == DecryptFailMode::Hide {
                     runtime.emit_log(format!(
                         "Undecryptable message {} in {chat_jid} hidden per decrypt-fail=hide (type={:?})",

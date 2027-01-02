@@ -2190,6 +2190,7 @@
     <string name="interactive_reply_on_phone">Responde con este botón en tu teléfono</string>
     <string name="interactive_button_on_phone">Este botón solo funciona en tu teléfono</string>
     <string name="interactive_open_on_phone_note">Abre este mensaje en tu teléfono para verlo completo</string>
+    <string name="code_on_phone_note">Recibiste un código de un solo uso. Abre WhatsApp en tu teléfono para verlo.</string>
     <string name="interactive_pick_on_phone">Elige una opción en tu teléfono</string>
     <string name="interactive_code_copied">Código copiado</string>
     <string name="interactive_download_picture">Descargar imagen</string>

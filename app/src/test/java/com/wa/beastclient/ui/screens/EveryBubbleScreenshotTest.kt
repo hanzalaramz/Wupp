@@ -84,9 +84,10 @@ class EveryBubbleScreenshotTest(private val look: String) {
             msg("t7", "TEXT", "Taken back").copy(isDeletedBySender = true, deletedAt = NOW),
             msg("t8", "TEXT", "Changed", fromMe = true).copy(isEdited = true, isPinned = true),
             msg("t9", "UNDECRYPTABLE"),
-            msg("t10", "TEXT", "🎉")
+            msg("t10", "TEXT", "🎉"),
+            msg("t11", "CODE_ON_PHONE")
         ),
-        expect = listOf("A reply", "My reply", "Passed on", "With reactions")
+        expect = listOf("You received a one-time code. Open WhatsApp on your phone to see it.", "A reply", "My reply", "Passed on", "With reactions")
     )
 
     @Test
@@ -127,6 +128,16 @@ class EveryBubbleScreenshotTest(private val look: String) {
             ),
             album = album,
             expect = listOf("Pizza or pasta?", "Your parcel is on its way", "Omar Khan")
+        )
+    }
+
+    @Test
+    fun hiddenCodeInArabic() {
+        RuntimeEnvironment.setQualifiers("ar-ldrtl-w360dp-h400dp-xhdpi")
+        draw(
+            "hidden_code_ar",
+            listOf(msg("h1", "CODE_ON_PHONE"), msg("h2", "TEXT", "مرحبا")),
+            expect = listOf("وصلك رمز لمرة واحدة")
         )
     }
 

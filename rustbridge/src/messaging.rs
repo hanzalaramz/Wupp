@@ -407,7 +407,9 @@ pub async fn normalize_message(
     let is_ephemeral = raw_msg.is_ephemeral() || eph_sec > 0;
     // Businesses often send button messages inside a view-once wrapper so they show on every
     // device. Those are normal messages, not view-once photos.
-    let is_view_once = raw_msg.is_view_once() && !crate::interactive::is_interactive(base);
+    let is_view_once = raw_msg.is_view_once()
+        && !crate::interactive::is_interactive(base)
+        && !is_code_on_phone(base);
     if !from_history && eph_sec > 0 && !is_status {
         runtime.set_chat_ephemeral(&chat_jid, eph_sec as u32);
     }
@@ -1080,6 +1082,15 @@ fn sticker_sound_meta(
     }
 }
 
+/// WhatsApp only shows one-time codes on the phone. A linked device gets this notice in place of
+/// the code, which isn't in it.
+fn is_code_on_phone(base: &wa::Message) -> bool {
+    use wa::message::placeholder_message::PlaceholderType;
+    base.placeholder_message
+        .as_option()
+        .is_some_and(|p| p.r#type == Some(PlaceholderType::MASK_LINKED_DEVICES))
+}
+
 fn classify_message(
     base: &wa::Message,
     msg_id: &str,
@@ -1479,8 +1490,9 @@ fn classify_message(
         );
     }
 
+    let msg_type = if is_code_on_phone(base) { "CODE_ON_PHONE" } else { "UNKNOWN" };
     (
-        "UNKNOWN".into(),
+        msg_type.into(),
         String::new(),
         String::new(),
         String::new(),
@@ -4249,6 +4261,23 @@ mod tests {
         // What the app reads back from an album item.
         let child = whatsapp_rust::wacore::proto_helpers::wrap_as_album_child(wa::Message::default(), key);
         assert_eq!(extract_album_parent_id(&child), "3EB0ALBUM");
+    }
+
+    #[test]
+    fn a_hidden_one_time_code_gets_its_own_type() {
+        use wa::message::placeholder_message::PlaceholderType;
+        let kind = |m: &wa::Message| classify_message(m, "ABC", "1@s.whatsapp.net", "1@s.whatsapp.net", false).0;
+        let mut msg = wa::Message::default();
+        assert_eq!(kind(&msg), "UNKNOWN");
+        let mut notice = wa::message::PlaceholderMessage::default();
+        msg.placeholder_message = whatsapp_rust::waproto::protobuf::MessageField::some(notice.clone());
+        assert_eq!(kind(&msg), "UNKNOWN", "a notice of another kind says nothing about a code");
+        notice.r#type = Some(PlaceholderType::MASK_LINKED_DEVICES);
+        msg.placeholder_message = whatsapp_rust::waproto::protobuf::MessageField::some(notice);
+        assert_eq!(kind(&msg), "CODE_ON_PHONE");
+        // A code that did arrive in full is shown as the message it is.
+        msg.conversation = Some("482913 is your code".into());
+        assert_eq!(kind(&msg), "TEXT");
     }
 
     #[test]

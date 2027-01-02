@@ -1,8 +1,5 @@
 package com.wa.beastclient.ui.screens
 
-import com.wa.beastclient.data.media.TranscriptModelDownloadState
-import com.wa.beastclient.ui.components.TranscriptDownload
-import com.wa.beastclient.ui.theme.WuppChatColors
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -37,6 +34,7 @@ import androidx.compose.material.icons.rounded.Download
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Image
 import androidx.compose.material.icons.rounded.Mic
+import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.PhotoCamera
 import androidx.compose.material.icons.rounded.PlayArrow
 import androidx.compose.material.icons.rounded.Shield
@@ -56,10 +54,12 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.text.font.FontStyle
@@ -75,6 +75,7 @@ import com.wa.beastclient.core.service.WaRealtimeService
 import com.wa.beastclient.data.db.ChatMessage
 import com.wa.beastclient.data.db.displayCopy
 import com.wa.beastclient.data.media.MediaThumbs
+import com.wa.beastclient.data.media.TranscriptModelDownloadState
 import com.wa.beastclient.domain.contacts.MemberLabelStore
 import com.wa.beastclient.domain.stealth.StealthMatrixManager
 import com.wa.beastclient.ui.components.ContactMessageCard
@@ -84,6 +85,7 @@ import com.wa.beastclient.ui.components.InlineTimestampMessage
 import com.wa.beastclient.ui.components.MediaBubbleSizing
 import com.wa.beastclient.ui.components.MessageMetaCluster
 import com.wa.beastclient.ui.components.QuotedPreview
+import com.wa.beastclient.ui.components.TranscriptDownload
 import com.wa.beastclient.ui.components.UploadStateOverlay
 import com.wa.beastclient.ui.components.VoiceNoteBubble
 import com.wa.beastclient.ui.components.expressivePressScale
@@ -98,6 +100,7 @@ import com.wa.beastclient.ui.theme.LocalWaColors
 import com.wa.beastclient.ui.theme.LocalWuppBubbleRadiusDp
 import com.wa.beastclient.ui.theme.LocalWuppShowSeconds
 import com.wa.beastclient.ui.theme.LocalWuppUse24Hour
+import com.wa.beastclient.ui.theme.WuppChatColors
 import com.wa.beastclient.ui.theme.WuppRadius
 import com.wa.beastclient.ui.theme.WuppTextSize
 import java.io.File
@@ -1351,10 +1354,30 @@ internal fun ColumnScope.DocumentBody(
 }
 
 /** Stands in for a message that couldn't be decrypted yet. */
-@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun ColumnScope.WaitingBody(
     msg: ChatMessage
+) = NoticeBody(
+    msg = msg,
+    icon = Icons.Rounded.History,
+    text = msg.body.ifBlank { appString(R.string.chat_waiting_for_this_message_this_may) }
+)
+
+/** Stands in for a one-time code, which WhatsApp only shows on the phone. */
+@Composable
+internal fun ColumnScope.CodeOnPhoneBody(
+    msg: ChatMessage
+) = NoticeBody(
+    msg = msg,
+    icon = Icons.Rounded.PhoneAndroid,
+    text = stringResource(R.string.code_on_phone_note)
+)
+
+@Composable
+private fun ColumnScope.NoticeBody(
+    msg: ChatMessage,
+    icon: ImageVector,
+    text: String
 ) {
     val colors = LocalWaColors.current
     val showSeconds = LocalWuppShowSeconds.current
@@ -1364,14 +1387,14 @@ internal fun ColumnScope.WaitingBody(
         verticalAlignment = Alignment.CenterVertically
     ) {
         Icon(
-            imageVector = Icons.Rounded.History,
+            imageVector = icon,
             contentDescription = null,
             tint = colors.textSecondary,
             modifier = Modifier.size(16.dp)
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = msg.body.ifBlank { appString(R.string.chat_waiting_for_this_message_this_may) },
+            text = text,
             color = colors.textSecondary,
             fontStyle = FontStyle.Italic,
             fontSize = WuppTextSize.Body,

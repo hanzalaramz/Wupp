@@ -4382,6 +4382,8 @@ private fun chatPreviewBase(chat: ChatEntity, typing: String, typingSender: Stri
             typing,
             if (chat.isGroup) typingSender else ""
         )
+        chat.lastMessageType == com.wa.beastclient.core.service.MSG_TYPE_CODE_ON_PHONE &&
+            !chat.lastMessageIsDeleted -> appString(R.string.code_on_phone_note)
         isViewOncePreview && !chat.lastMessageIsDeleted -> when {
             chat.lastMessagePreview.startsWith("Opened") -> localizeStoredPreview(chat.lastMessagePreview)
             chat.lastMessageType.endsWith("VIDEO") -> appString(R.string.chat_video_2, "")
