@@ -865,7 +865,7 @@ class WaRealtimeService : Service() {
         }
         typingExpiryJobs.values.forEach { it.cancel() }
         typingExpiryJobs.clear()
-        // The old account's database is about to close: drop its unsaved last seen times too.
+        // These last seen times belong to the old account: don't save them under the next one.
         lastSeenSaveJob?.cancel()
         lastSeenSaveJob = null
         ChatLiveState.clearAll()
@@ -974,7 +974,6 @@ class WaRealtimeService : Service() {
                 )
                 clearNotificationsAndSessionUiState(appCtx)
                 clearSessionCachesBeforeSwitch(drainEventChannels = false)
-                WaUiDatabase.closeAndResetInstance()
 
                 AccountManager.registerPreparedAccount(
                     context = appCtx,
@@ -1055,7 +1054,6 @@ class WaRealtimeService : Service() {
 
                 clearNotificationsAndSessionUiState(appCtx)
                 clearSessionCachesBeforeSwitch(drainEventChannels = false)
-                WaUiDatabase.closeAndResetInstance()
                 AccountManager.setActiveAccount(appCtx, resolution.targetAccountId)
                 if (effectiveOwnJid.isNotBlank()) {
                     AccountManager.updateActiveIdentity(appCtx, ownJid = effectiveOwnJid)
@@ -4321,6 +4319,7 @@ class WaRealtimeService : Service() {
                     serviceScope.launch { GroupMemberSync.refreshIfNeeded(applicationContext, jid) }
                 }
             }
+            "BUSINESS" -> BusinessInfoStore.onChanged(jid, json.optString("jid"), altJid)
             "EPHEMERAL" -> {
                 val ephSec = json.optInt("ephemeralSec", 0)
                 dao.updateChatEphemeralDuration(jid, ephSec)
@@ -9543,11 +9542,12 @@ class WaRealtimeService : Service() {
 
                     clearNotificationsAndSessionUiState(appCtx)
                     instance?.clearSessionCachesBeforeSwitch()
-                    WaUiDatabase.closeAndResetInstance()
 
                     if (!AccountManager.setActiveAccount(appCtx, cleanTarget)) {
                         return@withLock Result.failure(IllegalStateException(appString(R.string.wa_realtime_unable_to_activate_account)))
                     }
+
+                    com.wa.beastclient.core.logging.AppLogManager.log("INFO", "Accounts", "[DIAG] Switched to $cleanTarget")
 
                     reloadAccountScopedManagers(appCtx)
                     _bridgeStatus.value = BridgeStatus(
